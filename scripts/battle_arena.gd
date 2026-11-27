@@ -11,6 +11,8 @@ var ei: int = 0
 var busy: bool = false
 var over: bool = false
 var is_practice: bool = false
+var trial_index: int = -1
+var last_result: Dictionary = {}
 
 var stage: Control
 var pl_rig: TubbyRig
@@ -88,7 +90,11 @@ func _build_ui() -> void:
 	moves_box.add_theme_constant_override("v_separation", 10)
 	add_child(moves_box)
 
-func start_battle(player_units: Array, enemy_units: Array, practice: bool = false) -> void:
+func start_battle(
+	player_units: Array, enemy_units: Array, practice: bool = false, p_trial_index: int = -1
+) -> void:
+	trial_index = p_trial_index
+	last_result = {}
 	pl_team.clear()
 	en_team.clear()
 	for u in player_units:
