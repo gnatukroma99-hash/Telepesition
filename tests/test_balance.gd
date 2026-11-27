@@ -1,6 +1,26 @@
 extends "res://tests/test_case.gd"
 ## Balance (spec): 200 auto-battles of the starting team vs normal enemies -> 55-75% wins.
-## Also: every trial must be fair for a team at its recommended level.
+## Also: no walls in normal battles for teams on or behind the expected tier curve, and every trial
+## is fair for a team at its recommended level and the expected tier.
+
+
+func _founders_at(lvl: int) -> Array:
+	var out: Array = []
+	for p in GameData.team_units():
+		var q: Dictionary = (p as Dictionary).duplicate(true)
+		q["lvl"] = lvl
+		out.append(q)
+	return out
+
+
+## Tier 0 = the starting founders leveled up; tier 1-4 = three wild hybrids of that tier.
+func _team(lvl: int, tier: int) -> Array:
+	if tier == 0:
+		return _founders_at(lvl)
+	var out: Array = []
+	for i in 3:
+		out.append(GameData.make_wild(lvl, tier))
+	return out
 
 
 func test_starting_team_win_rate() -> void:
@@ -28,29 +48,46 @@ func test_starting_team_win_rate() -> void:
 	ok(rate >= 0.55 and rate <= 0.75, "win rate 55-75%% (got %.1f%%)" % (rate * 100.0))
 
 
-## A team at the recommended level (level-matched hybrids) must have a fair chance: 35-70% wins.
+## Enemies adapt to the team's tier: a team on or behind the curve never hits a wall (>= 50%),
+## a team exactly on the curve still has to play (<= 80%).
+func test_no_walls_in_normal_battles() -> void:
+	var n: int = 80
+	for lvl: int in [12, 20, 30, 40, 50]:
+		var cap: int = GameData.expected_tier(lvl)
+		for tier in range(cap + 1):
+			var wins: int = 0
+			for i in n:
+				GameData.new_game()
+				var team: Array = _team(lvl, tier)
+				var rng: RandomNumberGenerator = make_rng(lvl * 1000 + tier * 100 + i)
+				if bool(BattleRules.simulate_battle(team, GameData.generate_enemies(team), rng)["won"]):
+					wins += 1
+			var rate: float = float(wins) / float(n)
+			var tag: String = "lvl %d, team tier %d (curve %d)" % [lvl, tier, cap]
+			info("normal battles %s: %d%%" % [tag, int(rate * 100.0)])
+			ok(rate >= 0.5, "no wall at %s: %.0f%% (>= 50%%)" % [tag, rate * 100.0])
+			if tier == cap:
+				ok(rate <= 0.8, "on-curve team still has to play at %s: %.0f%%" % [tag, rate * 100.0])
+
+
+## A team at the recommended level and the expected tier must have a fair chance: 35-70% wins.
 func test_trials_are_fair() -> void:
 	var n: int = 80
 	for idx in GameData.TRIALS.size():
 		var lvl: int = int(GameData.TRIALS[idx]["lvl"])
+		var tier: int = GameData.expected_tier(lvl)
 		var founders_won: int = 0
-		var hybrids_won: int = 0
+		var curve_won: int = 0
 		for i in n:
 			GameData.new_game()
-			var team: Array = []
-			for p in GameData.team_units():
-				var q: Dictionary = (p as Dictionary).duplicate(true)
-				q["lvl"] = lvl
-				team.append(q)
 			var rng: RandomNumberGenerator = make_rng(9100 + idx * 100 + i)
-			if bool(BattleRules.simulate_battle(team, GameData.trial_enemies(idx), rng)["won"]):
+			if bool(BattleRules.simulate_battle(_founders_at(lvl), GameData.trial_enemies(idx), rng)["won"]):
 				founders_won += 1
-			var hybrids: Array = GameData.generate_enemies(team)
-			if bool(BattleRules.simulate_battle(hybrids, GameData.trial_enemies(idx), rng)["won"]):
-				hybrids_won += 1
-		var rate: float = float(hybrids_won) / float(n)
+			if bool(BattleRules.simulate_battle(_team(lvl, tier), GameData.trial_enemies(idx), rng)["won"]):
+				curve_won += 1
+		var rate: float = float(curve_won) / float(n)
 		info(
-			"trial %d (lvl %d): founders win %d%%, level-matched hybrids win %d%%"
-			% [idx + 1, lvl, founders_won * 100 / n, int(rate * 100.0)]
+			"trial %d (lvl %d, tier %d): founders win %d%%, on-curve team wins %d%%"
+			% [idx + 1, lvl, tier, founders_won * 100 / n, int(rate * 100.0)]
 		)
 		ok(rate >= 0.35 and rate <= 0.70, "trial %d fair: %.0f%% (35-70%%)" % [idx + 1, rate * 100.0])
