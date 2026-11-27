@@ -1,0 +1,61 @@
+extends Node
+## Base class for tests/test_*.gd. Each func test_*() is one test; failures go to `fails`.
+
+var fails: PackedStringArray = []
+
+
+func ok(cond: bool, msg: String) -> void:
+	if not cond:
+		fails.append(msg)
+
+
+func eq(got: Variant, want: Variant, msg: String) -> void:
+	var nums: Array[int] = [TYPE_INT, TYPE_FLOAT]
+	var comparable: bool = (
+		typeof(got) == typeof(want) or (typeof(got) in nums and typeof(want) in nums)
+	)
+	if not comparable or got != want:
+		fails.append("%s: got %s, want %s" % [msg, str(got), str(want)])
+
+
+func near(got: float, want: float, tol: float, msg: String) -> void:
+	if absf(got - want) > tol:
+		fails.append("%s: got %.4f, want %.4f ±%.4f" % [msg, got, want, tol])
+
+
+func info(msg: String) -> void:
+	print("TEST info: ", msg)
+
+
+## Founder instance of the given element (0..9).
+func founder(e: int) -> Dictionary:
+	for f in GameData.FOUNDERS:
+		if int(f["e"]) == e:
+			return GameData.make_founder_instance(f)
+	return GameData.make_founder_instance(GameData.FOUNDERS[0])
+
+
+func with_passives(p: Dictionary, st: Array = [], u: Array = [], m: String = "") -> Dictionary:
+	p["pass"] = {"st": st, "u": u, "m": m}
+	return p
+
+
+func skill(id: String) -> Dictionary:
+	for sk in GameData.SKILLS:
+		if sk["id"] == id:
+			return sk
+	return {}
+
+
+func make_rng(s: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = s
+	return r
+
+
+func events_of(evs: Array, kind: String) -> Array:
+	var out: Array = []
+	for ev in evs:
+		if str(ev["type"]) == kind:
+			out.append(ev)
+	return out
