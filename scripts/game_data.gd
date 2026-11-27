@@ -1,10 +1,53 @@
+# gdlint: disable=max-public-methods,max-file-lines
 extends Node
 
+signal creature_leveled_up(uid: int, new_lvl: int)
+
 const SAVE_PATH := "user://tubbytopia_save.json"
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
+const MAX_LVL: int = 60
+const TEAM_SIZE: int = 3
+const PITY_EVERY: int = 30
 const BREED_COST := 10
 const MUTAGEN_COST := 15
 const MUTATE_COST := 30
+
+const WILD_ELEMENT_CHANCE: float = 0.07
+const WILD_ELEMENT_CHANCE_MUTAGEN: float = 0.16
+const TIER_BUMP_CHANCE: float = 0.12
+const TIER_BUMP_CHANCE_MUTAGEN: float = 0.22
+const RELEASE_REFUNDS: Dictionary = {1: 4, 2: 8, 3: 15, 4: 35, 5: 60}
+
+const WILD_ENEMY_COUNT: int = 3
+const WILD_LVL_SPREAD: int = 2
+const WILD_LVL_OFFSET: int = 0
+const WILD_TIER_THRESHOLDS: Array = [16, 25, 35, 45]
+const WILD_RARITY_WEIGHTS: Dictionary = {
+	0: [72, 28, 0, 0],
+	1: [42, 46, 12, 0],
+	2: [18, 44, 32, 6],
+	3: [5, 25, 50, 20],
+	4: [0, 12, 48, 40],
+}
+const WILD_GENE_RANGES: Dictionary = {
+	0: [8, 17],
+	1: [11, 21],
+	2: [14, 25],
+	3: [17, 28],
+	4: [20, 31],
+}
+const WILD_MUT_CHANCE: Array = [0.0, 0.10, 0.25, 0.45, 0.65]
+const WILD_VARIANT_CAP: Array = [1, 3, 4, 5, 6]
+
+const TRIALS: Array = [
+	{"key": "2_6_4", "lvl": 20, "reward": 400},
+	{"key": "0_3_4", "lvl": 28, "reward": 700},
+	{"key": "4_7_4", "lvl": 35, "reward": 1100},
+	{"key": "0_8_4", "lvl": 42, "reward": 1600},
+	{"key": "8_9_4", "lvl": 50, "reward": 2400},
+]
+const TRIAL_ESCORT_COUNTS: Array = [1, 1, 2, 2, 2]
+const TRIAL_ESCORT_LVL_DROP: int = 4
 
 const STATUS_NAMES: Dictionary = {
 	"burn": "Ожог",
@@ -317,14 +360,18 @@ const SKILLS := [
 	{"id": "star_hit", "n": "Сверхновая", "e": 9, "k": "m", "pw": 105, "acc": 88},
 ]
 
+var save_path: String = SAVE_PATH
 var custard: int = 600
 var roster: Array = []
 var team: Array = []
 var lab_pair: Array = [0, 0]
+var trials_done: Array = []
+var pity_count: int = 0
 var next_uid: int = 1
 var wins: int = 0
 var bred: int = 0
 var night_mode: bool = true
+var _wild_uid_seq: int = -1000
 
 func _ready() -> void:
 	randomize()
@@ -334,6 +381,8 @@ func new_game() -> void:
 	custard = 600
 	roster.clear()
 	team.clear()
+	trials_done.clear()
+	pity_count = 0
 	next_uid = 1
 	wins = 0
 	bred = 0
@@ -473,32 +522,313 @@ func calc_stats(p: Dictionary) -> Array:
 		out.append(int(round(v * mult[k])))
 	return out
 
+func xp_to_next(lvl: int) -> int:
+	if lvl >= MAX_LVL:
+		return 0
+	return 20 + lvl * lvl * 2
+
+func add_xp(p: Dictionary, amount: int) -> int:
+	if p.is_empty():
+		return 0
+	var lvl: int = int(p.get("lvl", 1))
+	if lvl >= MAX_LVL:
+		p["lvl"] = MAX_LVL
+		p["xp"] = 0
+		return 0
+	if amount <= 0:
+		return 0
+	var xp: int = maxi(0, int(p.get("xp", 0))) + amount
+	var gained: int = 0
+	var uid: int = int(p.get("uid", 0))
+	while lvl < MAX_LVL:
+		var need: int = xp_to_next(lvl)
+		if need <= 0 or xp < need:
+			break
+		xp -= need
+		lvl += 1
+		gained += 1
+		p["lvl"] = lvl
+		p["xp"] = 0 if lvl >= MAX_LVL else xp
+		creature_leveled_up.emit(uid, lvl)
+	if lvl >= MAX_LVL:
+		lvl = MAX_LVL
+		xp = 0
+	p["lvl"] = lvl
+	p["xp"] = xp
+	return gained
+
+func battle_rewards(won: bool, enemy_levels: Array) -> Dictionary:
+	var avg_lvl: float = 1.0
+	if not enemy_levels.is_empty():
+		var total: float = 0.0
+		for lv in enemy_levels:
+			total += float(lv)
+		avg_lvl = maxf(1.0, total / float(enemy_levels.size()))
+	var win_custard: int = int(round(35.0 + 5.0 * avg_lvl))
+	var win_xp: int = int(round(20.0 + 16.0 * avg_lvl + 0.08 * avg_lvl * avg_lvl))
+	if won:
+		return {"custard": win_custard, "xp": win_xp}
+	return {
+		"custard": int(round(float(win_custard) * 0.2)),
+		"xp": int(round(float(win_xp) * 0.3)),
+	}
+
+func apply_battle_result(
+	won: bool, player_uids: Array, enemy_levels: Array, trial_index: int = -1
+) -> Dictionary:
+	var base: Dictionary = battle_rewards(won, enemy_levels)
+	var total_custard: int = int(base["custard"])
+	var xp_gain: int = int(base["xp"])
+	var valid_trial: bool = trial_index >= 0 and trial_index < TRIALS.size()
+	var trial_passed: bool = won and valid_trial
+	var first_clear: bool = false
+	if trial_passed and not (trial_index in trials_done):
+		first_clear = true
+		trials_done.append(trial_index)
+		trials_done.sort()
+		total_custard += int(TRIALS[trial_index]["reward"])
+	custard += total_custard
+	if won:
+		wins += 1
+	var level_ups: Array = []
+	var seen: Dictionary = {}
+	for raw_uid in player_uids:
+		var uid: int = int(raw_uid)
+		if seen.has(uid):
+			continue
+		seen[uid] = true
+		var p: Dictionary = get_by_uid(uid)
+		if p.is_empty():
+			continue
+		var before: int = int(p["lvl"])
+		var gained: int = add_xp(p, xp_gain)
+		if gained > 0:
+			level_ups.append({"uid": uid, "from": before, "to": int(p["lvl"])})
+	save_game()
+	return {
+		"won": won,
+		"custard": total_custard,
+		"xp": xp_gain,
+		"level_ups": level_ups,
+		"trial_index": trial_index,
+		"trial_passed": trial_passed,
+		"first_clear": first_clear,
+	}
+
+func team_units() -> Array:
+	var out: Array = []
+	for uid_v in team:
+		var p: Dictionary = get_by_uid(int(uid_v))
+		if not p.is_empty():
+			out.append(p)
+	return out
+
+func is_in_team(uid: int) -> bool:
+	for uid_v in team:
+		if int(uid_v) == uid:
+			return true
+	return false
+
+func team_add(uid: int) -> bool:
+	if get_by_uid(uid).is_empty() or is_in_team(uid) or team.size() >= TEAM_SIZE:
+		return false
+	team.append(uid)
+	save_game()
+	return true
+
+func team_remove(uid: int) -> bool:
+	for i in range(team.size()):
+		if int(team[i]) == uid:
+			team.remove_at(i)
+			save_game()
+			return true
+	return false
+
+func team_move(uid: int, delta: int) -> bool:
+	if delta == 0:
+		return false
+	var idx: int = -1
+	for i in range(team.size()):
+		if int(team[i]) == uid:
+			idx = i
+			break
+	var target: int = idx + delta
+	if idx == -1 or target < 0 or target >= team.size():
+		return false
+	team.remove_at(idx)
+	team.insert(target, uid)
+	save_game()
+	return true
+
+func can_release(uid: int) -> bool:
+	if roster.size() <= 1 or is_in_team(uid):
+		return false
+	return not get_by_uid(uid).is_empty()
+
+func release_refund(p: Dictionary) -> int:
+	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
+	return int(RELEASE_REFUNDS[rar])
+
+func release(uid: int) -> int:
+	if not can_release(uid):
+		return 0
+	for i in range(roster.size()):
+		if int(roster[i]["uid"]) == uid:
+			var refund: int = release_refund(roster[i])
+			roster.remove_at(i)
+			custard += refund
+			lab_pair = _normalize_lab_pair(lab_pair, roster)
+			save_game()
+			return refund
+	return 0
+
+func set_lab_slot(slot: int, uid: int) -> bool:
+	if (slot != 0 and slot != 1) or get_by_uid(uid).is_empty():
+		return false
+	if lab_pair.size() < 2:
+		lab_pair = _normalize_lab_pair(lab_pair, roster)
+	if int(lab_pair[1 - slot]) == uid:
+		return false
+	lab_pair[slot] = uid
+	save_game()
+	return true
+
+func breed_preview(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
+	var ae1: int = int(a["e1"])
+	var ae2: int = int(a["e2"])
+	var be1: int = int(b["e1"])
+	var be2: int = int(b["e2"])
+	var wild_ch: float = WILD_ELEMENT_CHANCE_MUTAGEN if mutagen else WILD_ELEMENT_CHANCE
+	var e1_dist: Dictionary = {}
+	e1_dist[ae1] = float(e1_dist.get(ae1, 0.0)) + 0.5
+	e1_dist[ae2] = float(e1_dist.get(ae2, 0.0)) + 0.5
+	var e2_dist: Dictionary = {}
+	e2_dist[be1] = float(e2_dist.get(be1, 0.0)) + (1.0 - wild_ch) * 0.5
+	e2_dist[be2] = float(e2_dist.get(be2, 0.0)) + (1.0 - wild_ch) * 0.5
+	var n_el: int = ELEMENTS.size()
+	for k in range(n_el):
+		e2_dist[k] = float(e2_dist.get(k, 0.0)) + wild_ch / float(n_el)
+	var pair_dist: Dictionary = {}
+	for e1_k in e1_dist:
+		var p1: float = float(e1_dist[e1_k])
+		for e2_k in e2_dist:
+			var pk: String = "%d_%d" % [mini(int(e1_k), int(e2_k)), maxi(int(e1_k), int(e2_k))]
+			pair_dist[pk] = float(pair_dist.get(pk, 0.0)) + p1 * float(e2_dist[e2_k])
+	var pairs: Array = []
+	var seen_p: Dictionary = {}
+	for e1_v in [ae1, ae2]:
+		for e2_v in [be1, be2]:
+			var lo: int = mini(int(e1_v), int(e2_v))
+			var hi: int = maxi(int(e1_v), int(e2_v))
+			var pk: String = "%d_%d" % [lo, hi]
+			if not seen_p.has(pk):
+				seen_p[pk] = true
+				pairs.append([lo, hi])
+	pairs.sort_custom(func(x: Array, y: Array) -> bool:
+		return x[0] < y[0] if x[0] != y[0] else x[1] < y[1]
+	)
+	var base_t: int = clampi(
+		int(floor((float(int(a["tier"])) + float(int(b["tier"]))) * 0.5)) + 1, 1, 4
+	)
+	var bump_ch: float = TIER_BUMP_CHANCE_MUTAGEN if mutagen else TIER_BUMP_CHANCE
+	var tiers: Dictionary = {}
+	if base_t < 4:
+		tiers[base_t] = 1.0 - bump_ch
+		tiers[base_t + 1] = bump_ch
+	else:
+		tiers[4] = 1.0
+	var rarity: Dictionary = {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0}
+	var vw: Array = _variant_weights(mutagen)
+	var v_tot: float = 0.0
+	for w_v in vw:
+		v_tot += float(w_v)
+	var pity_on: bool = pity_count >= PITY_EVERY - 1
+	for t_k in tiers:
+		var t_i: int = int(t_k)
+		var p_t: float = float(tiers[t_k])
+		var p_sup: float = 0.0
+		for pk in pair_dist:
+			if SUPREME_LEGENDS.has("%s_%d" % [pk, t_i]):
+				p_sup += float(pair_dist[pk])
+		rarity[5] = float(rarity[5]) + p_t * p_sup
+		var p_non: float = p_t * (1.0 - p_sup)
+		if pity_on:
+			rarity[4] = float(rarity[4]) + p_non
+		else:
+			for v_i in range(vw.size()):
+				var p_v: float = float(vw[v_i]) / v_tot
+				var rw: Array = _rarity_weights(t_i, v_i, mutagen)
+				var r_tot: float = float(int(rw[0]) + int(rw[1]) + int(rw[2]) + int(rw[3]))
+				for r_i in range(4):
+					rarity[r_i + 1] = float(rarity[r_i + 1]) + p_non * p_v * (float(rw[r_i]) / r_tot)
+	var sup_key: String = ""
+	var sup_req_tier: int = 0
+	var best_score: float = -1.0
+	for pair in pairs:
+		var prefix: String = "%d_%d_" % [int(pair[0]), int(pair[1])]
+		for sk_k in SUPREME_LEGENDS:
+			if str(sk_k).begins_with(prefix):
+				var req_t: int = int(str(sk_k).split("_")[2])
+				var score: float = float(tiers.get(req_t, 0.0)) * 10.0 + float(
+					pair_dist.get("%d_%d" % [int(pair[0]), int(pair[1])], 0.0)
+				)
+				if score > best_score:
+					best_score = score
+					sup_key = str(sk_k)
+					sup_req_tier = req_t
+	var hint: String = ""
+	if sup_key != "":
+		var sd: Dictionary = SUPREME_LEGENDS[sup_key]
+		if float(tiers.get(sup_req_tier, 0.0)) > 0.0:
+			hint = "Рецепт %s совпал!" % str(sd["name"])
+		else:
+			var roman: String = ["0", "I", "II", "III", "IV"][clampi(sup_req_tier, 0, 4)]
+			hint = "До %s нужна %s ступень" % [str(sd["name"]), roman]
+	return {
+		"pairs": pairs,
+		"wild_chance": wild_ch,
+		"tiers": tiers,
+		"rarity": rarity,
+		"supreme_key": sup_key,
+		"supreme_chance": float(rarity[5]),
+		"recipe_hint": hint,
+		"pity_left": maxi(1, PITY_EVERY - pity_count),
+	}
+
 func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
-	var cost := BREED_COST + (MUTAGEN_COST if mutagen else 0)
+	var cost: int = BREED_COST + (MUTAGEN_COST if mutagen else 0)
 	if custard < cost:
 		return {}
 	custard -= cost
-	var e1: int = a["e1"] if randf() < 0.5 else a["e2"]
-	var e2: int = b["e1"] if randf() < 0.5 else b["e2"]
-	if randf() < (0.16 if mutagen else 0.07):
-		e2 = randi() % 10
-	var lo := mini(e1, e2)
-	var hi := maxi(e1, e2)
-	var tier := clampi(int((a["tier"] + b["tier"]) / 2) + 1, 1, 4)
-	if tier < 4 and randf() < (0.22 if mutagen else 0.12):
+	var e1: int = int(a["e1"]) if randf() < 0.5 else int(a["e2"])
+	var e2: int = int(b["e1"]) if randf() < 0.5 else int(b["e2"])
+	var wild_ch: float = WILD_ELEMENT_CHANCE_MUTAGEN if mutagen else WILD_ELEMENT_CHANCE
+	if randf() < wild_ch:
+		e2 = randi() % ELEMENTS.size()
+	var lo: int = mini(e1, e2)
+	var hi: int = maxi(e1, e2)
+	var tier: int = clampi(
+		int(floor((float(int(a["tier"])) + float(int(b["tier"]))) * 0.5)) + 1, 1, 4
+	)
+	var bump_ch: float = TIER_BUMP_CHANCE_MUTAGEN if mutagen else TIER_BUMP_CHANCE
+	if tier < 4 and randf() < bump_ch:
 		tier += 1
-	var sup_key := "%d_%d_%d" % [lo, hi, tier]
-	var is_sup := SUPREME_LEGENDS.has(sup_key)
-	var v := _pick_variant(mutagen)
-	var rar := 5 if is_sup else _pick_rarity(tier, v, mutagen)
-	var genes := []
+	var sup_key: String = "%d_%d_%d" % [lo, hi, tier]
+	var is_sup: bool = SUPREME_LEGENDS.has(sup_key)
+	var v: int = _pick_variant(mutagen)
+	var rar: int = 5 if is_sup else _pick_rarity(tier, v, mutagen)
+	if not is_sup and pity_count >= PITY_EVERY - 1:
+		rar = maxi(rar, 4)
+	pity_count = 0 if rar >= 4 else pity_count + 1
+	var genes: Array = []
 	for k in range(5):
 		var g_base: int = (
-			a["genes"][k] if randf() < 0.45
-			else (b["genes"][k] if randf() < 0.9 else randi_range(6, 31))
+			int(a["genes"][k]) if randf() < 0.45
+			else (int(b["genes"][k]) if randf() < 0.9 else randi_range(6, 31))
 		)
 		genes.append(clampi(g_base + randi_range(-2, 3), 0, 31))
-	var muts := _roll_muts(a, b, mutagen)
+	var muts: Array = _roll_muts(a, b, mutagen)
+	var avg_lvl: int = int(floor((float(int(a["lvl"])) + float(int(b["lvl"]))) * 0.5))
 	var child: Dictionary
 	if is_sup:
 		var sd: Dictionary = SUPREME_LEGENDS[sup_key]
@@ -507,50 +837,97 @@ func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 				muts.append(dm)
 		child = {
 			"uid": next_uid, "name": sd["name"], "e1": lo, "e2": hi, "tier": 4, "v": v,
-			"rar": 5, "lvl": maxi(10, int((a["lvl"] + b["lvl"]) / 2)), "xp": 0, "genes": genes,
-			"fur": sd["fur"], "fur2": sd["fur2"], "hair": sd["hair"], "eye": sd["eye"], "skin": sd["skin"],
-			"ant": sd["ant"], "hat": sd["hat"], "spooky": sd["spooky"], "tv": sd["tv"], "wings": sd["wings"],
-			"ear_type": 2, "pat": 4, "art": sd["art"], "supreme": true, "muts": muts,
-			"pass": roll_passives(5, sd["mega"]), "bio": sd["bio"], "show_art": false
+			"rar": 5, "lvl": clampi(maxi(10, avg_lvl), 1, MAX_LVL), "xp": 0, "genes": genes,
+			"fur": sd["fur"], "fur2": sd["fur2"], "hair": sd["hair"], "eye": sd["eye"],
+			"skin": sd["skin"], "ant": sd["ant"], "hat": sd["hat"], "spooky": sd["spooky"],
+			"tv": sd["tv"], "wings": sd["wings"], "ear_type": 2, "pat": 4, "art": sd["art"],
+			"supreme": true, "muts": muts, "pass": roll_passives(5, sd["mega"]),
+			"bio": sd["bio"], "show_art": false
 		}
 	else:
-		var f1: Dictionary = FOUNDERS[lo]
-		var f2: Dictionary = FOUNDERS[hi]
-		var ants := [
-			"triangle", "dipstick", "curly", "circle", "loop", "arrow",
-			"cross", "double", "star", "heart", "bolt", "moon", "crown", "twin"
-		]
-		var tvs := ["classic", "heart", "wave", "cracked_fire", "aurora"]
-		var suffix: String = ["", "пуз", "пузик", "тубби", "прайм"][tier]
-		var stem: String = ELEMENTS[lo]["head"] + "-" + ELEMENTS[hi]["mid"] + suffix
-		var adj: String = VARIANTS[v]["adj"]
-		var nm := (adj + stem if adj.ends_with("-") else adj + " " + stem) if adj != "" else stem
-		var c1 := Color(f1["fur"]).lerp(Color(f2["fur"]), 0.35)
-		if v == 1:
-			c1 = c1.lerp(Color.WHITE, 0.42)
-		elif v == 5:
-			c1 = c1.darkened(0.35)
-		elif v == 6:
-			c1 = Color("#1e1538")
-		child = {
-			"uid": next_uid, "name": nm, "e1": lo, "e2": hi, "tier": tier, "v": v,
-			"rar": rar, "lvl": maxi(6, int((a["lvl"] + b["lvl"]) / 2) - 1), "xp": 0, "genes": genes,
-			"fur": "#" + c1.to_html(false), "fur2": "#00f0ff" if v == 6 else f2["fur"],
-			"hair": "#00f0ff" if v == 6 else f1["hair"], "eye": "#ff2a5f" if v == 5 else f2["eye"],
-			"skin": "#e8e0f0" if v in [3, 5] else f1["skin"],
-			"ant": ants[randi() % ants.size()], "hat": randf() < 0.18, "spooky": v in [3, 5],
-			"tv": "cracked_red" if v == 5 else ("aurora" if v == 6 else tvs[randi() % tvs.size()]),
-			"wings": "cosmic" if tier >= 3 else "none",
-			"ear_type": randi() % 4, "pat": 1 + (randi() % 4), "art": "", "supreme": false, "muts": muts,
-			"pass": roll_passives(rar),
-			"bio": "Гибрид ступени %d (%s + %s)." % [tier, ELEMENTS[lo]["n"], ELEMENTS[hi]["n"]],
-			"show_art": false
+		var cfg: Dictionary = {
+			"tier": tier, "v": v, "rar": rar,
+			"lvl": clampi(maxi(6, avg_lvl - 1), 1, MAX_LVL), "genes": genes, "muts": muts,
 		}
+		child = _build_hybrid(next_uid, lo, hi, cfg)
 	next_uid += 1
 	bred += 1
 	roster.append(child)
 	save_game()
 	return child
+
+func make_wild(lvl: int, tier: int) -> Dictionary:
+	var c_lvl: int = clampi(lvl, 1, MAX_LVL)
+	var c_tier: int = clampi(tier, 0, 4)
+	_wild_uid_seq -= 1
+	var e1: int = randi() % ELEMENTS.size()
+	var e2: int = randi() % ELEMENTS.size()
+	var lo: int = mini(e1, e2)
+	var hi: int = maxi(e1, e2)
+	var v_cap: int = int(WILD_VARIANT_CAP[c_tier])
+	var vw: Array = _variant_weights(false).slice(0, v_cap + 1)
+	var v: int = _weighted_pick(vw)
+	var rar: int = _weighted_pick(WILD_RARITY_WEIGHTS[c_tier]) + 1
+	var g_rng: Array = WILD_GENE_RANGES[c_tier]
+	var genes: Array = []
+	for _k in range(5):
+		genes.append(randi_range(int(g_rng[0]), int(g_rng[1])))
+	var muts: Array = []
+	var m_ch: float = float(WILD_MUT_CHANCE[c_tier])
+	if randf() < m_ch:
+		muts.append(str(MUTATIONS[randi() % MUTATIONS.size()]["id"]))
+		if c_tier >= 3 and randf() < m_ch * 0.3:
+			var pool: Array = []
+			for m in MUTATIONS:
+				if not (m["id"] in muts):
+					pool.append(str(m["id"]))
+			if not pool.is_empty():
+				muts.append(pool[randi() % pool.size()])
+	var cfg: Dictionary = {
+		"tier": c_tier, "v": v, "rar": rar, "lvl": c_lvl, "genes": genes, "muts": muts,
+	}
+	return _build_hybrid(_wild_uid_seq, lo, hi, cfg)
+
+func generate_enemies(units: Array) -> Array:
+	var avg_lvl: int = 12
+	if not units.is_empty():
+		var total: float = 0.0
+		for u in units:
+			total += float(int(u.get("lvl", 12)))
+		avg_lvl = clampi(int(round(total / float(units.size()))), 1, MAX_LVL)
+	var tier: int = 0
+	for th in WILD_TIER_THRESHOLDS:
+		if avg_lvl >= int(th):
+			tier += 1
+	var out: Array = []
+	for _i in range(WILD_ENEMY_COUNT):
+		var delta: int = randi_range(-WILD_LVL_SPREAD, WILD_LVL_SPREAD) + WILD_LVL_OFFSET
+		var lv: int = clampi(avg_lvl + delta, 1, MAX_LVL)
+		out.append(make_wild(lv, tier))
+	return out
+
+func trial_unlocked(index: int) -> bool:
+	if index < 0 or index >= TRIALS.size():
+		return false
+	if index == 0:
+		return true
+	return (index - 1) in trials_done
+
+func trial_enemies(index: int) -> Array:
+	if index < 0 or index >= TRIALS.size():
+		return []
+	var tr: Dictionary = TRIALS[index]
+	var boss_lvl: int = int(tr["lvl"])
+	var out: Array = []
+	var esc_n: int = int(TRIAL_ESCORT_COUNTS[index])
+	var esc_lvl: int = maxi(1, boss_lvl - TRIAL_ESCORT_LVL_DROP)
+	var esc_tier: int = clampi(index, 1, 3)
+	for _i in range(esc_n):
+		out.append(make_wild(esc_lvl, esc_tier))
+	var boss: Dictionary = make_supreme_demo(str(tr["key"]))
+	boss["lvl"] = boss_lvl
+	out.append(boss)
+	return out
 
 func mutate_existing(p: Dictionary) -> String:
 	if custard < MUTATE_COST:
@@ -571,22 +948,54 @@ func mutate_existing(p: Dictionary) -> String:
 	save_game()
 	return get_mut(m1)["n"]
 
-func _pick_variant(mutagen: bool) -> int:
-	var w := [42, 20, 14, 10, 5, 5, 4]
-	if mutagen:
-		w[3] += 8; w[5] += 12; w[6] += 12
-	var tot := 0
-	for x in w:
-		tot += x
-	var r := randi() % tot
-	for i in range(w.size()):
-		r -= w[i]
-		if r < 0:
-			return i
-	return 0
+func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
+	var tier: int = clampi(int(cfg["tier"]), 0, 4)
+	var v: int = clampi(int(cfg["v"]), 0, VARIANTS.size() - 1)
+	var rar: int = clampi(int(cfg["rar"]), 1, 4)
+	var lvl: int = clampi(int(cfg["lvl"]), 1, MAX_LVL)
+	var f1: Dictionary = FOUNDERS[lo]
+	var f2: Dictionary = FOUNDERS[hi]
+	var ants := [
+		"triangle", "dipstick", "curly", "circle", "loop", "arrow",
+		"cross", "double", "star", "heart", "bolt", "moon", "crown", "twin"
+	]
+	var tvs := ["classic", "heart", "wave", "cracked_fire", "aurora"]
+	var suffix: String = ["", "пуз", "пузик", "тубби", "прайм"][tier]
+	var stem: String = ELEMENTS[lo]["head"] + "-" + ELEMENTS[hi]["mid"] + suffix
+	var adj: String = VARIANTS[v]["adj"]
+	var nm: String = (adj + stem if adj.ends_with("-") else adj + " " + stem) if adj != "" else stem
+	var c1: Color = Color(f1["fur"]).lerp(Color(f2["fur"]), 0.35)
+	if v == 1:
+		c1 = c1.lerp(Color.WHITE, 0.42)
+	elif v == 5:
+		c1 = c1.darkened(0.35)
+	elif v == 6:
+		c1 = Color("#1e1538")
+	return {
+		"uid": uid, "name": nm, "e1": lo, "e2": hi, "tier": tier, "v": v,
+		"rar": rar, "lvl": lvl, "xp": 0, "genes": cfg["genes"],
+		"fur": "#" + c1.to_html(false), "fur2": "#00f0ff" if v == 6 else f2["fur"],
+		"hair": "#00f0ff" if v == 6 else f1["hair"], "eye": "#ff2a5f" if v == 5 else f2["eye"],
+		"skin": "#e8e0f0" if v in [3, 5] else f1["skin"],
+		"ant": ants[randi() % ants.size()], "hat": randf() < 0.18, "spooky": v in [3, 5],
+		"tv": "cracked_red" if v == 5 else ("aurora" if v == 6 else tvs[randi() % tvs.size()]),
+		"wings": "cosmic" if tier >= 3 else "none",
+		"ear_type": randi() % 4, "pat": 1 + (randi() % 4), "art": "", "supreme": false,
+		"muts": cfg["muts"], "pass": roll_passives(rar),
+		"bio": "Гибрид ступени %d (%s + %s)." % [tier, ELEMENTS[lo]["n"], ELEMENTS[hi]["n"]],
+		"show_art": false
+	}
 
-func _pick_rarity(tier: int, v: int, mutagen: bool) -> int:
-	var w := [55, 33, 10, 2]
+func _variant_weights(mutagen: bool) -> Array:
+	var w: Array = [42, 20, 14, 10, 5, 5, 4]
+	if mutagen:
+		w[3] += 8
+		w[5] += 12
+		w[6] += 12
+	return w
+
+func _rarity_weights(tier: int, v: int, mutagen: bool) -> Array:
+	var w: Array = [55, 33, 10, 2]
 	if tier == 2:
 		w = [24, 42, 26, 8]
 	elif tier == 3:
@@ -594,18 +1003,31 @@ func _pick_rarity(tier: int, v: int, mutagen: bool) -> int:
 	elif tier >= 4:
 		w = [0, 8, 32, 60]
 	if v >= 3:
-		w[2] += 10; w[3] += 12
+		w[2] += 10
+		w[3] += 12
 	if mutagen:
-		w[2] += 12; w[3] += 18
-	var tot := 0
-	for x in w:
-		tot += x
-	var r := randi() % tot
-	for i in range(4):
-		r -= w[i]
+		w[2] += 12
+		w[3] += 18
+	return w
+
+func _weighted_pick(weights: Array) -> int:
+	var tot: int = 0
+	for w in weights:
+		tot += int(w)
+	if tot <= 0:
+		return 0
+	var r: int = randi() % tot
+	for i in range(weights.size()):
+		r -= int(weights[i])
 		if r < 0:
-			return i + 1
-	return 2
+			return i
+	return weights.size() - 1
+
+func _pick_variant(mutagen: bool) -> int:
+	return _weighted_pick(_variant_weights(mutagen))
+
+func _pick_rarity(tier: int, v: int, mutagen: bool) -> int:
+	return _weighted_pick(_rarity_weights(tier, v, mutagen)) + 1
 
 func _roll_muts(a: Dictionary, b: Dictionary, mutagen: bool) -> Array:
 	var out := []
@@ -626,6 +1048,30 @@ func _roll_muts(a: Dictionary, b: Dictionary, mutagen: bool) -> Array:
 			out.append(pool[randi() % pool.size()])
 	return out
 
+func _normalize_lab_pair(raw_pair: Variant, roster_list: Array) -> Array:
+	var uids: Array = []
+	for p in roster_list:
+		uids.append(int(p["uid"]))
+	if uids.is_empty():
+		return [0, 0]
+	if uids.size() == 1:
+		return [uids[0], 0]
+	var s0: int = 0
+	var s1: int = 0
+	if raw_pair is Array and raw_pair.size() >= 2:
+		s0 = int(raw_pair[0])
+		s1 = int(raw_pair[1])
+	if not (s0 in uids):
+		s0 = uids[0]
+		if s0 == s1:
+			s0 = uids[1]
+	if not (s1 in uids) or s1 == s0:
+		for u in uids:
+			if int(u) != s0:
+				s1 = int(u)
+				break
+	return [s0, s1]
+
 func _normalize_creature(p: Dictionary) -> Dictionary:
 	var out: Dictionary = p.duplicate(true)
 	var e1: int = clampi(int(out.get("e1", 0)), 0, ELEMENTS.size() - 1)
@@ -639,8 +1085,8 @@ func _normalize_creature(p: Dictionary) -> Dictionary:
 	out["tier"] = clampi(int(out.get("tier", 0)), 0, 4)
 	out["v"] = clampi(int(out.get("v", 0)), 0, VARIANTS.size() - 1)
 	out["rar"] = clampi(int(out.get("rar", 1)), 1, 5)
-	out["lvl"] = maxi(1, int(out.get("lvl", 12)))
-	out["xp"] = maxi(0, int(out.get("xp", 0)))
+	out["lvl"] = clampi(int(out.get("lvl", 12)), 1, MAX_LVL)
+	out["xp"] = 0 if out["lvl"] >= MAX_LVL else maxi(0, int(out.get("xp", 0)))
 
 	var raw_genes = out.get("genes", [])
 	var genes: Array = []
@@ -699,12 +1145,14 @@ func _migrate_save(d: Dictionary) -> Dictionary:
 
 	var raw_roster = out.get("roster", [])
 	var norm_roster: Array = []
+	var valid_uids: Dictionary = {}
 	var max_uid: int = 0
 	if raw_roster is Array:
 		for item in raw_roster:
 			if item is Dictionary:
 				var c: Dictionary = _normalize_creature(item)
 				norm_roster.append(c)
+				valid_uids[int(c["uid"])] = true
 				if c["uid"] > max_uid:
 					max_uid = c["uid"]
 	out["roster"] = norm_roster
@@ -713,24 +1161,24 @@ func _migrate_save(d: Dictionary) -> Dictionary:
 	var norm_team: Array = []
 	if raw_team is Array:
 		for uid_v in raw_team:
-			norm_team.append(int(uid_v))
+			var uid_i: int = int(uid_v)
+			if valid_uids.has(uid_i) and not (uid_i in norm_team) and norm_team.size() < TEAM_SIZE:
+				norm_team.append(uid_i)
 	out["team"] = norm_team
 
-	var default_pair: Array = []
-	if norm_roster.size() >= 2:
-		default_pair = [norm_roster[0]["uid"], norm_roster[1]["uid"]]
-	elif norm_roster.size() == 1:
-		default_pair = [norm_roster[0]["uid"], norm_roster[0]["uid"]]
-	else:
-		default_pair = [0, 0]
-	var raw_pair = out.get("lab_pair", default_pair)
-	var norm_pair: Array = []
-	if raw_pair is Array and raw_pair.size() >= 2:
-		norm_pair = [int(raw_pair[0]), int(raw_pair[1])]
-	else:
-		norm_pair = default_pair
-	out["lab_pair"] = norm_pair
+	out["lab_pair"] = _normalize_lab_pair(out.get("lab_pair", []), norm_roster)
 
+	var raw_trials = out.get("trials_done", [])
+	var norm_trials: Array = []
+	if raw_trials is Array:
+		for ti_v in raw_trials:
+			var ti: int = int(ti_v)
+			if ti >= 0 and ti < TRIALS.size() and not (ti in norm_trials):
+				norm_trials.append(ti)
+	norm_trials.sort()
+	out["trials_done"] = norm_trials
+
+	out["pity_count"] = maxi(0, int(out.get("pity_count", 0)))
 	out["custard"] = int(out.get("custard", 600))
 	out["next_uid"] = maxi(max_uid + 1, int(out.get("next_uid", norm_roster.size() + 1)))
 	out["wins"] = int(out.get("wins", 0))
@@ -743,17 +1191,18 @@ func save_game() -> void:
 	var data := {
 		"version": SAVE_VERSION,
 		"custard": custard, "roster": roster, "team": team, "lab_pair": lab_pair,
+		"trials_done": trials_done, "pity_count": pity_count,
 		"next_uid": next_uid, "wins": wins, "bred": bred, "night_mode": night_mode
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
 
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		new_game()
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(save_path, FileAccess.READ)
 	if not f:
 		new_game()
 		return
@@ -775,6 +1224,8 @@ func load_game() -> void:
 	roster = data["roster"]
 	team = data["team"]
 	lab_pair = data["lab_pair"]
+	trials_done = data["trials_done"]
+	pity_count = data["pity_count"]
 	next_uid = data["next_uid"]
 	wins = data["wins"]
 	bred = data["bred"]
