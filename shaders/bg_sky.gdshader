@@ -11,11 +11,20 @@ void fragment() {
 	float band = exp(-pow((UV.y - 0.34 - wave) * 6.5, 2.0));
 	col += aurora_col.rgb * band * (0.26 * night_mode + 0.08);
 	// Soft twinkling stars in upper sky
-	vec2 g = floor(UV * vec2(48.0, 28.0));
+	vec2 grid = vec2(48.0, 28.0);
+	vec2 g = floor(UV * grid);
 	float rnd = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
 	if (rnd > 0.965 && UV.y < 0.65) {
+		vec2 cell = fract(UV * grid);
+		// Independent hash per cell: rnd itself is always > 0.965 here, so it can't place the dot.
+		vec2 h = fract(sin(vec2(dot(g, vec2(127.1, 311.7)), dot(g, vec2(269.5, 183.3)))) * 43758.5453);
+		vec2 c = h * 0.6 + 0.2;
+		vec2 d = cell - c;
+		float cell_aspect = (SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x) * (grid.y / grid.x);
+		d.x *= cell_aspect;
+		float star = smoothstep(0.09, 0.0, length(d));
 		float tw = 0.5 + 0.5 * sin(TIME * 3.0 + rnd * 90.0);
-		col += vec3(1.0, 0.96, 0.85) * tw * night_mode * 0.65;
+		col += vec3(1.0, 0.96, 0.85) * star * tw * night_mode * 0.65;
 	}
 	COLOR = vec4(col, 1.0);
 }

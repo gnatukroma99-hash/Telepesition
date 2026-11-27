@@ -25,12 +25,14 @@ func burst(pos: Vector2, col: Color, amount: int = 26, spread_speed: float = 240
 func pop_text(pos: Vector2, txt: String, col: Color = Color.WHITE, big: bool = false) -> void:
 	var lbl := Label.new()
 	lbl.text = txt
-	lbl.position = pos - Vector2(60, 20)
 	lbl.add_theme_font_size_override("font_size", 36 if big else 26)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_outline_color", Color("#1b0c2b"))
 	lbl.add_theme_constant_override("outline_size", 6)
 	add_child(lbl)
+	lbl.reset_size()
+	lbl.position = pos - lbl.size * 0.5
+	lbl.pivot_offset = lbl.size * 0.5
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(lbl, "position:y", lbl.position.y - 75.0, 0.95).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lbl, "modulate:a", 0.0, 0.95).set_delay(0.25)
@@ -74,7 +76,13 @@ func show_mega_seal(title: String, col: Color = Color("#f59e0b")) -> void:
 	lbl.add_theme_color_override("font_color", Color("#ffd23f"))
 	panel.add_child(lbl)
 
+	ov.modulate.a = 0.0
+	await get_tree().process_frame
+	if not is_inside_tree() or not is_instance_valid(ov) or not is_instance_valid(panel):
+		return
+	panel.pivot_offset = panel.size * 0.5
 	panel.scale = Vector2(0.5, 0.5)
+	ov.modulate.a = 1.0
 	var tw := create_tween()
 	tw.tween_property(panel, "scale", Vector2(1.06, 1.06), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(panel, "scale", Vector2(1.0, 1.0), 0.12)

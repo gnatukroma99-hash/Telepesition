@@ -67,11 +67,11 @@ func _draw() -> void:
 	var bob := sin(t * 2.8) * 5.0
 	var wing_flap := sin(t * 4.5) * 10.0
 	var tail_sw := sin(t * 3.4) * 9.0
-	var fur := Color(data.get("fur", "#7c3aed"))
-	var fur2 := Color(data.get("fur2", "#00e5ff"))
-	var hair := Color(data.get("hair", "#7c3aed"))
-	var eye_c := Color(data.get("eye", "#3b82f6"))
-	var skin := Color(data.get("skin", "#ffe8dc"))
+	var fur: Color = Color(data.get("fur", "#7c3aed"))
+	var fur2: Color = Color(data.get("fur2", "#00e5ff"))
+	var hair: Color = Color(data.get("hair", "#7c3aed"))
+	var eye_c: Color = Color(data.get("eye", "#3b82f6"))
+	var skin: Color = Color(data.get("skin", "#ffe8dc"))
 	var ol := Color("#231338")
 	var tier: int = int(data.get("tier", 0))
 	var rar: int = int(data.get("rar", 1))
@@ -86,7 +86,7 @@ func _draw() -> void:
 	# 1. Legendary / Supreme Rotating Magic Rune Ring
 	if tier >= 3 or rar >= 4:
 		var r_rad := 82.0 if (tier == 4 or sup) else 68.0
-		var rc1 := fur2 if sup else Color(GameData.ELEMENTS[data["e1"]]["c"])
+		var rc1: Color = fur2 if sup else Color(GameData.ELEMENTS[data["e1"]]["c"])
 		var rc2 := Color("#ffd23f")
 		draw_arc(Vector2(0, -10 + bob * 0.4), r_rad, t * 0.7, t * 0.7 + TAU * 0.82, 48, Color(rc1.r, rc1.g, rc1.b, 0.65), 3.0, true)
 		if tier == 4 or sup:
@@ -99,7 +99,7 @@ func _draw() -> void:
 
 	# 2. Shadow Tentacles Mutation (behind body)
 	if "tentacles" in muts:
-		for sgn in [-1.0, 1.0]:
+		for sgn: float in [-1.0, 1.0]:
 			var pts := PackedVector2Array([
 				Vector2(sgn * 18, 28 + bob),
 				Vector2(sgn * 62, 16 + bob + sin(t * 3.0 + sgn) * 8.0),
@@ -129,7 +129,7 @@ func _draw() -> void:
 		elif wings == "aurora":
 			wc1 = Color("#4ce8ff")
 			wc2 = Color("#c084fc")
-		for sgn in [-1.0, 1.0]:
+		for sgn: float in [-1.0, 1.0]:
 			var w_pts := PackedVector2Array([
 				Vector2(sgn * 20, 10 + bob),
 				Vector2(sgn * 84, -36 + bob - wing_flap),
@@ -174,7 +174,7 @@ func _draw() -> void:
 
 	# 6. Crystal Spikes Mutation
 	if "crystal_spikes" in muts:
-		for sgn in [-1.0, 1.0]:
+		for sgn: float in [-1.0, 1.0]:
 			var spk := PackedVector2Array([
 				Vector2(sgn * 22, 6 + bob), Vector2(sgn * 48, -16 + bob), Vector2(sgn * 34, 16 + bob),
 				Vector2(sgn * 54, 6 + bob), Vector2(sgn * 30, 26 + bob)
@@ -201,8 +201,8 @@ func _draw() -> void:
 	_draw_pill(Vector2(-36, 28 + bob + arm_w), Vector2(11, 20), fur, ol)
 	_draw_pill(Vector2(36, 28 + bob - arm_w), Vector2(11, 20), fur, ol)
 	if "claws" in muts:
-		for sgn in [-1.0, 1.0]:
-			var cx := sgn * 38.0
+		for sgn: float in [-1.0, 1.0]:
+			var cx: float = sgn * 38.0
 			var cy := 44.0 + bob + (arm_w if sgn < 0 else -arm_w)
 			draw_line(Vector2(cx - 5, cy), Vector2(cx - 8, cy + 9), Color("#ff2a5f"), 2.8, true)
 			draw_line(Vector2(cx, cy + 2), Vector2(cx, cy + 11), Color("#ff2a5f"), 2.8, true)
@@ -213,7 +213,7 @@ func _draw() -> void:
 
 	# 11. Fluffy Anime Ears
 	var ear_tw := sin(t * 2.2) * 3.0
-	for sgn in [-1.0, 1.0]:
+	for sgn: float in [-1.0, 1.0]:
 		var e_pts := PackedVector2Array([
 			Vector2(sgn * 26, -42 + bob), Vector2(sgn * 58, -68 + bob + ear_tw * sgn),
 			Vector2(sgn * 48, -22 + bob), Vector2(sgn * 24, -24 + bob)
@@ -254,7 +254,7 @@ func _draw() -> void:
 
 	# 14. Front Mutations & Supreme Crown
 	if "horns" in muts:
-		for sgn in [-1.0, 1.0]:
+		for sgn: float in [-1.0, 1.0]:
 			var hp := PackedVector2Array([
 				Vector2(sgn * 18, -60 + bob), Vector2(sgn * 34, -84 + bob),
 				Vector2(sgn * 22, -88 + bob), Vector2(sgn * 10, -64 + bob)
@@ -362,7 +362,7 @@ func _draw_antenna(base: Vector2, ant: String, col: Color, ol: Color) -> void:
 
 func _draw_eyes(c: Vector2, col: Color, spooky: bool, starry: bool) -> void:
 	var ol := Color("#231338")
-	for sgn in [-1.0, 1.0]:
+	for sgn: float in [-1.0, 1.0]:
 		var ec := c + Vector2(sgn * 14.0, 0)
 		if expr == "hurt":
 			draw_line(ec + Vector2(-6, -5), ec + Vector2(6, 0), ol, 3.0, true)
