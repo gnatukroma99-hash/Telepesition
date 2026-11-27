@@ -1,0 +1,68 @@
+shader_type spatial;
+render_mode ambient_light_disabled;
+
+uniform vec4 albedo_color : source_color = vec4(0.486, 0.227, 0.929, 1.0);
+uniform vec4 secondary_color : source_color = vec4(0.0, 0.898, 1.0, 1.0);
+uniform vec4 shadow_tint : source_color = vec4(0.58, 0.50, 0.74, 1.0);
+uniform float cel_threshold : hint_range(-0.5, 0.5) = 0.08;
+uniform float cel_smoothness : hint_range(0.001, 0.2) = 0.04;
+uniform vec4 rim_color : source_color = vec4(0.96, 0.93, 1.0, 1.0);
+uniform float rim_power : hint_range(1.0, 8.0) = 3.2;
+uniform float rim_strength : hint_range(0.0, 1.5) = 0.34;
+uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 tint_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float tint_amount : hint_range(0.0, 1.0) = 0.0;
+uniform int pattern_id : hint_range(0, 4) = 0;
+uniform float emission_strength : hint_range(0.0, 3.0) = 0.0;
+
+varying vec3 local_pos;
+
+void vertex() {
+	local_pos = VERTEX;
+}
+
+float compute_pattern(vec3 p, int pid) {
+	if (pid == 1) {
+		// Soft plush belly/side patch like the 2D rig
+		vec2 d = (p.xy - vec2(0.08, 0.02)) / vec2(0.16, 0.22);
+		return smoothstep(1.0, 0.55, length(d)) * 0.36;
+	} else if (pid == 2) {
+		// Soft horizontal stripes
+		float s = sin(p.y * 26.0);
+		return smoothstep(0.15, 0.45, s) * 0.34;
+	} else if (pid == 3) {
+		// Subtle plush polka spots
+		float d = sin(p.x * 22.0) * sin(p.y * 22.0) * cos(p.z * 22.0);
+		return smoothstep(0.32, 0.58, d) * 0.42;
+	} else if (pid == 4) {
+		// Soft vertical cosmic ombre
+		float g = clamp(p.y * 1.4 + 0.35, 0.0, 1.0);
+		return smoothstep(0.25, 0.85, g) * 0.38;
+	}
+	return 0.0;
+}
+
+void fragment() {
+	float pat_mix = compute_pattern(local_pos, pattern_id);
+	vec3 base = mix(albedo_color.rgb, secondary_color.rgb, pat_mix);
+	base = mix(base, tint_color.rgb, tint_amount);
+	base = mix(base, flash_color.rgb, flash_amount);
+	ALBEDO = base;
+	EMISSION = base * (0.14 + emission_strength) + flash_color.rgb * flash_amount * 0.85;
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float lit = smoothstep(
+		cel_threshold - cel_smoothness,
+		cel_threshold + cel_smoothness,
+		ndl * ATTENUATION
+	);
+	vec3 lc = min(LIGHT_COLOR, vec3(1.15));
+	vec3 shade = mix(shadow_tint.rgb, vec3(1.0), lit);
+	DIFFUSE_LIGHT += ALBEDO * shade * lc * 0.78;
+	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float rim = pow(1.0 - ndv, rim_power) * rim_strength * (0.25 + 0.75 * lit);
+	SPECULAR_LIGHT += rim_color.rgb * rim * lc * 0.55;
+}
