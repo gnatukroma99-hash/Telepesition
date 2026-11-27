@@ -1,7 +1,8 @@
-extends Control
 class_name FXManager
+extends Control
 
-# Native Godot 4 VFX: CPUParticles2D bursts, floating damage numbers, screen shake, and Mega-Passive cut-in banners!
+# Native Godot 4 VFX: CPUParticles2D bursts, floating damage numbers,
+# screen shake, and Mega-Passive cut-in banners!
 
 func burst(pos: Vector2, col: Color, amount: int = 26, spread_speed: float = 240.0) -> void:
 	var p := CPUParticles2D.new()
@@ -34,7 +35,9 @@ func pop_text(pos: Vector2, txt: String, col: Color = Color.WHITE, big: bool = f
 	lbl.position = pos - lbl.size * 0.5
 	lbl.pivot_offset = lbl.size * 0.5
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(lbl, "position:y", lbl.position.y - 75.0, 0.95).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		lbl, "position:y", lbl.position.y - 75.0, 0.95
+	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lbl, "modulate:a", 0.0, 0.95).set_delay(0.25)
 	tw.chain().tween_callback(lbl.queue_free)
 
@@ -84,7 +87,9 @@ func show_mega_seal(title: String, col: Color = Color("#f59e0b")) -> void:
 	panel.scale = Vector2(0.5, 0.5)
 	ov.modulate.a = 1.0
 	var tw := create_tween()
-	tw.tween_property(panel, "scale", Vector2(1.06, 1.06), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		panel, "scale", Vector2(1.06, 1.06), 0.22
+	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(panel, "scale", Vector2(1.0, 1.0), 0.12)
 	tw.tween_interval(0.75)
 	tw.tween_property(ov, "modulate:a", 0.0, 0.28)

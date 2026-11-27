@@ -1,8 +1,9 @@
-extends Node2D
 class_name TubbyRig
+extends Node2D
 
 # 60 FPS Procedural 2D Animated Pony-Teletubby Rig!
-# Supports all 10 Founders, Hybrids, 10 Visual Mutations, and bespoke Supreme Legend ("Высш. лега") Rigs.
+# Supports all 10 Founders, Hybrids, 10 Visual Mutations,
+# and bespoke Supreme Legend ("Высш. лега") Rigs.
 
 var data: Dictionary = {}
 var t: float = 0.0
@@ -28,7 +29,9 @@ func set_expression(e: String, dur: float = 0.8) -> void:
 
 func play_attack() -> void:
 	var tw := create_tween()
-	tw.tween_property(self, "position:x", position.x + 36.0 * facing, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		self, "position:x", position.x + 36.0 * facing, 0.14
+	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "position:x", position.x, 0.18).set_trans(Tween.TRANS_QUAD)
 
 func play_hit() -> void:
@@ -88,9 +91,15 @@ func _draw() -> void:
 		var r_rad := 82.0 if (tier == 4 or sup) else 68.0
 		var rc1: Color = fur2 if sup else Color(GameData.ELEMENTS[data["e1"]]["c"])
 		var rc2 := Color("#ffd23f")
-		draw_arc(Vector2(0, -10 + bob * 0.4), r_rad, t * 0.7, t * 0.7 + TAU * 0.82, 48, Color(rc1.r, rc1.g, rc1.b, 0.65), 3.0, true)
+		draw_arc(
+			Vector2(0, -10 + bob * 0.4), r_rad, t * 0.7, t * 0.7 + TAU * 0.82, 48,
+			Color(rc1.r, rc1.g, rc1.b, 0.65), 3.0, true
+		)
 		if tier == 4 or sup:
-			draw_arc(Vector2(0, -10 + bob * 0.4), r_rad - 12.0, -t * 0.9, -t * 0.9 + TAU * 0.75, 42, Color(rc2.r, rc2.g, rc2.b, 0.55), 2.2, true)
+			draw_arc(
+				Vector2(0, -10 + bob * 0.4), r_rad - 12.0, -t * 0.9, -t * 0.9 + TAU * 0.75, 42,
+				Color(rc2.r, rc2.g, rc2.b, 0.55), 2.2, true
+			)
 		for i in range(4 if (tier == 4 or sup) else 2):
 			var ang := t * 1.2 + i * PI * 0.5
 			var op := Vector2(cos(ang) * r_rad, -10 + bob * 0.4 + sin(ang) * r_rad)
@@ -221,7 +230,9 @@ func _draw() -> void:
 		draw_colored_polygon(e_pts, fur)
 		draw_polyline(e_pts, ol, 2.5, true)
 		var e_in := PackedVector2Array([
-			Vector2(sgn * 30, -40 + bob), Vector2(sgn * 49, -58 + bob + ear_tw * sgn), Vector2(sgn * 42, -28 + bob)
+			Vector2(sgn * 30, -40 + bob),
+			Vector2(sgn * 49, -58 + bob + ear_tw * sgn),
+			Vector2(sgn * 42, -28 + bob),
 		])
 		draw_colored_polygon(e_in, skin.lerp(Color("#ff8fb5"), 0.4))
 
@@ -309,7 +320,12 @@ func _draw_tv_screen(pos: Vector2, style: String, accent: Color, ol: Color) -> v
 	elif style == "heart":
 		draw_circle(pos + Vector2(-4, -2), 5.0, Color("#fff5c2"))
 		draw_circle(pos + Vector2(4, -2), 5.0, Color("#fff5c2"))
-		draw_colored_polygon(PackedVector2Array([pos + Vector2(-8.5, 0), pos + Vector2(8.5, 0), pos + Vector2(0, 9)]), Color("#fff5c2"))
+		draw_colored_polygon(
+			PackedVector2Array([
+				pos + Vector2(-8.5, 0), pos + Vector2(8.5, 0), pos + Vector2(0, 9)
+			]),
+			Color("#fff5c2")
+		)
 	elif style == "cracked_fire" or style == "cracked_red":
 		draw_line(pos + Vector2(-14, -9), pos + Vector2(2, 1), Color("#231338"), 2.0, true)
 		draw_line(pos + Vector2(2, 1), pos + Vector2(14, -6), Color("#231338"), 2.0, true)
@@ -325,7 +341,10 @@ func _draw_antenna(base: Vector2, ant: String, col: Color, ol: Color) -> void:
 	if ant == "none":
 		return
 	if ant == "triangle":
-		var pts := PackedVector2Array([base, base + Vector2(0, -10), base + Vector2(-13, -30), base + Vector2(13, -30), base + Vector2(0, -10)])
+		var pts := PackedVector2Array([
+			base, base + Vector2(0, -10), base + Vector2(-13, -30),
+			base + Vector2(13, -30), base + Vector2(0, -10)
+		])
 		draw_polyline(pts, ol, 8.0, true)
 		draw_polyline(pts, col, 4.4, true)
 	elif ant == "circle":
@@ -346,9 +365,12 @@ func _draw_antenna(base: Vector2, ant: String, col: Color, ol: Color) -> void:
 		draw_line(base + Vector2(-13, -22), base + Vector2(13, -22), col, 4.8, true)
 	elif ant == "arrow":
 		draw_line(base, base + Vector2(0, -34), ol, 8.5, true)
-		draw_polyline(PackedVector2Array([base + Vector2(-10, -22), base + Vector2(0, -34), base + Vector2(10, -22)]), ol, 8.5, true)
+		var arrow_pts := PackedVector2Array([
+			base + Vector2(-10, -22), base + Vector2(0, -34), base + Vector2(10, -22)
+		])
+		draw_polyline(arrow_pts, ol, 8.5, true)
 		draw_line(base, base + Vector2(0, -34), col, 4.8, true)
-		draw_polyline(PackedVector2Array([base + Vector2(-10, -22), base + Vector2(0, -34), base + Vector2(10, -22)]), col, 4.8, true)
+		draw_polyline(arrow_pts, col, 4.8, true)
 	elif ant == "double" or ant == "twin":
 		draw_line(base + Vector2(-6, 0), base + Vector2(-12, -32), ol, 8.0, true)
 		draw_line(base + Vector2(6, 0), base + Vector2(12, -26), ol, 8.0, true)
