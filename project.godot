@@ -14,6 +14,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 GameData="*res://scripts/game_data.gd"
+Settings="*res://scripts/settings.gd"
 
 [display]
 

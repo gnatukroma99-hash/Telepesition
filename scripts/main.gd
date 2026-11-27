@@ -6,6 +6,7 @@ extends Control
 var sky_rect: ColorRect
 var fx: FXManager
 var custard_lbl: Label
+var gfx_btn: Button
 var theme_btn: Button
 var content_box: Control
 var current_tab: String = "home"
@@ -14,6 +15,7 @@ var show_art_mode: bool = false
 var use_mutagen: bool = true
 
 var holo_mat: ShaderMaterial
+var hero_view: CreatureView
 var arena: BattleArena
 var result_panel: Control
 var last_trial_idx: int = -1
@@ -22,7 +24,19 @@ var last_practice_key: String = ""
 func _ready() -> void:
 	_setup_shaders()
 	_build_root_layout()
+	if not Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.connect(_on_settings_changed)
 	_show_tab("home")
+
+func _exit_tree() -> void:
+	if Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.disconnect(_on_settings_changed)
+
+func _input(event: InputEvent) -> void:
+	if current_tab == "home" and event is InputEventMouseMotion:
+		if is_instance_valid(hero_view):
+			var mm: InputEventMouseMotion = event
+			hero_view.look_at_screen_point(mm.global_position)
 
 func _setup_shaders() -> void:
 	var holo_sh := load("res://shaders/holo_foil.gdshader")
@@ -67,6 +81,11 @@ func _build_root_layout() -> void:
 	custard_lbl.add_theme_color_override("font_color", Color("#ffd23f"))
 	th.add_child(custard_lbl)
 
+	gfx_btn = Button.new()
+	gfx_btn.custom_minimum_size = Vector2(60, 42)
+	gfx_btn.pressed.connect(_toggle_graphics)
+	th.add_child(gfx_btn)
+
 	theme_btn = Button.new()
 	theme_btn.custom_minimum_size = Vector2(74, 42)
 	theme_btn.pressed.connect(_toggle_night)
@@ -96,16 +115,11 @@ func _build_root_layout() -> void:
 	nav.add_theme_constant_override("separation", 8)
 	vbox.add_child(nav)
 	var nav_items: Array = [
-		["home", "🏠 Супердом"],
-		["lab", "🧪 Лаборатория"],
-		["arena", "⚔️ Арена"],
-		["supremes", "👑 Высш. леги"],
+		["home", "🏠 Супердом"], ["lab", "🧪 Лаборатория"],
+		["arena", "⚔️ Арена"], ["supremes", "👑 Высш. леги"],
 	]
 	for item: Array in nav_items:
-		var b := Button.new()
-		b.text = item[1]
-		b.custom_minimum_size = Vector2(0, 56)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b := _make_btn(item[1], Vector2(0, 56), true)
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(_show_tab.bind(item[0]))
 		nav.add_child(b)
@@ -117,6 +131,7 @@ func _build_root_layout() -> void:
 	add_child(fx)
 
 	_apply_sky()
+	_update_gfx_btn()
 	_update_hud()
 
 func _apply_sky() -> void:
@@ -128,6 +143,19 @@ func _apply_sky() -> void:
 	if theme_btn:
 		theme_btn.text = "🌙 Ночь" if GameData.night_mode else "☀️ День"
 
+func _update_gfx_btn() -> void:
+	if gfx_btn:
+		gfx_btn.text = "3D" if Settings.graphics_3d else "2D"
+
+func _toggle_graphics() -> void:
+	Settings.set_graphics_3d(not Settings.graphics_3d)
+	_update_gfx_btn()
+	_show_tab(current_tab)
+
+func _on_settings_changed(key: String) -> void:
+	if key == "graphics_3d":
+		_update_gfx_btn()
+
 func _toggle_night() -> void:
 	GameData.night_mode = not GameData.night_mode
 	GameData.save_game()
@@ -137,6 +165,7 @@ func _update_hud() -> void:
 	custard_lbl.text = "🥤 %d пузи-крема" % GameData.custard
 
 func _clear_content() -> void:
+	hero_view = null
 	arena = null
 	result_panel = null
 	for c in content_box.get_children():
@@ -184,10 +213,7 @@ func _render_home() -> void:
 		tr.material = holo_mat
 		stage_holder.add_child(tr)
 	else:
-		var rig := TubbyRig.new()
-		rig.position = Vector2(130, 140)
-		rig.setup(p, 1.15, 1.0)
-		stage_holder.add_child(rig)
+		hero_view = _add_creature_view(stage_holder, Vector2(260, 260), p, 1.0)
 
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -241,9 +267,7 @@ func _render_home() -> void:
 	acts.add_theme_constant_override("separation", 8)
 	info.add_child(acts)
 
-	var prev_b := Button.new()
-	prev_b.text = "◀"
-	prev_b.custom_minimum_size = Vector2(54, 48)
+	var prev_b := _make_btn("◀", Vector2(54, 48))
 	prev_b.pressed.connect(func():
 		var cnt: int = GameData.roster.size()
 		hero_idx = (hero_idx - 1 + cnt) % cnt
@@ -251,18 +275,14 @@ func _render_home() -> void:
 	)
 	acts.add_child(prev_b)
 
-	var next_b := Button.new()
-	next_b.text = "▶"
-	next_b.custom_minimum_size = Vector2(54, 48)
+	var next_b := _make_btn("▶", Vector2(54, 48))
 	next_b.pressed.connect(func():
 		hero_idx = (hero_idx + 1) % GameData.roster.size()
 		_show_tab("home")
 	)
 	acts.add_child(next_b)
 
-	var mut_b := Button.new()
-	mut_b.text = "🧬 Мутировать (30)"
-	mut_b.custom_minimum_size = Vector2(0, 48)
+	var mut_b := _make_btn("🧬 Мутировать (30)", Vector2(0, 48))
 	mut_b.pressed.connect(func():
 		var mn := GameData.mutate_existing(p)
 		if mn != "":
@@ -279,9 +299,7 @@ func _render_home() -> void:
 	acts.add_child(mut_b)
 
 	if p.get("art", "") != "":
-		var art_b := Button.new()
-		art_b.text = "🎨 Модель / Арт"
-		art_b.custom_minimum_size = Vector2(0, 48)
+		var art_b := _make_btn("🎨 Модель / Арт", Vector2(0, 48))
 		art_b.pressed.connect(func(): show_art_mode = not show_art_mode; _show_tab("home"))
 		acts.add_child(art_b)
 
@@ -394,36 +412,18 @@ func _build_team_block() -> PanelContainer:
 			ctrl.add_theme_constant_override("separation", 6)
 			svb.add_child(ctrl)
 
-			var prev_slot_b := Button.new()
-			prev_slot_b.text = "Раньше"
-			prev_slot_b.custom_minimum_size = Vector2(0, 48)
-			prev_slot_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var prev_slot_b := _make_btn("Раньше", Vector2(0, 48), true)
 			prev_slot_b.disabled = slot_i == 0
-			prev_slot_b.pressed.connect(func():
-				GameData.team_move(t_uid, -1)
-				_show_tab("home")
-			)
+			prev_slot_b.pressed.connect(func(): GameData.team_move(t_uid, -1); _show_tab("home"))
 			ctrl.add_child(prev_slot_b)
 
-			var next_slot_b := Button.new()
-			next_slot_b.text = "Позже"
-			next_slot_b.custom_minimum_size = Vector2(0, 48)
-			next_slot_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var next_slot_b := _make_btn("Позже", Vector2(0, 48), true)
 			next_slot_b.disabled = slot_i >= t_units.size() - 1
-			next_slot_b.pressed.connect(func():
-				GameData.team_move(t_uid, 1)
-				_show_tab("home")
-			)
+			next_slot_b.pressed.connect(func(): GameData.team_move(t_uid, 1); _show_tab("home"))
 			ctrl.add_child(next_slot_b)
 
-			var rem_b := Button.new()
-			rem_b.text = "Убрать"
-			rem_b.custom_minimum_size = Vector2(0, 48)
-			rem_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			rem_b.pressed.connect(func():
-				GameData.team_remove(t_uid)
-				_show_tab("home")
-			)
+			var rem_b := _make_btn("Убрать", Vector2(0, 48), true)
+			rem_b.pressed.connect(func(): GameData.team_remove(t_uid); _show_tab("home"))
 			ctrl.add_child(rem_b)
 		else:
 			var empty_lbl := Label.new()
@@ -522,10 +522,7 @@ func _render_lab() -> void:
 		var holder := Control.new()
 		holder.custom_minimum_size = Vector2(200, 210)
 		sb.add_child(holder)
-		var rig := TubbyRig.new()
-		rig.position = Vector2(120, 115)
-		rig.setup(par, 0.9, 1.0 if slot == 0 else -1.0)
-		holder.add_child(rig)
+		_add_creature_view(holder, Vector2(200, 210), par, 1.0 if slot == 0 else -1.0)
 		var btn := Button.new()
 		btn.text = "%s (Ступ.%d) · Сменить" % [par["name"], par["tier"]]
 		btn.custom_minimum_size = Vector2(0, 48)
@@ -685,9 +682,7 @@ func _render_empty_team_notice() -> void:
 	msg.add_theme_font_size_override("font_size", 20)
 	vb.add_child(msg)
 
-	var home_b := Button.new()
-	home_b.text = "В Супердом"
-	home_b.custom_minimum_size = Vector2(0, 52)
+	var home_b := _make_btn("В Супердом", Vector2(0, 52))
 	home_b.add_theme_font_size_override("font_size", 18)
 	home_b.pressed.connect(_show_tab.bind("home"))
 	vb.add_child(home_b)
@@ -795,10 +790,7 @@ func _show_battle_result(won: bool) -> void:
 	btns.add_theme_constant_override("separation", 10)
 	vb.add_child(btns)
 
-	var again_b := Button.new()
-	again_b.text = "Ещё бой"
-	again_b.custom_minimum_size = Vector2(0, 48)
-	again_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var again_b := _make_btn("Ещё бой", Vector2(0, 48), true)
 	var retry_trial: int = last_trial_idx
 	var retry_prac: String = last_practice_key
 	again_b.pressed.connect(func():
@@ -811,10 +803,7 @@ func _show_battle_result(won: bool) -> void:
 	)
 	btns.add_child(again_b)
 
-	var home_b := Button.new()
-	home_b.text = "В Супердом"
-	home_b.custom_minimum_size = Vector2(0, 48)
-	home_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var home_b := _make_btn("В Супердом", Vector2(0, 48), true)
 	home_b.pressed.connect(_show_tab.bind("home"))
 	btns.add_child(home_b)
 
@@ -827,10 +816,8 @@ func _render_supremes() -> void:
 
 	content_box.add_child(_build_trials_ladder())
 
-	var toggle_b := Button.new()
 	var mode_txt: String = "Сейчас Аниме-арт" if show_art_mode else "Сейчас Живая 2D-модель"
-	toggle_b.text = "🔄 Переключить вид: " + mode_txt
-	toggle_b.custom_minimum_size = Vector2(0, 48)
+	var toggle_b := _make_btn("🔄 Переключить вид: " + mode_txt, Vector2(0, 48))
 	toggle_b.pressed.connect(func(): show_art_mode = not show_art_mode; _show_tab("supremes"))
 	content_box.add_child(toggle_b)
 
@@ -854,10 +841,7 @@ func _render_supremes() -> void:
 			tr.material = holo_mat
 			holder.add_child(tr)
 		else:
-			var rig := TubbyRig.new()
-			rig.position = Vector2(110, 120)
-			rig.setup(demo, 0.95, 1.0)
-			holder.add_child(rig)
+			_add_creature_view(holder, Vector2(220, 220), demo, 1.0)
 
 		var inf := VBoxContainer.new()
 		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -876,9 +860,7 @@ func _render_supremes() -> void:
 
 		inf.add_child(_build_passives_label(demo))
 
-		var test_b := Button.new()
-		test_b.text = "⚔️ Тест-бой за %s!" % demo["name"]
-		test_b.custom_minimum_size = Vector2(0, 48)
+		var test_b := _make_btn("⚔️ Тест-бой за %s!" % demo["name"], Vector2(0, 48))
 		var sup_k: String = key
 		test_b.pressed.connect(func(): _start_practice(sup_k))
 		inf.add_child(test_b)
@@ -981,6 +963,24 @@ func _build_passives_label(p: Dictionary) -> Label:
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.add_theme_font_size_override("font_size", 14)
 	return lbl
+
+func _make_btn(txt: String, min_size: Vector2, expand: bool = false) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.custom_minimum_size = min_size
+	if expand:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
+
+func _add_creature_view(
+	holder: Control, min_size: Vector2, p: Dictionary, facing: float
+) -> CreatureView:
+	var cv := CreatureView.new()
+	cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cv.custom_minimum_size = min_size
+	holder.add_child(cv)
+	cv.show_creature(p, facing)
+	return cv
 
 func _make_card_panel(border_col: Color) -> PanelContainer:
 	var pc := PanelContainer.new()
