@@ -21,23 +21,26 @@ const RELEASE_REFUNDS: Dictionary = {1: 4, 2: 8, 3: 15, 4: 35, 5: 60}
 const WILD_ENEMY_COUNT: int = 3
 const WILD_LVL_SPREAD: int = 2
 const WILD_LVL_OFFSET: int = 0
-const WILD_TIER_THRESHOLDS: Array = [16, 25, 35, 45]
+const WILD_TIER_LVL_OFFSET: Array = [-1, -1, -1, -1, -1]
+const WILD_ENEMY_TIER_DOWN_CH: float = 0.40
+const WILD_ENEMY_TIER_UP_CH: float = 0.03
+const WILD_TIER_THRESHOLDS: Array = [14, 17, 20, 34]
 const WILD_RARITY_WEIGHTS: Dictionary = {
-	0: [72, 28, 0, 0],
-	1: [42, 46, 12, 0],
-	2: [18, 44, 32, 6],
-	3: [5, 25, 50, 20],
-	4: [0, 12, 48, 40],
+	0: [88, 12, 0, 0],
+	1: [35, 45, 20, 0],
+	2: [10, 35, 42, 13],
+	3: [0, 10, 46, 44],
+	4: [0, 0, 28, 72],
 }
 const WILD_GENE_RANGES: Dictionary = {
-	0: [8, 17],
-	1: [11, 21],
-	2: [14, 25],
-	3: [17, 28],
-	4: [20, 31],
+	0: [5, 13],
+	1: [12, 22],
+	2: [16, 26],
+	3: [21, 30],
+	4: [24, 31],
 }
-const WILD_MUT_CHANCE: Array = [0.0, 0.10, 0.25, 0.45, 0.65]
-const WILD_VARIANT_CAP: Array = [1, 3, 4, 5, 6]
+const WILD_MUT_CHANCE: Array = [0.0, 0.15, 0.35, 0.62, 0.85]
+const WILD_VARIANT_CAP: Array = [0, 3, 4, 5, 6]
 
 const TRIALS: Array = [
 	{"key": "2_6_4", "lvl": 20, "reward": 400},
@@ -46,7 +49,8 @@ const TRIALS: Array = [
 	{"key": "0_8_4", "lvl": 42, "reward": 1600},
 	{"key": "8_9_4", "lvl": 50, "reward": 2400},
 ]
-const TRIAL_ESCORT_COUNTS: Array = [1, 1, 2, 2, 2]
+const TRIAL_ESCORT_COUNTS: Array = [0, 1, 2, 0, 1]
+const TRIAL_ESCORT_TIERS: Array = [0, 3, 3, 1, 3]
 const TRIAL_ESCORT_LVL_DROP: int = 4
 
 const STATUS_NAMES: Dictionary = {
@@ -888,22 +892,45 @@ func make_wild(lvl: int, tier: int) -> Dictionary:
 	}
 	return _build_hybrid(_wild_uid_seq, lo, hi, cfg)
 
-func generate_enemies(units: Array) -> Array:
-	var avg_lvl: int = 12
-	if not units.is_empty():
-		var total: float = 0.0
-		for u in units:
-			total += float(int(u.get("lvl", 12)))
-		avg_lvl = clampi(int(round(total / float(units.size()))), 1, MAX_LVL)
+func expected_tier(lvl: int) -> int:
 	var tier: int = 0
 	for th in WILD_TIER_THRESHOLDS:
-		if avg_lvl >= int(th):
+		if lvl >= int(th):
 			tier += 1
+	return clampi(tier, 0, 4)
+
+func generate_enemies(units: Array) -> Array:
+	var avg_lvl: int = 12
+	var team_tier: int = 0
+	if not units.is_empty():
+		var lvl_sum: float = 0.0
+		var tier_sum: float = 0.0
+		for u in units:
+			lvl_sum += float(int(u.get("lvl", 12)))
+			var ut: int = (
+				4 if bool(u.get("supreme", false)) else clampi(int(u.get("tier", 0)), 0, 4)
+			)
+			tier_sum += float(ut)
+		avg_lvl = clampi(int(round(lvl_sum / float(units.size()))), 1, MAX_LVL)
+		team_tier = clampi(int(round(tier_sum / float(units.size()))), 0, 4)
+	var curve_tier: int = expected_tier(avg_lvl)
+	var base_tier: int = mini(team_tier, curve_tier)
 	var out: Array = []
+	var t_off: int = int(WILD_TIER_LVL_OFFSET[base_tier]) + WILD_LVL_OFFSET
+	var d_min: int = maxi(-WILD_LVL_SPREAD, -WILD_LVL_SPREAD + t_off)
+	var d_max: int = mini(WILD_LVL_SPREAD, WILD_LVL_SPREAD + t_off)
 	for _i in range(WILD_ENEMY_COUNT):
-		var delta: int = randi_range(-WILD_LVL_SPREAD, WILD_LVL_SPREAD) + WILD_LVL_OFFSET
+		var delta: int = randi_range(d_min, d_max)
 		var lv: int = clampi(avg_lvl + delta, 1, MAX_LVL)
-		out.append(make_wild(lv, tier))
+		var en_tier: int = base_tier
+		var roll: float = randf()
+		if roll < WILD_ENEMY_TIER_DOWN_CH:
+			if base_tier > 0:
+				en_tier = base_tier - 1
+		elif roll < WILD_ENEMY_TIER_DOWN_CH + WILD_ENEMY_TIER_UP_CH:
+			if base_tier < curve_tier:
+				en_tier = base_tier + 1
+		out.append(make_wild(lv, en_tier))
 	return out
 
 func trial_unlocked(index: int) -> bool:
@@ -921,7 +948,7 @@ func trial_enemies(index: int) -> Array:
 	var out: Array = []
 	var esc_n: int = int(TRIAL_ESCORT_COUNTS[index])
 	var esc_lvl: int = maxi(1, boss_lvl - TRIAL_ESCORT_LVL_DROP)
-	var esc_tier: int = clampi(index, 1, 3)
+	var esc_tier: int = clampi(int(TRIAL_ESCORT_TIERS[index]), 0, 4)
 	for _i in range(esc_n):
 		out.append(make_wild(esc_lvl, esc_tier))
 	var boss: Dictionary = make_supreme_demo(str(tr["key"]))
