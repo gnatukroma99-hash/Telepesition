@@ -1,0 +1,21 @@
+shader_type canvas_item;
+
+uniform vec4 top_col : source_color = vec4(0.11, 0.07, 0.24, 1.0);
+uniform vec4 bot_col : source_color = vec4(0.27, 0.14, 0.44, 1.0);
+uniform vec4 aurora_col : source_color = vec4(0.45, 0.85, 1.0, 1.0);
+uniform float night_mode : hint_range(0.0, 1.0) = 1.0;
+
+void fragment() {
+	vec3 col = mix(top_col.rgb, bot_col.rgb, UV.y);
+	float wave = sin(UV.x * 6.0 + TIME * 0.55) * 0.08 + cos(UV.x * 11.0 - TIME * 0.35) * 0.04;
+	float band = exp(-pow((UV.y - 0.34 - wave) * 6.5, 2.0));
+	col += aurora_col.rgb * band * (0.26 * night_mode + 0.08);
+	// Soft twinkling stars in upper sky
+	vec2 g = floor(UV * vec2(48.0, 28.0));
+	float rnd = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
+	if (rnd > 0.965 && UV.y < 0.65) {
+		float tw = 0.5 + 0.5 * sin(TIME * 3.0 + rnd * 90.0);
+		col += vec3(1.0, 0.96, 0.85) * tw * night_mode * 0.65;
+	}
+	COLOR = vec4(col, 1.0);
+}
