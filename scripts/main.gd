@@ -6,6 +6,7 @@ extends Control
 var sky_rect: ColorRect
 var fx: FXManager
 var custard_lbl: Label
+var theme_btn: Button
 var content_box: Control
 var current_tab: String = "home"
 var hero_idx: int = 0
@@ -31,7 +32,6 @@ func _build_root_layout() -> void:
 	sky_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/bg_sky.gdshader")
-	sky_mat.set_shader_parameter("night_mode", 1.0 if GameData.night_mode else 0.0)
 	sky_rect.material = sky_mat
 	add_child(sky_rect)
 
@@ -54,7 +54,7 @@ func _build_root_layout() -> void:
 	top.add_child(th)
 
 	var title := Label.new()
-	title.text = "✨ Телепузтопия · Godot 4"
+	title.text = "✨ Телепузтопия"
 	title.add_theme_font_size_override("font_size", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	th.add_child(title)
@@ -64,8 +64,7 @@ func _build_root_layout() -> void:
 	custard_lbl.add_theme_color_override("font_color", Color("#ffd23f"))
 	th.add_child(custard_lbl)
 
-	var theme_btn := Button.new()
-	theme_btn.text = "🌙 / ☀️"
+	theme_btn = Button.new()
 	theme_btn.custom_minimum_size = Vector2(74, 42)
 	theme_btn.pressed.connect(_toggle_night)
 	th.add_child(theme_btn)
@@ -93,7 +92,7 @@ func _build_root_layout() -> void:
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 8)
 	vbox.add_child(nav)
-	for item in [["home", "🏠 Супердом"], ["lab", "🧪 Лаборатория"], ["arena", "⚔️ Арена"], ["supremes", "👑 Высш. леги"]]:
+	for item: Array in [["home", "🏠 Супердом"], ["lab", "🧪 Лаборатория"], ["arena", "⚔️ Арена"], ["supremes", "👑 Высш. леги"]]:
 		var b := Button.new()
 		b.text = item[1]
 		b.custom_minimum_size = Vector2(0, 56)
@@ -108,20 +107,28 @@ func _build_root_layout() -> void:
 	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fx)
 
+	_apply_sky()
 	_update_hud()
+
+func _apply_sky() -> void:
+	if sky_rect and sky_rect.material is ShaderMaterial:
+		var m: ShaderMaterial = sky_rect.material
+		m.set_shader_parameter("night_mode", 1.0 if GameData.night_mode else 0.0)
+		m.set_shader_parameter("top_col", Color("#1b113d") if GameData.night_mode else Color("#5bc8ff"))
+		m.set_shader_parameter("bot_col", Color("#442470") if GameData.night_mode else Color("#c2f0b8"))
+	if theme_btn:
+		theme_btn.text = "🌙 Ночь" if GameData.night_mode else "☀️ День"
 
 func _toggle_night() -> void:
 	GameData.night_mode = not GameData.night_mode
 	GameData.save_game()
-	var m: ShaderMaterial = sky_rect.material
-	m.set_shader_parameter("night_mode", 1.0 if GameData.night_mode else 0.0)
-	m.set_shader_parameter("top_col", Color("#1b113d") if GameData.night_mode else Color("#5bc8ff"))
-	m.set_shader_parameter("bot_col", Color("#442470") if GameData.night_mode else Color("#c2f0b8"))
+	_apply_sky()
 
 func _update_hud() -> void:
 	custard_lbl.text = "🥤 %d пузи-крема" % GameData.custard
 
 func _clear_content() -> void:
+	arena = null
 	for c in content_box.get_children():
 		c.queue_free()
 
@@ -144,7 +151,7 @@ func _render_home() -> void:
 		return
 	hero_idx = clampi(hero_idx, 0, GameData.roster.size() - 1)
 	var p: Dictionary = GameData.roster[hero_idx]
-	var rar_cfg: Dictionary = GameData.RARITIES[p["rar"]]
+	var rar_cfg: Dictionary = GameData.RARITIES[int(p["rar"])]
 
 	var hero_card := _make_card_panel(Color(rar_cfg["c"]))
 	content_box.add_child(hero_card)
@@ -233,7 +240,7 @@ func _render_home() -> void:
 	content_box.add_child(grid)
 	for i in range(GameData.roster.size()):
 		var u: Dictionary = GameData.roster[i]
-		var rc: Dictionary = GameData.RARITIES[u["rar"]]
+		var rc: Dictionary = GameData.RARITIES[int(u["rar"])]
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 62)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -244,8 +251,8 @@ func _render_home() -> void:
 
 # ---------------- TAB 2: ЛАБОРАТОРИЯ ----------------
 func _render_lab() -> void:
-	var a := GameData.get_by_uid(GameData.lab_pair[0])
-	var b := GameData.get_by_uid(GameData.lab_pair[1])
+	var a := GameData.get_by_uid(int(GameData.lab_pair[0]))
+	var b := GameData.get_by_uid(int(GameData.lab_pair[1]))
 	if a.is_empty(): a = GameData.roster[0]
 	if b.is_empty(): b = GameData.roster[mini(1, GameData.roster.size() - 1)]
 
@@ -264,7 +271,7 @@ func _render_lab() -> void:
 	row.add_theme_constant_override("separation", 20)
 	vb.add_child(row)
 
-	for slot in [0, 1]:
+	for slot: int in [0, 1]:
 		var par: Dictionary = a if slot == 0 else b
 		var sb := VBoxContainer.new()
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -315,14 +322,21 @@ func _render_lab() -> void:
 	vb.add_child(go_b)
 
 # ---------------- TAB 3: АРЕНА ----------------
+func _connect_arena_signals() -> void:
+	if arena and not arena.battle_finished.is_connected(_on_battle_finished):
+		arena.battle_finished.connect(_on_battle_finished)
+
+func _on_battle_finished(_won: bool, _reward: int) -> void:
+	_update_hud()
+
 func _render_arena() -> void:
 	arena = BattleArena.new()
 	content_box.add_child(arena)
 	arena.init_arena(fx)
-	arena.battle_finished.connect(func(_w, _r): _update_hud())
+	_connect_arena_signals()
 	var my_team := []
 	for uid in GameData.team:
-		var u := GameData.get_by_uid(uid)
+		var u := GameData.get_by_uid(int(uid))
 		if not u.is_empty():
 			my_team.append(u)
 	if my_team.is_empty():
@@ -342,7 +356,7 @@ func _render_supremes() -> void:
 	content_box.add_child(h)
 
 	var toggle_b := Button.new()
-	toggle_b.text = "🔄 Переключить вид: " + ("Сейчас Аниме-арт (Holo Shader)" if show_art_mode else "Сейчас Живая 2D-модель (Godot Rig)")
+	toggle_b.text = "🔄 Переключить вид: " + ("Сейчас Аниме-арт" if show_art_mode else "Сейчас Живая 2D-модель")
 	toggle_b.custom_minimum_size = Vector2(0, 48)
 	toggle_b.pressed.connect(func(): show_art_mode = not show_art_mode; _show_tab("supremes"))
 	content_box.add_child(toggle_b)
@@ -399,7 +413,8 @@ func _render_supremes() -> void:
 			arena = BattleArena.new()
 			content_box.add_child(arena)
 			arena.init_arena(fx)
-			arena.start_battle([GameData.make_supreme_demo(sup_k)], [GameData.make_supreme_demo("2_6_4"), GameData.make_supreme_demo("8_9_4")])
+			_connect_arena_signals()
+			arena.start_battle([GameData.make_supreme_demo(sup_k)], [GameData.make_supreme_demo("2_6_4"), GameData.make_supreme_demo("8_9_4")], true)
 		)
 		inf.add_child(test_b)
 

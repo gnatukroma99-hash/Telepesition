@@ -1,9 +1,17 @@
 extends Node
 
 const SAVE_PATH := "user://tubbytopia_save.json"
+const SAVE_VERSION: int = 1
 const BREED_COST := 10
 const MUTAGEN_COST := 15
 const MUTATE_COST := 30
+
+const STATUS_NAMES: Dictionary = {
+	"burn": "Ожог",
+	"stun": "Оглушение",
+	"freeze": "Заморозка",
+	"curse": "Проклятие",
+}
 
 const ELEMENTS := [
 	{"id": "fire", "n": "Пламя", "c": "#ff5a3c", "head": "По", "mid": "по", "ant": "circle"},
@@ -252,7 +260,7 @@ func roll_passives(rar: int, forced_mega: String = "") -> Dictionary:
 
 func get_by_uid(uid: int) -> Dictionary:
 	for p in roster:
-		if p["uid"] == uid:
+		if int(p["uid"]) == uid:
 			return p
 	return {}
 
@@ -282,9 +290,11 @@ func get_pass_mega(id: String) -> Dictionary:
 
 func get_skills_for(p: Dictionary) -> Array:
 	var out := []
-	var e_ids := [p["e1"]]
-	if p["e2"] != p["e1"]:
-		e_ids.append(p["e2"])
+	var e1: int = int(p["e1"])
+	var e2: int = int(p["e2"])
+	var e_ids := [e1]
+	if e2 != e1:
+		e_ids.append(e2)
 	for sk in SKILLS:
 		if sk["e"] in e_ids:
 			out.append(sk)
@@ -299,7 +309,7 @@ func eff_of(ae: int, dels: Array) -> float:
 	var a_id: String = ELEMENTS[ae]["id"]
 	var mult := 1.0
 	for d in dels:
-		var d_id: String = ELEMENTS[d]["id"]
+		var d_id: String = ELEMENTS[int(d)]["id"]
 		if d_id in STRONG[a_id]:
 			mult *= 2.0
 		elif d_id in WEAK[a_id]:
@@ -307,12 +317,12 @@ func eff_of(ae: int, dels: Array) -> float:
 	return mult
 
 func calc_stats(p: Dictionary) -> Array:
-	var f1: Dictionary = FOUNDERS[p["e1"]]
-	var f2: Dictionary = FOUNDERS[p["e2"]]
-	var tier_m: float = [1.0, 1.04, 1.14, 1.26, 1.42][clampi(p["tier"], 0, 4)]
+	var f1: Dictionary = FOUNDERS[int(p["e1"])]
+	var f2: Dictionary = FOUNDERS[int(p["e2"])]
+	var tier_m: float = [1.0, 1.04, 1.14, 1.26, 1.42][clampi(int(p["tier"]), 0, 4)]
 	if p.get("supreme", false):
 		tier_m = 1.55
-	var vm: float = VARIANTS[clampi(p["v"], 0, VARIANTS.size() - 1)]["m"]
+	var vm: float = VARIANTS[clampi(int(p["v"]), 0, VARIANTS.size() - 1)]["m"]
 	var mult := [1.0, 1.0, 1.0, 1.0, 1.0]
 	for mid in p.get("muts", []):
 		var m := get_mut(mid)
@@ -326,7 +336,7 @@ func calc_stats(p: Dictionary) -> Array:
 			for k in range(5):
 				mult[k] *= sp["st"][k]
 	var out := []
-	var lvl: int = p["lvl"]
+	var lvl: int = int(p["lvl"])
 	var genes: Array = p["genes"]
 	for k in range(5):
 		var b := (float(f1["base"][k]) + float(f2["base"][k])) * 0.5 * tier_m * vm
@@ -478,8 +488,122 @@ func _roll_muts(a: Dictionary, b: Dictionary, mutagen: bool) -> Array:
 			out.append(pool[randi() % pool.size()])
 	return out
 
+func _normalize_creature(p: Dictionary) -> Dictionary:
+	var out: Dictionary = p.duplicate(true)
+	var e1: int = clampi(int(out.get("e1", 0)), 0, ELEMENTS.size() - 1)
+	var e2: int = clampi(int(out.get("e2", e1)), 0, ELEMENTS.size() - 1)
+	var f_def: Dictionary = FOUNDERS[e1]
+
+	out["uid"] = int(out.get("uid", 0))
+	out["name"] = str(out.get("name", f_def["name"]))
+	out["e1"] = e1
+	out["e2"] = e2
+	out["tier"] = clampi(int(out.get("tier", 0)), 0, 4)
+	out["v"] = clampi(int(out.get("v", 0)), 0, VARIANTS.size() - 1)
+	out["rar"] = clampi(int(out.get("rar", 1)), 1, 5)
+	out["lvl"] = maxi(1, int(out.get("lvl", 12)))
+	out["xp"] = maxi(0, int(out.get("xp", 0)))
+
+	var raw_genes = out.get("genes", [])
+	var genes: Array = []
+	for k in range(5):
+		if raw_genes is Array and k < raw_genes.size():
+			genes.append(int(raw_genes[k]))
+		else:
+			genes.append(18)
+	out["genes"] = genes
+
+	out["fur"] = str(out.get("fur", f_def["fur"]))
+	out["fur2"] = str(out.get("fur2", f_def["fur2"]))
+	out["hair"] = str(out.get("hair", f_def["hair"]))
+	out["eye"] = str(out.get("eye", f_def["eye"]))
+	out["skin"] = str(out.get("skin", f_def["skin"]))
+	out["ant"] = str(out.get("ant", f_def["ant"]))
+	out["hat"] = bool(out.get("hat", false))
+	out["spooky"] = bool(out.get("spooky", e1 == 8))
+	out["tv"] = str(out.get("tv", "classic"))
+	out["wings"] = str(out.get("wings", "none"))
+	out["ear_type"] = int(out.get("ear_type", 0))
+	out["pat"] = int(out.get("pat", 0))
+	out["art"] = str(out.get("art", ""))
+	out["supreme"] = bool(out.get("supreme", false))
+
+	var raw_muts = out.get("muts", [])
+	var muts: Array = []
+	if raw_muts is Array:
+		for mid in raw_muts:
+			muts.append(str(mid))
+	out["muts"] = muts
+
+	var raw_pass = out.get("pass", {})
+	var norm_pass: Dictionary = {"st": [], "u": [], "m": ""}
+	if raw_pass is Dictionary:
+		var raw_st = raw_pass.get("st", [])
+		if raw_st is Array:
+			for sid in raw_st:
+				norm_pass["st"].append(str(sid))
+		var raw_u = raw_pass.get("u", [])
+		if raw_u is Array:
+			for uid_s in raw_u:
+				norm_pass["u"].append(str(uid_s))
+		norm_pass["m"] = str(raw_pass.get("m", ""))
+	out["pass"] = norm_pass
+
+	out["bio"] = str(out.get("bio", ""))
+	out["show_art"] = bool(out.get("show_art", false))
+	return out
+
+func _migrate_save(d: Dictionary) -> Dictionary:
+	var out: Dictionary = d.duplicate(true)
+	var ver: int = int(out.get("version", 0))
+	if ver < 1:
+		ver = 1
+
+	var raw_roster = out.get("roster", [])
+	var norm_roster: Array = []
+	var max_uid: int = 0
+	if raw_roster is Array:
+		for item in raw_roster:
+			if item is Dictionary:
+				var c: Dictionary = _normalize_creature(item)
+				norm_roster.append(c)
+				if c["uid"] > max_uid:
+					max_uid = c["uid"]
+	out["roster"] = norm_roster
+
+	var raw_team = out.get("team", [])
+	var norm_team: Array = []
+	if raw_team is Array:
+		for uid_v in raw_team:
+			norm_team.append(int(uid_v))
+	out["team"] = norm_team
+
+	var default_pair: Array = []
+	if norm_roster.size() >= 2:
+		default_pair = [norm_roster[0]["uid"], norm_roster[1]["uid"]]
+	elif norm_roster.size() == 1:
+		default_pair = [norm_roster[0]["uid"], norm_roster[0]["uid"]]
+	else:
+		default_pair = [0, 0]
+	var raw_pair = out.get("lab_pair", default_pair)
+	var norm_pair: Array = []
+	if raw_pair is Array and raw_pair.size() >= 2:
+		norm_pair = [int(raw_pair[0]), int(raw_pair[1])]
+	else:
+		norm_pair = default_pair
+	out["lab_pair"] = norm_pair
+
+	out["custard"] = int(out.get("custard", 600))
+	out["next_uid"] = maxi(max_uid + 1, int(out.get("next_uid", norm_roster.size() + 1)))
+	out["wins"] = int(out.get("wins", 0))
+	out["bred"] = int(out.get("bred", 0))
+	out["night_mode"] = bool(out.get("night_mode", true))
+	out["version"] = SAVE_VERSION
+	return out
+
 func save_game() -> void:
 	var data := {
+		"version": SAVE_VERSION,
 		"custard": custard, "roster": roster, "team": team, "lab_pair": lab_pair,
 		"next_uid": next_uid, "wins": wins, "bred": bred, "night_mode": night_mode
 	}
@@ -496,14 +620,18 @@ func load_game() -> void:
 		new_game()
 		return
 	var parsed = JSON.parse_string(f.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("roster") or parsed["roster"].is_empty():
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("roster") or not (parsed["roster"] is Array) or parsed["roster"].is_empty():
 		new_game()
 		return
-	custard = int(parsed.get("custard", 600))
-	roster = parsed["roster"]
-	team = parsed.get("team", [])
-	lab_pair = parsed.get("lab_pair", [roster[0]["uid"], roster[1]["uid"]])
-	next_uid = int(parsed.get("next_uid", roster.size() + 1))
-	wins = int(parsed.get("wins", 0))
-	bred = int(parsed.get("bred", 0))
-	night_mode = bool(parsed.get("night_mode", true))
+	var data: Dictionary = _migrate_save(parsed)
+	if data["roster"].is_empty():
+		new_game()
+		return
+	custard = data["custard"]
+	roster = data["roster"]
+	team = data["team"]
+	lab_pair = data["lab_pair"]
+	next_uid = data["next_uid"]
+	wins = data["wins"]
+	bred = data["bred"]
+	night_mode = data["night_mode"]

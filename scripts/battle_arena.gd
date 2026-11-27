@@ -10,6 +10,7 @@ var pi: int = 0
 var ei: int = 0
 var busy: bool = false
 var over: bool = false
+var is_practice: bool = false
 
 var stage: Control
 var pl_rig: TubbyRig
@@ -87,7 +88,7 @@ func _build_ui() -> void:
 	moves_box.add_theme_constant_override("v_separation", 10)
 	add_child(moves_box)
 
-func start_battle(player_units: Array, enemy_units: Array) -> void:
+func start_battle(player_units: Array, enemy_units: Array, practice: bool = false) -> void:
 	pl_team.clear()
 	en_team.clear()
 	for u in player_units:
@@ -98,6 +99,10 @@ func start_battle(player_units: Array, enemy_units: Array) -> void:
 	ei = 0
 	busy = false
 	over = false
+	is_practice = practice
+	if pl_team.is_empty() or en_team.is_empty():
+		over = true
+		return
 	_refresh_stage()
 	_apply_oath_locks()
 	log_lbl.text = "Бой начался! Вперёд, %s!" % pl_team[pi]["p"]["name"]
@@ -126,8 +131,10 @@ func _refresh_stage() -> void:
 	var en: Dictionary = en_team[ei]
 	pl_rig.setup(pl["p"], 1.05, 1.0)
 	en_rig.setup(en["p"], 0.92, -1.0)
-	pl_hp_lbl.text = "%s (%s) · %d/%d HP %s" % [pl["p"]["name"], GameData.RARITIES[pl["p"]["rar"]]["n"], pl["hp"], pl["max"], pl["status"]]
-	en_hp_lbl.text = "%s (%s) · %d/%d HP %s" % [en["p"]["name"], GameData.RARITIES[en["p"]["rar"]]["n"], en["hp"], en["max"], en["status"]]
+	var pl_st: String = GameData.STATUS_NAMES.get(pl["status"], pl["status"])
+	var en_st: String = GameData.STATUS_NAMES.get(en["status"], en["status"])
+	pl_hp_lbl.text = "%s (%s) · %d/%d HP%s" % [pl["p"]["name"], GameData.RARITIES[int(pl["p"]["rar"])]["n"], pl["hp"], pl["max"], (" · " + pl_st) if pl_st != "" else ""]
+	en_hp_lbl.text = "%s (%s) · %d/%d HP%s" % [en["p"]["name"], GameData.RARITIES[int(en["p"]["rar"])]["n"], en["hp"], en["max"], (" · " + en_st) if en_st != "" else ""]
 	pl_bar.max_value = pl["max"]
 	pl_bar.value = pl["hp"]
 	en_bar.max_value = en["max"]
@@ -138,7 +145,7 @@ func _apply_oath_locks() -> void:
 	var en: Dictionary = en_team[ei]
 	pl["locked"] = -1
 	en["locked"] = -1
-	for pair in [[pl, en], [en, pl]]:
+	for pair: Array in [[pl, en], [en, pl]]:
 		if _has_p(pair[0], "m_oath"):
 			var bi := -1
 			var bp := -1
@@ -165,6 +172,12 @@ func _refresh_moves() -> void:
 		btn.pressed.connect(_on_player_skill.bind(i))
 		moves_box.add_child(btn)
 
+func _wait(sec: float) -> bool:
+	if not is_inside_tree() or is_queued_for_deletion():
+		return false
+	await get_tree().create_timer(sec).timeout
+	return is_inside_tree() and not is_queued_for_deletion()
+
 func _on_player_skill(idx: int) -> void:
 	if busy or over:
 		return
@@ -177,15 +190,28 @@ func _on_player_skill(idx: int) -> void:
 	var pl_first: bool = (p_sk.get("pri", 0) + (1 if pl["first"] else 0)) >= (e_sk.get("pri", 0) + (1 if en["first"] else 0)) and pl["st"][4] >= en["st"][4]
 	if pl_first:
 		await _execute_skill(pl, en, p_sk, pl_rig, en_rig)
+		if not is_inside_tree() or is_queued_for_deletion():
+			return
 		if en["hp"] > 0:
 			await _execute_skill(en, pl, e_sk, en_rig, pl_rig)
+			if not is_inside_tree() or is_queued_for_deletion():
+				return
 	else:
 		await _execute_skill(en, pl, e_sk, en_rig, pl_rig)
+		if not is_inside_tree() or is_queued_for_deletion():
+			return
 		if pl["hp"] > 0:
 			await _execute_skill(pl, en, p_sk, pl_rig, en_rig)
+			if not is_inside_tree() or is_queued_for_deletion():
+				return
 	await _end_turn_ticks()
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
 	_check_faints()
-	if not over:
+	if over:
+		_refresh_stage()
+		_refresh_moves()
+	else:
 		_apply_oath_locks()
 		busy = false
 		_refresh_stage()
@@ -196,11 +222,11 @@ func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRi
 		return
 	if a["status"] == "freeze" and randf() < 0.55:
 		log_lbl.text = "%s заморожен и пропускает ход!" % a["p"]["name"]
-		await get_tree().create_timer(0.55).timeout
+		await _wait(0.55)
 		return
 	if a["status"] == "stun" and randf() < 0.35:
 		log_lbl.text = "%s оглушён!" % a["p"]["name"]
-		await get_tree().create_timer(0.55).timeout
+		await _wait(0.55)
 		return
 	a_rig.play_attack()
 	if sk["k"] == "s":
@@ -215,13 +241,13 @@ func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRi
 			fx.show_mega_seal("Клятвенная Печать карает!", Color("#f59e0b"))
 			fx.pop_text(a_rig.global_position, "-%d" % pen, Color("#ff4f6d"), true)
 		_refresh_stage()
-		await get_tree().create_timer(0.65).timeout
+		await _wait(0.65)
 		return
 
 	if _has_p(d, "u_dodge") and randf() < 0.16:
 		log_lbl.text = "%s мерцает и уклоняется!" % d["p"]["name"]
 		a["first"] = false
-		await get_tree().create_timer(0.55).timeout
+		await _wait(0.55)
 		return
 
 	var dels := [d["p"]["e1"], d["p"]["e2"]]
@@ -233,7 +259,7 @@ func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRi
 		fx.pop_text(d_rig.global_position, "+%d" % eh, Color("#7dffcf"))
 		a["first"] = false
 		_refresh_stage()
-		await get_tree().create_timer(0.7).timeout
+		await _wait(0.7)
 		return
 
 	if _has_p(a, "m_eclipse") and mult < 1.5:
@@ -242,7 +268,7 @@ func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRi
 		mult = 2.0 # Counterplay!
 	var atk_v: float = a["st"][1] if sk["k"] == "p" else a["st"][3]
 	var def_v: float = maxf(1.0, float(d["st"][2]) * d["def_mod"])
-	var dmg := (((2.0 * a["p"]["lvl"] / 5.0 + 2.0) * sk["pw"] * atk_v / def_v) / 48.0 + 3.0) * mult * randf_range(0.88, 1.12)
+	var dmg: float = (((2.0 * a["p"]["lvl"] / 5.0 + 2.0) * sk["pw"] * atk_v / def_v) / 48.0 + 3.0) * mult * randf_range(0.88, 1.12)
 	if _has_p(d, "s_res"):
 		dmg *= 0.88
 	if a["first"]:
@@ -263,7 +289,7 @@ func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRi
 	var idmg := maxi(1, int(round(dmg)))
 	a["first"] = false
 
-	var e_col := Color("#ffd23f") if sk["e"] < 0 else Color(GameData.ELEMENTS[sk["e"]]["c"])
+	var e_col: Color = Color("#ffd23f") if sk["e"] < 0 else Color(GameData.ELEMENTS[int(sk["e"])]["c"])
 	fx.burst(d_rig.global_position, e_col, 24, 240.0)
 	fx.shake(stage, 10.0)
 	d_rig.play_hit()
@@ -306,12 +332,12 @@ func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRi
 		fx.show_mega_seal("Хроно-Петля Супердома! +55% HP", Color("#22d3ee"))
 
 	_refresh_stage()
-	await get_tree().create_timer(0.7).timeout
+	await _wait(0.7)
 
 func _end_turn_ticks() -> void:
 	var pl: Dictionary = pl_team[pi]
 	var en: Dictionary = en_team[ei]
-	for pair in [[pl, en, pl_rig, en_rig], [en, pl, en_rig, pl_rig]]:
+	for pair: Array in [[pl, en, pl_rig, en_rig], [en, pl, en_rig, pl_rig]]:
 		var x: Dictionary = pair[0]
 		var y: Dictionary = pair[1]
 		if x["hp"] <= 0:
@@ -331,7 +357,8 @@ func _end_turn_ticks() -> void:
 			fx.burst(pair[3].global_position, Color("#60a5fa"), 18, 190.0)
 			fx.pop_text(pair[3].global_position, "-%d" % md, Color("#60a5fa"))
 			_refresh_stage()
-			await get_tree().create_timer(0.6).timeout
+			if not await _wait(0.6):
+				return
 
 func _check_faints() -> void:
 	if en_team[ei]["hp"] <= 0:
@@ -340,20 +367,29 @@ func _check_faints() -> void:
 			log_lbl.text = "Соперник выпускает %s!" % en_team[ei]["p"]["name"]
 		else:
 			over = true
-			var rw := 95
-			GameData.custard += rw
-			GameData.wins += 1
-			GameData.save_game()
-			log_lbl.text = "ПОБЕДА! +%d пузи-крема!" % rw
-			fx.burst(pl_rig.global_position, Color("#ffd23f"), 42, 320.0)
-			battle_finished.emit(true, rw)
-	if pl_team[pi]["hp"] <= 0:
+			if is_practice:
+				log_lbl.text = "ПОБЕДА в тест-бое! (без награды)"
+				fx.burst(pl_rig.global_position, Color("#ffd23f"), 42, 320.0)
+				battle_finished.emit(true, 0)
+			else:
+				var rw := 95
+				GameData.custard += rw
+				GameData.wins += 1
+				GameData.save_game()
+				log_lbl.text = "ПОБЕДА! +%d пузи-крема!" % rw
+				fx.burst(pl_rig.global_position, Color("#ffd23f"), 42, 320.0)
+				battle_finished.emit(true, rw)
+	if not over and pl_team[pi]["hp"] <= 0:
 		if pi + 1 < pl_team.size():
 			pi += 1
 			log_lbl.text = "Твой выход, %s!" % pl_team[pi]["p"]["name"]
 		else:
 			over = true
-			GameData.custard += 15
-			GameData.save_game()
-			log_lbl.text = "Поражение… +15 пузи-крема за участие."
-			battle_finished.emit(false, 15)
+			if is_practice:
+				log_lbl.text = "Поражение в тест-бое (без награды)."
+				battle_finished.emit(false, 0)
+			else:
+				GameData.custard += 15
+				GameData.save_game()
+				log_lbl.text = "Поражение… +15 пузи-крема за участие."
+				battle_finished.emit(false, 15)
