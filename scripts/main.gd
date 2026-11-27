@@ -92,7 +92,13 @@ func _build_root_layout() -> void:
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 8)
 	vbox.add_child(nav)
-	for item: Array in [["home", "🏠 Супердом"], ["lab", "🧪 Лаборатория"], ["arena", "⚔️ Арена"], ["supremes", "👑 Высш. леги"]]:
+	var nav_items: Array = [
+		["home", "🏠 Супердом"],
+		["lab", "🧪 Лаборатория"],
+		["arena", "⚔️ Арена"],
+		["supremes", "👑 Высш. леги"],
+	]
+	for item: Array in nav_items:
 		var b := Button.new()
 		b.text = item[1]
 		b.custom_minimum_size = Vector2(0, 56)
@@ -207,11 +213,18 @@ func _render_home() -> void:
 	info.add_child(acts)
 
 	var prev_b := Button.new(); prev_b.text = "◀"; prev_b.custom_minimum_size = Vector2(54, 46)
-	prev_b.pressed.connect(func(): hero_idx = (hero_idx - 1 + GameData.roster.size()) % GameData.roster.size(); _show_tab("home"))
+	prev_b.pressed.connect(func():
+		var cnt: int = GameData.roster.size()
+		hero_idx = (hero_idx - 1 + cnt) % cnt
+		_show_tab("home")
+	)
 	acts.add_child(prev_b)
 
 	var next_b := Button.new(); next_b.text = "▶"; next_b.custom_minimum_size = Vector2(54, 46)
-	next_b.pressed.connect(func(): hero_idx = (hero_idx + 1) % GameData.roster.size(); _show_tab("home"))
+	next_b.pressed.connect(func():
+		hero_idx = (hero_idx + 1) % GameData.roster.size()
+		_show_tab("home")
+	)
 	acts.add_child(next_b)
 
 	var mut_b := Button.new(); mut_b.text = "🧬 Мутировать (30)"
@@ -244,7 +257,8 @@ func _render_home() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 62)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.text = "%s\n%s · Ур.%d%s" % [u["name"], rc["n"], u["lvl"], " 🧬×%d" % u["muts"].size() if not u["muts"].is_empty() else ""]
+		var mut_tag: String = " 🧬×%d" % u["muts"].size() if not u["muts"].is_empty() else ""
+		b.text = "%s\n%s · Ур.%d%s" % [u["name"], rc["n"], u["lvl"], mut_tag]
 		var idx := i
 		b.pressed.connect(func(): hero_idx = idx; _show_tab("home"))
 		grid.add_child(b)
@@ -356,7 +370,8 @@ func _render_supremes() -> void:
 	content_box.add_child(h)
 
 	var toggle_b := Button.new()
-	toggle_b.text = "🔄 Переключить вид: " + ("Сейчас Аниме-арт" if show_art_mode else "Сейчас Живая 2D-модель")
+	var mode_txt: String = "Сейчас Аниме-арт" if show_art_mode else "Сейчас Живая 2D-модель"
+	toggle_b.text = "🔄 Переключить вид: " + mode_txt
 	toggle_b.custom_minimum_size = Vector2(0, 48)
 	toggle_b.pressed.connect(func(): show_art_mode = not show_art_mode; _show_tab("supremes"))
 	content_box.add_child(toggle_b)
@@ -414,7 +429,11 @@ func _render_supremes() -> void:
 			content_box.add_child(arena)
 			arena.init_arena(fx)
 			_connect_arena_signals()
-			arena.start_battle([GameData.make_supreme_demo(sup_k)], [GameData.make_supreme_demo("2_6_4"), GameData.make_supreme_demo("8_9_4")], true)
+			arena.start_battle(
+				[GameData.make_supreme_demo(sup_k)],
+				[GameData.make_supreme_demo("2_6_4"), GameData.make_supreme_demo("8_9_4")],
+				true
+			)
 		)
 		inf.add_child(test_b)
 

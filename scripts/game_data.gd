@@ -59,16 +59,78 @@ const RARITIES := {
 }
 
 const FOUNDERS := [
-	{"id": 1, "name": "По", "e": 0, "fur": "#e5253c", "fur2": "#6ec6ff", "hair": "#e5253c", "eye": "#a61c2e", "skin": "#ffe8dc", "ant": "circle", "hat": false, "base": [76, 96, 66, 86, 96], "bio": "Самая младшая и бойкая из четвёрки Телепузиков. Круглая антенна и розово-голубой самокат."},
-	{"id": 2, "name": "Ми-Ми", "e": 1, "fur": "#5bc0ff", "fur2": "#ffffff", "hair": "#5bc0ff", "eye": "#2680e6", "skin": "#fff0e6", "ant": "loop", "hat": false, "base": [90, 72, 86, 88, 74], "bio": "Небесно-голубая Тиддлипузик из Супердома. Обожает плескаться и петь."},
-	{"id": 3, "name": "Дипси", "e": 2, "fur": "#49c932", "fur2": "#2b1631", "hair": "#49c932", "eye": "#7c3aed", "skin": "#9e6b4f", "ant": "dipstick", "hat": true, "base": [88, 84, 84, 78, 76], "bio": "Лаймово-зелёный и стильный телепузик с прямой антенной и шляпой в коровий принт."},
-	{"id": 4, "name": "Ляля", "e": 3, "fur": "#ffd53d", "fur2": "#ff8a2a", "hair": "#ffd53d", "eye": "#22a854", "skin": "#ffe5d4", "ant": "curly", "hat": false, "base": [68, 84, 64, 96, 108], "bio": "Жёлтая певица с завитой антенной и огромным оранжевым мячом."},
-	{"id": 5, "name": "Йети-пузик", "e": 4, "fur": "#5ad8f0", "fur2": "#d9fbff", "hair": "#5ad8f0", "eye": "#1c7ed6", "skin": "#f0f7ff", "ant": "none", "hat": false, "base": [80, 76, 94, 92, 70], "bio": "Бирюзовый горный телепузик со снежных вершин с густой шевелюрой."},
-	{"id": 6, "name": "Стрелопузик", "e": 5, "fur": "#ff8528", "fur2": "#ff4238", "hair": "#ff8528", "eye": "#ff5500", "skin": "#ffe2cc", "ant": "arrow", "hat": false, "base": [72, 80, 66, 82, 114], "bio": "Оранжевый спринтер с антенной-стрелой — самый быстрый из Трио Лучших Друзей."},
-	{"id": 7, "name": "Пещерный пузик", "e": 6, "fur": "#8b5a34", "fur2": "#5c3a21", "hair": "#8b5a34", "eye": "#f5b041", "skin": "#d9b396", "ant": "cross", "hat": false, "base": [104, 98, 100, 54, 56], "bio": "Коричневый силач с крестообразной антенной из глубины пещер."},
-	{"id": 8, "name": "Страж Уолтен", "e": 7, "fur": "#f4f1fa", "fur2": "#64748b", "hair": "#f4f1fa", "eye": "#3b82f6", "skin": "#fff2ea", "ant": "double", "hat": true, "base": [86, 70, 84, 104, 78], "bio": "Белый телепузик-хранитель Телепузландии с фонариком и шляпой."},
-	{"id": 9, "name": "Тенепузик", "e": 8, "fur": "#2b1e40", "fur2": "#a855f7", "hair": "#2b1e40", "eye": "#e879f9", "skin": "#ece6f5", "ant": "none", "hat": false, "base": [74, 92, 72, 100, 88], "bio": "Загадочный теневой телепузик из снов со светящимися глазами."},
-	{"id": 10, "name": "Тинки-Винки", "e": 9, "fur": "#6a32e8", "fur2": "#e5253c", "hair": "#6a32e8", "eye": "#3b82f6", "skin": "#ffe8dc", "ant": "triangle", "hat": false, "base": [84, 86, 76, 102, 84], "bio": "Старший лидер четвёрки Телепузиков с треугольной антенной и красной сумочкой."},
+	{
+		"id": 1, "name": "По", "e": 0, "fur": "#e5253c", "fur2": "#6ec6ff",
+		"hair": "#e5253c", "eye": "#a61c2e", "skin": "#ffe8dc", "ant": "circle",
+		"hat": false, "base": [76, 96, 66, 86, 96],
+		"bio": (
+			"Самая младшая и бойкая из четвёрки Телепузиков. "
+			+ "Круглая антенна и розово-голубой самокат."
+		),
+	},
+	{
+		"id": 2, "name": "Ми-Ми", "e": 1, "fur": "#5bc0ff", "fur2": "#ffffff",
+		"hair": "#5bc0ff", "eye": "#2680e6", "skin": "#fff0e6", "ant": "loop",
+		"hat": false, "base": [90, 72, 86, 88, 74],
+		"bio": "Небесно-голубая Тиддлипузик из Супердома. Обожает плескаться и петь.",
+	},
+	{
+		"id": 3, "name": "Дипси", "e": 2, "fur": "#49c932", "fur2": "#2b1631",
+		"hair": "#49c932", "eye": "#7c3aed", "skin": "#9e6b4f", "ant": "dipstick",
+		"hat": true, "base": [88, 84, 84, 78, 76],
+		"bio": (
+			"Лаймово-зелёный и стильный телепузик с прямой антенной "
+			+ "и шляпой в коровий принт."
+		),
+	},
+	{
+		"id": 4, "name": "Ляля", "e": 3, "fur": "#ffd53d", "fur2": "#ff8a2a",
+		"hair": "#ffd53d", "eye": "#22a854", "skin": "#ffe5d4", "ant": "curly",
+		"hat": false, "base": [68, 84, 64, 96, 108],
+		"bio": "Жёлтая певица с завитой антенной и огромным оранжевым мячом.",
+	},
+	{
+		"id": 5, "name": "Йети-пузик", "e": 4, "fur": "#5ad8f0", "fur2": "#d9fbff",
+		"hair": "#5ad8f0", "eye": "#1c7ed6", "skin": "#f0f7ff", "ant": "none",
+		"hat": false, "base": [80, 76, 94, 92, 70],
+		"bio": "Бирюзовый горный телепузик со снежных вершин с густой шевелюрой.",
+	},
+	{
+		"id": 6, "name": "Стрелопузик", "e": 5, "fur": "#ff8528", "fur2": "#ff4238",
+		"hair": "#ff8528", "eye": "#ff5500", "skin": "#ffe2cc", "ant": "arrow",
+		"hat": false, "base": [72, 80, 66, 82, 114],
+		"bio": (
+			"Оранжевый спринтер с антенной-стрелой — "
+			+ "самый быстрый из Трио Лучших Друзей."
+		),
+	},
+	{
+		"id": 7, "name": "Пещерный пузик", "e": 6, "fur": "#8b5a34", "fur2": "#5c3a21",
+		"hair": "#8b5a34", "eye": "#f5b041", "skin": "#d9b396", "ant": "cross",
+		"hat": false, "base": [104, 98, 100, 54, 56],
+		"bio": "Коричневый силач с крестообразной антенной из глубины пещер.",
+	},
+	{
+		"id": 8, "name": "Страж Уолтен", "e": 7, "fur": "#f4f1fa", "fur2": "#64748b",
+		"hair": "#f4f1fa", "eye": "#3b82f6", "skin": "#fff2ea", "ant": "double",
+		"hat": true, "base": [86, 70, 84, 104, 78],
+		"bio": "Белый телепузик-хранитель Телепузландии с фонариком и шляпой.",
+	},
+	{
+		"id": 9, "name": "Тенепузик", "e": 8, "fur": "#2b1e40", "fur2": "#a855f7",
+		"hair": "#2b1e40", "eye": "#e879f9", "skin": "#ece6f5", "ant": "none",
+		"hat": false, "base": [74, 92, 72, 100, 88],
+		"bio": "Загадочный теневой телепузик из снов со светящимися глазами.",
+	},
+	{
+		"id": 10, "name": "Тинки-Винки", "e": 9, "fur": "#6a32e8", "fur2": "#e5253c",
+		"hair": "#6a32e8", "eye": "#3b82f6", "skin": "#ffe8dc", "ant": "triangle",
+		"hat": false, "base": [84, 86, 76, 102, 84],
+		"bio": (
+			"Старший лидер четвёрки Телепузиков "
+			+ "с треугольной антенной и красной сумочкой."
+		),
+	},
 ]
 
 # 5 Signature Supreme Legends ("Высш. леги") — each has BOTH a bespoke animated rig AND anime art!
@@ -79,7 +141,10 @@ const SUPREME_LEGENDS := {
 		"ant": "triangle", "tv": "galaxy", "wings": "cosmic", "hat": false, "spooky": true,
 		"default_muts": ["tentacles", "halo_glitch"], "mega": "m_eclipse",
 		"recipe": "Тинки-Винки × Тенепузик до IV ступени",
-		"bio": "Высшая легенда космической тьмы: повелевает затмениями, теневыми щупальцами и галактическим телеэкраном."
+		"bio": (
+			"Высшая легенда космической тьмы: повелевает затмениями, "
+			+ "теневыми щупальцами и галактическим телеэкраном."
+		)
 	},
 	"0_8_4": {
 		"name": "Инферно-По Кошмар", "art": "res://assets/art/inferno_po.jpg",
@@ -103,7 +168,10 @@ const SUPREME_LEGENDS := {
 		"ant": "cross", "tv": "cracked_red", "wings": "emerald", "hat": true, "spooky": true,
 		"default_muts": ["claws", "horns"], "mega": "m_summon",
 		"recipe": "Дипси × Пещерный пузик до IV ступени",
-		"bio": "Высшая заражённая легенда пещер: королевская шляпа с рогами, алые когти и армия приспешников."
+		"bio": (
+			"Высшая заражённая легенда пещер: королевская шляпа с рогами, "
+			+ "алые когти и армия приспешников."
+		)
 	},
 	"4_7_4": {
 		"name": "Крио-Уолтен Аврора", "art": "res://assets/art/cryo_walten.jpg",
@@ -121,11 +189,26 @@ const MUTATIONS := [
 	{"id": "eyes3", "n": "Третий глаз", "d": "+10% Маг, +8% Скор", "st": [1.0, 1.0, 1.0, 1.10, 1.08]},
 	{"id": "claws", "n": "Когти Кейва", "d": "+15% Сила", "st": [1.0, 1.15, 1.0, 1.0, 1.0]},
 	{"id": "wings_bat", "n": "Крылья ночи", "d": "+14% Скорость", "st": [1.0, 1.0, 1.0, 1.0, 1.14]},
-	{"id": "tentacles", "n": "Теневые щупальца", "d": "+12% HP, +8% Маг", "st": [1.12, 1.0, 1.0, 1.08, 1.0]},
-	{"id": "crystal_spikes", "n": "Ледяные шипы", "d": "+15% Защита", "st": [1.0, 1.0, 1.15, 1.0, 1.0]},
-	{"id": "twin_tail", "n": "Двойной хвост", "d": "+10% HP, +10% Скор", "st": [1.10, 1.0, 1.0, 1.0, 1.10]},
-	{"id": "pumpkin", "n": "Тыквенный дух", "d": "+8% ко всем статам", "st": [1.08, 1.08, 1.08, 1.08, 1.08]},
-	{"id": "custard_aura", "n": "Аура Пузи-крема", "d": "+14% HP, +10% Маг", "st": [1.14, 1.0, 1.0, 1.10, 1.0]},
+	{
+		"id": "tentacles", "n": "Теневые щупальца",
+		"d": "+12% HP, +8% Маг", "st": [1.12, 1.0, 1.0, 1.08, 1.0],
+	},
+	{
+		"id": "crystal_spikes", "n": "Ледяные шипы",
+		"d": "+15% Защита", "st": [1.0, 1.0, 1.15, 1.0, 1.0],
+	},
+	{
+		"id": "twin_tail", "n": "Двойной хвост",
+		"d": "+10% HP, +10% Скор", "st": [1.10, 1.0, 1.0, 1.0, 1.10],
+	},
+	{
+		"id": "pumpkin", "n": "Тыквенный дух",
+		"d": "+8% ко всем статам", "st": [1.08, 1.08, 1.08, 1.08, 1.08],
+	},
+	{
+		"id": "custard_aura", "n": "Аура Пузи-крема",
+		"d": "+14% HP, +10% Маг", "st": [1.14, 1.0, 1.0, 1.10, 1.0],
+	},
 ]
 
 const PASS_STAT := [
@@ -165,27 +248,72 @@ const PASS_UNIQ := [
 ]
 
 const PASS_MEGA := [
-	{"id": "m_immortal", "n": "Бессмертный Кошмар", "d": "Режет 60% прямого урона и 1 раз выживает с 1 HP.", "wk": "Уязвимость: ×2.5 урона от ДОТ (Ожог, Проклятие)."},
-	{"id": "m_summon", "n": "Призыв Приспешников Ну-Ну", "d": "Дроиды-миньоны бьют врага на 12% HP каждый ход.", "wk": "Уязвимость: под контролем (Стан/Сон/Лёд) отключаются, а носитель получает +30% урона."},
-	{"id": "m_oath", "n": "Клятвенная Печать Тишины", "d": "Блокирует сильнейший навык врага и бьёт на 10% HP за хил/бафы.", "wk": "Уязвимость: слабые быстрые удары (сила ≤ 55) бьют ×1.7!"},
-	{"id": "m_eclipse", "n": "Затмение Экрана", "d": "Слабые стихийные удары лечат носителя, а его атаки бьют минимум ×1.5.", "wk": "Уязвимость: обычные (бесстихийные) навыки бьют ×2.0!"},
-	{"id": "m_mirror", "n": "Зеркальный Глитч", "d": "40% шанс отразить 50% урона обратно во врага с глитч-вспышкой.", "wk": "Уязвимость: отражение тратит 8% своего HP, ДОТ не отражается."},
-	{"id": "m_time", "n": "Хроно-Петля Супердома", "d": "При HP < 25% раз за бой перематывает время: +55% HP и снятие недугов.", "wk": "Уязвимость: после перемотки Защита и Магия −2 ступени."},
+	{
+		"id": "m_immortal",
+		"n": "Бессмертный Кошмар",
+		"d": "Режет 60% прямого урона и 1 раз выживает с 1 HP.",
+		"wk": "Уязвимость: ×2.5 урона от ДОТ (Ожог, Проклятие).",
+	},
+	{
+		"id": "m_summon",
+		"n": "Призыв Приспешников Ну-Ну",
+		"d": "Дроиды-миньоны бьют врага на 12% HP каждый ход.",
+		"wk": (
+			"Уязвимость: под контролем (Стан/Сон/Лёд) отключаются, "
+			+ "а носитель получает +30% урона."
+		),
+	},
+	{
+		"id": "m_oath",
+		"n": "Клятвенная Печать Тишины",
+		"d": "Блокирует сильнейший навык врага и бьёт на 10% HP за хил/бафы.",
+		"wk": "Уязвимость: слабые быстрые удары (сила ≤ 55) бьют ×1.7!",
+	},
+	{
+		"id": "m_eclipse",
+		"n": "Затмение Экрана",
+		"d": "Слабые стихийные удары лечат носителя, а его атаки бьют минимум ×1.5.",
+		"wk": "Уязвимость: обычные (бесстихийные) навыки бьют ×2.0!",
+	},
+	{
+		"id": "m_mirror",
+		"n": "Зеркальный Глитч",
+		"d": "40% шанс отразить 50% урона обратно во врага с глитч-вспышкой.",
+		"wk": "Уязвимость: отражение тратит 8% своего HP, ДОТ не отражается.",
+	},
+	{
+		"id": "m_time",
+		"n": "Хроно-Петля Супердома",
+		"d": "При HP < 25% раз за бой перематывает время: +55% HP и снятие недугов.",
+		"wk": "Уязвимость: после перемотки Защита и Магия −2 ступени.",
+	},
 ]
 
 const SKILLS := [
 	{"id": "hoof", "n": "Удар копытцем", "e": -1, "k": "p", "pw": 45, "acc": 100},
 	{"id": "dash", "n": "Быстрый старт", "e": -1, "k": "p", "pw": 50, "acc": 100, "pri": 1},
 	{"id": "snack", "n": "Пузи-крем", "e": -1, "k": "s", "pw": 0, "acc": 100, "heal": 0.4},
-	{"id": "fire_hit", "n": "Огненный самокат", "e": 0, "k": "p", "pw": 85, "acc": 95, "st": "burn", "ch": 0.25},
+	{
+		"id": "fire_hit", "n": "Огненный самокат", "e": 0, "k": "p",
+		"pw": 85, "acc": 95, "st": "burn", "ch": 0.25,
+	},
 	{"id": "water_hit", "n": "Волна Супердома", "e": 1, "k": "m", "pw": 82, "acc": 100},
 	{"id": "leaf_hit", "n": "Вихрь клевера", "e": 2, "k": "m", "pw": 80, "acc": 100, "drain": 0.35},
-	{"id": "bolt_hit", "n": "Разряд антенны", "e": 3, "k": "m", "pw": 85, "acc": 95, "st": "stun", "ch": 0.25},
-	{"id": "ice_hit", "n": "Буран Йети", "e": 4, "k": "m", "pw": 85, "acc": 95, "st": "freeze", "ch": 0.2},
+	{
+		"id": "bolt_hit", "n": "Разряд антенны", "e": 3, "k": "m",
+		"pw": 85, "acc": 95, "st": "stun", "ch": 0.25,
+	},
+	{
+		"id": "ice_hit", "n": "Буран Йети", "e": 4, "k": "m",
+		"pw": 85, "acc": 95, "st": "freeze", "ch": 0.2,
+	},
 	{"id": "wind_hit", "n": "Стрела ветра", "e": 5, "k": "p", "pw": 75, "acc": 100, "pri": 1},
 	{"id": "earth_hit", "n": "Обвал Кейва", "e": 6, "k": "p", "pw": 95, "acc": 90},
 	{"id": "light_hit", "n": "Луч фонарика", "e": 7, "k": "m", "pw": 88, "acc": 100},
-	{"id": "shadow_hit", "n": "Шёпот Тени", "e": 8, "k": "m", "pw": 86, "acc": 100, "st": "curse", "ch": 0.25},
+	{
+		"id": "shadow_hit", "n": "Шёпот Тени", "e": 8, "k": "m",
+		"pw": 86, "acc": 100, "st": "curse", "ch": 0.25,
+	},
 	{"id": "star_hit", "n": "Сверхновая", "e": 9, "k": "m", "pw": 105, "acc": 88},
 ]
 
@@ -340,7 +468,8 @@ func calc_stats(p: Dictionary) -> Array:
 	var genes: Array = p["genes"]
 	for k in range(5):
 		var b := (float(f1["base"][k]) + float(f2["base"][k])) * 0.5 * tier_m * vm
-		var v := int(floor((2.0 * b + float(genes[k])) * float(lvl) / 100.0)) + (lvl + 12 if k == 0 else 6)
+		var base_v := int(floor((2.0 * b + float(genes[k])) * float(lvl) / 100.0))
+		var v := base_v + (lvl + 12 if k == 0 else 6)
 		out.append(int(round(v * mult[k])))
 	return out
 
@@ -364,7 +493,10 @@ func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 	var rar := 5 if is_sup else _pick_rarity(tier, v, mutagen)
 	var genes := []
 	for k in range(5):
-		var g_base: int = a["genes"][k] if randf() < 0.45 else (b["genes"][k] if randf() < 0.9 else randi_range(6, 31))
+		var g_base: int = (
+			a["genes"][k] if randf() < 0.45
+			else (b["genes"][k] if randf() < 0.9 else randi_range(6, 31))
+		)
 		genes.append(clampi(g_base + randi_range(-2, 3), 0, 31))
 	var muts := _roll_muts(a, b, mutagen)
 	var child: Dictionary
@@ -384,9 +516,13 @@ func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 	else:
 		var f1: Dictionary = FOUNDERS[lo]
 		var f2: Dictionary = FOUNDERS[hi]
-		var ants := ["triangle", "dipstick", "curly", "circle", "loop", "arrow", "cross", "double", "star", "heart", "bolt", "moon", "crown", "twin"]
+		var ants := [
+			"triangle", "dipstick", "curly", "circle", "loop", "arrow",
+			"cross", "double", "star", "heart", "bolt", "moon", "crown", "twin"
+		]
 		var tvs := ["classic", "heart", "wave", "cracked_fire", "aurora"]
-		var stem: String = ELEMENTS[lo]["head"] + "-" + ELEMENTS[hi]["mid"] + ["", "пуз", "пузик", "тубби", "прайм"][tier]
+		var suffix: String = ["", "пуз", "пузик", "тубби", "прайм"][tier]
+		var stem: String = ELEMENTS[lo]["head"] + "-" + ELEMENTS[hi]["mid"] + suffix
 		var adj: String = VARIANTS[v]["adj"]
 		var nm := (adj + stem if adj.ends_with("-") else adj + " " + stem) if adj != "" else stem
 		var c1 := Color(f1["fur"]).lerp(Color(f2["fur"]), 0.35)
@@ -406,7 +542,9 @@ func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 			"tv": "cracked_red" if v == 5 else ("aurora" if v == 6 else tvs[randi() % tvs.size()]),
 			"wings": "cosmic" if tier >= 3 else "none",
 			"ear_type": randi() % 4, "pat": 1 + (randi() % 4), "art": "", "supreme": false, "muts": muts,
-			"pass": roll_passives(rar), "bio": "Гибрид ступени %d (%s + %s)." % [tier, ELEMENTS[lo]["n"], ELEMENTS[hi]["n"]], "show_art": false
+			"pass": roll_passives(rar),
+			"bio": "Гибрид ступени %d (%s + %s)." % [tier, ELEMENTS[lo]["n"], ELEMENTS[hi]["n"]],
+			"show_art": false
 		}
 	next_uid += 1
 	bred += 1
@@ -620,7 +758,13 @@ func load_game() -> void:
 		new_game()
 		return
 	var parsed = JSON.parse_string(f.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("roster") or not (parsed["roster"] is Array) or parsed["roster"].is_empty():
+	var bad_save: bool = (
+		typeof(parsed) != TYPE_DICTIONARY
+		or not parsed.has("roster")
+		or not (parsed["roster"] is Array)
+		or parsed["roster"].is_empty()
+	)
+	if bad_save:
 		new_game()
 		return
 	var data: Dictionary = _migrate_save(parsed)

@@ -1,5 +1,5 @@
-extends VBoxContainer
 class_name BattleArena
+extends VBoxContainer
 
 signal battle_finished(won: bool, reward: int)
 
@@ -133,8 +133,16 @@ func _refresh_stage() -> void:
 	en_rig.setup(en["p"], 0.92, -1.0)
 	var pl_st: String = GameData.STATUS_NAMES.get(pl["status"], pl["status"])
 	var en_st: String = GameData.STATUS_NAMES.get(en["status"], en["status"])
-	pl_hp_lbl.text = "%s (%s) · %d/%d HP%s" % [pl["p"]["name"], GameData.RARITIES[int(pl["p"]["rar"])]["n"], pl["hp"], pl["max"], (" · " + pl_st) if pl_st != "" else ""]
-	en_hp_lbl.text = "%s (%s) · %d/%d HP%s" % [en["p"]["name"], GameData.RARITIES[int(en["p"]["rar"])]["n"], en["hp"], en["max"], (" · " + en_st) if en_st != "" else ""]
+	var pl_rar: String = GameData.RARITIES[int(pl["p"]["rar"])]["n"]
+	var en_rar: String = GameData.RARITIES[int(en["p"]["rar"])]["n"]
+	pl_hp_lbl.text = "%s (%s) · %d/%d HP%s" % [
+		pl["p"]["name"], pl_rar, pl["hp"], pl["max"],
+		(" · " + pl_st) if pl_st != "" else ""
+	]
+	en_hp_lbl.text = "%s (%s) · %d/%d HP%s" % [
+		en["p"]["name"], en_rar, en["hp"], en["max"],
+		(" · " + en_st) if en_st != "" else ""
+	]
 	pl_bar.max_value = pl["max"]
 	pl_bar.value = pl["hp"]
 	en_bar.max_value = en["max"]
@@ -168,7 +176,8 @@ func _refresh_moves() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var locked: bool = pl["locked"] == i
 		btn.disabled = busy or locked
-		btn.text = ("🔒 " if locked else "") + "%s (%s)" % [sk["n"], "леч." if sk["k"] == "s" else "сила %d" % sk["pw"]]
+		var kind_txt: String = "леч." if sk["k"] == "s" else "сила %d" % sk["pw"]
+		btn.text = ("🔒 " if locked else "") + "%s (%s)" % [sk["n"], kind_txt]
 		btn.pressed.connect(_on_player_skill.bind(i))
 		moves_box.add_child(btn)
 
@@ -187,7 +196,9 @@ func _on_player_skill(idx: int) -> void:
 	var en: Dictionary = en_team[ei]
 	var p_sk: Dictionary = pl["skills"][idx]
 	var e_sk: Dictionary = en["skills"][randi() % en["skills"].size()]
-	var pl_first: bool = (p_sk.get("pri", 0) + (1 if pl["first"] else 0)) >= (e_sk.get("pri", 0) + (1 if en["first"] else 0)) and pl["st"][4] >= en["st"][4]
+	var pl_pri: int = int(p_sk.get("pri", 0)) + (1 if pl["first"] else 0)
+	var en_pri: int = int(e_sk.get("pri", 0)) + (1 if en["first"] else 0)
+	var pl_first: bool = pl_pri >= en_pri and pl["st"][4] >= en["st"][4]
 	if pl_first:
 		await _execute_skill(pl, en, p_sk, pl_rig, en_rig)
 		if not is_inside_tree() or is_queued_for_deletion():
@@ -217,7 +228,9 @@ func _on_player_skill(idx: int) -> void:
 		_refresh_stage()
 		_refresh_moves()
 
-func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRig, d_rig: TubbyRig) -> void:
+func _execute_skill(
+	a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRig, d_rig: TubbyRig
+) -> void:
 	if a["hp"] <= 0 or d["hp"] <= 0:
 		return
 	if a["status"] == "freeze" and randf() < 0.55:
@@ -268,7 +281,10 @@ func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRi
 		mult = 2.0 # Counterplay!
 	var atk_v: float = a["st"][1] if sk["k"] == "p" else a["st"][3]
 	var def_v: float = maxf(1.0, float(d["st"][2]) * d["def_mod"])
-	var dmg: float = (((2.0 * a["p"]["lvl"] / 5.0 + 2.0) * sk["pw"] * atk_v / def_v) / 48.0 + 3.0) * mult * randf_range(0.88, 1.12)
+	var dmg: float = (
+		(((2.0 * a["p"]["lvl"] / 5.0 + 2.0) * sk["pw"] * atk_v / def_v) / 48.0 + 3.0)
+		* mult * randf_range(0.88, 1.12)
+	)
 	if _has_p(d, "s_res"):
 		dmg *= 0.88
 	if a["first"]:
@@ -301,7 +317,10 @@ func _execute_skill(a: Dictionary, d: Dictionary, sk: Dictionary, a_rig: TubbyRi
 		log_lbl.text = "%s выжил с 1 HP! (Уязвим к Ожогу/Проклятию ×2.5)" % d["p"]["name"]
 	else:
 		d["hp"] = maxi(0, d["hp"] - idmg)
-		fx.pop_text(d_rig.global_position, "-%d" % idmg, Color("#ffd23f") if mult > 1.2 else Color.WHITE, mult > 1.2)
+		fx.pop_text(
+			d_rig.global_position, "-%d" % idmg,
+			Color("#ffd23f") if mult > 1.2 else Color.WHITE, mult > 1.2
+		)
 		log_lbl.text = "%s бьёт «%s» на %d урона!" % [a["p"]["name"], sk["n"], idmg]
 
 	# On-hit status & vamp & mirror
@@ -350,7 +369,11 @@ func _end_turn_ticks() -> void:
 			fx.pop_text(pair[2].global_position, "-%d ДОТ" % dm, Color("#ff4f8b"))
 		if x["hp"] > 0 and _has_p(x, "u_regen"):
 			x["hp"] = mini(x["max"], x["hp"] + maxi(1, int(round(x["max"] * 0.08))))
-		if x["hp"] > 0 and y["hp"] > 0 and _has_p(x, "m_summon") and not (x["status"] in ["stun", "freeze"]):
+		var can_summon: bool = (
+			x["hp"] > 0 and y["hp"] > 0 and _has_p(x, "m_summon")
+			and not (x["status"] in ["stun", "freeze"])
+		)
+		if can_summon:
 			var md := maxi(1, int(round(y["max"] * 0.12)))
 			y["hp"] = maxi(0, y["hp"] - md)
 			fx.show_mega_seal("Приспешники Ну-Ну атакуют!", Color("#3b82f6"))
