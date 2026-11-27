@@ -1,0 +1,109 @@
+# Isolated Godot check for the project.
+# Copies the project to a temp dir (parallel runs never share a .godot cache), then runs:
+#   1) headless --import (parse errors), 2) optional headless run for N frames,
+#   3) optional smoke scenes from .tools/smoke (copied to res://__smoke/), 4) optional gdlint.
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File .tools\check.ps1 [-Frames 600] [-Smoke] [-Lint]
+param(
+    [string]$Project = (Split-Path -Parent $PSScriptRoot),
+    [int]$Frames = 0,
+    [int]$WinFrames = 0,
+    [switch]$Smoke,
+    [string[]]$Scenes = @(),
+    [switch]$Lint,
+    [switch]$Shots,
+    [switch]$Tests,
+    [int]$TimeoutSec = 240,
+    [string]$Godot = 'C:\Users\HomePC\Documents\Godot_v4.3-stable_win64_console.exe',
+    [string]$Gdlint = 'C:\Users\HomePC\godot-tools\gdtoolkit-venv\Scripts\gdlint.exe',
+    [switch]$Keep
+)
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$ErrorActionPreference = 'Stop'
+$runId = 'tt_check_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$tmp = Join-Path $env:TEMP $runId
+robocopy $Project $tmp /E /XD .git .godot .tools /NFL /NDL /NJH /NJS /NP | Out-Null
+$smokeDir = Join-Path $PSScriptRoot 'smoke'
+if (Test-Path $smokeDir) { Copy-Item $smokeDir (Join-Path $tmp '__smoke') -Recurse }
+# Own user:// per check run (shared by all steps of this run) so the real save is never touched.
+$userDir = Join-Path $env:APPDATA $runId
+$pg = Join-Path $tmp 'project.godot'
+$pgText = [IO.File]::ReadAllText($pg) -replace '(?m)^\[application\]\s*$', "[application]`n`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=""$runId"""
+[IO.File]::WriteAllText($pg, $pgText, [Text.UTF8Encoding]::new($false))
+$bad = 'SCRIPT ERROR|SHADER ERROR|Parse Error|TEST FAIL|TESTS FAILED|USER ERROR|^ERROR:|\bERROR:|TIMEOUT|SMOKE FAIL|Failed to load|Invalid call|Invalid get|Invalid set|Invalid access|Cannot call|Nonexistent function|null instance'
+$warn = 'WARNING:|USER WARNING'
+$script:failed = $false
+
+function Invoke-Godot([string]$name, [string[]]$godotArgs) {
+    $log = Join-Path $tmp "_$name.out.log"
+    $err = Join-Path $tmp "_$name.err.log"
+    $p = Start-Process -FilePath $Godot -ArgumentList $godotArgs -PassThru -NoNewWindow `
+        -RedirectStandardOutput $log -RedirectStandardError $err
+    $null = $p.Handle
+    $timedOut = -not $p.WaitForExit($TimeoutSec * 1000)
+    if ($timedOut) { try { $p.Kill() } catch {} }
+    $lines = @()
+    foreach ($f in @($log, $err)) { if (Test-Path $f) { $lines += Get-Content $f -Encoding UTF8 } }
+    if ($timedOut) { $lines += 'TIMEOUT' }
+    # Exit-time leak reports are warnings (orphan nodes), not failures.
+    $benign = 'leaked at exit|still in use at exit|were leaked'
+    $lines = @($lines | ForEach-Object { if ($_ -match $benign) { "WARNING(leak): $_" } else { $_ } })
+    $errs = $lines | Where-Object { $_ -match $bad -and $_ -notmatch '^WARNING\(leak\)' } | Select-Object -Unique
+    $warns = $lines | Where-Object { $_ -match $warn -or $_ -match '^WARNING\(leak\)' } | Select-Object -Unique
+    $smokeLines = $lines | Where-Object { $_ -match '^SMOKE|^TEST (FAIL|info)|^TESTS' }
+    "=== $name (exit=$($p.ExitCode)) errors=$(@($errs).Count) warnings=$(@($warns).Count)"
+    # Print each error with the line after it (Godot puts "at: file:line" on the next line).
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match $bad -and $lines[$i] -notmatch '^WARNING\(leak\)') {
+            '  ' + $lines[$i]
+            if ($i + 1 -lt $lines.Count -and $lines[$i + 1] -match '^\s+at:') { '  ' + $lines[$i + 1] }
+        }
+    }
+    $warns | Select-Object -First 40 | ForEach-Object { '  ' + $_ }
+    $smokeLines | ForEach-Object { '  ' + $_ }
+    if (@($errs).Count -gt 0) { $script:failed = $true }
+    if ($name -like 'smoke*' -and -not ($smokeLines -match '^SMOKE OK')) {
+        '  (no SMOKE OK line)'; $script:failed = $true
+    }
+    if ($name -eq 'tests' -and -not ($smokeLines -match '^TESTS OK')) {
+        '  (no TESTS OK line)'; $script:failed = $true
+    }
+}
+
+Invoke-Godot 'import' @('--headless', '--path', $tmp, '--import')
+if ($Frames -gt 0) { Invoke-Godot 'run' @('--headless', '--path', $tmp, '--quit-after', "$Frames") }
+# Windowed run with the real GL Compatibility renderer: the only way to see SHADER ERROR lines.
+if ($WinFrames -gt 0) { Invoke-Godot 'winrun' @('--path', $tmp, '--windowed', '--resolution', '1280x820', '--quit-after', "$WinFrames") }
+if ($Smoke) {
+    if ($Scenes.Count -eq 0) {
+        $Scenes = Get-ChildItem (Join-Path $tmp '__smoke') -Filter 'smoke_*.tscn' | Sort-Object Name | ForEach-Object { $_.Name }
+    }
+    foreach ($s in $Scenes) {
+        Invoke-Godot ([IO.Path]::GetFileNameWithoutExtension($s)) @('--headless', '--path', $tmp, "res://__smoke/$s")
+    }
+}
+if ($Tests) { Invoke-Godot 'tests' @('--headless', '--path', $tmp, 'res://tests/test_runner.tscn') }
+if ($Shots) {
+    # Windowed (real rendering) runs of shot_*.tscn; they save PNGs into .tools/shots via "--shots=<dir>".
+    $shotDir = Join-Path $PSScriptRoot 'shots'
+    New-Item -ItemType Directory -Force $shotDir | Out-Null
+    Get-ChildItem (Join-Path $tmp '__smoke') -Filter 'shot_*.tscn' | Sort-Object Name | ForEach-Object {
+        Invoke-Godot $_.BaseName @('--path', $tmp, '--windowed', "res://__smoke/$($_.Name)", '--', "--shots=$shotDir")
+    }
+}
+if ($Lint) {
+    $dirs = @(@('scripts', 'tests', 'ui', 'screens') | Where-Object { Test-Path (Join-Path $Project $_) })
+    Push-Location $Project
+    $ErrorActionPreference = 'Continue'
+    $out = @(& $Gdlint @dirs 2>&1 | ForEach-Object { "$_" })
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    Pop-Location
+    "=== gdlint ($($dirs -join ', ')) exit=$code problems=$(@($out | Where-Object { $_ -match ':\d+: Error:' }).Count)"
+    $out | Select-Object -First 60 | ForEach-Object { '  ' + $_ }
+    if ($code -ne 0) { $script:failed = $true }
+}
+if ($Keep) { "kept: $tmp | user:// = $userDir" } else {
+    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $userDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+if ($script:failed) { 'RESULT: FAIL'; exit 1 } else { 'RESULT: PASS'; exit 0 }

@@ -1,5 +1,6 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
-.tools/
+# Orchestration tools are tracked; screenshots are regenerated
+.tools/shots/
 __pycache__/

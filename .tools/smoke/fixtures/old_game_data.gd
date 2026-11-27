@@ -1,0 +1,1259 @@
+# gdlint: disable=max-public-methods,max-file-lines
+extends Node
+
+signal creature_leveled_up(uid: int, new_lvl: int)
+
+const SAVE_PATH := "user://tubbytopia_save.json"
+const SAVE_VERSION: int = 2
+const MAX_LVL: int = 60
+const TEAM_SIZE: int = 3
+const PITY_EVERY: int = 30
+const BREED_COST := 10
+const MUTAGEN_COST := 15
+const MUTATE_COST := 30
+
+const WILD_ELEMENT_CHANCE: float = 0.07
+const WILD_ELEMENT_CHANCE_MUTAGEN: float = 0.16
+const TIER_BUMP_CHANCE: float = 0.12
+const TIER_BUMP_CHANCE_MUTAGEN: float = 0.22
+const RELEASE_REFUNDS: Dictionary = {1: 4, 2: 8, 3: 15, 4: 35, 5: 60}
+
+const WILD_ENEMY_COUNT: int = 3
+const WILD_LVL_SPREAD: int = 2
+const WILD_LVL_OFFSET: int = 0
+const WILD_TIER_LVL_OFFSET: Array = [-1, -1, -1, -1, -1]
+const WILD_ENEMY_TIER_DOWN_CH: float = 0.40
+const WILD_ENEMY_TIER_UP_CH: float = 0.03
+const WILD_TIER_THRESHOLDS: Array = [14, 17, 20, 34]
+const WILD_RARITY_WEIGHTS: Dictionary = {
+	0: [88, 12, 0, 0],
+	1: [35, 45, 20, 0],
+	2: [10, 35, 42, 13],
+	3: [0, 10, 46, 44],
+	4: [0, 0, 28, 72],
+}
+const WILD_GENE_RANGES: Dictionary = {
+	0: [5, 13],
+	1: [12, 22],
+	2: [16, 26],
+	3: [21, 30],
+	4: [24, 31],
+}
+const WILD_MUT_CHANCE: Array = [0.0, 0.15, 0.35, 0.62, 0.85]
+const WILD_VARIANT_CAP: Array = [0, 3, 4, 5, 6]
+
+const TRIALS: Array = [
+	{"key": "2_6_4", "lvl": 20, "reward": 400},
+	{"key": "0_3_4", "lvl": 28, "reward": 700},
+	{"key": "4_7_4", "lvl": 35, "reward": 1100},
+	{"key": "0_8_4", "lvl": 42, "reward": 1600},
+	{"key": "8_9_4", "lvl": 50, "reward": 2400},
+]
+const TRIAL_ESCORT_COUNTS: Array = [0, 1, 2, 0, 1]
+const TRIAL_ESCORT_TIERS: Array = [0, 3, 3, 1, 3]
+const TRIAL_ESCORT_LVL_DROP: int = 4
+
+const STATUS_NAMES: Dictionary = {
+	"burn": "Ожог",
+	"stun": "Оглушение",
+	"freeze": "Заморозка",
+	"curse": "Проклятие",
+}
+
+const ELEMENTS := [
+	{"id": "fire", "n": "Пламя", "c": "#ff5a3c", "head": "По", "mid": "по", "ant": "circle"},
+	{"id": "water", "n": "Вода", "c": "#2f8fff", "head": "Мими", "mid": "ми", "ant": "loop"},
+	{"id": "leaf", "n": "Флора", "c": "#2fb35a", "head": "Дипси", "mid": "дип", "ant": "dipstick"},
+	{"id": "bolt", "n": "Молния", "c": "#ffc400", "head": "Ляля", "mid": "ля", "ant": "curly"},
+	{"id": "ice", "n": "Лёд", "c": "#3cc8e8", "head": "Йети", "mid": "йет", "ant": "none"},
+	{"id": "wind", "n": "Ветер", "c": "#22c3a6", "head": "Стрело", "mid": "арро", "ant": "arrow"},
+	{"id": "earth", "n": "Земля", "c": "#b5793a", "head": "Кейв", "mid": "кейв", "ant": "cross"},
+	{"id": "light", "n": "Свет", "c": "#ffe28a", "head": "Уолтен", "mid": "страж", "ant": "double"},
+	{"id": "shadow", "n": "Тень", "c": "#7b4fc9", "head": "Тене", "mid": "шед", "ant": "none"},
+	{"id": "star", "n": "Космос", "c": "#ff5fc8", "head": "Тинки", "mid": "винк", "ant": "triangle"},
+]
+
+const STRONG := {
+	"fire": ["leaf", "ice"], "water": ["fire", "earth"], "leaf": ["water", "earth"],
+	"bolt": ["water", "wind"], "ice": ["leaf", "wind"], "wind": ["leaf", "star"],
+	"earth": ["fire", "bolt"], "light": ["shadow", "wind"], "shadow": ["light", "star"],
+	"star": ["light", "earth"],
+}
+
+const WEAK := {
+	"fire": ["water", "earth"], "water": ["leaf", "bolt"], "leaf": ["fire", "ice", "wind"],
+	"bolt": ["earth", "leaf"], "ice": ["fire", "earth"], "wind": ["bolt", "ice"],
+	"earth": ["leaf", "water"], "light": ["star", "earth"], "shadow": ["fire"],
+	"star": ["shadow", "wind"],
+}
+
+const VARIANTS := [
+	{"n": "Классика", "adj": "", "w": 42, "m": 1.0},
+	{"n": "Пастель", "adj": "Пастельный", "w": 20, "m": 1.03},
+	{"n": "Неон", "adj": "Неоновый", "w": 14, "m": 1.06},
+	{"n": "Хэллоуин", "adj": "Хэллоуинский", "w": 10, "m": 1.09},
+	{"n": "Сияние", "adj": "Сияющий", "w": 5, "m": 1.12},
+	{"n": "Заражённый", "adj": "Заражённый", "w": 5, "m": 1.14},
+	{"n": "Глитч", "adj": "Глитч-", "w": 4, "m": 1.16},
+]
+
+const RARITIES := {
+	1: {"n": "Обычная", "c": "#64748b", "st": 0, "u": 0, "m": 0},
+	2: {"n": "Редкая", "c": "#3b82f6", "st": 1, "u": 0, "m": 0},
+	3: {"n": "Эпическая", "c": "#a855f7", "st": 2, "u": 1, "m": 0},
+	4: {"n": "Легендарная", "c": "#f59e0b", "st": 4, "u": 3, "m": 1},
+	5: {"n": "Высш. лега", "c": "#ec4899", "st": 4, "u": 3, "m": 1},
+}
+
+const FOUNDERS := [
+	{
+		"id": 1, "name": "По", "e": 0, "fur": "#e5253c", "fur2": "#6ec6ff",
+		"hair": "#e5253c", "eye": "#a61c2e", "skin": "#ffe8dc", "ant": "circle",
+		"hat": false, "base": [76, 96, 66, 86, 96],
+		"bio": (
+			"Самая младшая и бойкая из четвёрки Телепузиков. "
+			+ "Круглая антенна и розово-голубой самокат."
+		),
+	},
+	{
+		"id": 2, "name": "Ми-Ми", "e": 1, "fur": "#5bc0ff", "fur2": "#ffffff",
+		"hair": "#5bc0ff", "eye": "#2680e6", "skin": "#fff0e6", "ant": "loop",
+		"hat": false, "base": [90, 72, 86, 88, 74],
+		"bio": "Небесно-голубая Тиддлипузик из Супердома. Обожает плескаться и петь.",
+	},
+	{
+		"id": 3, "name": "Дипси", "e": 2, "fur": "#49c932", "fur2": "#2b1631",
+		"hair": "#49c932", "eye": "#7c3aed", "skin": "#9e6b4f", "ant": "dipstick",
+		"hat": true, "base": [88, 84, 84, 78, 76],
+		"bio": (
+			"Лаймово-зелёный и стильный телепузик с прямой антенной "
+			+ "и шляпой в коровий принт."
+		),
+	},
+	{
+		"id": 4, "name": "Ляля", "e": 3, "fur": "#ffd53d", "fur2": "#ff8a2a",
+		"hair": "#ffd53d", "eye": "#22a854", "skin": "#ffe5d4", "ant": "curly",
+		"hat": false, "base": [68, 84, 64, 96, 108],
+		"bio": "Жёлтая певица с завитой антенной и огромным оранжевым мячом.",
+	},
+	{
+		"id": 5, "name": "Йети-пузик", "e": 4, "fur": "#5ad8f0", "fur2": "#d9fbff",
+		"hair": "#5ad8f0", "eye": "#1c7ed6", "skin": "#f0f7ff", "ant": "none",
+		"hat": false, "base": [80, 76, 94, 92, 70],
+		"bio": "Бирюзовый горный телепузик со снежных вершин с густой шевелюрой.",
+	},
+	{
+		"id": 6, "name": "Стрелопузик", "e": 5, "fur": "#ff8528", "fur2": "#ff4238",
+		"hair": "#ff8528", "eye": "#ff5500", "skin": "#ffe2cc", "ant": "arrow",
+		"hat": false, "base": [72, 80, 66, 82, 114],
+		"bio": (
+			"Оранжевый спринтер с антенной-стрелой — "
+			+ "самый быстрый из Трио Лучших Друзей."
+		),
+	},
+	{
+		"id": 7, "name": "Пещерный пузик", "e": 6, "fur": "#8b5a34", "fur2": "#5c3a21",
+		"hair": "#8b5a34", "eye": "#f5b041", "skin": "#d9b396", "ant": "cross",
+		"hat": false, "base": [104, 98, 100, 54, 56],
+		"bio": "Коричневый силач с крестообразной антенной из глубины пещер.",
+	},
+	{
+		"id": 8, "name": "Страж Уолтен", "e": 7, "fur": "#f4f1fa", "fur2": "#64748b",
+		"hair": "#f4f1fa", "eye": "#3b82f6", "skin": "#fff2ea", "ant": "double",
+		"hat": true, "base": [86, 70, 84, 104, 78],
+		"bio": "Белый телепузик-хранитель Телепузландии с фонариком и шляпой.",
+	},
+	{
+		"id": 9, "name": "Тенепузик", "e": 8, "fur": "#2b1e40", "fur2": "#a855f7",
+		"hair": "#2b1e40", "eye": "#e879f9", "skin": "#ece6f5", "ant": "none",
+		"hat": false, "base": [74, 92, 72, 100, 88],
+		"bio": "Загадочный теневой телепузик из снов со светящимися глазами.",
+	},
+	{
+		"id": 10, "name": "Тинки-Винки", "e": 9, "fur": "#6a32e8", "fur2": "#e5253c",
+		"hair": "#6a32e8", "eye": "#3b82f6", "skin": "#ffe8dc", "ant": "triangle",
+		"hat": false, "base": [84, 86, 76, 102, 84],
+		"bio": (
+			"Старший лидер четвёрки Телепузиков "
+			+ "с треугольной антенной и красной сумочкой."
+		),
+	},
+]
+
+# 5 Signature Supreme Legends ("Высш. леги") — each has BOTH a bespoke animated rig AND anime art!
+const SUPREME_LEGENDS := {
+	"8_9_4": {
+		"name": "Астрал-Винки Затмение", "art": "res://assets/art/astral_winky.jpg",
+		"fur": "#4b239e", "fur2": "#00e5ff", "hair": "#7c5cff", "eye": "#00f0ff", "skin": "#ede7ff",
+		"ant": "triangle", "tv": "galaxy", "wings": "cosmic", "hat": false, "spooky": true,
+		"default_muts": ["tentacles", "halo_glitch"], "mega": "m_eclipse",
+		"recipe": "Тинки-Винки × Тенепузик до IV ступени",
+		"bio": (
+			"Высшая легенда космической тьмы: повелевает затмениями, "
+			+ "теневыми щупальцами и галактическим телеэкраном."
+		)
+	},
+	"0_8_4": {
+		"name": "Инферно-По Кошмар", "art": "res://assets/art/inferno_po.jpg",
+		"fur": "#b8142c", "fur2": "#1c1018", "hair": "#ff3b1f", "eye": "#ff2a4b", "skin": "#f2e8f0",
+		"ant": "circle", "tv": "cracked_fire", "wings": "bat_flame", "hat": false, "spooky": true,
+		"default_muts": ["horns", "pumpkin"], "mega": "m_immortal",
+		"recipe": "По × Тенепузик до IV ступени",
+		"bio": "Высшая хэллоуинская легенда ночного пламени с крыльями демона, бинтами и тыквенным духом."
+	},
+	"0_3_4": {
+		"name": "Солар-По Сверхновая", "art": "res://assets/art/solar_po.jpg",
+		"fur": "#ffd24a", "fur2": "#ff4f8b", "hair": "#ff9e5e", "eye": "#ffb700", "skin": "#fff0e6",
+		"ant": "star", "tv": "heart", "wings": "radiant", "hat": false, "spooky": false,
+		"default_muts": ["custard_aura"], "mega": "m_oath",
+		"recipe": "По × Ляля до IV ступени",
+		"bio": "Высшая солнечная легенда с сияющим сердце-экраном, золотой короной и Клятвенной Печатью."
+	},
+	"2_6_4": {
+		"name": "Кейв-Дипси Титан", "art": "res://assets/art/cave_dipsy.jpg",
+		"fur": "#359e3e", "fur2": "#5c361e", "hair": "#3dc94b", "eye": "#e83e8c", "skin": "#b59684",
+		"ant": "cross", "tv": "cracked_red", "wings": "emerald", "hat": true, "spooky": true,
+		"default_muts": ["claws", "horns"], "mega": "m_summon",
+		"recipe": "Дипси × Пещерный пузик до IV ступени",
+		"bio": (
+			"Высшая заражённая легенда пещер: королевская шляпа с рогами, "
+			+ "алые когти и армия приспешников."
+		)
+	},
+	"4_7_4": {
+		"name": "Крио-Уолтен Аврора", "art": "res://assets/art/cryo_walten.jpg",
+		"fur": "#f4f8ff", "fur2": "#4ce8ff", "hair": "#b8f3ff", "eye": "#00d9ff", "skin": "#fff2ee",
+		"ant": "twin", "tv": "aurora", "wings": "aurora", "hat": false, "spooky": false,
+		"default_muts": ["crystal_spikes", "eyes3"], "mega": "m_time",
+		"recipe": "Йети-пузик × Страж Уолтен до IV ступени",
+		"bio": "Высшая легенда северного сияния с третьим глазом, ледяной короной и Хроно-Петлёй."
+	},
+}
+
+const MUTATIONS := [
+	{"id": "horns", "n": "Рога демона", "d": "+12% Сила", "st": [1.0, 1.12, 1.0, 1.0, 1.0]},
+	{"id": "halo_glitch", "n": "Глитч-нимб", "d": "+12% Магия", "st": [1.0, 1.0, 1.0, 1.12, 1.0]},
+	{"id": "eyes3", "n": "Третий глаз", "d": "+10% Маг, +8% Скор", "st": [1.0, 1.0, 1.0, 1.10, 1.08]},
+	{"id": "claws", "n": "Когти Кейва", "d": "+15% Сила", "st": [1.0, 1.15, 1.0, 1.0, 1.0]},
+	{"id": "wings_bat", "n": "Крылья ночи", "d": "+14% Скорость", "st": [1.0, 1.0, 1.0, 1.0, 1.14]},
+	{
+		"id": "tentacles", "n": "Теневые щупальца",
+		"d": "+12% HP, +8% Маг", "st": [1.12, 1.0, 1.0, 1.08, 1.0],
+	},
+	{
+		"id": "crystal_spikes", "n": "Ледяные шипы",
+		"d": "+15% Защита", "st": [1.0, 1.0, 1.15, 1.0, 1.0],
+	},
+	{
+		"id": "twin_tail", "n": "Двойной хвост",
+		"d": "+10% HP, +10% Скор", "st": [1.10, 1.0, 1.0, 1.0, 1.10],
+	},
+	{
+		"id": "pumpkin", "n": "Тыквенный дух",
+		"d": "+8% ко всем статам", "st": [1.08, 1.08, 1.08, 1.08, 1.08],
+	},
+	{
+		"id": "custard_aura", "n": "Аура Пузи-крема",
+		"d": "+14% HP, +10% Маг", "st": [1.14, 1.0, 1.0, 1.10, 1.0],
+	},
+]
+
+const PASS_STAT := [
+	{"id": "s_hp", "n": "Плюшевый щит", "d": "+15% макс. HP", "st": [1.15, 1.0, 1.0, 1.0, 1.0]},
+	{"id": "s_atk", "n": "Тяжёлое копыто", "d": "+15% Сила", "st": [1.0, 1.15, 1.0, 1.0, 1.0]},
+	{"id": "s_def", "n": "Броня Супердома", "d": "+15% Защита", "st": [1.0, 1.0, 1.15, 1.0, 1.0]},
+	{"id": "s_mag", "n": "Сигнал антенны", "d": "+15% Магия", "st": [1.0, 1.0, 1.0, 1.15, 1.0]},
+	{"id": "s_spd", "n": "Турбо-самокат", "d": "+15% Скорость", "st": [1.0, 1.0, 1.0, 1.0, 1.15]},
+	{"id": "s_crit", "n": "Зоркий экран", "d": "+14% шанс крита"},
+	{"id": "s_vs_fire", "n": "Огнеборец", "d": "+25% урона по Пламени", "vs": 0},
+	{"id": "s_vs_water", "n": "Осушитель", "d": "+25% урона по Воде", "vs": 1},
+	{"id": "s_vs_leaf", "n": "Косилка", "d": "+25% урона по Флоре", "vs": 2},
+	{"id": "s_vs_bolt", "n": "Заземление", "d": "+25% урона по Молнии", "vs": 3},
+	{"id": "s_vs_ice", "n": "Ледокол", "d": "+25% урона по Льду", "vs": 4},
+	{"id": "s_vs_shadow", "n": "Фонарик Стража", "d": "+25% урона по Тени", "vs": 8},
+	{"id": "s_vs_star", "n": "Гаситель звёзд", "d": "+25% урона по Космосу", "vs": 9},
+	{"id": "s_acc", "n": "Чёткая настройка", "d": "+12% точности навыков"},
+	{"id": "s_res", "n": "Толстый мех", "d": "−12% входящего урона"},
+	{"id": "s_stab", "n": "Резонанс стихии", "d": "+18% урона родных стихий"},
+]
+
+const PASS_UNIQ := [
+	{"id": "u_burn", "n": "Искры пузи-тоста", "d": "30% шанс поджечь врага при атаке (ДОТ)."},
+	{"id": "u_stun", "n": "Статический разряд", "d": "25% шанс оглушить врага при атаке."},
+	{"id": "u_freeze", "n": "Ледяное дыхание", "d": "22% шанс заморозить врага при атаке."},
+	{"id": "u_curse", "n": "Шёпот экрана", "d": "30% шанс наложить Проклятие (ДОТ)."},
+	{"id": "u_vamp", "n": "Сладкий пузи-крем", "d": "Лечит 18% HP от нанесённого урона."},
+	{"id": "u_thorns", "n": "Шипы Кейва", "d": "Возвращает 18% физ. урона врагу."},
+	{"id": "u_regen", "n": "Регенерация плюша", "d": "Лечит 8% макс. HP в конце хода."},
+	{"id": "u_barrier", "n": "Энергощит", "d": "Первый удар в бою слабее на 50%."},
+	{"id": "u_exec", "n": "Добивание", "d": "+35% урона по врагам ниже 35% HP."},
+	{"id": "u_berserk", "n": "Ярость телеэкрана", "d": "До +40% урона при низком HP."},
+	{"id": "u_cleanse", "n": "Чистый сигнал", "d": "45% шанс снять недуг в конце хода."},
+	{"id": "u_dodge", "n": "Мерцание помех", "d": "16% шанс уклониться от удара."},
+	{"id": "u_break", "n": "Пролом защиты", "d": "30% шанс снизить Защиту врага."},
+	{"id": "u_first", "n": "Внезапный старт", "d": "Первая атака в бою бьёт первой (+20% урона)."},
+]
+
+const PASS_MEGA := [
+	{
+		"id": "m_immortal",
+		"n": "Бессмертный Кошмар",
+		"d": "Режет 60% прямого урона и 1 раз выживает с 1 HP.",
+		"wk": "Уязвимость: ×2.5 урона от ДОТ (Ожог, Проклятие).",
+	},
+	{
+		"id": "m_summon",
+		"n": "Призыв Приспешников Ну-Ну",
+		"d": "Дроиды-миньоны бьют врага на 12% HP каждый ход.",
+		"wk": (
+			"Уязвимость: под контролем (Стан/Сон/Лёд) отключаются, "
+			+ "а носитель получает +30% урона."
+		),
+	},
+	{
+		"id": "m_oath",
+		"n": "Клятвенная Печать Тишины",
+		"d": "Блокирует сильнейший навык врага и бьёт на 10% HP за хил/бафы.",
+		"wk": "Уязвимость: слабые быстрые удары (сила ≤ 55) бьют ×1.7!",
+	},
+	{
+		"id": "m_eclipse",
+		"n": "Затмение Экрана",
+		"d": "Слабые стихийные удары лечат носителя, а его атаки бьют минимум ×1.5.",
+		"wk": "Уязвимость: обычные (бесстихийные) навыки бьют ×2.0!",
+	},
+	{
+		"id": "m_mirror",
+		"n": "Зеркальный Глитч",
+		"d": "40% шанс отразить 50% урона обратно во врага с глитч-вспышкой.",
+		"wk": "Уязвимость: отражение тратит 8% своего HP, ДОТ не отражается.",
+	},
+	{
+		"id": "m_time",
+		"n": "Хроно-Петля Супердома",
+		"d": "При HP < 25% раз за бой перематывает время: +55% HP и снятие недугов.",
+		"wk": "Уязвимость: после перемотки Защита и Магия −2 ступени.",
+	},
+]
+
+const SKILLS := [
+	{"id": "hoof", "n": "Удар копытцем", "e": -1, "k": "p", "pw": 45, "acc": 100},
+	{"id": "dash", "n": "Быстрый старт", "e": -1, "k": "p", "pw": 50, "acc": 100, "pri": 1},
+	{"id": "snack", "n": "Пузи-крем", "e": -1, "k": "s", "pw": 0, "acc": 100, "heal": 0.4},
+	{
+		"id": "fire_hit", "n": "Огненный самокат", "e": 0, "k": "p",
+		"pw": 85, "acc": 95, "st": "burn", "ch": 0.25,
+	},
+	{"id": "water_hit", "n": "Волна Супердома", "e": 1, "k": "m", "pw": 82, "acc": 100},
+	{"id": "leaf_hit", "n": "Вихрь клевера", "e": 2, "k": "m", "pw": 80, "acc": 100, "drain": 0.35},
+	{
+		"id": "bolt_hit", "n": "Разряд антенны", "e": 3, "k": "m",
+		"pw": 85, "acc": 95, "st": "stun", "ch": 0.25,
+	},
+	{
+		"id": "ice_hit", "n": "Буран Йети", "e": 4, "k": "m",
+		"pw": 85, "acc": 95, "st": "freeze", "ch": 0.2,
+	},
+	{"id": "wind_hit", "n": "Стрела ветра", "e": 5, "k": "p", "pw": 75, "acc": 100, "pri": 1},
+	{"id": "earth_hit", "n": "Обвал Кейва", "e": 6, "k": "p", "pw": 95, "acc": 90},
+	{"id": "light_hit", "n": "Луч фонарика", "e": 7, "k": "m", "pw": 88, "acc": 100},
+	{
+		"id": "shadow_hit", "n": "Шёпот Тени", "e": 8, "k": "m",
+		"pw": 86, "acc": 100, "st": "curse", "ch": 0.25,
+	},
+	{"id": "star_hit", "n": "Сверхновая", "e": 9, "k": "m", "pw": 105, "acc": 88},
+]
+
+var save_path: String = SAVE_PATH
+var custard: int = 600
+var roster: Array = []
+var team: Array = []
+var lab_pair: Array = [0, 0]
+var trials_done: Array = []
+var pity_count: int = 0
+var next_uid: int = 1
+var wins: int = 0
+var bred: int = 0
+var night_mode: bool = true
+var _wild_uid_seq: int = -1000
+
+func _ready() -> void:
+	randomize()
+	load_game()
+
+func new_game() -> void:
+	custard = 600
+	roster.clear()
+	team.clear()
+	trials_done.clear()
+	pity_count = 0
+	next_uid = 1
+	wins = 0
+	bred = 0
+	for f in FOUNDERS:
+		roster.append(make_founder_instance(f))
+	team = [roster[9]["uid"], roster[0]["uid"], roster[2]["uid"]]
+	lab_pair = [roster[9]["uid"], roster[8]["uid"]]
+	save_game()
+
+func make_founder_instance(f: Dictionary) -> Dictionary:
+	var uid := next_uid
+	next_uid += 1
+	return {
+		"uid": uid, "name": f["name"], "e1": f["e"], "e2": f["e"], "tier": 0, "v": 0,
+		"rar": 2, "lvl": 12, "xp": 0, "genes": [18, 18, 18, 18, 18],
+		"fur": f["fur"], "fur2": f["fur2"], "hair": f["hair"], "eye": f["eye"], "skin": f["skin"],
+		"ant": f["ant"], "hat": f["hat"], "spooky": f["e"] == 8, "tv": "classic", "wings": "none",
+		"ear_type": 0, "pat": 0, "art": "", "supreme": false, "muts": [],
+		"pass": roll_passives(2, ""), "bio": f["bio"], "show_art": false
+	}
+
+func make_supreme_demo(key: String) -> Dictionary:
+	var parts := key.split("_")
+	var e1 := int(parts[0])
+	var e2 := int(parts[1])
+	var s: Dictionary = SUPREME_LEGENDS[key]
+	return {
+		"uid": -100 - e1 * 10 - e2, "name": s["name"], "e1": e1, "e2": e2, "tier": 4, "v": 6,
+		"rar": 5, "lvl": 45, "xp": 0, "genes": [29, 29, 28, 30, 29],
+		"fur": s["fur"], "fur2": s["fur2"], "hair": s["hair"], "eye": s["eye"], "skin": s["skin"],
+		"ant": s["ant"], "hat": s["hat"], "spooky": s["spooky"], "tv": s["tv"], "wings": s["wings"],
+		"ear_type": 2, "pat": 4, "art": s["art"], "supreme": true, "muts": s["default_muts"].duplicate(),
+		"pass": roll_passives(5, s["mega"]), "bio": s["bio"], "recipe": s["recipe"], "show_art": false
+	}
+
+func roll_passives(rar: int, forced_mega: String = "") -> Dictionary:
+	var cfg: Dictionary = RARITIES[clampi(rar, 1, 5)]
+	var st_pool := PASS_STAT.duplicate()
+	st_pool.shuffle()
+	var st := []
+	for i in range(cfg["st"]):
+		st.append(st_pool[i]["id"])
+	var u_pool := PASS_UNIQ.duplicate()
+	u_pool.shuffle()
+	var u := []
+	for i in range(cfg["u"]):
+		u.append(u_pool[i]["id"])
+	var m := ""
+	if cfg["m"] > 0:
+		m = forced_mega if forced_mega != "" else PASS_MEGA[randi() % PASS_MEGA.size()]["id"]
+	return {"st": st, "u": u, "m": m}
+
+func get_by_uid(uid: int) -> Dictionary:
+	for p in roster:
+		if int(p["uid"]) == uid:
+			return p
+	return {}
+
+func get_mut(id: String) -> Dictionary:
+	for m in MUTATIONS:
+		if m["id"] == id:
+			return m
+	return {}
+
+func get_pass_stat(id: String) -> Dictionary:
+	for x in PASS_STAT:
+		if x["id"] == id:
+			return x
+	return {}
+
+func get_pass_uniq(id: String) -> Dictionary:
+	for x in PASS_UNIQ:
+		if x["id"] == id:
+			return x
+	return {}
+
+func get_pass_mega(id: String) -> Dictionary:
+	for x in PASS_MEGA:
+		if x["id"] == id:
+			return x
+	return {}
+
+func get_skills_for(p: Dictionary) -> Array:
+	var out := []
+	var e1: int = int(p["e1"])
+	var e2: int = int(p["e2"])
+	var e_ids := [e1]
+	if e2 != e1:
+		e_ids.append(e2)
+	for sk in SKILLS:
+		if sk["e"] in e_ids:
+			out.append(sk)
+	for sk in SKILLS:
+		if sk["e"] == -1 and out.size() < 4:
+			out.append(sk)
+	return out.slice(0, 4)
+
+func eff_of(ae: int, dels: Array) -> float:
+	if ae < 0:
+		return 1.0
+	var a_id: String = ELEMENTS[ae]["id"]
+	var mult := 1.0
+	for d in dels:
+		var d_id: String = ELEMENTS[int(d)]["id"]
+		if d_id in STRONG[a_id]:
+			mult *= 2.0
+		elif d_id in WEAK[a_id]:
+			mult *= 0.5
+	return mult
+
+func calc_stats(p: Dictionary) -> Array:
+	var f1: Dictionary = FOUNDERS[int(p["e1"])]
+	var f2: Dictionary = FOUNDERS[int(p["e2"])]
+	var tier_m: float = [1.0, 1.04, 1.14, 1.26, 1.42][clampi(int(p["tier"]), 0, 4)]
+	if p.get("supreme", false):
+		tier_m = 1.55
+	var vm: float = VARIANTS[clampi(int(p["v"]), 0, VARIANTS.size() - 1)]["m"]
+	var mult := [1.0, 1.0, 1.0, 1.0, 1.0]
+	for mid in p.get("muts", []):
+		var m := get_mut(mid)
+		if not m.is_empty():
+			for k in range(5):
+				mult[k] *= m["st"][k]
+	var ps: Dictionary = p.get("pass", {})
+	for sid in ps.get("st", []):
+		var sp := get_pass_stat(sid)
+		if sp.has("st"):
+			for k in range(5):
+				mult[k] *= sp["st"][k]
+	var out := []
+	var lvl: int = int(p["lvl"])
+	var genes: Array = p["genes"]
+	for k in range(5):
+		var b := (float(f1["base"][k]) + float(f2["base"][k])) * 0.5 * tier_m * vm
+		var base_v := int(floor((2.0 * b + float(genes[k])) * float(lvl) / 100.0))
+		var v := base_v + (lvl + 12 if k == 0 else 6)
+		out.append(int(round(v * mult[k])))
+	return out
+
+func xp_to_next(lvl: int) -> int:
+	if lvl >= MAX_LVL:
+		return 0
+	return 20 + lvl * lvl * 2
+
+func add_xp(p: Dictionary, amount: int) -> int:
+	if p.is_empty():
+		return 0
+	var lvl: int = int(p.get("lvl", 1))
+	if lvl >= MAX_LVL:
+		p["lvl"] = MAX_LVL
+		p["xp"] = 0
+		return 0
+	if amount <= 0:
+		return 0
+	var xp: int = maxi(0, int(p.get("xp", 0))) + amount
+	var gained: int = 0
+	var uid: int = int(p.get("uid", 0))
+	while lvl < MAX_LVL:
+		var need: int = xp_to_next(lvl)
+		if need <= 0 or xp < need:
+			break
+		xp -= need
+		lvl += 1
+		gained += 1
+		p["lvl"] = lvl
+		p["xp"] = 0 if lvl >= MAX_LVL else xp
+		creature_leveled_up.emit(uid, lvl)
+	if lvl >= MAX_LVL:
+		lvl = MAX_LVL
+		xp = 0
+	p["lvl"] = lvl
+	p["xp"] = xp
+	return gained
+
+func battle_rewards(won: bool, enemy_levels: Array) -> Dictionary:
+	var avg_lvl: float = 1.0
+	if not enemy_levels.is_empty():
+		var total: float = 0.0
+		for lv in enemy_levels:
+			total += float(lv)
+		avg_lvl = maxf(1.0, total / float(enemy_levels.size()))
+	var win_custard: int = int(round(35.0 + 5.0 * avg_lvl))
+	var win_xp: int = int(round(20.0 + 16.0 * avg_lvl + 0.08 * avg_lvl * avg_lvl))
+	if won:
+		return {"custard": win_custard, "xp": win_xp}
+	return {
+		"custard": int(round(float(win_custard) * 0.2)),
+		"xp": int(round(float(win_xp) * 0.3)),
+	}
+
+func apply_battle_result(
+	won: bool, player_uids: Array, enemy_levels: Array, trial_index: int = -1
+) -> Dictionary:
+	var base: Dictionary = battle_rewards(won, enemy_levels)
+	var total_custard: int = int(base["custard"])
+	var xp_gain: int = int(base["xp"])
+	var valid_trial: bool = trial_index >= 0 and trial_index < TRIALS.size()
+	var trial_passed: bool = won and valid_trial
+	var first_clear: bool = false
+	if trial_passed and not (trial_index in trials_done):
+		first_clear = true
+		trials_done.append(trial_index)
+		trials_done.sort()
+		total_custard += int(TRIALS[trial_index]["reward"])
+	custard += total_custard
+	if won:
+		wins += 1
+	var level_ups: Array = []
+	var seen: Dictionary = {}
+	for raw_uid in player_uids:
+		var uid: int = int(raw_uid)
+		if seen.has(uid):
+			continue
+		seen[uid] = true
+		var p: Dictionary = get_by_uid(uid)
+		if p.is_empty():
+			continue
+		var before: int = int(p["lvl"])
+		var gained: int = add_xp(p, xp_gain)
+		if gained > 0:
+			level_ups.append({"uid": uid, "from": before, "to": int(p["lvl"])})
+	save_game()
+	return {
+		"won": won,
+		"custard": total_custard,
+		"xp": xp_gain,
+		"level_ups": level_ups,
+		"trial_index": trial_index,
+		"trial_passed": trial_passed,
+		"first_clear": first_clear,
+	}
+
+func team_units() -> Array:
+	var out: Array = []
+	for uid_v in team:
+		var p: Dictionary = get_by_uid(int(uid_v))
+		if not p.is_empty():
+			out.append(p)
+	return out
+
+func is_in_team(uid: int) -> bool:
+	for uid_v in team:
+		if int(uid_v) == uid:
+			return true
+	return false
+
+func team_add(uid: int) -> bool:
+	if get_by_uid(uid).is_empty() or is_in_team(uid) or team.size() >= TEAM_SIZE:
+		return false
+	team.append(uid)
+	save_game()
+	return true
+
+func team_remove(uid: int) -> bool:
+	for i in range(team.size()):
+		if int(team[i]) == uid:
+			team.remove_at(i)
+			save_game()
+			return true
+	return false
+
+func team_move(uid: int, delta: int) -> bool:
+	if delta == 0:
+		return false
+	var idx: int = -1
+	for i in range(team.size()):
+		if int(team[i]) == uid:
+			idx = i
+			break
+	var target: int = idx + delta
+	if idx == -1 or target < 0 or target >= team.size():
+		return false
+	team.remove_at(idx)
+	team.insert(target, uid)
+	save_game()
+	return true
+
+func can_release(uid: int) -> bool:
+	if roster.size() <= 1 or is_in_team(uid):
+		return false
+	return not get_by_uid(uid).is_empty()
+
+func release_refund(p: Dictionary) -> int:
+	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
+	return int(RELEASE_REFUNDS[rar])
+
+func release(uid: int) -> int:
+	if not can_release(uid):
+		return 0
+	for i in range(roster.size()):
+		if int(roster[i]["uid"]) == uid:
+			var refund: int = release_refund(roster[i])
+			roster.remove_at(i)
+			custard += refund
+			lab_pair = _normalize_lab_pair(lab_pair, roster)
+			save_game()
+			return refund
+	return 0
+
+func set_lab_slot(slot: int, uid: int) -> bool:
+	if (slot != 0 and slot != 1) or get_by_uid(uid).is_empty():
+		return false
+	if lab_pair.size() < 2:
+		lab_pair = _normalize_lab_pair(lab_pair, roster)
+	if int(lab_pair[1 - slot]) == uid:
+		return false
+	lab_pair[slot] = uid
+	save_game()
+	return true
+
+func breed_preview(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
+	var ae1: int = int(a["e1"])
+	var ae2: int = int(a["e2"])
+	var be1: int = int(b["e1"])
+	var be2: int = int(b["e2"])
+	var wild_ch: float = WILD_ELEMENT_CHANCE_MUTAGEN if mutagen else WILD_ELEMENT_CHANCE
+	var e1_dist: Dictionary = {}
+	e1_dist[ae1] = float(e1_dist.get(ae1, 0.0)) + 0.5
+	e1_dist[ae2] = float(e1_dist.get(ae2, 0.0)) + 0.5
+	var e2_dist: Dictionary = {}
+	e2_dist[be1] = float(e2_dist.get(be1, 0.0)) + (1.0 - wild_ch) * 0.5
+	e2_dist[be2] = float(e2_dist.get(be2, 0.0)) + (1.0 - wild_ch) * 0.5
+	var n_el: int = ELEMENTS.size()
+	for k in range(n_el):
+		e2_dist[k] = float(e2_dist.get(k, 0.0)) + wild_ch / float(n_el)
+	var pair_dist: Dictionary = {}
+	for e1_k in e1_dist:
+		var p1: float = float(e1_dist[e1_k])
+		for e2_k in e2_dist:
+			var pk: String = "%d_%d" % [mini(int(e1_k), int(e2_k)), maxi(int(e1_k), int(e2_k))]
+			pair_dist[pk] = float(pair_dist.get(pk, 0.0)) + p1 * float(e2_dist[e2_k])
+	var pairs: Array = []
+	var seen_p: Dictionary = {}
+	for e1_v in [ae1, ae2]:
+		for e2_v in [be1, be2]:
+			var lo: int = mini(int(e1_v), int(e2_v))
+			var hi: int = maxi(int(e1_v), int(e2_v))
+			var pk: String = "%d_%d" % [lo, hi]
+			if not seen_p.has(pk):
+				seen_p[pk] = true
+				pairs.append([lo, hi])
+	pairs.sort_custom(func(x: Array, y: Array) -> bool:
+		return x[0] < y[0] if x[0] != y[0] else x[1] < y[1]
+	)
+	var base_t: int = clampi(
+		int(floor((float(int(a["tier"])) + float(int(b["tier"]))) * 0.5)) + 1, 1, 4
+	)
+	var bump_ch: float = TIER_BUMP_CHANCE_MUTAGEN if mutagen else TIER_BUMP_CHANCE
+	var tiers: Dictionary = {}
+	if base_t < 4:
+		tiers[base_t] = 1.0 - bump_ch
+		tiers[base_t + 1] = bump_ch
+	else:
+		tiers[4] = 1.0
+	var rarity: Dictionary = {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0}
+	var vw: Array = _variant_weights(mutagen)
+	var v_tot: float = 0.0
+	for w_v in vw:
+		v_tot += float(w_v)
+	var pity_on: bool = pity_count >= PITY_EVERY - 1
+	for t_k in tiers:
+		var t_i: int = int(t_k)
+		var p_t: float = float(tiers[t_k])
+		var p_sup: float = 0.0
+		for pk in pair_dist:
+			if SUPREME_LEGENDS.has("%s_%d" % [pk, t_i]):
+				p_sup += float(pair_dist[pk])
+		rarity[5] = float(rarity[5]) + p_t * p_sup
+		var p_non: float = p_t * (1.0 - p_sup)
+		if pity_on:
+			rarity[4] = float(rarity[4]) + p_non
+		else:
+			for v_i in range(vw.size()):
+				var p_v: float = float(vw[v_i]) / v_tot
+				var rw: Array = _rarity_weights(t_i, v_i, mutagen)
+				var r_tot: float = float(int(rw[0]) + int(rw[1]) + int(rw[2]) + int(rw[3]))
+				for r_i in range(4):
+					rarity[r_i + 1] = float(rarity[r_i + 1]) + p_non * p_v * (float(rw[r_i]) / r_tot)
+	var sup_key: String = ""
+	var sup_req_tier: int = 0
+	var best_score: float = -1.0
+	for pair in pairs:
+		var prefix: String = "%d_%d_" % [int(pair[0]), int(pair[1])]
+		for sk_k in SUPREME_LEGENDS:
+			if str(sk_k).begins_with(prefix):
+				var req_t: int = int(str(sk_k).split("_")[2])
+				var score: float = float(tiers.get(req_t, 0.0)) * 10.0 + float(
+					pair_dist.get("%d_%d" % [int(pair[0]), int(pair[1])], 0.0)
+				)
+				if score > best_score:
+					best_score = score
+					sup_key = str(sk_k)
+					sup_req_tier = req_t
+	var hint: String = ""
+	if sup_key != "":
+		var sd: Dictionary = SUPREME_LEGENDS[sup_key]
+		if float(tiers.get(sup_req_tier, 0.0)) > 0.0:
+			hint = "Рецепт %s совпал!" % str(sd["name"])
+		else:
+			var roman: String = ["0", "I", "II", "III", "IV"][clampi(sup_req_tier, 0, 4)]
+			hint = "До %s нужна %s ступень" % [str(sd["name"]), roman]
+	return {
+		"pairs": pairs,
+		"wild_chance": wild_ch,
+		"tiers": tiers,
+		"rarity": rarity,
+		"supreme_key": sup_key,
+		"supreme_chance": float(rarity[5]),
+		"recipe_hint": hint,
+		"pity_left": maxi(1, PITY_EVERY - pity_count),
+	}
+
+func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
+	var cost: int = BREED_COST + (MUTAGEN_COST if mutagen else 0)
+	if custard < cost:
+		return {}
+	custard -= cost
+	var e1: int = int(a["e1"]) if randf() < 0.5 else int(a["e2"])
+	var e2: int = int(b["e1"]) if randf() < 0.5 else int(b["e2"])
+	var wild_ch: float = WILD_ELEMENT_CHANCE_MUTAGEN if mutagen else WILD_ELEMENT_CHANCE
+	if randf() < wild_ch:
+		e2 = randi() % ELEMENTS.size()
+	var lo: int = mini(e1, e2)
+	var hi: int = maxi(e1, e2)
+	var tier: int = clampi(
+		int(floor((float(int(a["tier"])) + float(int(b["tier"]))) * 0.5)) + 1, 1, 4
+	)
+	var bump_ch: float = TIER_BUMP_CHANCE_MUTAGEN if mutagen else TIER_BUMP_CHANCE
+	if tier < 4 and randf() < bump_ch:
+		tier += 1
+	var sup_key: String = "%d_%d_%d" % [lo, hi, tier]
+	var is_sup: bool = SUPREME_LEGENDS.has(sup_key)
+	var v: int = _pick_variant(mutagen)
+	var rar: int = 5 if is_sup else _pick_rarity(tier, v, mutagen)
+	if not is_sup and pity_count >= PITY_EVERY - 1:
+		rar = maxi(rar, 4)
+	pity_count = 0 if rar >= 4 else pity_count + 1
+	var genes: Array = []
+	for k in range(5):
+		var g_base: int = (
+			int(a["genes"][k]) if randf() < 0.45
+			else (int(b["genes"][k]) if randf() < 0.9 else randi_range(6, 31))
+		)
+		genes.append(clampi(g_base + randi_range(-2, 3), 0, 31))
+	var muts: Array = _roll_muts(a, b, mutagen)
+	var avg_lvl: int = int(floor((float(int(a["lvl"])) + float(int(b["lvl"]))) * 0.5))
+	var child: Dictionary
+	if is_sup:
+		var sd: Dictionary = SUPREME_LEGENDS[sup_key]
+		for dm in sd["default_muts"]:
+			if not (dm in muts) and muts.size() < 2:
+				muts.append(dm)
+		child = {
+			"uid": next_uid, "name": sd["name"], "e1": lo, "e2": hi, "tier": 4, "v": v,
+			"rar": 5, "lvl": clampi(maxi(10, avg_lvl), 1, MAX_LVL), "xp": 0, "genes": genes,
+			"fur": sd["fur"], "fur2": sd["fur2"], "hair": sd["hair"], "eye": sd["eye"],
+			"skin": sd["skin"], "ant": sd["ant"], "hat": sd["hat"], "spooky": sd["spooky"],
+			"tv": sd["tv"], "wings": sd["wings"], "ear_type": 2, "pat": 4, "art": sd["art"],
+			"supreme": true, "muts": muts, "pass": roll_passives(5, sd["mega"]),
+			"bio": sd["bio"], "show_art": false
+		}
+	else:
+		var cfg: Dictionary = {
+			"tier": tier, "v": v, "rar": rar,
+			"lvl": clampi(maxi(6, avg_lvl - 1), 1, MAX_LVL), "genes": genes, "muts": muts,
+		}
+		child = _build_hybrid(next_uid, lo, hi, cfg)
+	next_uid += 1
+	bred += 1
+	roster.append(child)
+	save_game()
+	return child
+
+func make_wild(lvl: int, tier: int) -> Dictionary:
+	var c_lvl: int = clampi(lvl, 1, MAX_LVL)
+	var c_tier: int = clampi(tier, 0, 4)
+	_wild_uid_seq -= 1
+	var e1: int = randi() % ELEMENTS.size()
+	var e2: int = randi() % ELEMENTS.size()
+	var lo: int = mini(e1, e2)
+	var hi: int = maxi(e1, e2)
+	var v_cap: int = int(WILD_VARIANT_CAP[c_tier])
+	var vw: Array = _variant_weights(false).slice(0, v_cap + 1)
+	var v: int = _weighted_pick(vw)
+	var rar: int = _weighted_pick(WILD_RARITY_WEIGHTS[c_tier]) + 1
+	var g_rng: Array = WILD_GENE_RANGES[c_tier]
+	var genes: Array = []
+	for _k in range(5):
+		genes.append(randi_range(int(g_rng[0]), int(g_rng[1])))
+	var muts: Array = []
+	var m_ch: float = float(WILD_MUT_CHANCE[c_tier])
+	if randf() < m_ch:
+		muts.append(str(MUTATIONS[randi() % MUTATIONS.size()]["id"]))
+		if c_tier >= 3 and randf() < m_ch * 0.3:
+			var pool: Array = []
+			for m in MUTATIONS:
+				if not (m["id"] in muts):
+					pool.append(str(m["id"]))
+			if not pool.is_empty():
+				muts.append(pool[randi() % pool.size()])
+	var cfg: Dictionary = {
+		"tier": c_tier, "v": v, "rar": rar, "lvl": c_lvl, "genes": genes, "muts": muts,
+	}
+	return _build_hybrid(_wild_uid_seq, lo, hi, cfg)
+
+func expected_tier(lvl: int) -> int:
+	var tier: int = 0
+	for th in WILD_TIER_THRESHOLDS:
+		if lvl >= int(th):
+			tier += 1
+	return clampi(tier, 0, 4)
+
+func generate_enemies(units: Array) -> Array:
+	var avg_lvl: int = 12
+	var team_tier: int = 0
+	if not units.is_empty():
+		var lvl_sum: float = 0.0
+		var tier_sum: float = 0.0
+		for u in units:
+			lvl_sum += float(int(u.get("lvl", 12)))
+			var ut: int = (
+				4 if bool(u.get("supreme", false)) else clampi(int(u.get("tier", 0)), 0, 4)
+			)
+			tier_sum += float(ut)
+		avg_lvl = clampi(int(round(lvl_sum / float(units.size()))), 1, MAX_LVL)
+		team_tier = clampi(int(round(tier_sum / float(units.size()))), 0, 4)
+	var curve_tier: int = expected_tier(avg_lvl)
+	var base_tier: int = mini(team_tier, curve_tier)
+	var out: Array = []
+	var t_off: int = int(WILD_TIER_LVL_OFFSET[base_tier]) + WILD_LVL_OFFSET
+	var d_min: int = maxi(-WILD_LVL_SPREAD, -WILD_LVL_SPREAD + t_off)
+	var d_max: int = mini(WILD_LVL_SPREAD, WILD_LVL_SPREAD + t_off)
+	for _i in range(WILD_ENEMY_COUNT):
+		var delta: int = randi_range(d_min, d_max)
+		var lv: int = clampi(avg_lvl + delta, 1, MAX_LVL)
+		var en_tier: int = base_tier
+		var roll: float = randf()
+		if roll < WILD_ENEMY_TIER_DOWN_CH:
+			if base_tier > 0:
+				en_tier = base_tier - 1
+		elif roll < WILD_ENEMY_TIER_DOWN_CH + WILD_ENEMY_TIER_UP_CH:
+			if base_tier < curve_tier:
+				en_tier = base_tier + 1
+		out.append(make_wild(lv, en_tier))
+	return out
+
+func trial_unlocked(index: int) -> bool:
+	if index < 0 or index >= TRIALS.size():
+		return false
+	if index == 0:
+		return true
+	return (index - 1) in trials_done
+
+func trial_enemies(index: int) -> Array:
+	if index < 0 or index >= TRIALS.size():
+		return []
+	var tr: Dictionary = TRIALS[index]
+	var boss_lvl: int = int(tr["lvl"])
+	var out: Array = []
+	var esc_n: int = int(TRIAL_ESCORT_COUNTS[index])
+	var esc_lvl: int = maxi(1, boss_lvl - TRIAL_ESCORT_LVL_DROP)
+	var esc_tier: int = clampi(int(TRIAL_ESCORT_TIERS[index]), 0, 4)
+	for _i in range(esc_n):
+		out.append(make_wild(esc_lvl, esc_tier))
+	var boss: Dictionary = make_supreme_demo(str(tr["key"]))
+	boss["lvl"] = boss_lvl
+	out.append(boss)
+	return out
+
+func mutate_existing(p: Dictionary) -> String:
+	if custard < MUTATE_COST:
+		return ""
+	custard -= MUTATE_COST
+	var pool := []
+	for m in MUTATIONS:
+		if not (m["id"] in p["muts"]):
+			pool.append(m["id"])
+	if p["muts"].size() < 2 and not pool.is_empty():
+		var picked: String = pool[randi() % pool.size()]
+		p["muts"].append(picked)
+		save_game()
+		return get_mut(picked)["n"]
+	var m1: String = MUTATIONS[randi() % MUTATIONS.size()]["id"]
+	var m2: String = MUTATIONS[randi() % MUTATIONS.size()]["id"]
+	p["muts"] = [m1] if m1 == m2 else [m1, m2]
+	save_game()
+	return get_mut(m1)["n"]
+
+func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
+	var tier: int = clampi(int(cfg["tier"]), 0, 4)
+	var v: int = clampi(int(cfg["v"]), 0, VARIANTS.size() - 1)
+	var rar: int = clampi(int(cfg["rar"]), 1, 4)
+	var lvl: int = clampi(int(cfg["lvl"]), 1, MAX_LVL)
+	var f1: Dictionary = FOUNDERS[lo]
+	var f2: Dictionary = FOUNDERS[hi]
+	var ants := [
+		"triangle", "dipstick", "curly", "circle", "loop", "arrow",
+		"cross", "double", "star", "heart", "bolt", "moon", "crown", "twin"
+	]
+	var tvs := ["classic", "heart", "wave", "cracked_fire", "aurora"]
+	var suffix: String = ["", "пуз", "пузик", "тубби", "прайм"][tier]
+	var stem: String = ELEMENTS[lo]["head"] + "-" + ELEMENTS[hi]["mid"] + suffix
+	var adj: String = VARIANTS[v]["adj"]
+	var nm: String = (adj + stem if adj.ends_with("-") else adj + " " + stem) if adj != "" else stem
+	var c1: Color = Color(f1["fur"]).lerp(Color(f2["fur"]), 0.35)
+	if v == 1:
+		c1 = c1.lerp(Color.WHITE, 0.42)
+	elif v == 5:
+		c1 = c1.darkened(0.35)
+	elif v == 6:
+		c1 = Color("#1e1538")
+	return {
+		"uid": uid, "name": nm, "e1": lo, "e2": hi, "tier": tier, "v": v,
+		"rar": rar, "lvl": lvl, "xp": 0, "genes": cfg["genes"],
+		"fur": "#" + c1.to_html(false), "fur2": "#00f0ff" if v == 6 else f2["fur"],
+		"hair": "#00f0ff" if v == 6 else f1["hair"], "eye": "#ff2a5f" if v == 5 else f2["eye"],
+		"skin": "#e8e0f0" if v in [3, 5] else f1["skin"],
+		"ant": ants[randi() % ants.size()], "hat": randf() < 0.18, "spooky": v in [3, 5],
+		"tv": "cracked_red" if v == 5 else ("aurora" if v == 6 else tvs[randi() % tvs.size()]),
+		"wings": "cosmic" if tier >= 3 else "none",
+		"ear_type": randi() % 4, "pat": 1 + (randi() % 4), "art": "", "supreme": false,
+		"muts": cfg["muts"], "pass": roll_passives(rar),
+		"bio": "Гибрид ступени %d (%s + %s)." % [tier, ELEMENTS[lo]["n"], ELEMENTS[hi]["n"]],
+		"show_art": false
+	}
+
+func _variant_weights(mutagen: bool) -> Array:
+	var w: Array = [42, 20, 14, 10, 5, 5, 4]
+	if mutagen:
+		w[3] += 8
+		w[5] += 12
+		w[6] += 12
+	return w
+
+func _rarity_weights(tier: int, v: int, mutagen: bool) -> Array:
+	var w: Array = [55, 33, 10, 2]
+	if tier == 2:
+		w = [24, 42, 26, 8]
+	elif tier == 3:
+		w = [6, 20, 48, 26]
+	elif tier >= 4:
+		w = [0, 8, 32, 60]
+	if v >= 3:
+		w[2] += 10
+		w[3] += 12
+	if mutagen:
+		w[2] += 12
+		w[3] += 18
+	return w
+
+func _weighted_pick(weights: Array) -> int:
+	var tot: int = 0
+	for w in weights:
+		tot += int(w)
+	if tot <= 0:
+		return 0
+	var r: int = randi() % tot
+	for i in range(weights.size()):
+		r -= int(weights[i])
+		if r < 0:
+			return i
+	return weights.size() - 1
+
+func _pick_variant(mutagen: bool) -> int:
+	return _weighted_pick(_variant_weights(mutagen))
+
+func _pick_rarity(tier: int, v: int, mutagen: bool) -> int:
+	return _weighted_pick(_rarity_weights(tier, v, mutagen)) + 1
+
+func _roll_muts(a: Dictionary, b: Dictionary, mutagen: bool) -> Array:
+	var out := []
+	var pm := []
+	pm.append_array(a.get("muts", []))
+	pm.append_array(b.get("muts", []))
+	for m in pm:
+		if not (m in out) and out.size() < 2 and randf() < (0.45 if mutagen else 0.25):
+			out.append(m)
+	if out.is_empty() and randf() < (0.78 if mutagen else 0.28):
+		out.append(MUTATIONS[randi() % MUTATIONS.size()]["id"])
+	if out.size() == 1 and randf() < (0.35 if mutagen else 0.08):
+		var pool := []
+		for m in MUTATIONS:
+			if not (m["id"] in out):
+				pool.append(m["id"])
+		if not pool.is_empty():
+			out.append(pool[randi() % pool.size()])
+	return out
+
+func _normalize_lab_pair(raw_pair: Variant, roster_list: Array) -> Array:
+	var uids: Array = []
+	for p in roster_list:
+		uids.append(int(p["uid"]))
+	if uids.is_empty():
+		return [0, 0]
+	if uids.size() == 1:
+		return [uids[0], 0]
+	var s0: int = 0
+	var s1: int = 0
+	if raw_pair is Array and raw_pair.size() >= 2:
+		s0 = int(raw_pair[0])
+		s1 = int(raw_pair[1])
+	if not (s0 in uids):
+		s0 = uids[0]
+		if s0 == s1:
+			s0 = uids[1]
+	if not (s1 in uids) or s1 == s0:
+		for u in uids:
+			if int(u) != s0:
+				s1 = int(u)
+				break
+	return [s0, s1]
+
+func _normalize_creature(p: Dictionary) -> Dictionary:
+	var out: Dictionary = p.duplicate(true)
+	var e1: int = clampi(int(out.get("e1", 0)), 0, ELEMENTS.size() - 1)
+	var e2: int = clampi(int(out.get("e2", e1)), 0, ELEMENTS.size() - 1)
+	var f_def: Dictionary = FOUNDERS[e1]
+
+	out["uid"] = int(out.get("uid", 0))
+	out["name"] = str(out.get("name", f_def["name"]))
+	out["e1"] = e1
+	out["e2"] = e2
+	out["tier"] = clampi(int(out.get("tier", 0)), 0, 4)
+	out["v"] = clampi(int(out.get("v", 0)), 0, VARIANTS.size() - 1)
+	out["rar"] = clampi(int(out.get("rar", 1)), 1, 5)
+	out["lvl"] = clampi(int(out.get("lvl", 12)), 1, MAX_LVL)
+	out["xp"] = 0 if out["lvl"] >= MAX_LVL else maxi(0, int(out.get("xp", 0)))
+
+	var raw_genes = out.get("genes", [])
+	var genes: Array = []
+	for k in range(5):
+		if raw_genes is Array and k < raw_genes.size():
+			genes.append(int(raw_genes[k]))
+		else:
+			genes.append(18)
+	out["genes"] = genes
+
+	out["fur"] = str(out.get("fur", f_def["fur"]))
+	out["fur2"] = str(out.get("fur2", f_def["fur2"]))
+	out["hair"] = str(out.get("hair", f_def["hair"]))
+	out["eye"] = str(out.get("eye", f_def["eye"]))
+	out["skin"] = str(out.get("skin", f_def["skin"]))
+	out["ant"] = str(out.get("ant", f_def["ant"]))
+	out["hat"] = bool(out.get("hat", false))
+	out["spooky"] = bool(out.get("spooky", e1 == 8))
+	out["tv"] = str(out.get("tv", "classic"))
+	out["wings"] = str(out.get("wings", "none"))
+	out["ear_type"] = int(out.get("ear_type", 0))
+	out["pat"] = int(out.get("pat", 0))
+	out["art"] = str(out.get("art", ""))
+	out["supreme"] = bool(out.get("supreme", false))
+
+	var raw_muts = out.get("muts", [])
+	var muts: Array = []
+	if raw_muts is Array:
+		for mid in raw_muts:
+			muts.append(str(mid))
+	out["muts"] = muts
+
+	var raw_pass = out.get("pass", {})
+	var norm_pass: Dictionary = {"st": [], "u": [], "m": ""}
+	if raw_pass is Dictionary:
+		var raw_st = raw_pass.get("st", [])
+		if raw_st is Array:
+			for sid in raw_st:
+				norm_pass["st"].append(str(sid))
+		var raw_u = raw_pass.get("u", [])
+		if raw_u is Array:
+			for uid_s in raw_u:
+				norm_pass["u"].append(str(uid_s))
+		norm_pass["m"] = str(raw_pass.get("m", ""))
+	out["pass"] = norm_pass
+
+	out["bio"] = str(out.get("bio", ""))
+	out["show_art"] = bool(out.get("show_art", false))
+	return out
+
+func _migrate_save(d: Dictionary) -> Dictionary:
+	var out: Dictionary = d.duplicate(true)
+	var ver: int = int(out.get("version", 0))
+	if ver < 1:
+		ver = 1
+
+	var raw_roster = out.get("roster", [])
+	var norm_roster: Array = []
+	var valid_uids: Dictionary = {}
+	var max_uid: int = 0
+	if raw_roster is Array:
+		for item in raw_roster:
+			if item is Dictionary:
+				var c: Dictionary = _normalize_creature(item)
+				norm_roster.append(c)
+				valid_uids[int(c["uid"])] = true
+				if c["uid"] > max_uid:
+					max_uid = c["uid"]
+	out["roster"] = norm_roster
+
+	var raw_team = out.get("team", [])
+	var norm_team: Array = []
+	if raw_team is Array:
+		for uid_v in raw_team:
+			var uid_i: int = int(uid_v)
+			if valid_uids.has(uid_i) and not (uid_i in norm_team) and norm_team.size() < TEAM_SIZE:
+				norm_team.append(uid_i)
+	out["team"] = norm_team
+
+	out["lab_pair"] = _normalize_lab_pair(out.get("lab_pair", []), norm_roster)
+
+	var raw_trials = out.get("trials_done", [])
+	var norm_trials: Array = []
+	if raw_trials is Array:
+		for ti_v in raw_trials:
+			var ti: int = int(ti_v)
+			if ti >= 0 and ti < TRIALS.size() and not (ti in norm_trials):
+				norm_trials.append(ti)
+	norm_trials.sort()
+	out["trials_done"] = norm_trials
+
+	out["pity_count"] = maxi(0, int(out.get("pity_count", 0)))
+	out["custard"] = int(out.get("custard", 600))
+	out["next_uid"] = maxi(max_uid + 1, int(out.get("next_uid", norm_roster.size() + 1)))
+	out["wins"] = int(out.get("wins", 0))
+	out["bred"] = int(out.get("bred", 0))
+	out["night_mode"] = bool(out.get("night_mode", true))
+	out["version"] = SAVE_VERSION
+	return out
+
+func save_game() -> void:
+	var data := {
+		"version": SAVE_VERSION,
+		"custard": custard, "roster": roster, "team": team, "lab_pair": lab_pair,
+		"trials_done": trials_done, "pity_count": pity_count,
+		"next_uid": next_uid, "wins": wins, "bred": bred, "night_mode": night_mode
+	}
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data))
+
+func load_game() -> void:
+	if not FileAccess.file_exists(save_path):
+		new_game()
+		return
+	var f := FileAccess.open(save_path, FileAccess.READ)
+	if not f:
+		new_game()
+		return
+	var parsed = JSON.parse_string(f.get_as_text())
+	var bad_save: bool = (
+		typeof(parsed) != TYPE_DICTIONARY
+		or not parsed.has("roster")
+		or not (parsed["roster"] is Array)
+		or parsed["roster"].is_empty()
+	)
+	if bad_save:
+		new_game()
+		return
+	var data: Dictionary = _migrate_save(parsed)
+	if data["roster"].is_empty():
+		new_game()
+		return
+	custard = data["custard"]
+	roster = data["roster"]
+	team = data["team"]
+	lab_pair = data["lab_pair"]
+	trials_done = data["trials_done"]
+	pity_count = data["pity_count"]
+	next_uid = data["next_uid"]
+	wins = data["wins"]
+	bred = data["bred"]
+	night_mode = data["night_mode"]

@@ -1,0 +1,102 @@
+# HANDOFF / PLAN — Телепузтопия (read this first when continuing)
+
+Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
+User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
+Workflow per stage: contract -> parallel implementers on DISJOINT files -> orchestrator tests/screenshots/
+review -> commits (logic and formatting separate) -> push -> zip to Downloads -> report in the spec format
+(Что сделано / Файлы / Как проверить / Решения и риски + tools used) -> wait for «дальше».
+
+## Repo & machine
+- Repo: C:\Users\HomePC\telepuzishion, branch main, remote
+  git@github.com-telepuzishion:gnatukroma99-hash/Telepesition.git (deploy key ~/.ssh/telepuzishion_deploy,
+  host alias in ~/.ssh/config). Push with `cmd /c "git push origin main 2>&1"` (PowerShell treats git stderr
+  as an error otherwise).
+- Godot 4.3 (target minimum): C:\Users\HomePC\Documents\Godot_v4.3-stable_win64(_console).exe
+- Blender 5.2.3: C:\Users\HomePC\AppData\Local\Programs\Blender\blender-5.2.3-windows-x64\blender.exe
+  (+ Blender MCP tools blender_lab_* in OpenCode).
+- PhotoCraft 0.16.0 portable: C:\Users\HomePC\AppData\Local\Programs\PhotoCraft\photocraft-0.16.0-windows-x64-portable\
+  (photocraft.exe, photocraft-cli.exe: convert|info|run|batch|droplet|commands|mcp|serve). Source/docs:
+  C:\Users\HomePC\photocraft (docs/mcp.md). MCP not registered in OpenCode.
+- gdlint 4.5: C:\Users\HomePC\godot-tools\gdtoolkit-venv\Scripts\gdlint.exe (NEVER gdformat without consent).
+- Skills (reference for agents): C:\Users\HomePC\godot-tools\skills\{awesome-gamedev-agent-skills,godotprompter}.
+- PowerShell gotcha: .NET [IO.File] uses the process cwd, not Set-Location -> always absolute paths.
+
+## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
+- Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
+- Fallback: `claude-agent/opus#high`. So far Neon handled everything.
+- Last session ids (may not survive): A ses_de1ed31b9ffec3fDAgLQn5EPHt (battle/game_data/main/Settings/
+  CreatureView), B ses_de1ecf2d7ffepmS51ChKvNpjFy (rig/fx/UI/Tubby3D+shaders), D ses_de1d6e167ffeWAvhmHx19gJrM9
+  (game_data/balance), M ses_de1a2f32fffe1beIfCm4vX5SZ6 (Blender kit). New sessions need full context.
+
+## Verification harness (.tools/check.ps1) — isolated temp copy + own user:// (never touches the real save)
+`powershell -NoProfile -ExecutionPolicy Bypass -File .tools\check.ps1 -Frames 300 -WinFrames 120 -Smoke -Tests -Lint -Shots`
+- -Frames: headless run; -WinFrames: windowed real renderer (only way to see SHADER ERROR); -Smoke: every
+  .tools/smoke/smoke_*.tscn (headless); -Shots: .tools/smoke/shot_*.tscn windowed -> PNG in .tools/shots/;
+  -Tests: tests/test_runner.tscn; -Lint: gdlint scripts tests. -Scenes takes ONE scene name when called via -File.
+- tests/ (48, committed): damage, battle rules, breeding (preview vs real), xp, team, save migration (v0/v1
+  fixtures), balance (200 battles, no walls, trials fairness), settings, tubby3d. User can run:
+  Godot_v4.3-stable_win64_console.exe --headless --path . res://tests/test_runner.tscn
+- smoke (local): smoke_1_main (tabs, battles, practice, tab switch mid-battle, breeding, fx centring, day mode),
+  smoke_2_restart, smoke_3_legacy, smoke_4_loop_ui (stage 1 UI by button texts), smoke_5_3d (CreatureView 3D/2D
+  + toggle), smoke_9_consts (formatting guard: refresh fixtures/old_game_data.gd from HEAD before lint passes).
+  shots: shot_stage0, shot_stage1, shot_3d (3d_founders, 3d_legends_hybrids, 3d_faces, 3d_home/lab/supremes).
+
+## Architecture now
+- GameData (scripts/game_data.gd, autoload): data tables, economy, XP (20+lvl^2*2, cap 60, signal
+  creature_leveled_up), team (3 ordered slots), release, breed + exact breed_preview + pity 30, wild enemies
+  (expected_tier curve, enemy tier follows team tier), 5 trials (20/28/35/42/50), save v2 (save_path, migration
+  v0/v1). gdlint disable max-public-methods/max-file-lines at line 1.
+- BattleRules (scripts/battle_rules.gd): pure rules, resolve_turn/check_faints/simulate_battle, AI, events.
+- BattleArena (scripts/battle_arena.gd): presentation of BattleRules events, 2D TubbyRig, last_result,
+  start_battle(units, enemies, practice, trial_index).
+- main.gd: whole UI built in code (stage 2 moves it to scenes/theme). Smoke tests rely on: _show_tab, _apply_sky,
+  _toggle_night, _update_hud, current_tab, hero_idx, arena, fx, sky_rect, custard_lbl, tab ids home/lab/arena/
+  supremes, texts «Скрестить», «Тест-бой», stage-1 button texts.
+- Settings (scripts/settings.gd, autoload): user://settings.cfg, graphics_3d, load_settings/set_graphics_3d.
+- 3D: assets/models/tubby_kit.glb (from tools/blender/build_tubby_kit.py, headless rebuild), Tubby3D
+  (scripts/tubby_3d.gd + scenes/tubby_3d.tscn, same API as TubbyRig + look_at_point/anchor_position/
+  visible_parts), shaders toon/outline/tubby_face/tubby_screen, CreatureView (SubViewport showcase, 3D or 2D).
+  Arena still 2D (3D battle = 3D-2).
+
+## Stage status
+- 0 DONE (777ea3c). 1 DONE (da849d0): loop, BattleRules, balance (start 64%, normal 57-80%, trials 46-68%).
+- 3D-1 DONE (07a6f84, zip Downloads\tubbytopia_stage3d1.zip). CHECKPOINT: user must approve the 3D look
+  (.tools/shots/3d_*.png, kit_*.png) before 3D-2. User's last message: save + push, will compact the session.
+- Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
+  (APK: first build after stage 3, rebuild after each later stage).
+
+## 3D-2 plan (next, after approval)
+3D battle stage in a SubViewport inside the 2D arena UI: arena ground/platforms + sky backdrop tinted by the
+enemy element, HSR-like placement (player team left/front, enemies right/back; active fighter forward, reserves
+behind), camera rig with presets (overview, attack follow, hit punch-in, KO), replay BattleRules events with
+Tubby3D actions, 2D FX/numbers positioned via camera unproject (anchor_position), 2D fallback = current arena.
+Also: portrait baking (SubViewport -> texture cache by uid) for creature cards. Keep smoke names in arena
+(busy, over, pl_team, en_team, pi, ei, pl_hp_lbl, en_hp_lbl, _on_player_skill, _refresh_stage, fx, stage).
+
+## 3D-3 «Высшие легенды» (user decisions)
+- Premium bespoke Blender models for the 5 legends (own silhouettes/outfits, skeleton rig, <= ~20k tris each);
+  ordinary creatures stay modular.
+- HSR-like ULTIMATE with an ENERGY gauge (fills from hits, ready ~every 3-4 turns): full cutscene 5-8 s (camera
+  choreography, VFX, the legend's art splash from assets/art, slow-mo, flashes), tap to skip; legends' normal
+  attacks = short cinematic animations 1.5-2.5 s. Needs BattleRules (energy, ult per legend), ult button +
+  gauge UI, cutscene system, balance re-check. User: «должно быть совсем на другом уровне».
+
+## User feedback / preferences to honour
+- «интерфейсы фигня» -> stage 2 must be a real visual upgrade; remove ALL emoji; icons made in PhotoCraft
+  (consistent style, fill + #231338 outline), theme, fonts, cards.
+- Orchestrator tests everything; Neon implements; Russian UI only; no tech words; personal project: never rename
+  characters/lore.
+
+## Carry-over / known issues
+- Arena: enemy name label above the player's fighter, grey HP bars, auto-start (prep screen) -> stage 3.
+- Lab breed button doesn't say how much custard is missing -> stage 3. Emoji everywhere -> stage 2.
+- Export (stage 7) must exclude tests/ and .tools/ (tools/ has .gdignore).
+- "ObjectDB instances leaked at exit" in smoke_1 = test artefact (0 orphan nodes verified).
+- Dual-element hybrids have no heal skill (get_skills_for takes 2 element skills + 2 generic) — original design.
+
+## Decisions made (keep consistent)
+- Type effectiveness counts a pure element once (x2/x0.5); dual hybrids can reach x4.
+- Enemy tier = team's average tier capped by expected_tier(level) (no walls; breeding ahead pays off).
+- Trials fairness = 35-70% for an on-curve team (3 x make_wild(lvl, expected_tier(lvl))).
+- Star field: independent per-cell hash (prompt's formula clustered stars).
+- Contracts: .tools/stage1_contract.md, .tools/stage3d_contract.md (pattern to reuse for later stages).
