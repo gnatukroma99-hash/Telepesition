@@ -34,7 +34,7 @@ func pop_text(pos: Vector2, txt: String, col: Color = Color.WHITE, big: bool = f
 	lbl.reset_size()
 	lbl.position = pos - lbl.size * 0.5
 	lbl.pivot_offset = lbl.size * 0.5
-	var tw := create_tween().set_parallel(true)
+	var tw := lbl.create_tween().set_parallel(true)
 	tw.tween_property(
 		lbl, "position:y", lbl.position.y - 75.0, 0.95
 	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -42,8 +42,14 @@ func pop_text(pos: Vector2, txt: String, col: Color = Color.WHITE, big: bool = f
 	tw.chain().tween_callback(lbl.queue_free)
 
 func shake(target: Control, strength: float = 12.0) -> void:
+	if (
+		not is_instance_valid(target)
+		or target.is_queued_for_deletion()
+		or not target.is_inside_tree()
+	):
+		return
 	var orig := target.position
-	var tw := create_tween()
+	var tw := target.create_tween()
 	for i in range(6):
 		var off := Vector2(randf_range(-strength, strength), randf_range(-strength, strength))
 		tw.tween_property(target, "position", orig + off, 0.04)
@@ -81,12 +87,18 @@ func show_mega_seal(title: String, col: Color = Color("#f59e0b")) -> void:
 
 	ov.modulate.a = 0.0
 	await get_tree().process_frame
-	if not is_inside_tree() or not is_instance_valid(ov) or not is_instance_valid(panel):
+	if (
+		not is_inside_tree()
+		or not is_instance_valid(ov)
+		or ov.is_queued_for_deletion()
+		or not is_instance_valid(panel)
+		or panel.is_queued_for_deletion()
+	):
 		return
 	panel.pivot_offset = panel.size * 0.5
 	panel.scale = Vector2(0.5, 0.5)
 	ov.modulate.a = 1.0
-	var tw := create_tween()
+	var tw := ov.create_tween()
 	tw.tween_property(
 		panel, "scale", Vector2(1.06, 1.06), 0.22
 	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
