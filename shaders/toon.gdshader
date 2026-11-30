@@ -18,11 +18,22 @@ uniform float emission_strength : hint_range(0.0, 3.0) = 0.0;
 uniform float glow_boost : hint_range(0.0, 2.0) = 0.0;
 uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 dissolve_color : source_color = vec4(1.0, 0.88, 0.45, 1.0);
+// Additive Legend3D uniforms (all default to 0.0 -> identical Tubby3D look)
+uniform float use_vcol_mask : hint_range(0.0, 1.0) = 0.0;
+uniform float vcol_secondary_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float vcol_sparkle_strength : hint_range(0.0, 3.0) = 0.0;
+uniform vec4 sparkle_color : source_color = vec4(1.0, 0.96, 0.88, 1.0);
+uniform float vcol_crevice_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float spec_strength : hint_range(0.0, 2.0) = 0.0;
+uniform float spec_size : hint_range(0.01, 0.5) = 0.14;
+uniform float rim_wrap : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 local_pos;
+varying vec3 vcol_mask;
 
 void vertex() {
 	local_pos = VERTEX;
+	vcol_mask = COLOR.rgb;
 }
 
 float dissolve_hash(vec3 p) {
@@ -85,20 +96,33 @@ void fragment() {
 		edge_glow = 1.0 - smoothstep(0.0, 0.14, dn - cut);
 	}
 	float pat_mix = compute_pattern(local_pos, pattern_id);
-	vec3 base = mix(albedo_color.rgb, secondary_color.rgb, pat_mix);
+	float vcol_on = step(0.5, use_vcol_mask);
+	float r_mix = clamp(vcol_mask.r * vcol_secondary_strength * vcol_on, 0.0, 1.0);
+	float comb_mix = clamp(max(pat_mix, r_mix), 0.0, 1.0);
+	vec3 base = mix(albedo_color.rgb, secondary_color.rgb, comb_mix);
+	float crevice = clamp(vcol_mask.b * vcol_crevice_strength * vcol_on, 0.0, 1.0);
+	base = mix(base, base * shadow_tint.rgb, crevice * 0.45);
+	float twinkle = 0.65 + 0.35 * sin(
+		TIME * 4.2 + local_pos.x * 23.0 + local_pos.y * 31.0 + local_pos.z * 19.0
+	);
+	float spk = vcol_mask.g * vcol_sparkle_strength * vcol_on * twinkle;
+	base = mix(base, sparkle_color.rgb, clamp(spk * 0.45, 0.0, 0.75));
 	base = mix(base, tint_color.rgb, tint_amount);
 	base = mix(base, flash_color.rgb, flash_amount);
 	ALBEDO = mix(base, dissolve_color.rgb, edge_glow * 0.75);
 	float g = clamp(glow_boost, 0.0, 1.0);
 	vec3 glow_emit = mix(base, vec3(1.0, 0.96, 0.84), 0.25) * (g * 0.34);
 	EMISSION = base * (0.14 + emission_strength)
+		+ sparkle_color.rgb * spk * 0.85
 		+ glow_emit
 		+ flash_color.rgb * flash_amount * 0.85
 		+ dissolve_color.rgb * edge_glow * 2.2;
 }
 
 void light() {
-	float ndl = dot(NORMAL, LIGHT);
+	float vcol_on = step(0.5, use_vcol_mask);
+	float crevice = clamp(vcol_mask.b * vcol_crevice_strength * vcol_on, 0.0, 1.0);
+	float ndl = dot(NORMAL, LIGHT) - crevice * 0.45;
 	float lit = smoothstep(
 		cel_threshold - cel_smoothness,
 		cel_threshold + cel_smoothness,
@@ -109,6 +133,13 @@ void light() {
 	DIFFUSE_LIGHT += ALBEDO * shade * lc * 0.78;
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float g = clamp(glow_boost, 0.0, 1.0);
-	float rim = pow(1.0 - ndv, rim_power) * (rim_strength + g * 0.45) * (0.25 + 0.75 * lit);
+	float rim_lit = mix(0.25 + 0.75 * lit, 1.0, rim_wrap);
+	float rim = pow(1.0 - ndv, rim_power) * (rim_strength + g * 0.45) * rim_lit;
 	SPECULAR_LIGHT += rim_color.rgb * rim * lc * 0.55;
+	if (spec_strength > 0.001) {
+		vec3 half_v = normalize(LIGHT + VIEW);
+		float ndh = max(dot(NORMAL, half_v), 0.0);
+		float sp = smoothstep(1.0 - spec_size, 1.0 - spec_size * 0.65, ndh) * lit;
+		SPECULAR_LIGHT += mix(vec3(1.0), ALBEDO, 0.30) * sp * spec_strength * lc * 0.75;
+	}
 }

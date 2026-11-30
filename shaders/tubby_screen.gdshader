@@ -11,6 +11,8 @@ uniform float tint_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float glow_boost : hint_range(0.0, 2.0) = 0.0;
 uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 dissolve_color : source_color = vec4(1.0, 0.88, 0.45, 1.0);
+// Additive Legend3D HDR boost for bloom on High/Ultra (default 0.0 -> unchanged Tubby3D)
+uniform float hdr_boost : hint_range(0.0, 2.0) = 0.0;
 
 varying vec3 local_pos;
 
@@ -142,5 +144,5 @@ void fragment() {
 	float g = clamp(glow_boost, 0.0, 1.0);
 	col = mix(col, col * 1.18 + accent_color.rgb * 0.28, g * 0.65);
 	col = mix(col, dissolve_color.rgb * 1.6, edge_glow);
-	ALBEDO = col;
+	ALBEDO = col * (1.0 + hdr_boost * 0.42);
 }

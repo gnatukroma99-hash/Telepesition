@@ -80,6 +80,10 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 - NEXT after R reports: launch L1..L5 (one Blender agent per legend: tools/blender/legends/build_<slug>.py ->
   assets/models/legends/<slug>.glb, §2). Then orchestrator: tests/test_legend3d.gd, smoke_7_ults, shot_ults.
 - Legend slugs: 8_9_4 astral_winky, 0_8_4 inferno_po, 0_3_4 solar_po, 2_6_4 cave_dipsy, 4_7_4 cryo_walten.
+- QUOTA OUT: all 6 agents ended with "Forbidden" mid-work (no reports). Their unverified partial work
+  (+3.5k lines: rules/test_ults, cutscene/choreo/cutin/stage_post, vfx_ults + ult shaders, legend_springs +
+  hair_toon, arena/main edits) is committed on branch wip/3d3-agents (main stays at the green base). R made no
+  files (Blender base not started). Local checkout stays on wip/3d3-agents.
 - PAUSED: user warned the Neon quota is at ~10 %; all 6 agents were told to wrap up (files compiling, short
   report). On resume: read their reports / `git status` + `git diff`, run check.ps1 -Tests -Lint -Smoke, commit
   what is green (WIP commits per area), then continue each agent via its session id (or new sessions with this

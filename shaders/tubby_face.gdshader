@@ -21,6 +21,13 @@ uniform float tint_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float glow_boost : hint_range(0.0, 2.0) = 0.0;
 uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 dissolve_color : source_color = vec4(1.0, 0.88, 0.45, 1.0);
+// Additive Legend3D face options (all default to 0.0 -> identical Tubby3D look)
+uniform float lashes : hint_range(0.0, 1.0) = 0.0;
+uniform float star_pupil : hint_range(0.0, 1.0) = 0.0;
+uniform float black_sclera : hint_range(0.0, 1.0) = 0.0;
+uniform float fangs : hint_range(0.0, 1.0) = 0.0;
+uniform float eye_glow : hint_range(0.0, 2.0) = 0.0;
+uniform float third_eye : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 local_pos;
 
@@ -75,9 +82,46 @@ float sd_arc_lower(vec2 p, float r, float half_x) {
 	return abs(length(p) - r);
 }
 
-vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col) {
+float sd_star4(vec2 p, float r) {
+	vec2 ap = abs(p) / max(r, 0.0001);
+	return pow(ap.x, 0.56) + pow(ap.y, 0.56);
+}
+
+float sd_triangle(vec2 p, vec2 a, vec2 b, vec2 c) {
+	vec2 e0 = b - a;
+	vec2 e1 = c - b;
+	vec2 e2 = a - c;
+	vec2 v0 = p - a;
+	vec2 v1 = p - b;
+	vec2 v2 = p - c;
+	vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / max(dot(e0, e0), 0.00001), 0.0, 1.0);
+	vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / max(dot(e1, e1), 0.00001), 0.0, 1.0);
+	vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / max(dot(e2, e2), 0.00001), 0.0, 1.0);
+	float s = sign(e0.x * e2.y - e0.y * e2.x);
+	vec2 d = min(
+		min(
+			vec2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
+			vec2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))
+		),
+		vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x))
+	);
+	return -sqrt(d.x) * sign(d.y);
+}
+
+vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col, inout float glow_mask) {
 	vec2 p = uv - center;
 	float aa = 0.007;
+	float out_x = -side_sgn;
+
+	// Subtle expressive anime eyebrow above the eye for legends (lashes > 0.5)
+	if (lashes > 0.5) {
+		float tilt = fangs > 0.5 ? 0.022 : -0.010;
+		vec2 ba = vec2(out_x * 0.072, -0.205 - tilt);
+		vec2 bb = vec2(-out_x * 0.056, -0.205 + tilt);
+		float d_brow = sd_segment(p, ba, bb);
+		float brow_m = smoothstep(0.015 + aa, 0.015 - aa, d_brow);
+		col = mix(col, outline_color.rgb, brow_m * 0.90);
+	}
 
 	// Expression 2: hurt (> <)
 	if (expression == 2) {
@@ -99,6 +143,10 @@ vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col) {
 	if (expression == 1 || blink > 0.72) {
 		float d_arc = sd_arc_upper(p - vec2(0.0, 0.032), 0.082);
 		float stroke = smoothstep(0.024 + aa, 0.024 - aa, d_arc);
+		if (lashes > 0.5) {
+			float d_w = sd_segment(p, vec2(out_x * 0.074, 0.015), vec2(out_x * 0.125, -0.018));
+			stroke = max(stroke, smoothstep(0.016 + aa, 0.016 - aa, d_w));
+		}
 		return mix(col, outline_color.rgb, stroke);
 	}
 
@@ -107,6 +155,27 @@ vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col) {
 	vec2 rad = vec2(0.116, 0.150 * open_y);
 	vec2 q = p / rad;
 	float dist = length(q);
+
+	// Winged anime eyelashes (drawn before eye interior so rim blends seamlessly)
+	if (lashes > 0.5) {
+		float d_wing1 = sd_segment(
+			p,
+			vec2(out_x * 0.085, -0.068 * open_y),
+			vec2(out_x * 0.165, -0.105 * open_y)
+		);
+		float d_wing2 = sd_segment(
+			p,
+			vec2(out_x * 0.098, -0.022 * open_y),
+			vec2(out_x * 0.152, -0.048 * open_y)
+		);
+		float d_lid = sd_arc_upper(p - vec2(0.0, 0.012 * open_y), 0.126);
+		float lid_m = smoothstep(0.022 + aa, 0.022 - aa, d_lid) * step(p.y, 0.02);
+		float wing_m = max(
+			smoothstep(0.018 + aa, 0.012 - aa, d_wing1),
+			smoothstep(0.013 + aa, 0.008 - aa, d_wing2)
+		);
+		col = mix(col, outline_color.rgb, max(lid_m, wing_m));
+	}
 
 	// Outer dark rim
 	float outer_mask = smoothstep(1.16, 1.06, dist);
@@ -117,14 +186,48 @@ vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col) {
 	vec2 g_off = clamp(gaze, vec2(-1.0), vec2(1.0)) * vec2(0.030, 0.026 * open_y);
 	vec3 eye_px = outline_color.rgb;
 	float inner_mask = smoothstep(1.0, 0.90, dist);
+	float local_glow = 0.0;
 
-	if (spooky > 0.5) {
+	if (black_sclera > 0.5) {
+		vec3 base_blk = vec3(0.032, 0.016, 0.058);
+		vec3 c_eye = base_blk;
+		if (star_pupil > 0.5) {
+			// Astral-style luminous 4-point star pupil inside velvet-black sclera
+			vec2 sp = (p - g_off) * vec2(1.0, 1.0 / max(open_y, 0.12));
+			float sr = sd_star4(sp, 0.088);
+			float s_halo = smoothstep(1.45, 0.58, sr);
+			float s_body = smoothstep(1.02, 0.76, sr);
+			float s_core = smoothstep(0.62, 0.34, sr);
+			c_eye = mix(c_eye, eye_color.rgb * 0.85, s_halo * 0.65);
+			c_eye = mix(c_eye, mix(eye_color.rgb, vec3(1.0), 0.25), s_body);
+			c_eye = mix(c_eye, vec3(1.0), s_core);
+			vec2 dot_p = p - g_off * 0.6 - vec2(-0.046, -0.052 * open_y);
+			float dot_m = smoothstep(1.05, 0.55, length(dot_p / vec2(0.020, 0.022 * open_y)));
+			c_eye = mix(c_eye, vec3(1.0), dot_m);
+			local_glow = max(s_body, s_halo * 0.7);
+		} else {
+			// Inferno / Cave intense glowing iris inside black sclera
+			float iris_d = length((p - g_off) / vec2(0.068, 0.082 * open_y));
+			float iris_m = smoothstep(1.05, 0.80, iris_d);
+			vec3 iris_c = mix(eye_color.rgb * 0.65, mix(eye_color.rgb, vec3(1.0, 0.92, 0.95), 0.28),
+				clamp((p.y - g_off.y) / (0.09 * open_y) * 0.5 + 0.5, 0.0, 1.0));
+			c_eye = mix(c_eye, iris_c, iris_m);
+			float pup_d = length((p - g_off) / vec2(0.024, 0.048 * open_y));
+			c_eye = mix(c_eye, vec3(0.05, 0.015, 0.06), smoothstep(1.05, 0.75, pup_d));
+			float hi = length((p - g_off - vec2(-0.026, -0.038 * open_y)) / vec2(0.024, 0.026 * open_y));
+			c_eye = mix(c_eye, vec3(1.0), smoothstep(1.05, 0.60, hi));
+			local_glow = iris_m;
+		}
+		eye_px = mix(eye_px, c_eye, inner_mask);
+	} else if (spooky > 0.5) {
 		vec3 base_spooky = vec3(0.078, 0.043, 0.125);
 		float core_d = length((p - g_off) / vec2(0.052, 0.060 * open_y));
-		vec3 c_eye = mix(base_spooky, eye_color.rgb, smoothstep(1.05, 0.78, core_d));
+		float core_m = smoothstep(1.05, 0.78, core_d);
+		vec3 c_eye = mix(base_spooky, eye_color.rgb, core_m);
 		float hi = length((p - g_off - vec2(-0.028, -0.040 * open_y)) / vec2(0.026, 0.028 * open_y));
 		c_eye = mix(c_eye, vec3(1.0), smoothstep(1.05, 0.65, hi));
 		eye_px = mix(eye_px, c_eye, inner_mask);
+		local_glow = core_m;
 	} else {
 		float grad_y = clamp(q.y * 0.5 + 0.5, 0.0, 1.0);
 		vec3 top_iris = eye_color.rgb * 0.56;
@@ -133,6 +236,16 @@ vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col) {
 
 		float pup_d = length((p - g_off - vec2(0.0, 0.016 * open_y)) / vec2(0.055, 0.068 * open_y));
 		c_eye = mix(c_eye, vec3(0.10, 0.047, 0.14), smoothstep(1.02, 0.82, pup_d));
+
+		if (star_pupil > 0.5) {
+			// Solar / Cryo luminous 4-point anime star inside the iris
+			vec2 sp = (p - g_off - vec2(0.0, 0.012 * open_y)) * vec2(1.0, 1.0 / max(open_y, 0.12));
+			float sr = sd_star4(sp, 0.064);
+			float s_body = smoothstep(1.02, 0.72, sr);
+			float s_core = smoothstep(0.62, 0.32, sr);
+			c_eye = mix(c_eye, mix(eye_color.rgb, vec3(1.0, 0.98, 0.88), 0.65), s_body * 0.95);
+			c_eye = mix(c_eye, vec3(1.0), s_core);
+		}
 
 		float hi1_r = mix(0.036, 0.043, starry);
 		vec2 hi1_p = p - g_off * 0.5 - vec2(-0.040, -0.052 * open_y);
@@ -149,9 +262,44 @@ vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col) {
 			c_eye = mix(c_eye, vec3(1.0, 0.98, 0.85), smoothstep(0.036, 0.016, star_d) * 0.88);
 		}
 		eye_px = mix(eye_px, c_eye, inner_mask);
+		local_glow = inner_mask * 0.85;
 	}
 
+	glow_mask = max(glow_mask, local_glow * inner_mask * outer_mask);
 	return mix(col, eye_px, outer_mask);
+}
+
+vec3 draw_third_eye(vec2 uv, vec3 col, inout float glow_mask) {
+	vec2 p = uv - vec2(0.50, 0.215);
+	float aa = 0.006;
+	float open_y = expression == 3 ? 0.14 : max(1.0 - blink * 0.88, 0.14);
+	vec2 ps = vec2(p.x, p.y / open_y);
+	// Almond eye SDF from two intersecting circles
+	float d_almond = max(
+		length(ps - vec2(0.0, 0.046)) - 0.090,
+		length(ps - vec2(0.0, -0.046)) - 0.090
+	);
+	float outer_m = smoothstep(0.014 + aa, 0.014 - aa, d_almond);
+	float inner_m = smoothstep(aa, -aa, d_almond);
+
+	vec3 t_col = outline_color.rgb;
+	vec3 inner_c = mix(eye_color.rgb * 0.62, mix(eye_color.rgb, vec3(1.0), 0.55), 0.55);
+	float iris_d = length(ps / vec2(0.036, 0.036));
+	inner_c = mix(inner_c, mix(eye_color.rgb, vec3(1.0), 0.78), smoothstep(1.05, 0.65, iris_d));
+	float pup_d = length(ps / vec2(0.015, 0.020));
+	inner_c = mix(inner_c, outline_color.rgb, smoothstep(1.05, 0.65, pup_d));
+	float hi_d = length((ps - vec2(-0.012, -0.012)) / vec2(0.011, 0.011));
+	inner_c = mix(inner_c, vec3(1.0), smoothstep(1.05, 0.55, hi_d));
+	t_col = mix(t_col, inner_c, inner_m);
+	col = mix(col, t_col, outer_m);
+
+	// Delicate vertical accent dots above and below the third eye
+	float dot_top = smoothstep(0.015, 0.008, length(p - vec2(0.0, -0.068)));
+	float dot_bot = smoothstep(0.013, 0.007, length(p - vec2(0.0, 0.068)));
+	col = mix(col, eye_color.rgb, max(dot_top, dot_bot) * 0.92);
+
+	glow_mask = max(glow_mask, inner_m * 0.95);
+	return col;
 }
 
 void fragment() {
@@ -169,6 +317,7 @@ void fragment() {
 	}
 	vec3 col = skin_color.rgb;
 	float aa = 0.008;
+	float eye_glow_mask = 0.0;
 
 	// Soft anime cheek blush
 	float blush_boost = expression == 1 ? 1.3 : 1.0;
@@ -178,8 +327,13 @@ void fragment() {
 	col = mix(col, blush_color.rgb, clamp(blush_m * blush_color.a * blush_boost, 0.0, 0.85));
 
 	// Both eyes
-	col = draw_single_eye(UV, vec2(0.30, 0.46), 1.0, col);
-	col = draw_single_eye(UV, vec2(0.70, 0.46), -1.0, col);
+	col = draw_single_eye(UV, vec2(0.30, 0.46), 1.0, col, eye_glow_mask);
+	col = draw_single_eye(UV, vec2(0.70, 0.46), -1.0, col, eye_glow_mask);
+
+	// Forehead third eye (Cryo-Walten)
+	if (third_eye > 0.5) {
+		col = draw_third_eye(UV, col, eye_glow_mask);
+	}
 
 	// Mouth
 	vec2 mp = UV - vec2(0.50, 0.69);
@@ -189,6 +343,11 @@ void fragment() {
 		float r_m = 0.072;
 		float d_fill = max(-hp.y, length(hp) - r_m);
 		col = mix(col, mouth_color.rgb, smoothstep(aa, -aa, d_fill));
+		if (fangs > 0.5) {
+			float f1 = sd_triangle(hp, vec2(-0.048, 0.0), vec2(-0.022, 0.0), vec2(-0.036, 0.034));
+			float f2 = sd_triangle(hp, vec2(0.022, 0.0), vec2(0.048, 0.0), vec2(0.036, 0.034));
+			col = mix(col, vec3(1.0), smoothstep(0.004, -0.004, min(f1, f2)));
+		}
 		float d_top = sd_segment(hp, vec2(-r_m, 0.0), vec2(r_m, 0.0));
 		float d_bot = sd_arc_lower(hp, r_m, r_m);
 		col = mix(col, outline_color.rgb, smoothstep(0.013 + aa, 0.013 - aa, min(d_top, d_bot)));
@@ -203,18 +362,32 @@ void fragment() {
 		float d_w = abs(mp.y - wave_y);
 		float mask_x = smoothstep(0.088, 0.070, abs(mp.x));
 		col = mix(col, outline_color.rgb, smoothstep(0.015 + aa, 0.015 - aa, d_w) * mask_x);
+	} else if (fangs > 0.5) {
+		// Mischievous anime fang smirk (Inferno-Po / Cave-Dipsy)
+		vec2 sp = mp - vec2(0.0, -0.032);
+		float d_s = sd_arc_lower(sp, 0.082, 0.068);
+		float f1 = sd_triangle(mp, vec2(-0.056, 0.020), vec2(-0.028, 0.032), vec2(-0.046, 0.064));
+		float f2 = sd_triangle(mp, vec2(0.028, 0.032), vec2(0.056, 0.020), vec2(0.046, 0.064));
+		float fang_d = min(f1, f2);
+		col = mix(col, outline_color.rgb, smoothstep(0.010 + aa, 0.008 - aa, fang_d));
+		col = mix(col, vec3(1.0, 0.98, 0.99), smoothstep(0.003, -0.003, fang_d));
+		col = mix(col, outline_color.rgb, smoothstep(0.015 + aa, 0.015 - aa, d_s));
 	} else {
 		// Cute gentle smile arc
 		float d_s = sd_arc_lower(mp - vec2(0.0, -0.025), 0.060, 0.050);
 		col = mix(col, outline_color.rgb, smoothstep(0.015 + aa, 0.015 - aa, d_s));
 	}
 
+	float eg = clamp(eye_glow, 0.0, 2.0) * eye_glow_mask;
+	col = mix(col, mix(eye_color.rgb, vec3(1.0), 0.55), clamp(eg * 0.45, 0.0, 0.85));
 	col = mix(col, tint_color.rgb, tint_amount);
 	col = mix(col, flash_color.rgb, flash_amount);
 	ALBEDO = mix(col, dissolve_color.rgb, edge_glow * 0.75);
 	float g = clamp(glow_boost, 0.0, 1.0);
 	vec3 glow_emit = mix(col, vec3(1.0, 0.96, 0.88), 0.20) * (g * 0.24);
+	vec3 eye_emit = mix(eye_color.rgb, vec3(1.0), 0.35) * (eg * 2.1);
 	EMISSION = col * 0.16
+		+ eye_emit
 		+ glow_emit
 		+ flash_color.rgb * flash_amount * 0.85
 		+ dissolve_color.rgb * edge_glow * 2.2;

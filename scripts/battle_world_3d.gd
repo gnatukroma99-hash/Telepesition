@@ -11,6 +11,12 @@ const NIGHT_BLEND_SPEED: float = 2.0
 const ELEMENT_BLEND_SPEED: float = 2.5
 const CLOUD_WRAP_X: float = 38.0
 const NEUTRAL_COLOR: Color = Color("#6be5ff")
+const GRASS_MAX_COUNT: int = 360
+const GRASS_HIGH_COUNT: int = 160
+const FLOWER_ULTRA_COUNT: int = 110
+const SHADOW_CAST_PROPS: Array[String] = [
+	"crystals", "speaker", "trees", "rocks", "windmill", "windmill_rotor", "superdome",
+]
 
 const SLOT_PALETTE: Dictionary = {
 	"grass": [Color("#4cd044"), Color("#1e5048"), 0.16, 0.22],
@@ -36,6 +42,8 @@ static var _sh_env_toon: Shader = null
 static var _sh_sky: Shader = null
 static var _blob_mesh: QuadMesh = null
 static var _blob_mat: StandardMaterial3D = null
+static var _grass_mesh: ArrayMesh = null
+static var _flower_mesh: ArrayMesh = null
 
 var _sun: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
@@ -44,6 +52,11 @@ var _sky_mat: ShaderMaterial = null
 var _kit_root: Node3D = null
 var _rotor: Node3D = null
 var _clouds: Array[Dictionary] = []
+var _shadow_casters: Array[MeshInstance3D] = []
+var _grass_mmi: MultiMeshInstance3D = null
+var _flower_mmi: MultiMeshInstance3D = null
+var _grass_mat: ShaderMaterial = null
+var _flower_mat: ShaderMaterial = null
 
 var _slot_mats: Dictionary = {}
 var _mat_rune_pl: ShaderMaterial = null
@@ -58,6 +71,8 @@ var _pl_elem_cur: Color = Color("#ff5a3c")
 var _pl_elem_tgt: Color = Color("#ff5a3c")
 var _en_elem_cur: Color = Color("#7b4fc9")
 var _en_elem_tgt: Color = Color("#7b4fc9")
+var _ult_mood: float = 0.0
+var _ult_col: Color = Color("#3a1e78")
 var _time: float = 0.0
 var _built: bool = false
 
@@ -85,7 +100,72 @@ func build() -> void:
 	_build_lighting_and_sky()
 	_build_materials()
 	_build_arena_geometry()
+	_build_world_extras()
+	apply_quality()
 	_apply_atmosphere(true)
+
+
+func apply_quality() -> void:
+	if not _built:
+		return
+	# 1. Environment glow (bloom on emissive runes, crystals, VFX, legend eyes)
+	var glow_on: bool = GraphicsQuality.glow()
+	var gs: float = GraphicsQuality.glow_strength()
+	_env.glow_enabled = glow_on
+	if glow_on:
+		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+		_env.glow_hdr_threshold = 0.96 if gs <= 1.05 else 0.86
+		_env.glow_hdr_scale = 1.6
+		_env.glow_intensity = 0.45 * gs
+		_env.glow_strength = 0.88 if gs <= 1.05 else 1.05
+		_env.glow_bloom = 0.10 if gs <= 1.05 else 0.20
+		_env.set_glow_level(0, 0.35)
+		_env.set_glow_level(1, 0.65)
+		_env.set_glow_level(2, 0.45)
+		_env.set_glow_level(3, 0.20)
+		_env.set_glow_level(4, 0.0)
+	_env.adjustment_enabled = GraphicsQuality.rank() >= 3
+	if _env.adjustment_enabled:
+		_env.adjustment_saturation = 1.06
+		_env.adjustment_contrast = 1.03
+
+	# 2. Sun shadows (high = 2048, ultra = 4096 soft; low/medium = off -> blobs)
+	var sh_on: bool = GraphicsQuality.shadows()
+	_sun.shadow_enabled = sh_on
+	if sh_on:
+		RenderingServer.directional_shadow_atlas_set_size(GraphicsQuality.shadow_size(), true)
+		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		_sun.directional_shadow_max_distance = 18.0
+		_sun.shadow_bias = 0.025
+		_sun.shadow_normal_bias = 0.75
+		_sun.shadow_blur = 2.2 if GraphicsQuality.rank() >= 3 else 1.4
+	var cast_mode: GeometryInstance3D.ShadowCastingSetting = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if sh_on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
+	for mi: MeshInstance3D in _shadow_casters:
+		if is_instance_valid(mi):
+			mi.cast_shadow = cast_mode
+
+	# 3. World extras (high = grass tufts; ultra = dense grass + extra flowers)
+	var detail: int = GraphicsQuality.world_detail()
+	if is_instance_valid(_grass_mmi) and _grass_mmi.multimesh != null:
+		_grass_mmi.visible = detail >= 1
+		_grass_mmi.multimesh.visible_instance_count = (
+			GRASS_MAX_COUNT if detail >= 2 else (GRASS_HIGH_COUNT if detail >= 1 else 0)
+		)
+	if is_instance_valid(_flower_mmi) and _flower_mmi.multimesh != null:
+		_flower_mmi.visible = detail >= 2
+		_flower_mmi.multimesh.visible_instance_count = (
+			FLOWER_ULTRA_COUNT if detail >= 2 else 0
+		)
+
+
+func set_cutscene_mood(amount: float, col: Color) -> void:
+	_ult_mood = clampf(amount, 0.0, 1.0)
+	_ult_col = col
+	if _built:
+		_apply_atmosphere(false)
 
 
 func set_elements(pl_elem: int, en_elem: int, immediate: bool = false) -> void:
@@ -276,6 +356,8 @@ func _apply_kit_materials_and_hooks(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if nname in SHADOW_CAST_PROPS:
+			_shadow_casters.append(mi)
 		var mesh: Mesh = mi.mesh
 		if mesh != null:
 			var sc: int = mesh.get_surface_count()
@@ -361,23 +443,29 @@ func _apply_atmosphere(_snap: bool) -> void:
 	var n: float = _night_mix
 
 	# Directional sunlight (warm day) -> moonlight (cool night)
-	_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.68, 0.76, 1.0), n)
-	_sun.light_energy = lerpf(1.22, 0.88, n)
+	var base_sun_col: Color = Color(1.0, 0.96, 0.88).lerp(Color(0.68, 0.76, 1.0), n)
+	_sun.light_color = base_sun_col.lerp(_ult_col.lerp(Color.WHITE, 0.45), _ult_mood * 0.55)
+	_sun.light_energy = lerpf(1.22, 0.88, n) * lerpf(1.0, 0.72, _ult_mood)
 	_sun.rotation_degrees = Vector3(-40.0, 26.0, 0.0).lerp(Vector3(-34.0, -24.0, 0.0), n)
 
 	# Ambient color for Tubby3D & sky
-	_env.ambient_light_color = Color(0.86, 0.91, 0.98).lerp(Color(0.46, 0.42, 0.68), n)
-	_env.ambient_light_energy = lerpf(0.76, 0.62, n)
+	var base_amb: Color = Color(0.86, 0.91, 0.98).lerp(Color(0.46, 0.42, 0.68), n)
+	_env.ambient_light_color = base_amb.lerp(_ult_col.darkened(0.42), _ult_mood * 0.65)
+	_env.ambient_light_energy = lerpf(0.76, 0.62, n) * lerpf(1.0, 0.55, _ult_mood)
 
 	# Sky shader
 	_sky_mat.set_shader_parameter("night_mix", n)
 	_sky_mat.set_shader_parameter("element_tint", _en_elem_cur)
+	_sky_mat.set_shader_parameter("ult_darken", _ult_mood * 0.82)
+	_sky_mat.set_shader_parameter("ult_color", _ult_col)
 
 	# Matching horizon fog color
 	var base_hor: Color = Color(0.76, 0.92, 1.0).lerp(Color(0.38, 0.22, 0.56), n)
 	var hor_tint: Color = base_hor.lerp(_en_elem_cur, lerpf(0.28, 0.34, n))
-	var shadow_col: Color = Color(0.50, 0.66, 0.80).lerp(Color(0.28, 0.26, 0.52), n)
+	hor_tint = hor_tint.lerp(_ult_col.darkened(0.55), _ult_mood * 0.78)
+	var shadow_col: Color = Color(0.44, 0.58, 0.76).lerp(Color(0.24, 0.22, 0.48), n)
 	var rim_col: Color = Color(1.0, 0.98, 0.90).lerp(Color(0.68, 0.78, 1.0), n)
+	rim_col = rim_col.lerp(_ult_col.lerp(Color.WHITE, 0.4), _ult_mood * 0.65)
 
 	for mat: ShaderMaterial in _all_env_mats:
 		mat.set_shader_parameter("horizon_color", hor_tint)
@@ -390,6 +478,15 @@ func _apply_atmosphere(_snap: bool) -> void:
 		var night_c: Color = spec[1]
 		var mat: ShaderMaterial = _slot_mats[slot_name]
 		mat.set_shader_parameter("albedo_color", day_c.lerp(night_c, n))
+
+	if _grass_mat != null:
+		_grass_mat.set_shader_parameter(
+			"albedo_color", Color("#64df4c").lerp(Color("#246052"), n)
+		)
+	if _flower_mat != null:
+		_flower_mat.set_shader_parameter(
+			"albedo_color", Color("#ffffff").lerp(Color("#a89cd0"), n)
+		)
 
 	# Clouds stay soft milky white in day and dreamy twilight lavender at night
 	var cloud_mat: ShaderMaterial = _slot_mats["cloud"]
@@ -421,11 +518,165 @@ func _apply_atmosphere(_snap: bool) -> void:
 func _update_emissive_pulse() -> void:
 	var pulse: float = 0.5 + 0.5 * sin(_time * 2.4)
 	var n: float = _night_mix
-	var rune_e: float = lerpf(0.75, 1.05, n) + pulse * 0.16
-	var crys_e: float = lerpf(0.62, 0.96, n) + (1.0 - pulse) * 0.18
+	var glow_mul: float = 1.0 + GraphicsQuality.glow_strength() * 0.25 + _ult_mood * 0.45
+	var rune_e: float = (lerpf(0.78, 1.12, n) + pulse * 0.18) * glow_mul
+	var crys_e: float = (lerpf(0.68, 1.04, n) + (1.0 - pulse) * 0.20) * glow_mul
 	_mat_rune_pl.set_shader_parameter("emission_strength", rune_e)
 	_mat_rune_en.set_shader_parameter("emission_strength", rune_e)
 	_mat_crystal_en.set_shader_parameter("emission_strength", crys_e)
+
+
+func _build_world_extras() -> void:
+	_grass_mat = _make_env_mat(Color("#64df4c"), 0.20, 0.26)
+	_grass_mat.set_shader_parameter("wind_strength", 0.055)
+	_grass_mat.set_shader_parameter("wind_speed", 2.3)
+	_grass_mat.set_shader_parameter("instance_color_mix", 0.85)
+	_grass_mat.set_shader_parameter("cel_smoothness", 0.10)
+
+	var g_mm := MultiMesh.new()
+	g_mm.transform_format = MultiMesh.TRANSFORM_3D
+	g_mm.use_colors = true
+	g_mm.mesh = _grass_mesh
+	g_mm.instance_count = GRASS_MAX_COUNT
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33071
+	var grass_cols: Array[Color] = [
+		Color("#7cf054"), Color("#56d444"), Color("#94f266"), Color("#42be46"),
+	]
+	for i in GRASS_MAX_COUNT:
+		var ang: float = float(i) * 2.399963 + rng.randf_range(-0.18, 0.18)
+		var ring_t: float = float(i) / float(GRASS_MAX_COUNT)
+		var rad: float = lerpf(4.45, 13.8, sqrt(ring_t)) + rng.randf_range(-0.35, 0.35)
+		var px: float = cos(ang) * rad
+		var pz: float = sin(ang) * rad
+		# Keep the camera corridor directly in front clear
+		if pz > 3.8 and absf(px) < 2.8:
+			pz = -absf(pz) - 1.5
+		var py: float = maxf(0.0, (rad - 4.6) * 0.025)
+		var sc: float = rng.randf_range(0.75, 1.38)
+		var b: Basis = Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(
+			Vector3(sc, sc * rng.randf_range(0.85, 1.35), sc)
+		)
+		g_mm.set_instance_transform(i, Transform3D(b, Vector3(px, py, pz)))
+		g_mm.set_instance_color(i, grass_cols[i % grass_cols.size()])
+
+	_grass_mmi = MultiMeshInstance3D.new()
+	_grass_mmi.name = "ExtraGrass"
+	_grass_mmi.multimesh = g_mm
+	_grass_mmi.material_override = _grass_mat
+	_grass_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_grass_mmi)
+
+	_flower_mat = _make_env_mat(Color("#ffffff"), 0.24, 0.34)
+	_flower_mat.set_shader_parameter("wind_strength", 0.04)
+	_flower_mat.set_shader_parameter("wind_speed", 1.9)
+	_flower_mat.set_shader_parameter("instance_color_mix", 0.92)
+	_flower_mat.set_shader_parameter("emission_strength", 0.08)
+
+	var f_mm := MultiMesh.new()
+	f_mm.transform_format = MultiMesh.TRANSFORM_3D
+	f_mm.use_colors = true
+	f_mm.mesh = _flower_mesh
+	f_mm.instance_count = FLOWER_ULTRA_COUNT
+	var flower_cols: Array[Color] = [
+		Color("#ff8ec8"), Color("#ffe066"), Color("#a89cff"),
+		Color("#7ee8ff"), Color("#ffa876"), Color("#fff2fa"),
+	]
+	for j in FLOWER_ULTRA_COUNT:
+		var fang: float = float(j) * 2.399963 + 0.7 + rng.randf_range(-0.22, 0.22)
+		var ft: float = float(j) / float(FLOWER_ULTRA_COUNT)
+		var frad: float = lerpf(4.65, 12.6, sqrt(ft))
+		var fx: float = cos(fang) * frad
+		var fz: float = sin(fang) * frad
+		if fz > 3.6 and absf(fx) < 2.6:
+			fz = -absf(fz) - 1.2
+		var fy: float = maxf(0.0, (frad - 4.6) * 0.025)
+		var fsc: float = rng.randf_range(0.80, 1.32)
+		var fb: Basis = Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * fsc)
+		f_mm.set_instance_transform(j, Transform3D(fb, Vector3(fx, fy, fz)))
+		f_mm.set_instance_color(j, flower_cols[j % flower_cols.size()])
+
+	_flower_mmi = MultiMeshInstance3D.new()
+	_flower_mmi.name = "ExtraFlowers"
+	_flower_mmi.multimesh = f_mm
+	_flower_mmi.material_override = _flower_mat
+	_flower_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_flower_mmi)
+
+
+static func _build_grass_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var specs: Array = [
+		[0.0, 0.0, 0.0, 0.09, 0.34, 0.06],
+		[0.06, 0.04, 2.1, 0.08, 0.28, -0.05],
+		[-0.05, 0.05, 4.2, 0.085, 0.30, 0.04],
+	]
+	for sp: Array in specs:
+		var ox: float = float(sp[0])
+		var oz: float = float(sp[1])
+		var yaw: float = float(sp[2])
+		var w: float = float(sp[3])
+		var h: float = float(sp[4])
+		var lean: float = float(sp[5])
+		var r := Vector3(cos(yaw), 0.0, -sin(yaw))
+		var f := Vector3(sin(yaw), 0.0, cos(yaw))
+		var base := Vector3(ox, 0.0, oz)
+		var p0: Vector3 = base - r * w
+		var p1: Vector3 = base + r * w
+		var pm0: Vector3 = base - r * (w * 0.55) + Vector3(0.0, h * 0.55, 0.0) + f * (lean * 0.4)
+		var pm1: Vector3 = base + r * (w * 0.55) + Vector3(0.0, h * 0.55, 0.0) + f * (lean * 0.4)
+		var tip: Vector3 = base + Vector3(0.0, h, 0.0) + f * lean
+		var n_up := Vector3(0.0, 0.85, 0.25).normalized()
+		for side: float in [1.0, -1.0]:
+			var n: Vector3 = (n_up + f * (0.35 * side)).normalized()
+			if side > 0.0:
+				_tri(st, p0, p1, pm1, n)
+				_tri(st, p0, pm1, pm0, n)
+				_tri(st, pm0, pm1, tip, n)
+			else:
+				_tri(st, p1, p0, pm0, n)
+				_tri(st, p1, pm0, pm1, n)
+				_tri(st, pm1, pm0, tip, n)
+	return st.commit()
+
+
+static func _build_flower_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h: float = 0.26
+	var center := Vector3(0.0, h, 0.0)
+	var petals: int = 5
+	for i in petals:
+		var a0: float = TAU * float(i) / float(petals)
+		var a1: float = a0 + 0.52
+		var am: float = (a0 + a1) * 0.5
+		var p_in: Vector3 = center + Vector3(cos(am), 0.0, sin(am)) * 0.03
+		var p_l: Vector3 = center + Vector3(cos(a0), 0.04, sin(a0)) * 0.14
+		var p_r: Vector3 = center + Vector3(cos(a1), 0.04, sin(a1)) * 0.14
+		var p_tip: Vector3 = center + Vector3(cos(am), 0.015, sin(am)) * 0.18
+		_tri(st, p_in, p_l, p_tip, Vector3.UP)
+		_tri(st, p_in, p_tip, p_r, Vector3.UP)
+		_tri(st, p_in, p_tip, p_l, Vector3.DOWN)
+		_tri(st, p_in, p_r, p_tip, Vector3.DOWN)
+	# Stem cross
+	var sw: float = 0.022
+	_tri(st, Vector3(-sw, 0.0, 0.0), Vector3(sw, 0.0, 0.0), Vector3(0.0, h, 0.0), Vector3.BACK)
+	_tri(st, Vector3(sw, 0.0, 0.0), Vector3(-sw, 0.0, 0.0), Vector3(0.0, h, 0.0), Vector3.FORWARD)
+	_tri(st, Vector3(0.0, 0.0, -sw), Vector3(0.0, 0.0, sw), Vector3(0.0, h, 0.0), Vector3.RIGHT)
+	_tri(st, Vector3(0.0, 0.0, sw), Vector3(0.0, 0.0, -sw), Vector3(0.0, h, 0.0), Vector3.LEFT)
+	return st.commit()
+
+
+static func _tri(
+	st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3
+) -> void:
+	st.set_normal(n)
+	st.add_vertex(a)
+	st.set_normal(n)
+	st.add_vertex(b)
+	st.set_normal(n)
+	st.add_vertex(c)
 
 
 static func element_color(element: int) -> Color:
@@ -457,6 +708,10 @@ static func _ensure_shared_resources() -> void:
 	if _blob_mesh == null:
 		_blob_mesh = QuadMesh.new()
 		_blob_mesh.size = Vector2(1.0, 1.0)
+	if _grass_mesh == null:
+		_grass_mesh = _build_grass_mesh()
+	if _flower_mesh == null:
+		_flower_mesh = _build_flower_mesh()
 	if _blob_mat == null:
 		var grad := Gradient.new()
 		grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])

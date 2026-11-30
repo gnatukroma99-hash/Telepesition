@@ -17,10 +17,12 @@ var _shot_name: String = "overview"
 var _cur_pos: Vector3 = OVERVIEW_POS
 var _cur_look: Vector3 = OVERVIEW_LOOK
 var _cur_fov: float = OVERVIEW_FOV
+var _cur_roll: float = 0.0
 
 var _from_pos: Vector3 = OVERVIEW_POS
 var _from_look: Vector3 = OVERVIEW_LOOK
 var _from_fov: float = OVERVIEW_FOV
+var _from_roll: float = 0.0
 var _keys: Array = []
 var _key_idx: int = 0
 var _key_elapsed: float = 0.0
@@ -55,13 +57,15 @@ func snap_to(pos: Vector3, look: Vector3, p_fov: float, shot_name: String = "ove
 	_cur_pos = pos
 	_cur_look = look
 	_cur_fov = p_fov
+	_cur_roll = 0.0
 	_from_pos = pos
 	_from_look = look
 	_from_fov = p_fov
+	_from_roll = 0.0
 	_apply_camera_transform()
 
 
-## Plays a sequence of keyframes: each entry is {pos, look, fov, dur}.
+## Plays a sequence of keyframes: each entry is {pos, look, fov, dur, roll?, ease?, unscaled?}.
 ## Reused by 3D-3 ult cutscenes as well as all standard battle shots.
 func play_shot(keys: Array, shot_name: String = "", finish_shot: String = "") -> void:
 	_orbit_active = false
@@ -77,6 +81,7 @@ func play_shot(keys: Array, shot_name: String = "", finish_shot: String = "") ->
 	_from_pos = _cur_pos
 	_from_look = _cur_look
 	_from_fov = _cur_fov
+	_from_roll = _cur_roll
 	_playing = true
 	# Handle zero-duration initial snap keyframe immediately
 	var first_dur: float = float((_keys[0] as Dictionary).get("dur", 0.0))
@@ -85,9 +90,11 @@ func play_shot(keys: Array, shot_name: String = "", finish_shot: String = "") ->
 		_cur_pos = k0.get("pos", _cur_pos)
 		_cur_look = k0.get("look", _cur_look)
 		_cur_fov = float(k0.get("fov", _cur_fov))
+		_cur_roll = float(k0.get("roll", 0.0))
 		_from_pos = _cur_pos
 		_from_look = _cur_look
 		_from_fov = _cur_fov
+		_from_roll = _cur_roll
 		_key_idx = 1
 		if _key_idx >= _keys.size():
 			_playing = false
@@ -98,9 +105,43 @@ func play_shot(keys: Array, shot_name: String = "", finish_shot: String = "") ->
 
 func play_overview(dur: float = 0.45) -> void:
 	play_shot(
-		[{"pos": OVERVIEW_POS, "look": OVERVIEW_LOOK, "fov": OVERVIEW_FOV, "dur": maxf(0.0, dur)}],
+		[{
+			"pos": OVERVIEW_POS, "look": OVERVIEW_LOOK, "fov": OVERVIEW_FOV,
+			"roll": 0.0, "dur": maxf(0.0, dur),
+		}],
 		"overview"
 	)
+
+
+func play_legend_intro(hero_pos: Vector3, side: String, speed: float = 1.0) -> float:
+	var spd: float = maxf(speed, 0.1)
+	var d1: float = 0.62 / spd
+	var d2: float = 0.52 / spd
+	var d3: float = 0.68 / spd
+	var sgn: float = 1.0 if side == "pl" else -1.0
+	var close_look: Vector3 = hero_pos + Vector3(0.0, 0.72, 0.0)
+	var close_a: Vector3 = hero_pos + Vector3(sgn * 0.55, 0.52, 2.35)
+	var close_b: Vector3 = hero_pos + Vector3(sgn * 0.95, 0.92, 2.75)
+	var keys: Array = [
+		{
+			"pos": close_a, "look": close_look, "fov": 28.0,
+			"roll": -0.05 * sgn, "dur": 0.0,
+		},
+		{
+			"pos": close_b, "look": close_look + Vector3(0.0, 0.05, 0.0), "fov": 30.0,
+			"roll": -0.02 * sgn, "ease": "out", "dur": d1,
+		},
+		{
+			"pos": close_b + Vector3(sgn * 0.25, 0.18, 0.45), "look": close_look, "fov": 32.0,
+			"roll": 0.0, "ease": "linear", "dur": d2,
+		},
+		{
+			"pos": OVERVIEW_POS, "look": OVERVIEW_LOOK, "fov": OVERVIEW_FOV,
+			"roll": 0.0, "ease": "cubic", "dur": d3,
+		},
+	]
+	play_shot(keys, "intro", "overview")
+	return d1 + d2 + d3
 
 
 func play_intro(speed: float = 1.0) -> float:
@@ -250,19 +291,25 @@ func _process(delta: float) -> void:
 	if _playing and _key_idx < _keys.size():
 		var k: Dictionary = _keys[_key_idx]
 		var dur: float = maxf(float(k.get("dur", 0.0)), 0.0001)
-		_key_elapsed += dt
+		var step_dt: float = dt
+		if bool(k.get("unscaled", false)):
+			step_dt = minf(delta / maxf(Engine.time_scale, 0.05), 0.05)
+		_key_elapsed += step_dt
 		var u: float = clampf(_key_elapsed / dur, 0.0, 1.0)
-		var e: float = _cubic_in_out(u)
+		var e: float = _eval_ease(u, str(k.get("ease", "cubic")))
 		var tgt_pos: Vector3 = k.get("pos", _from_pos)
 		var tgt_look: Vector3 = k.get("look", _from_look)
 		var tgt_fov: float = float(k.get("fov", _from_fov))
+		var tgt_roll: float = float(k.get("roll", 0.0))
 		_cur_pos = _from_pos.lerp(tgt_pos, e)
 		_cur_look = _from_look.lerp(tgt_look, e)
 		_cur_fov = lerpf(_from_fov, tgt_fov, e)
+		_cur_roll = lerpf(_from_roll, tgt_roll, e)
 		if u >= 1.0:
 			_from_pos = tgt_pos
 			_from_look = tgt_look
 			_from_fov = tgt_fov
+			_from_roll = tgt_roll
 			_key_idx += 1
 			_key_elapsed = 0.0
 			if _key_idx >= _keys.size():
@@ -278,6 +325,7 @@ func _process(delta: float) -> void:
 			cos(_orbit_angle) * _orbit_radius
 		)
 		_cur_look = _orbit_center
+		_cur_roll = lerpf(_cur_roll, 0.0, minf(1.0, dt * 6.0))
 
 	_apply_camera_transform()
 
@@ -286,6 +334,8 @@ func _apply_camera_transform() -> void:
 	var drift_w: float = 1.0 if _shot_name == "overview" else 0.30
 	if _shot_name == "intro":
 		drift_w = 0.15
+	elif _shot_name.begins_with("ult"):
+		drift_w = 0.06
 	var drift_pos: Vector3 = Vector3(
 		sin(_t * 0.72) * 0.045 + cos(_t * 0.41) * 0.020,
 		sin(_t * 1.15) * 0.024,
@@ -303,6 +353,8 @@ func _apply_camera_transform() -> void:
 	if dir.length_squared() < 0.0001:
 		dir = Vector3(0.0, 0.0, -1.0)
 	var basis: Basis = Basis.looking_at(dir, Vector3.UP)
+	if absf(_cur_roll) > 0.0005:
+		basis = basis * Basis(Vector3.BACK, _cur_roll)
 
 	# Trauma-squared camera shake
 	if _trauma > 0.001:
@@ -318,6 +370,22 @@ func _apply_camera_transform() -> void:
 
 	fov = _cur_fov
 	transform = Transform3D(basis, pos)
+
+
+static func _eval_ease(t: float, kind: String) -> float:
+	match kind:
+		"linear":
+			return t
+		"out":
+			var inv: float = 1.0 - t
+			return 1.0 - inv * inv * inv
+		"in":
+			return t * t * t
+		"expo_out":
+			return 1.0 if t >= 1.0 else 1.0 - pow(2.0, -10.0 * t)
+		"snap":
+			return 1.0
+	return _cubic_in_out(t)
 
 
 static func _cubic_in_out(t: float) -> float:

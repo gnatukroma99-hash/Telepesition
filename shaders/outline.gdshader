@@ -5,6 +5,8 @@ uniform vec4 outline_color : source_color = vec4(0.137, 0.075, 0.220, 1.0);
 uniform float outline_width : hint_range(0.0, 0.05) = 0.0052;
 uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 dissolve_color : source_color = vec4(1.0, 0.88, 0.45, 1.0);
+// Additive Legend3D uniform (default 0.0 -> exact Tubby3D width)
+uniform float distance_scale : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 local_pos;
 
@@ -35,7 +37,13 @@ float dissolve_noise(vec3 p) {
 
 void vertex() {
 	local_pos = VERTEX;
-	VERTEX += NORMAL * outline_width;
+	float w = outline_width;
+	if (distance_scale > 0.001) {
+		float cam_d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+		float df = clamp(cam_d * 0.34, 0.55, 1.45);
+		w = outline_width * mix(1.0, df, distance_scale);
+	}
+	VERTEX += NORMAL * w;
 }
 
 void fragment() {

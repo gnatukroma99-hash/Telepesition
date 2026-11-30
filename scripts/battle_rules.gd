@@ -53,15 +53,18 @@ const ENERGY_PER_ACTION: int = 25
 const ENERGY_PER_HIT_TAKEN: int = 15
 
 
-static func make_fighter(p: Dictionary) -> Dictionary:
+static func make_fighter(p: Dictionary, practice: bool = false) -> Dictionary:
 	var st: Array = GameData.calc_stats(p)
 	var ps: Dictionary = p.get("pass", {})
 	var u: Array = ps.get("u", [])
 	var m: String = str(ps.get("m", ""))
 	var ult: Dictionary = GameData.ULTS.get(GameData.supreme_key(p), {})
+	var start_en: int = 0
+	if not ult.is_empty():
+		start_en = ENERGY_MAX if practice else ENERGY_START
 	return {
 		"ult": ult,
-		"energy": ENERGY_START if not ult.is_empty() else 0,
+		"energy": start_en,
 		"p": p,
 		"st": st,
 		"max": int(st[0]),
@@ -99,8 +102,9 @@ static func ult_ready(f: Dictionary) -> bool:
 static func ult_skill(f: Dictionary) -> Dictionary:
 	var ult: Dictionary = f.get("ult", {})
 	var els: Array = ult.get("els", [-1])
+	var el0: int = int(els[0]) if not els.is_empty() else -1
 	return {
-		"id": str(ult.get("id", "")), "n": str(ult.get("n", "")), "e": int(els[0]),
+		"id": str(ult.get("id", "")), "n": str(ult.get("n", "")), "e": el0,
 		"k": str(ult.get("k", "m")), "pw": int(ult.get("pw", 100)) * int(ult.get("hits", 1)),
 		"acc": 100, "pri": 3, "ult": true,
 	}
@@ -146,13 +150,7 @@ static func crit_chance(a: Dictionary) -> float:
 
 
 static func type_eff(d: Dictionary, sk: Dictionary) -> float:
-	var sk_e: int = int(sk.get("e", -1))
-	var d_e1: int = int(d["p"]["e1"])
-	var d_e2: int = int(d["p"]["e2"])
-	var dels: Array = [d_e1]
-	if d_e2 != d_e1:
-		dels.append(d_e2)
-	return GameData.eff_of(sk_e, dels)
+	return _element_eff(d, int(sk.get("e", -1)))
 
 
 static func damage_mult(a: Dictionary, d: Dictionary, sk: Dictionary) -> float:
@@ -176,9 +174,10 @@ static func damage_mult(a: Dictionary, d: Dictionary, sk: Dictionary) -> float:
 static func base_damage(a: Dictionary, d: Dictionary, sk: Dictionary) -> float:
 	if str(sk.get("k", "p")) == "s" or int(sk.get("pw", 0)) <= 0:
 		return 0.0
+	var is_ult: bool = bool(sk.get("ult", false))
 	var sk_e: int = int(sk.get("e", -1))
 	var eff: float = type_eff(d, sk)
-	if has_passive(d, "m_eclipse") and sk_e >= 0 and eff < 1.0:
+	if not is_ult and has_passive(d, "m_eclipse") and sk_e >= 0 and eff < 1.0:
 		return 0.0
 	var mult: float = _effective_mult(a, d, sk, eff)
 	var atk_v: float = float(a["st"][1])
@@ -196,7 +195,7 @@ static func base_damage(a: Dictionary, d: Dictionary, sk: Dictionary) -> float:
 		dmg *= 1.0 + (1.0 - float(a["hp"]) / maxf(1.0, float(a["max"]))) * 0.4
 	if has_passive(d, "m_immortal"):
 		dmg *= 0.4
-	if has_passive(d, "m_oath") and (int(sk["pw"]) <= 55 or int(sk.get("pri", 0)) > 0):
+	if not is_ult and has_passive(d, "m_oath") and (int(sk["pw"]) <= 55 or int(sk.get("pri", 0)) > 0):
 		dmg *= 1.7
 	if has_passive(d, "m_summon") and str(d["status"]) in ["stun", "freeze"]:
 		dmg *= 1.3
@@ -204,6 +203,8 @@ static func base_damage(a: Dictionary, d: Dictionary, sk: Dictionary) -> float:
 
 
 static func choose_ai_skill(me: Dictionary, foe: Dictionary, rng: RandomNumberGenerator) -> int:
+	if ult_ready(me):
+		return ULT_ACTION
 	var skills: Array = me["skills"]
 	var locked: int = int(me.get("locked", -1))
 	var usable: Array = []
@@ -259,6 +260,10 @@ static func a_moves_first(
 	a: Dictionary, b: Dictionary, sk_a: Dictionary, sk_b: Dictionary,
 	rng: RandomNumberGenerator
 ) -> bool:
+	var ult_a: bool = bool(sk_a.get("ult", false))
+	var ult_b: bool = bool(sk_b.get("ult", false))
+	if ult_a != ult_b:
+		return ult_a
 	var pri_a: int = int(sk_a.get("pri", 0)) + (1 if bool(a["first"]) else 0)
 	var pri_b: int = int(sk_b.get("pri", 0)) + (1 if bool(b["first"]) else 0)
 	if pri_a != pri_b:
@@ -281,17 +286,20 @@ static func resolve_skill(
 		events.append(skip_ev)
 		return events
 	if bool(sk.get("ult", false)):
-		a["energy"] = 0
-		events.append({
-			"type": "ult", "id": str(sk["id"]), "name": str(sk["n"]), "who": "a",
-			"text": "%s: «%s»!" % [a["p"]["name"], sk["n"]],
-		})
+		_resolve_ult(a, d, sk, rng, events)
+		return events
 	if str(sk.get("k", "p")) == "s":
 		_resolve_heal(a, d, sk, events)
+		if int(a["hp"]) > 0:
+			_add_energy(a, ENERGY_PER_ACTION)
 		return events
 	if _check_avoid(a, d, sk, rng, events):
+		if int(a["hp"]) > 0:
+			_add_energy(a, ENERGY_PER_ACTION)
 		return events
 	_resolve_attack(a, d, sk, rng, events)
+	if int(a["hp"]) > 0:
+		_add_energy(a, ENERGY_PER_ACTION)
 	return events
 
 
@@ -550,7 +558,154 @@ static func _resolve_attack(
 	else:
 		d["hp"] = maxi(0, int(d["hp"]) - idmg)
 
+	if int(d["hp"]) > 0:
+		_add_energy(d, ENERGY_PER_HIT_TAKEN)
 	_apply_on_hit(a, d, sk, idmg, rng, events)
+
+
+static func _add_energy(f: Dictionary, amount: int) -> void:
+	var ult: Dictionary = f.get("ult", {})
+	if ult.is_empty() or amount <= 0:
+		return
+	f["energy"] = mini(ENERGY_MAX, int(f.get("energy", 0)) + amount)
+
+
+static func _element_eff(d: Dictionary, el: int) -> float:
+	var d_e1: int = int(d["p"]["e1"])
+	var d_e2: int = int(d["p"]["e2"])
+	var dels: Array = [d_e1]
+	if d_e2 != d_e1:
+		dels.append(d_e2)
+	return GameData.eff_of(el, dels)
+
+
+static func _best_ult_element(d: Dictionary, ult: Dictionary) -> int:
+	var els: Array = ult.get("els", [-1])
+	if els.is_empty():
+		return -1
+	var best_e: int = int(els[0])
+	var best_eff: float = _element_eff(d, best_e)
+	for i in range(1, els.size()):
+		var e: int = int(els[i])
+		var eff: float = _element_eff(d, e)
+		if eff > best_eff:
+			best_eff = eff
+			best_e = e
+	return best_e
+
+
+static func _resolve_ult(
+	a: Dictionary, d: Dictionary, sk: Dictionary,
+	rng: RandomNumberGenerator, events: Array
+) -> void:
+	var ult: Dictionary = a.get("ult", {})
+	var ult_id: String = str(ult.get("id", sk.get("id", "")))
+	var ult_name: String = str(ult.get("n", sk.get("n", "")))
+	var hits: int = maxi(1, int(ult.get("hits", 1)))
+	var best_e: int = _best_ult_element(d, ult)
+	var hit_pw: int = int(ult.get("pw", sk.get("pw", 100)))
+	var hit_k: String = str(ult.get("k", sk.get("k", "m")))
+	var hit_sk: Dictionary = {
+		"id": ult_id, "n": ult_name, "e": best_e, "k": hit_k,
+		"pw": hit_pw, "acc": 100, "pri": 3, "ult": true,
+	}
+	if ult.has("st") and str(ult["st"]) != "":
+		hit_sk["st"] = str(ult["st"])
+		hit_sk["ch"] = 1.0
+
+	a["energy"] = 0
+	events.append({
+		"type": "ult", "id": ult_id, "name": ult_name, "who": "a",
+		"text": "%s: «%s»!" % [a["p"]["name"], ult_name],
+	})
+
+	var eff: float = _element_eff(d, best_e)
+	var disp_mult: float = _effective_mult(a, d, hit_sk, eff)
+	var total_dmg: int = 0
+	var revived: bool = false
+	for hi in range(hits):
+		var dmg: float = base_damage(a, d, hit_sk) * rng.randf_range(0.88, 1.12)
+		if bool(a["first"]):
+			dmg *= 1.2
+			a["first"] = false
+		if bool(d["barrier"]):
+			dmg *= 0.5
+			d["barrier"] = false
+		var is_crit: bool = rng.randf() < crit_chance(a)
+		if is_crit:
+			dmg *= CRIT_MULT
+		var idmg: int = maxi(1, int(round(dmg)))
+		total_dmg += idmg
+		var crit_txt: String = " КРИТ!" if is_crit else ""
+		events.append({
+			"type": "hit", "dmg": idmg, "crit": is_crit, "mult": disp_mult,
+			"skill_e": best_e, "ult": true, "hit_index": hi,
+			"text": "%s бьёт «%s» на %d урона!%s" % [a["p"]["name"], ult_name, idmg, crit_txt],
+		})
+		if int(d["hp"]) > 0 and int(d["hp"]) - idmg <= 0 and bool(d["rev"]):
+			d["rev"] = false
+			d["hp"] = 1
+			revived = true
+		else:
+			d["hp"] = maxi(0, int(d["hp"]) - idmg)
+
+	if revived:
+		events.append({
+			"type": "mega", "id": "m_immortal", "who": "d",
+			"text": "Бессмертный Кошмар: выжил с 1 HP!",
+		})
+		events.append({
+			"type": "revive", "who": "d",
+			"text": "%s выжил с 1 HP! (Уязвим к Ожогу/Проклятию ×2.5)" % d["p"]["name"],
+		})
+	if total_dmg > 0 and int(d["hp"]) > 0:
+		_add_energy(d, ENERGY_PER_HIT_TAKEN)
+
+	_apply_ult_followups(a, d, hit_sk, total_dmg, rng, events)
+
+
+static func _apply_ult_followups(
+	a: Dictionary, d: Dictionary, hit_sk: Dictionary, total_dmg: int,
+	rng: RandomNumberGenerator, events: Array
+) -> void:
+	var ult: Dictionary = a.get("ult", {})
+	_try_apply_status(a, d, hit_sk, rng, events)
+	var heal_pct: float = float(ult.get("heal", 0.0))
+	if heal_pct > 0.0 and int(a["hp"]) > 0:
+		var h: int = maxi(1, int(round(float(a["max"]) * heal_pct)))
+		a["hp"] = mini(int(a["max"]), int(a["hp"]) + h)
+		events.append({
+			"type": "heal", "who": "a", "amount": h,
+			"text": "%s восстанавливает +%d HP!" % [a["p"]["name"], h],
+		})
+	var ult_brk: bool = bool(ult.get("brk", false))
+	if ult_brk and int(d["hp"]) > 0:
+		d["def_mod"] = maxf(DEF_MOD_MIN, float(d["def_mod"]) * BREAK_STEP)
+		events.append({
+			"type": "break", "who": "d", "def_mod": d["def_mod"],
+			"text": "Пролом защиты снижает Защиту %s!" % d["p"]["name"],
+		})
+	if has_passive(a, "u_vamp") and int(a["hp"]) > 0:
+		var vh: int = maxi(1, int(round(float(total_dmg) * 0.18)))
+		a["hp"] = mini(int(a["max"]), int(a["hp"]) + vh)
+		events.append({
+			"type": "heal", "who": "a", "amount": vh,
+			"text": "Сладкий пузи-крем лечит %s (+%d HP)!" % [a["p"]["name"], vh],
+		})
+	if str(hit_sk.get("k", "p")) == "p" and has_passive(d, "u_thorns") and int(a["hp"]) > 0:
+		var tdmg: int = maxi(1, int(round(float(total_dmg) * THORNS_PCT)))
+		a["hp"] = maxi(0, int(a["hp"]) - tdmg)
+		events.append({
+			"type": "thorns", "dmg": tdmg,
+			"text": "Шипы Кейва возвращают %d урона %s!" % [tdmg, a["p"]["name"]],
+		})
+	if not ult_brk and int(d["hp"]) > 0 and has_passive(a, "u_break") and rng.randf() < BREAK_CH:
+		d["def_mod"] = maxf(DEF_MOD_MIN, float(d["def_mod"]) * BREAK_STEP)
+		events.append({
+			"type": "break", "who": "d", "def_mod": d["def_mod"],
+			"text": "Пролом защиты снижает Защиту %s!" % d["p"]["name"],
+		})
+	_apply_defensive_megas(a, d, total_dmg, rng, events)
 
 
 static func _apply_on_hit(
@@ -595,7 +750,8 @@ static func _try_apply_status(
 	if int(d["hp"]) <= 0 or str(d["status"]) != "":
 		return
 	var new_st: String = ""
-	if sk.has("st") and rng.randf() < float(sk.get("ch", 0.2)):
+	var sk_ch: float = float(sk.get("ch", 0.2))
+	if sk.has("st") and (sk_ch >= 1.0 or rng.randf() < sk_ch):
 		new_st = str(sk["st"])
 	elif has_passive(a, "u_burn") and rng.randf() < 0.3:
 		new_st = "burn"

@@ -4,15 +4,17 @@ extends SubViewportContainer
 ## 3D showcase (Tubby3D on a small pedestal) or 2D fallback (TubbyRig),
 ## following Settings.graphics_3d live.
 
-const TUBBY_3D_SCENE: PackedScene = preload("res://scenes/tubby_3d.tscn")
 const CAM_POS: Vector3 = Vector3(0.0, 1.05, 2.65)
 const CAM_TARGET: Vector3 = Vector3(0.0, 0.56, 0.0)
+const LEGEND_CAM_POS: Vector3 = Vector3(0.0, 1.12, 3.10)
+const LEGEND_CAM_TARGET: Vector3 = Vector3(0.0, 0.72, 0.0)
 const CAM_FOV: float = 34.0
 const LOOK_PLANE_Z: float = 1.2
 
 var _viewport: SubViewport
 var _stage_3d: Node3D
 var _camera: Camera3D
+var _env: Environment
 var _mount_3d: Node3D
 var _mount_2d: Node2D
 var _ped_node: MeshInstance3D
@@ -142,6 +144,7 @@ func _ensure_viewport() -> void:
 	_viewport.add_child(_mount_2d)
 
 	_using_3d = Settings.graphics_3d
+	_apply_quality()
 	_sync_stage_visibility()
 
 
@@ -164,12 +167,14 @@ func _build_3d_stage() -> void:
 	_stage_3d.add_child(key_light)
 
 	var world_env := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.88, 0.85, 0.96)
-	env.ambient_light_energy = 0.72
-	world_env.environment = env
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_CLEAR_COLOR
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.88, 0.85, 0.96)
+	_env.ambient_light_energy = 0.72
+	_env.glow_bloom = 0.14
+	_env.glow_hdr_threshold = 0.96
+	world_env.environment = _env
 	_stage_3d.add_child(world_env)
 
 	_build_platform()
@@ -235,20 +240,23 @@ func _sync_stage_visibility() -> void:
 
 func _apply_mode_and_creature() -> void:
 	_using_3d = Settings.graphics_3d
+	_apply_quality()
 	_sync_stage_visibility()
 	if _data.is_empty():
 		return
 	var want_3d: bool = _using_3d
-	var same_kind: bool = (
-		is_instance_valid(_creature)
-		and ((want_3d and _creature is Tubby3D) or (not want_3d and _creature is TubbyRig))
+	var want_legend: bool = want_3d and Legend3D.model_path(_data) != ""
+	var same_kind: bool = is_instance_valid(_creature) and (
+		(want_3d and want_legend and _creature is Legend3D)
+		or (want_3d and not want_legend and _creature is Tubby3D and not (_creature is Legend3D))
+		or (not want_3d and _creature is TubbyRig)
 	)
 	if not same_kind:
 		if is_instance_valid(_creature):
 			_creature.queue_free()
 		_creature = null
 		if want_3d:
-			var inst: Node = TUBBY_3D_SCENE.instantiate()
+			var inst: Tubby3D = Legend3D.spawn(_data)
 			_mount_3d.add_child(inst)
 			_creature = inst
 		else:
@@ -256,13 +264,42 @@ func _apply_mode_and_creature() -> void:
 			_mount_2d.add_child(rig)
 			_creature = rig
 	if want_3d and _creature is Tubby3D:
-		(_creature as Tubby3D).setup(_data, 1.0, _facing)
+		var is_leg: bool = _creature is Legend3D and want_legend
+		var sc_3d: float = _legend_scale() if is_leg else 1.0
+		(_creature as Tubby3D).setup(_data, sc_3d, _facing)
+		_frame_camera(is_leg and (_creature as Legend3D).is_premium())
 	elif not want_3d and _creature is TubbyRig:
 		var rig: TubbyRig = _creature
 		var dims: Vector2 = _effective_size()
 		var sc: float = minf(dims.x, dims.y) / 228.0
 		rig.position = Vector2(dims.x * 0.5, dims.y * 0.54)
 		rig.setup(_data, sc, _facing)
+
+
+func _apply_quality() -> void:
+	if _viewport != null:
+		GraphicsQuality.apply_to_viewport(_viewport)
+	if _env != null:
+		_env.glow_enabled = GraphicsQuality.glow()
+		_env.glow_intensity = 0.42 * GraphicsQuality.glow_strength()
+
+
+func _legend_scale() -> float:
+	var dims: Vector2 = _effective_size()
+	var small: float = minf(dims.x, dims.y)
+	if small < 175.0:
+		return 0.68
+	if small < 240.0:
+		return 0.74
+	return 0.80
+
+
+func _frame_camera(for_legend: bool) -> void:
+	if _camera == null:
+		return
+	var pos: Vector3 = LEGEND_CAM_POS if for_legend else CAM_POS
+	var tgt: Vector3 = LEGEND_CAM_TARGET if for_legend else CAM_TARGET
+	_camera.transform = Transform3D(Basis.looking_at(tgt - pos, Vector3.UP), pos)
 
 
 func _effective_size() -> Vector2:
@@ -274,6 +311,12 @@ func _effective_size() -> Vector2:
 
 
 func _on_resized() -> void:
+	if _using_3d and is_instance_valid(_creature) and _creature is Legend3D:
+		var leg: Legend3D = _creature as Legend3D
+		if leg.is_premium():
+			var sc_3d: float = _legend_scale()
+			leg.scale = Vector3.ONE * sc_3d
+			return
 	if not _using_3d and is_instance_valid(_creature) and _creature is TubbyRig:
 		var rig: TubbyRig = _creature
 		var dims: Vector2 = _effective_size()
@@ -286,3 +329,5 @@ func _on_resized() -> void:
 func _on_settings_changed(key: String) -> void:
 	if key == "graphics_3d":
 		_apply_mode_and_creature()
+	elif key == "quality":
+		_apply_quality()

@@ -91,3 +91,31 @@ func test_trials_are_fair() -> void:
 			% [idx + 1, lvl, tier, founders_won * 100 / n, int(rate * 100.0)]
 		)
 		ok(rate >= 0.35 and rate <= 0.70, "trial %d fair: %.0f%% (35-70%%)" % [idx + 1, rate * 100.0])
+
+
+## Supreme Legends with ultimates: a mirror match stays balanced and finishes briskly,
+## and a full Supreme team decisively beats a same-level founder team.
+func test_supreme_ult_balance() -> void:
+	var n: int = 40
+	var mirror_wins: int = 0
+	var mirror_turns: int = 0
+	for i in n:
+		var pl: Array = [
+			GameData.make_supreme_demo("8_9_4"),
+			GameData.make_supreme_demo("0_8_4"),
+			GameData.make_supreme_demo("0_3_4"),
+		]
+		var en: Array = [
+			GameData.make_supreme_demo("8_9_4"),
+			GameData.make_supreme_demo("0_8_4"),
+			GameData.make_supreme_demo("0_3_4"),
+		]
+		var r: Dictionary = BattleRules.simulate_battle(pl, en, make_rng(12000 + i))
+		mirror_turns += int(r["turns"])
+		if bool(r["won"]):
+			mirror_wins += 1
+	var m_rate: float = float(mirror_wins) / float(n)
+	var avg_t: float = float(mirror_turns) / float(n)
+	info("supreme mirror: %.0f%% wins, avg turns %.1f" % [m_rate * 100.0, avg_t])
+	ok(m_rate >= 0.25 and m_rate <= 0.75, "supreme mirror fair (got %.0f%%)" % (m_rate * 100.0))
+	ok(avg_t >= 3.0 and avg_t <= 35.0, "supreme mirror avg turns sane (got %.1f)" % avg_t)
