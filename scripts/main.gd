@@ -150,6 +150,8 @@ func _update_gfx_btn() -> void:
 func _toggle_graphics() -> void:
 	Settings.set_graphics_3d(not Settings.graphics_3d)
 	_update_gfx_btn()
+	if current_tab == "arena" and is_instance_valid(arena):
+		return  # the running battle switches its visuals itself
 	_show_tab(current_tab)
 
 func _on_settings_changed(key: String) -> void:
