@@ -255,24 +255,9 @@ func _ev_charge(dur: float, prof: Dictionary) -> void:
 		_stage.add_trauma(float(prof["charge_trauma"]))
 
 	var sgn: float = 1.0 if _side == "pl" else -1.0
-	var hero: Vector3 = _caster_base_pos
 	var roll: float = float(prof["charge_roll"]) * sgn
-	var low_y: float = float(prof["charge_cam_y"])
-	var look_y: float = 0.92 + _caster_lift_tgt * 0.85
-	var keys: Array = [
-		{
-			"pos": hero + Vector3(sgn * 1.55, low_y + 0.14, 2.28),
-			"look": hero + Vector3(0.0, look_y, 0.0),
-			"fov": 34.0, "roll": roll, "ease": "out", "unscaled": true, "dur": 0.38 / _spd,
-		},
-		{
-			"pos": hero + Vector3(sgn * 1.88, low_y + 0.32, 2.12),
-			"look": hero + Vector3(0.0, look_y + 0.08, 0.0),
-			"fov": float(prof["charge_fov"]) + 5.0, "roll": roll * 0.65,
-			"ease": "cubic", "unscaled": true, "dur": maxf(0.3, dur - 0.38 / _spd),
-		},
-	]
-	cam.play_shot(keys, "ult")
+	var charge_keys: Array = _charge_camera_keys(caster, dur, roll, prof)
+	cam.play_shot(charge_keys, "ult")
 
 	if vfx != null and caster != null:
 		vfx.legend_aura(caster, _col, dur + 1.2 / _spd)
@@ -313,18 +298,21 @@ func _ev_release(dur: float, prof: Dictionary) -> void:
 	var sgn: float = 1.0 if _side == "pl" else -1.0
 	var hero: Vector3 = _caster_base_pos
 	var foe: Vector3 = _stage.slot_pos(_target, _stage.active_index(_target))
-	var mid: Vector3 = hero.lerp(foe, 0.52)
-	var wide_pos: Vector3 = Vector3(sgn * -0.45, float(prof["release_cam_y"]), 6.35)
-	var push_pos: Vector3 = Vector3(sgn * 0.35, 1.55, 4.90)
+	var hero_h: float = 1.75
+	if caster != null and caster.is_inside_tree():
+		hero_h = float(BattleCamera3D.hero_frame_info(caster)["height"])
+	var mid: Vector3 = hero.lerp(foe, 0.44)
+	var wide_pos := Vector3(sgn * -0.55, maxf(float(prof["release_cam_y"]), hero_h * 1.12), 6.85)
+	var push_pos := Vector3(sgn * 0.25, maxf(1.75, hero_h * 0.98), 5.55)
 	var keys: Array = [
 		{
-			"pos": wide_pos, "look": mid + Vector3(0.0, 0.85, 0.0),
-			"fov": 44.0, "roll": -float(prof["charge_roll"]) * 0.5 * sgn,
+			"pos": wide_pos, "look": mid + Vector3(0.0, hero_h * 0.56, 0.0),
+			"fov": 43.0, "roll": -float(prof["charge_roll"]) * 0.45 * sgn,
 			"ease": "expo_out", "dur": 0.24 / _spd,
 		},
 		{
-			"pos": push_pos, "look": foe + Vector3(0.0, 0.72, 0.0),
-			"fov": 35.0, "roll": 0.0,
+			"pos": push_pos, "look": hero.lerp(foe, 0.62) + Vector3(0.0, hero_h * 0.48, 0.0),
+			"fov": 38.0, "roll": 0.0,
 			"ease": "cubic", "dur": maxf(0.25, dur - 0.24 / _spd),
 		},
 	]
@@ -390,6 +378,51 @@ func _ev_hit(idx: int, total: int, _prof: Dictionary) -> void:
 		vfx.ult_effect(_ult_id, "hit", caster, target, 0.65 / _spd)
 
 
+func _charge_camera_keys(
+	caster: Tubby3D, dur: float, roll: float, prof: Dictionary
+) -> Array:
+	var sgn: float = 1.0 if _side == "pl" else -1.0
+	var fov_end: float = clampf(float(prof["charge_fov"]) + 8.0, 32.0, 38.0)
+	if caster != null and caster.is_inside_tree():
+		var f_a: Dictionary = BattleCamera3D.hero_front_shot(caster, {
+			"fov": fov_end + 2.0, "lift": _caster_lift_tgt * 0.5,
+			"letterbox": true, "full_body": false,
+			"yaw_bias": 0.26, "pitch_drop": 0.16, "dist_scale": 1.04,
+		})
+		var f_b: Dictionary = BattleCamera3D.hero_front_shot(caster, {
+			"fov": fov_end, "lift": _caster_lift_tgt,
+			"letterbox": true, "full_body": false,
+			"yaw_bias": 0.38, "pitch_drop": 0.10, "dist_scale": 0.98,
+		})
+		return [
+			{
+				"pos": f_a["pos"], "look": f_a["look"], "fov": float(f_a["fov"]),
+				"roll": roll, "ease": "out", "unscaled": true, "dur": 0.38 / _spd,
+			},
+			{
+				"pos": f_b["pos"], "look": f_b["look"], "fov": float(f_b["fov"]),
+				"roll": roll * 0.60, "ease": "cubic", "unscaled": true,
+				"dur": maxf(0.3, dur - 0.38 / _spd),
+			},
+		]
+	var hero: Vector3 = _caster_base_pos
+	var low_y: float = float(prof["charge_cam_y"]) + 0.35
+	var look_y: float = 1.18 + _caster_lift_tgt * 0.85
+	return [
+		{
+			"pos": hero + Vector3(sgn * 2.15, low_y, 2.85),
+			"look": hero + Vector3(0.0, look_y, 0.0),
+			"fov": 36.0, "roll": roll, "ease": "out", "unscaled": true, "dur": 0.38 / _spd,
+		},
+		{
+			"pos": hero + Vector3(sgn * 2.35, low_y + 0.16, 2.65),
+			"look": hero + Vector3(0.0, look_y + 0.08, 0.0),
+			"fov": fov_end, "roll": roll * 0.60, "ease": "cubic", "unscaled": true,
+			"dur": maxf(0.3, dur - 0.38 / _spd),
+		},
+	]
+
+
 func _impact_camera_key(foe: Vector3, idx: int, is_final: bool) -> Dictionary:
 	var alt: float = 1.0 if (idx % 2 == 0) else -1.0
 	var sgn: float = 1.0 if _target == "en" else -1.0
@@ -447,22 +480,51 @@ func _ev_finale(dur: float, _prof: Dictionary) -> void:
 		caster.set_glow(0.35)
 
 	var cam: BattleCamera3D = _stage.camera_3d()
-	cam.play_shot(
-		[
-			{
-				"pos": BattleCamera3D.OVERVIEW_POS + Vector3(0.0, 0.22, 0.45),
-				"look": BattleCamera3D.OVERVIEW_LOOK,
-				"fov": 40.0, "roll": 0.0, "ease": "out", "dur": dur * 0.45,
-			},
-			{
-				"pos": BattleCamera3D.OVERVIEW_POS,
-				"look": BattleCamera3D.OVERVIEW_LOOK,
-				"fov": BattleCamera3D.OVERVIEW_FOV,
-				"roll": 0.0, "ease": "cubic", "dur": dur * 0.55,
-			},
-		],
-		"ult", "overview"
-	)
+	if caster != null and caster.is_inside_tree():
+		var pose_a: Dictionary = BattleCamera3D.hero_front_shot(caster, {
+			"fov": 36.0, "letterbox": false, "full_body": true,
+			"yaw_bias": 0.32, "pitch_drop": 0.14, "dist_scale": 1.04,
+		})
+		var pose_b: Dictionary = BattleCamera3D.hero_front_shot(caster, {
+			"fov": 37.5, "letterbox": false, "full_body": true,
+			"yaw_bias": 0.42, "pitch_drop": 0.08, "dist_scale": 1.12,
+		})
+		cam.play_shot(
+			[
+				{
+					"pos": pose_a["pos"], "look": pose_a["look"],
+					"fov": float(pose_a["fov"]), "roll": 0.0,
+					"ease": "out", "dur": dur * 0.26,
+				},
+				{
+					"pos": pose_b["pos"], "look": pose_b["look"],
+					"fov": float(pose_b["fov"]), "roll": 0.0,
+					"ease": "linear", "dur": dur * 0.38,
+				},
+				{
+					"pos": BattleCamera3D.OVERVIEW_POS, "look": BattleCamera3D.OVERVIEW_LOOK,
+					"fov": BattleCamera3D.OVERVIEW_FOV, "roll": 0.0,
+					"ease": "cubic", "dur": dur * 0.36,
+				},
+			],
+			"ult", "overview"
+		)
+	else:
+		cam.play_shot(
+			[
+				{
+					"pos": BattleCamera3D.OVERVIEW_POS + Vector3(0.0, 0.22, 0.45),
+					"look": BattleCamera3D.OVERVIEW_LOOK,
+					"fov": 40.0, "roll": 0.0, "ease": "out", "dur": dur * 0.45,
+				},
+				{
+					"pos": BattleCamera3D.OVERVIEW_POS, "look": BattleCamera3D.OVERVIEW_LOOK,
+					"fov": BattleCamera3D.OVERVIEW_FOV, "roll": 0.0,
+					"ease": "cubic", "dur": dur * 0.55,
+				},
+			],
+			"ult", "overview"
+		)
 
 	if vfx != null and caster != null:
 		vfx.ult_effect(_ult_id, "finale", caster, target, dur)
@@ -648,25 +710,25 @@ static func _ult_profile(ult_id: String) -> Dictionary:
 		"u_eclipse":
 			return {
 				"cutin_at": 1.50, "cutin_dur": 1.10, "first_hit": 3.90, "hit_step": 0.45,
-				"finale_pad": 1.85, "lift": 0.34, "charge_dim": 0.40, "charge_desat": 0.52,
-				"release_dim": 0.34, "release_desat": 0.38, "charge_fov": 26.0,
-				"charge_roll": -0.08, "charge_cam_y": 0.62, "release_cam_y": 2.35,
+				"finale_pad": 1.85, "lift": 0.18, "charge_dim": 0.40, "charge_desat": 0.52,
+				"release_dim": 0.34, "release_desat": 0.38, "charge_fov": 27.0,
+				"charge_roll": -0.06, "charge_cam_y": 0.62, "release_cam_y": 2.35,
 				"wind_charge": 1.4, "wind_release": 2.3, "charge_trauma": 0.14,
 			}
 		"u_carnival":
 			return {
 				"cutin_at": 1.40, "cutin_dur": 1.00, "first_hit": 3.35, "hit_step": 0.56,
-				"finale_pad": 1.70, "lift": 0.12, "charge_dim": 0.34, "charge_desat": 0.25,
-				"release_dim": 0.28, "release_desat": 0.18, "charge_fov": 27.0,
-				"charge_roll": 0.11, "charge_cam_y": 0.56, "release_cam_y": 1.95,
+				"finale_pad": 1.70, "lift": 0.06, "charge_dim": 0.34, "charge_desat": 0.25,
+				"release_dim": 0.28, "release_desat": 0.18, "charge_fov": 27.5,
+				"charge_roll": 0.07, "charge_cam_y": 0.56, "release_cam_y": 2.15,
 				"wind_charge": 1.6, "wind_release": 2.5, "charge_trauma": 0.22,
 			}
 		"u_supernova":
 			return {
 				"cutin_at": 1.55, "cutin_dur": 1.10, "first_hit": 3.95, "hit_step": 0.45,
-				"finale_pad": 1.90, "lift": 0.38, "charge_dim": 0.24, "charge_desat": 0.18,
-				"release_dim": 0.18, "release_desat": 0.10, "charge_fov": 26.5,
-				"charge_roll": -0.05, "charge_cam_y": 0.58, "release_cam_y": 1.75,
+				"finale_pad": 1.90, "lift": 0.20, "charge_dim": 0.24, "charge_desat": 0.18,
+				"release_dim": 0.18, "release_desat": 0.10, "charge_fov": 27.0,
+				"charge_roll": -0.045, "charge_cam_y": 0.58, "release_cam_y": 2.05,
 				"wind_charge": 1.5, "wind_release": 2.4, "charge_trauma": 0.12,
 			}
 		"u_army":
@@ -674,15 +736,15 @@ static func _ult_profile(ult_id: String) -> Dictionary:
 				"cutin_at": 1.35, "cutin_dur": 1.00, "first_hit": 3.25, "hit_step": 0.45,
 				"finale_pad": 1.70, "lift": 0.0, "charge_dim": 0.36, "charge_desat": 0.34,
 				"release_dim": 0.30, "release_desat": 0.24, "charge_fov": 28.0,
-				"charge_roll": -0.09, "charge_cam_y": 0.42, "release_cam_y": 1.45,
-				"wind_charge": 1.7, "wind_release": 2.6, "charge_trauma": 0.35,
+				"charge_roll": -0.06, "charge_cam_y": 0.48, "release_cam_y": 1.95,
+				"wind_charge": 1.7, "wind_release": 2.6, "charge_trauma": 0.30,
 			}
 		"u_chrono":
 			return {
 				"cutin_at": 1.60, "cutin_dur": 1.15, "first_hit": 4.10, "hit_step": 0.45,
-				"finale_pad": 1.90, "lift": 0.30, "charge_dim": 0.32, "charge_desat": 0.78,
-				"release_dim": 0.28, "release_desat": 0.82, "charge_fov": 25.0,
-				"charge_roll": -0.04, "charge_cam_y": 0.68, "release_cam_y": 2.25,
+				"finale_pad": 1.90, "lift": 0.16, "charge_dim": 0.32, "charge_desat": 0.78,
+				"release_dim": 0.28, "release_desat": 0.82, "charge_fov": 26.5,
+				"charge_roll": -0.035, "charge_cam_y": 0.68, "release_cam_y": 2.30,
 				"wind_charge": 1.3, "wind_release": 2.1, "charge_trauma": 0.08,
 			}
 	return {

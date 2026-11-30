@@ -72,24 +72,24 @@ static func play_aura(fx: BattleVFX3D.FxPool, caster: Node3D, col: Color, dur: f
 			col if i == 0 else bright, Color.WHITE,
 			Vector3(d * 0.85, 0.85, 0.0), Vector3(0.0, 5.5 if i == 0 else -6.5, 0.0), SF_SOLID
 		)
-	# Rising streaks + swirling celestial sparkles
+	# Rising streaks + swirling celestial sparkles (kept low/wide so the hero face stays clear)
 	fx.emit_burst(
 		feet + Vector3(0.0, 0.22, 0.0), "spark", col, bright,
-		Vector3(26, d * 0.82, 0.22), Vector4(0.16, 0.30, 1.8, 3.6),
-		Vector3.UP, Vector3(0.0, 1.4, 0.0), Vector4(24.0, 0.55, 0.0, 2.2), F_ADD_ALIGN
+		Vector3(24, d * 0.82, 0.22), Vector4(0.14, 0.26, 1.6, 3.2),
+		Vector3.UP, Vector3(0.0, 1.2, 0.0), Vector4(28.0, 0.72, 0.0, 2.2), F_ADD_ALIGN
 	)
 	fx.emit_burst(
-		body, "star", col, bright, Vector3(24, d * 0.88, 0.35),
-		Vector4(0.16, 0.30, 0.8, 2.0), Vector3.UP, Vector3(0.0, 0.7, 0.0),
-		Vector4(95.0, 0.62, -0.8, 3.8), F_ALPHA
+		feet + Vector3(0.0, 0.36, 0.0), "star", col, bright, Vector3(20, d * 0.85, 0.35),
+		Vector4(0.14, 0.26, 0.6, 1.5), Vector3.UP, Vector3(0.0, 0.5, 0.0),
+		Vector4(95.0, 0.82, -0.4, 3.4), F_ALPHA
 	)
 	if fx.density() > 0.6:
 		fx.emit_burst(
-			body, "star", accent, Color.WHITE, Vector3(16, d * 0.75, 0.45),
-			Vector4(0.14, 0.24, 1.0, 2.2), Vector3.UP, Vector3(0.0, 0.9, 0.0),
-			Vector4(120.0, 0.48, 0.0, -3.0), F_ADD
+			feet + Vector3(0.0, 0.42, 0.0), "star", accent, Color.WHITE, Vector3(14, d * 0.75, 0.45),
+			Vector4(0.12, 0.22, 0.8, 1.8), Vector3.UP, Vector3(0.0, 0.7, 0.0),
+			Vector4(120.0, 0.78, 0.0, -2.8), F_ADD
 		)
-	fx.flash_light(body + Vector3(0.0, 0.25, 0.0), bright, 3.8, minf(0.65, d * 0.7), 6.2)
+	fx.flash_light(body + Vector3(0.0, 0.25, 0.0), bright, 3.6, minf(0.65, d * 0.7), 6.2)
 
 
 static func _anchor(node: Node3D, bone: String, fallback_off: Vector3) -> Vector3:

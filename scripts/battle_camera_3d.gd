@@ -113,26 +113,46 @@ func play_overview(dur: float = 0.45) -> void:
 	)
 
 
-func play_legend_intro(hero_pos: Vector3, side: String, speed: float = 1.0) -> float:
+func play_legend_intro(
+	hero_pos: Vector3, side: String, speed: float = 1.0, fighter: Tubby3D = null
+) -> float:
 	var spd: float = maxf(speed, 0.1)
 	var d1: float = 0.62 / spd
 	var d2: float = 0.52 / spd
 	var d3: float = 0.68 / spd
 	var sgn: float = 1.0 if side == "pl" else -1.0
-	var close_look: Vector3 = hero_pos + Vector3(0.0, 0.78, 0.0)
-	var close_a: Vector3 = hero_pos + Vector3(sgn * 1.48, 0.68, 2.25)
-	var close_b: Vector3 = hero_pos + Vector3(sgn * 1.85, 0.96, 2.55)
+	var close_a: Vector3
+	var close_b: Vector3
+	var close_look: Vector3
+	var fov_a: float = 34.0
+	if fighter != null and fighter.is_inside_tree():
+		var f_a: Dictionary = hero_front_shot(fighter, {
+			"fov": 34.0, "letterbox": false, "yaw_bias": 0.34,
+			"pitch_drop": 0.24, "full_body": false, "dist_scale": 1.02,
+		})
+		var f_b: Dictionary = hero_front_shot(fighter, {
+			"fov": 35.5, "letterbox": false, "yaw_bias": 0.44,
+			"pitch_drop": 0.14, "full_body": false, "dist_scale": 1.12,
+		})
+		close_a = f_a["pos"]
+		close_b = f_b["pos"]
+		close_look = f_a["look"]
+		fov_a = float(f_a["fov"])
+	else:
+		close_look = hero_pos + Vector3(0.0, 0.95, 0.0)
+		close_a = hero_pos + Vector3(sgn * 1.85, 0.85, 2.75)
+		close_b = hero_pos + Vector3(sgn * 2.25, 1.10, 3.05)
 	var keys: Array = [
 		{
-			"pos": close_a, "look": close_look, "fov": 32.0,
-			"roll": -0.045 * sgn, "dur": 0.0,
+			"pos": close_a, "look": close_look, "fov": fov_a,
+			"roll": -0.04 * sgn, "dur": 0.0,
 		},
 		{
-			"pos": close_b, "look": close_look + Vector3(0.0, 0.06, 0.0), "fov": 33.0,
-			"roll": -0.02 * sgn, "ease": "out", "dur": d1,
+			"pos": close_b, "look": close_look + Vector3(0.0, 0.04, 0.0), "fov": fov_a + 1.5,
+			"roll": -0.015 * sgn, "ease": "out", "dur": d1,
 		},
 		{
-			"pos": close_b + Vector3(sgn * 0.25, 0.18, 0.45), "look": close_look, "fov": 34.5,
+			"pos": close_b.lerp(OVERVIEW_POS, 0.18), "look": close_look, "fov": fov_a + 2.5,
 			"roll": 0.0, "ease": "linear", "dur": d2,
 		},
 		{
@@ -142,6 +162,95 @@ func play_legend_intro(hero_pos: Vector3, side: String, speed: float = 1.0) -> f
 	]
 	play_shot(keys, "intro", "overview")
 	return d1 + d2 + d3
+
+
+## Computes world-space framing metrics for a fighter using Legend3D.local_bounds() and head bone.
+static func hero_frame_info(fighter: Tubby3D) -> Dictionary:
+	var xf: Transform3D = fighter.global_transform
+	var fwd := Vector3(xf.basis.z.x, 0.0, xf.basis.z.z)
+	fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.BACK
+	var right: Vector3 = Vector3.UP.cross(fwd).normalized()
+	var front_side: Vector3 = right if right.z >= 0.0 else -right
+	var lb: AABB = (
+		(fighter as Legend3D).local_bounds() if fighter is Legend3D
+		else AABB(Vector3(-0.45, 0.0, -0.35), Vector3(0.90, 1.15, 0.70))
+	)
+	var sc_v: Vector3 = xf.basis.get_scale()
+	var sc: float = maxf(0.1, (sc_v.x + sc_v.y + sc_v.z) / 3.0)
+	var min_y: float = xf.origin.y + lb.position.y * sc
+	var max_y: float = xf.origin.y + lb.end.y * sc
+	var height: float = maxf(0.95, max_y - min_y)
+	var half_w: float = maxf(absf(lb.position.x), absf(lb.end.x)) * sc
+	var front_z: float = maxf(0.35, lb.end.z * sc)
+	var head_p: Vector3 = (
+		(fighter as Legend3D).bone_position("head") if fighter is Legend3D
+		else fighter.anchor_position("head")
+	)
+	var chest_p: Vector3 = (
+		(fighter as Legend3D).bone_position("chest") if fighter is Legend3D
+		else fighter.anchor_position("body")
+	)
+	return {
+		"origin": xf.origin, "fwd": fwd, "front_side": front_side,
+		"min_y": min_y, "max_y": max_y, "height": height,
+		"half_w": half_w, "front_z": front_z,
+		"head": head_p, "chest": chest_p,
+	}
+
+
+## Computes an unobstructed 3/4-front hero camera {pos, look, fov} with guaranteed bounds clearance.
+static func hero_front_shot(fighter: Tubby3D, opts: Dictionary = {}) -> Dictionary:
+	var info: Dictionary = hero_frame_info(fighter)
+	var fwd: Vector3 = info["fwd"]
+	var front_side: Vector3 = info["front_side"]
+	var origin: Vector3 = info["origin"]
+	var min_y: float = float(info["min_y"])
+	var max_y: float = float(info["max_y"])
+	var height: float = float(info["height"])
+	var half_w: float = float(info["half_w"])
+	var front_z: float = float(info["front_z"])
+	var head_p: Vector3 = info["head"]
+	var chest_p: Vector3 = info["chest"]
+
+	var fov_v: float = float(opts.get("fov", 36.0))
+	var lift: float = float(opts.get("lift", 0.0))
+	var letterbox: bool = bool(opts.get("letterbox", true))
+	var full_body: bool = bool(opts.get("full_body", false))
+	var yaw_bias: float = float(opts.get("yaw_bias", 0.36))
+	var pitch_drop: float = float(opts.get("pitch_drop", 0.28))
+	var dist_scale: float = float(opts.get("dist_scale", 1.0))
+
+	var top_y: float = max_y + lift + 0.14
+	var bot_y: float = min_y + lift - 0.06
+	var look_y: float
+	var need_half_h: float
+	if full_body:
+		look_y = lerpf(bot_y, top_y, 0.50)
+		need_half_h = maxf((top_y - bot_y) * 0.54, 0.72)
+	else:
+		var upper_mid: float = lerpf(chest_p.y + lift, top_y, 0.44)
+		look_y = maxf(head_p.y + lift * 0.80 - height * 0.06, upper_mid)
+		need_half_h = maxf(top_y - look_y + 0.08, height * 0.44)
+
+	var tan_half: float = tan(deg_to_rad(fov_v * 0.5))
+	var usable_v: float = 0.74 if letterbox else 0.84
+	var dist_v: float = need_half_h / maxf(tan_half * usable_v, 0.05)
+	var dist_h: float = (half_w * 1.18) / maxf(tan_half * 2.45 * 0.82, 0.1)
+	var dist_clear: float = front_z + maxf(1.85, half_w * 1.15)
+	var dist: float = maxf(dist_v, maxf(dist_h, dist_clear)) * dist_scale
+
+	var cam_dir: Vector3 = (fwd + front_side * yaw_bias).normalized()
+	var anchor_xz := Vector3(
+		lerpf(origin.x, head_p.x, 0.45),
+		0.0,
+		lerpf(origin.z, head_p.z, 0.45)
+	)
+	var cam_y: float = maxf(0.58, look_y - pitch_drop)
+	return {
+		"pos": anchor_xz + cam_dir * dist + Vector3(0.0, cam_y, 0.0),
+		"look": anchor_xz + Vector3(0.0, look_y, 0.0),
+		"fov": fov_v,
+	}
 
 
 func play_intro(speed: float = 1.0) -> float:

@@ -74,38 +74,44 @@ func _ready() -> void:
 	await shot("cut_legend_atk_impact")
 	await _wait_scaled(stage.impact_recover_time() + 0.45)
 
-	# 4. All 5 bespoke ultimate cutscenes
+	# 4. All 5 bespoke ultimate cutscenes (player side)
 	for sp: Dictionary in ULT_SPECS:
-		await _capture_ult(sp)
+		await _capture_ult(sp, "pl")
+
+	# 5. Enemy-side ultimate check (verify reserves never block & 3/4 front works on "en")
+	await _capture_ult(ULT_SPECS[0], "en")
+	await _capture_ult(ULT_SPECS[1], "en")
 
 	Settings.set_quality("high")
 	await frames(2)
 	finish()
 
 
-func _capture_ult(sp: Dictionary) -> void:
+func _capture_ult(sp: Dictionary, side: String = "pl") -> void:
 	var key: String = str(sp["key"])
 	var opp: String = str(sp["opp"])
 	var ult: Dictionary = GameData.ULTS[key]
 	var uid: String = str(ult["id"])
 	var hits: int = int(ult["hits"])
+	var prefix: String = "cut_%s" % uid if side == "pl" else "cut_en_%s" % uid
 
-	stage.setup_battle(
-		[
-			GameData.make_supreme_demo(key),
-			GameData.make_founder_instance(GameData.FOUNDERS[0]),
-			GameData.make_founder_instance(GameData.FOUNDERS[2]),
-		],
-		[
-			GameData.make_supreme_demo(opp),
-			GameData.make_founder_instance(GameData.FOUNDERS[5]),
-			GameData.make_founder_instance(GameData.FOUNDERS[7]),
-		],
-		0, 0
-	)
+	var hero_team: Array = [
+		GameData.make_supreme_demo(key),
+		GameData.make_founder_instance(GameData.FOUNDERS[0]),
+		GameData.make_founder_instance(GameData.FOUNDERS[2]),
+	]
+	var foe_team: Array = [
+		GameData.make_supreme_demo(opp),
+		GameData.make_founder_instance(GameData.FOUNDERS[5]),
+		GameData.make_founder_instance(GameData.FOUNDERS[7]),
+	]
+	if side == "pl":
+		stage.setup_battle(hero_team, foe_team, 0, 0)
+	else:
+		stage.setup_battle(foe_team, hero_team, 0, 0)
 	await wait(0.25)
 
-	var r: Dictionary = stage.play_ult("pl", ult, hits)
+	var r: Dictionary = stage.play_ult(side, ult, hits)
 	var times: Array = r.get("hit_times", [])
 	var last_hit: float = float(times[times.size() - 1]) if not times.is_empty() else 3.8
 	var cutin_at: float = float(sp["cutin_at"])
@@ -129,23 +135,29 @@ func _capture_ult(sp: Dictionary) -> void:
 		await _wait_scaled(step)
 		cursor = target_t
 		if phase_name != "":
-			await shot("cut_%s_%s" % [uid, phase_name])
+			await shot("%s_%s" % [prefix, phase_name])
 
-	# Capture 3 real-time impact frames (+0.03 s, +0.12 s, +0.30 s after hit)
-	var real_cursor: float = 0.0
-	var imp_marks: Array = [
-		[0.03, "impact_03"],
-		[0.12, "impact_12"],
-		[0.30, "impact_30"],
-	]
-	for im: Array in imp_marks:
-		var rt: float = float(im[0])
-		await _wait_real(maxf(0.01, rt - real_cursor))
-		real_cursor = rt
-		await shot("cut_%s_%s" % [uid, str(im[1])])
-
-	await _wait_scaled(0.55)
-	await shot("cut_%s_finale" % uid)
+	if side == "pl":
+		# Capture 3 real-time impact frames (+0.03 s, +0.12 s, +0.30 s after hit)
+		var real_cursor: float = 0.0
+		var imp_marks: Array = [
+			[0.03, "impact_03"],
+			[0.12, "impact_12"],
+			[0.30, "impact_30"],
+		]
+		for im: Array in imp_marks:
+			var rt: float = float(im[0])
+			await _wait_real(maxf(0.01, rt - real_cursor))
+			real_cursor = rt
+			await shot("%s_%s" % [prefix, str(im[1])])
+		# Capture finale right in the hero pose window (~0.35 s into finale)
+		await _wait_scaled(0.82)
+		await shot("%s_finale" % prefix)
+	else:
+		await _wait_real(0.12)
+		await shot("%s_impact_12" % prefix)
+		await _wait_scaled(0.85)
+		await shot("%s_finale" % prefix)
 
 	stage.skip_cutscene()
 	await wait(0.25)

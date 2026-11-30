@@ -30,34 +30,36 @@ static func eclipse(
 	var cam_yaw: float = float(ctx["cam_yaw"])
 
 	if phase == "charge":
-		var belly: Vector3 = c_scr + fwd * 0.24 + Vector3(0.0, 0.04, 0.22)
+		# Frame the eclipse halo & tentacles behind the hero aligned with caster facing
+		var caster_yaw: float = atan2(fwd.x, fwd.z)
+		var halo_pt: Vector3 = c_scr - fwd * 0.88 + Vector3(0.0, 0.56, 0.0)
 		fx.spawn_ult({
 			"mesh": "disc", "shader": "eclipse",
-			"p0": belly, "p1": belly + Vector3(0.0, 0.08, 0.0),
-			"s0": Vector3(0.24, 0.24, 1.0), "s1": Vector3(0.92, 0.92, 1.0),
-			"rot": Vector3(-0.08, -cam_yaw, 0.0), "spin": Vector3(0.0, 0.0, -1.6),
-			"dur": dur, "alpha": 1.0, "intensity": 1.65,
+			"p0": halo_pt, "p1": halo_pt + Vector3(0.0, 0.14, 0.0),
+			"s0": Vector3(0.55, 0.55, 1.0), "s1": Vector3(1.65, 1.65, 1.0),
+			"rot": Vector3(-0.04, caster_yaw, 0.0), "spin": Vector3(0.0, 0.0, -1.6),
+			"dur": dur, "alpha": 1.0, "intensity": 1.55,
 			"col_a": violet, "col_b": cyan, "col_c": magenta,
 			"extra": {"rune_ring": 1.0, "hole_radius": 0.28},
 		})
 		fx.spawn_ult({
 			"mesh": "disc", "shader": "sigil",
 			"p0": c_feet + Vector3(0.0, 0.06, 0.0), "p1": c_feet + Vector3(0.0, 0.08, 0.0),
-			"s0": Vector3(0.55, 0.55, 1.0), "s1": Vector3(1.85, 1.85, 1.0),
+			"s0": Vector3(0.55, 0.55, 1.0), "s1": Vector3(1.95, 1.95, 1.0),
 			"rot": Vector3(-PI * 0.5, 0.0, 0.0), "spin": Vector3(0.0, 1.3, 0.0),
-			"dur": dur, "alpha": 0.95, "intensity": 1.6,
+			"dur": dur, "alpha": 0.95, "intensity": 1.55,
 			"col_a": violet, "col_b": cyan, "col_c": magenta,
 			"extra": {"mode": 0.0, "star_points": 6.0},
 		})
 		var t_cnt: int = 4 if fx.density() > 0.6 else 2
 		for i in t_cnt:
-			var ang: float = (float(i) - float(t_cnt - 1) * 0.5) * 0.55
-			var base: Vector3 = c_scr - fwd * 0.15 + side * sin(ang) * 0.42
-			var tip: Vector3 = base - fwd * 0.5 + side * sin(ang) * 1.1 + Vector3(0.0, 0.85, 0.0)
+			var ang: float = (float(i) - float(t_cnt - 1) * 0.5) * 0.62
+			var base: Vector3 = c_scr - fwd * 0.52 + side * sin(ang) * 0.68
+			var tip: Vector3 = base - fwd * 0.65 + side * sin(ang) * 1.25 + Vector3(0.0, 0.95, 0.0)
 			var m: MeshInstance3D = fx.spawn_ult({
 				"mesh": "whip_tentacle", "shader": "surface",
 				"p0": base, "p1": base,
-				"s0": Vector3(0.45, 0.45, 0.25), "s1": Vector3(1.15, 1.15, 1.45),
+				"s0": Vector3(0.40, 0.40, 0.25), "s1": Vector3(0.95, 0.95, 1.30),
 				"dur": dur, "alpha": 0.96, "intensity": 1.25,
 				"col_a": violet, "col_b": cyan, "col_c": void_b,
 				"extra": {"style": 2.0},
@@ -65,16 +67,16 @@ static func eclipse(
 			if m != null:
 				VfxAssets.orient_along(m, base, tip)
 		fx.emit_burst(
-			belly, "star", cyan, magenta, Vector3(30, dur * 0.88, 0.25),
-			Vector4(0.18, 0.34, 0.2, 0.6), Vector3.UP, Vector3.ZERO,
-			Vector4(180.0, 1.05, -5.8, 3.6), F_ADD
+			halo_pt, "star", cyan, magenta, Vector3(26, dur * 0.88, 0.25),
+			Vector4(0.16, 0.30, 0.2, 0.6), Vector3.UP, Vector3.ZERO,
+			Vector4(180.0, 1.25, -4.8, 3.2), F_ADD
 		)
 		fx.emit_burst(
-			c_scr, "smoke", Color("#220b45"), violet, Vector3(18, dur * 0.85, 0.4),
-			Vector4(0.32, 0.52, 0.5, 1.4), Vector3.UP, Vector3(0.0, 0.9, 0.0),
-			Vector4(120.0, 0.45, 0.0, 2.2), F_ALPHA
+			c_feet + Vector3(0.0, 0.30, 0.0) - fwd * 0.45, "smoke", Color("#220b45"), violet,
+			Vector3(14, dur * 0.85, 0.4), Vector4(0.28, 0.44, 0.4, 1.1),
+			Vector3.UP, Vector3(0.0, 0.6, 0.0), Vector4(120.0, 0.65, 0.0, 2.0), F_ALPHA
 		)
-		fx.flash_light(belly, cyan, 4.2, dur * 0.75, 6.5)
+		fx.flash_light(halo_pt, cyan, 4.0, dur * 0.75, 6.5)
 
 	elif phase == "release":
 		var sky_pt: Vector3 = t_body + Vector3(0.0, 1.25, -0.55)
@@ -228,35 +230,38 @@ static func supernova(
 	var cam_yaw: float = float(ctx["cam_yaw"])
 
 	if phase == "charge":
-		var heart_pos: Vector3 = c_scr + fwd * 0.32 + Vector3(0.0, 0.08, 0.32)
+		# Align halo & wing flare to caster facing behind Solar-Po so face & real wings shine clear
+		var caster_yaw: float = atan2(fwd.x, fwd.z)
+		var heart_pos: Vector3 = c_scr + fwd * 0.34 - Vector3(0.0, 0.04, 0.0)
+		var back_halo: Vector3 = c_scr - fwd * 0.76 + Vector3(0.0, 0.50, 0.0)
 		fx.spawn_ult({
 			"mesh": "heart3d", "shader": "surface",
-			"p0": heart_pos, "p1": heart_pos + Vector3(0.0, 0.14, 0.0),
-			"s0": Vector3.ONE * 0.48, "s1": Vector3.ONE * 1.05,
-			"rot": Vector3(0.0, -cam_yaw, 0.0), "spin": Vector3(0.0, 1.2, 0.0),
+			"p0": heart_pos, "p1": heart_pos + Vector3(0.0, 0.08, 0.0),
+			"s0": Vector3.ONE * 0.30, "s1": Vector3.ONE * 0.54,
+			"rot": Vector3(0.0, caster_yaw, 0.0), "spin": Vector3(0.0, 1.2, 0.0),
 			"dur": dur, "alpha": 1.0, "intensity": 1.05,
 			"col_a": Color("#ff2e86"), "col_b": gold, "col_c": cream,
 			"extra": {"style": 3.0},
 		})
 		fx.spawn_ult({
 			"mesh": "disc", "shader": "sigil",
-			"p0": heart_pos - Vector3(0.0, 0.0, 0.08), "p1": heart_pos + Vector3(0.0, 0.14, -0.08),
-			"s0": Vector3(0.28, 0.28, 1.0), "s1": Vector3(0.88, 0.88, 1.0),
-			"rot": Vector3(0.0, -cam_yaw, 0.0), "spin": Vector3(0.0, 0.0, 1.6),
-			"dur": dur, "alpha": 0.68, "intensity": 0.96,
+			"p0": back_halo, "p1": back_halo + Vector3(0.0, 0.14, 0.0),
+			"s0": Vector3(0.50, 0.50, 1.0), "s1": Vector3(1.55, 1.55, 1.0),
+			"rot": Vector3(0.0, caster_yaw, 0.0), "spin": Vector3(0.0, 0.0, 1.6),
+			"dur": dur, "alpha": 0.78, "intensity": 1.08,
 			"col_a": gold, "col_b": pink, "col_c": cream,
 			"extra": {"mode": 1.0, "star_points": 8.0},
 		})
 		for w_sign: float in [1.0, -1.0]:
 			fx.spawn_ult({
 				"mesh": "wing_flare", "shader": "surface",
-				"p0": c_scr + Vector3(0.0, 0.12, -0.18),
-				"p1": c_scr + Vector3(0.0, 0.22, -0.22),
+				"p0": c_scr - fwd * 0.68 + Vector3(0.0, 0.24, 0.0),
+				"p1": c_scr - fwd * 0.74 + Vector3(0.0, 0.34, 0.0),
 				"s0": Vector3(0.45 * w_sign, 0.45, 0.45),
-				"s1": Vector3(1.38 * w_sign, 1.38, 1.25),
-				"rot": Vector3(0.0, -cam_yaw * 0.5, -0.10 * w_sign),
-				"spin": Vector3(0.0, 0.0, 0.18 * w_sign),
-				"dur": dur, "alpha": 0.96, "intensity": 1.15,
+				"s1": Vector3(1.22 * w_sign, 1.22, 1.05),
+				"rot": Vector3(0.0, caster_yaw, -0.10 * w_sign),
+				"spin": Vector3(0.0, 0.0, 0.14 * w_sign),
+				"dur": dur, "alpha": 0.85, "intensity": 1.12,
 				"col_a": gold, "col_b": pink, "col_c": cream,
 				"extra": {"style": 3.0},
 			})
@@ -264,29 +269,29 @@ static func supernova(
 		for i in drop_n:
 			fx.spawn_ult({
 				"mesh": "drop3d", "shader": "surface",
-				"p0": c_scr + Vector3(0.0, 0.08, 0.0), "p1": c_scr + Vector3(0.0, 0.34, 0.0),
-				"s0": Vector3.ONE * 0.45, "s1": Vector3.ONE * 0.72,
+				"p0": c_feet + Vector3(0.0, 0.62, 0.0), "p1": c_feet + Vector3(0.0, 0.85, 0.0),
+				"s0": Vector3.ONE * 0.40, "s1": Vector3.ONE * 0.62,
 				"spin": Vector3(0.0, 3.0, 0.0), "dur": dur,
 				"alpha": 0.96, "intensity": 1.12,
 				"col_a": pink, "col_b": rose, "col_c": cream,
 				"extra": {"style": 3.0},
-				"orbit_rad": 0.92, "orbit_spd": 2.6, "orbit_ang": float(i) * (TAU / float(drop_n)),
+				"orbit_rad": 1.38, "orbit_spd": 2.4, "orbit_ang": float(i) * (TAU / float(drop_n)),
 			})
 		fx.spawn_ult({
 			"mesh": "disc", "shader": "sigil",
 			"p0": c_feet + Vector3(0.0, 0.08, 0.0), "p1": c_feet + Vector3(0.0, 0.10, 0.0),
-			"s0": Vector3(0.55, 0.55, 1.0), "s1": Vector3(1.75, 1.75, 1.0),
+			"s0": Vector3(0.55, 0.55, 1.0), "s1": Vector3(1.85, 1.85, 1.0),
 			"rot": Vector3(-PI * 0.5, 0.0, 0.0), "spin": Vector3(0.0, 1.4, 0.0),
 			"dur": dur, "alpha": 0.88, "intensity": 1.15,
 			"col_a": pink, "col_b": gold, "col_c": cream,
 			"extra": {"mode": 0.0, "star_points": 5.0},
 		})
 		fx.emit_burst(
-			heart_pos, "star", gold, pink, Vector3(30, dur * 0.88, 0.25),
-			Vector4(0.18, 0.32, 0.3, 0.8), Vector3.UP, Vector3.ZERO,
-			Vector4(180.0, 1.05, -5.2, 3.2), F_ADD
+			back_halo, "star", gold, pink, Vector3(26, dur * 0.88, 0.25),
+			Vector4(0.16, 0.28, 0.3, 0.8), Vector3.UP, Vector3.ZERO,
+			Vector4(180.0, 1.25, -4.6, 3.0), F_ADD
 		)
-		fx.flash_light(heart_pos, gold, 3.8, dur * 0.8, 7.0)
+		fx.flash_light(back_halo, gold, 3.6, dur * 0.8, 7.0)
 
 	elif phase == "release":
 		var sun_p0: Vector3 = c_scr + Vector3(0.0, 0.45, 0.0)
@@ -426,16 +431,19 @@ static func chrono(
 	var cam_yaw: float = float(ctx["cam_yaw"])
 
 	if phase == "charge":
+		var fwd: Vector3 = ctx["fwd"]
+		# Place star glint above crown & snowflakes behind hero so Cryo-Walten's face shines clear
+		var crown_pt: Vector3 = c_head + Vector3(0.0, 0.52, 0.0) - fwd * 0.18
 		fx.spawn_mesh(
-			"star3d", c_head + Vector3(0.0, 0.08, 0.16), c_head + Vector3(0.0, 0.12, 0.16),
-			Vector3.ONE * 0.22, Vector3.ONE * 0.82,
-			cyan, ice_w, Vector3(dur * 0.85, 1.75, 0.0), Vector3(0.0, 0.0, 5.5), MF_BEAM
+			"star3d", crown_pt, crown_pt + Vector3(0.0, 0.08, 0.0),
+			Vector3.ONE * 0.18, Vector3.ONE * 0.52,
+			cyan, ice_w, Vector3(dur * 0.85, 1.55, 0.0), Vector3(0.0, 0.0, 5.5), MF_BEAM
 		)
 		for i in 2:
 			var fi: float = float(i)
 			var ap: Vector3 = (
 				c_feet.lerp(t_feet, 0.35 + fi * 0.3)
-				+ Vector3(0.0, 1.45 + fi * 0.35, -0.75 - fi * 0.45)
+				+ Vector3(0.0, 1.55 + fi * 0.35, -0.75 - fi * 0.45)
 			)
 			fx.spawn_ult({
 				"mesh": "ribbon_arc", "shader": "aurora",
@@ -449,18 +457,18 @@ static func chrono(
 		fx.spawn_ult({
 			"mesh": "disc", "shader": "clock",
 			"p0": c_feet + Vector3(0.0, 0.07, 0.0), "p1": c_feet + Vector3(0.0, 0.07, 0.0),
-			"s0": Vector3(0.48, 0.48, 1.0), "s1": Vector3(1.75, 1.75, 1.0),
+			"s0": Vector3(0.48, 0.48, 1.0), "s1": Vector3(1.85, 1.85, 1.0),
 			"rot": Vector3(-PI * 0.5, 0.0, 0.0), "spin": Vector3(0.0, 0.8, 0.0),
 			"dur": dur, "alpha": 0.92, "intensity": 1.22,
 			"col_a": cyan, "col_b": lilac, "col_c": ice_w,
 			"extra": {"shatter": 0.0},
 		})
 		fx.emit_burst(
-			c_feet + Vector3(0.0, 0.85, 0.0), "snowflake", cyan, ice_w,
-			Vector3(30, dur * 0.95, 0.22), Vector4(0.18, 0.34, 0.3, 0.9),
-			Vector3.UP, Vector3(0.0, -0.15, 0.0), Vector4(160.0, 1.15, 0.0, 1.2), F_ALPHA
+			c_feet + Vector3(0.0, 1.15, 0.0) - fwd * 0.55, "snowflake", cyan, ice_w,
+			Vector3(24, dur * 0.95, 0.22), Vector4(0.14, 0.26, 0.3, 0.8),
+			Vector3.UP, Vector3(0.0, -0.15, 0.0), Vector4(160.0, 1.35, 0.0, 1.2), F_ALPHA
 		)
-		fx.flash_light(c_head, cyan, 3.8, dur * 0.8, 7.2)
+		fx.flash_light(crown_pt, cyan, 3.6, dur * 0.8, 7.2)
 
 	elif phase == "release":
 		var clk_pos: Vector3 = t_body + Vector3(0.0, 0.78, -0.58)

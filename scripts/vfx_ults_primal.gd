@@ -26,39 +26,41 @@ static func carnival(
 	var t_body: Vector3 = ctx["t_body"]
 
 	if phase == "charge":
+		var fwd: Vector3 = ctx["fwd"]
 		fx.spawn_ult({
 			"mesh": "disc", "shader": "sigil",
 			"p0": c_feet + Vector3(0.0, 0.06, 0.0), "p1": c_feet + Vector3(0.0, 0.08, 0.0),
-			"s0": Vector3(0.55, 0.55, 1.0), "s1": Vector3(1.85, 1.85, 1.0),
+			"s0": Vector3(0.55, 0.55, 1.0), "s1": Vector3(1.95, 1.95, 1.0),
 			"rot": Vector3(-PI * 0.5, 0.0, 0.0), "spin": Vector3(0.0, -1.6, 0.0),
 			"dur": dur, "alpha": 0.90, "intensity": 1.15,
 			"col_a": crimson, "col_b": flame, "col_c": hot_gold,
 			"extra": {"mode": 2.0, "star_points": 8.0},
 		})
+		# Wide orbiting pumpkins & rear bat swirl so Inferno-Po's face and wings read clearly
 		for i in 3:
-			var ang: float = float(i) * (TAU / 3.0) + 0.35
+			var ang: float = float(i) * (TAU / 3.0) + 0.55
 			fx.spawn_ult({
 				"mesh": "pumpkin3d", "shader": "surface",
-				"p0": c_scr + Vector3(0.0, 0.25, 0.0), "p1": c_scr + Vector3(0.0, 0.42, 0.0),
-				"s0": Vector3.ONE * 0.38, "s1": Vector3.ONE * 0.88,
+				"p0": c_feet + Vector3(0.0, 0.58, 0.0), "p1": c_feet + Vector3(0.0, 0.72, 0.0),
+				"s0": Vector3.ONE * 0.34, "s1": Vector3.ONE * 0.62,
 				"rot": Vector3(0.0, 0.12 - float(i) * 0.12, 0.0),
 				"spin": Vector3(0.0, 0.18, 0.0), "dur": dur,
 				"alpha": 1.0, "intensity": 1.15,
 				"col_a": pumpkin_o, "col_b": hot_gold, "col_c": obsidian,
 				"extra": {"style": 0.0},
-				"orbit_rad": 0.92, "orbit_spd": 2.4, "orbit_ang": ang,
+				"orbit_rad": 1.48, "orbit_spd": 2.1, "orbit_ang": ang,
 			})
 		fx.emit_burst(
-			c_scr, "bat", obsidian, crimson, Vector3(26, dur * 0.92, 0.28),
-			Vector4(0.28, 0.44, 1.2, 2.6), Vector3.UP, Vector3(0.0, 0.9, 0.0),
-			Vector4(110.0, 0.65, 0.0, 4.2), F_ALPHA
+			c_feet + Vector3(0.0, 0.78, 0.0) - fwd * 0.65, "bat", obsidian, crimson,
+			Vector3(20, dur * 0.90, 0.30), Vector4(0.18, 0.30, 1.0, 2.2),
+			Vector3.UP, Vector3(0.0, 0.7, 0.0), Vector4(110.0, 0.85, 0.0, 3.6), F_ALPHA
 		)
 		fx.emit_burst(
-			c_feet + Vector3(0.0, 0.2, 0.0), "spark", flame, hot_gold,
-			Vector3(30, dur * 0.85, 0.25), Vector4(0.18, 0.32, 2.2, 4.4),
-			Vector3.UP, Vector3(0.0, 2.8, 0.0), Vector4(55.0, 0.55, 0.0, 2.8), F_ADD_ALIGN
+			c_feet + Vector3(0.0, 0.18, 0.0) - fwd * 0.30, "spark", flame, hot_gold,
+			Vector3(26, dur * 0.85, 0.25), Vector4(0.16, 0.28, 2.0, 4.0),
+			Vector3.UP, Vector3(0.0, 2.6, 0.0), Vector4(55.0, 0.78, 0.0, 2.6), F_ADD_ALIGN
 		)
-		fx.flash_light(c_scr, flame, 4.0, dur * 0.75, 6.8)
+		fx.flash_light(c_scr, flame, 3.8, dur * 0.75, 6.8)
 
 	elif phase == "release":
 		for i in 3:
@@ -212,7 +214,7 @@ static func army(
 		var cr_n: int = 5 if fx.density() > 0.6 else 3
 		for i in cr_n:
 			var a: float = (float(i) - float(cr_n - 1) * 0.5) * 0.72 + PI * 0.5
-			var pos: Vector3 = c_feet + side * sin(a) * 1.05 - fwd * cos(a) * 0.58
+			var pos: Vector3 = c_feet + side * sin(a) * 1.42 - fwd * (0.48 + cos(a) * 0.48)
 			fx.spawn_ult({
 				"mesh": "crystal_cluster", "shader": "surface",
 				"p0": pos - Vector3(0.0, 0.55, 0.0), "p1": pos,
@@ -222,15 +224,16 @@ static func army(
 				"col_a": emerald, "col_b": glitch_r, "col_c": cave_dark,
 				"extra": {"style": 1.0},
 			})
+		# Emit glitch bars behind/around Cave-Dipsy rather than toward the front lens
 		fx.emit_burst(
-			c_scr + fwd * 0.18, "glitch_bar", glitch_r, glitch_p,
-			Vector3(24, dur * 0.85, 0.32), Vector4(0.20, 0.36, 1.6, 3.6),
-			fwd, Vector3.ZERO, Vector4(120.0, 0.42, 0.0, 0.0), F_ALPHA
+			c_feet + Vector3(0.0, 0.42, 0.0) - fwd * 0.48, "glitch_bar", glitch_r, glitch_p,
+			Vector3(20, dur * 0.85, 0.32), Vector4(0.16, 0.30, 1.2, 2.8),
+			Vector3.UP, Vector3.ZERO, Vector4(110.0, 0.72, 0.0, 0.0), F_ALPHA
 		)
 		fx.emit_burst(
-			c_feet + Vector3(0.0, 0.16, 0.0), "shard", emerald, Color("#b8ffce"),
-			Vector3(22, dur * 0.88, 0.42), Vector4(0.18, 0.32, 2.0, 4.2),
-			Vector3.UP, Vector3(0.0, -4.5, 0.0), Vector4(95.0, 0.68, 0.0, 0.0), F_ALPHA
+			c_feet + Vector3(0.0, 0.16, 0.0) - fwd * 0.25, "shard", emerald, Color("#b8ffce"),
+			Vector3(20, dur * 0.88, 0.42), Vector4(0.16, 0.28, 1.8, 3.8),
+			Vector3.UP, Vector3(0.0, -4.5, 0.0), Vector4(95.0, 0.88, 0.0, 0.0), F_ALPHA
 		)
 		fx.flash_light(c_scr, emerald, 3.8, dur * 0.75, 6.8)
 

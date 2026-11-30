@@ -74,7 +74,7 @@ func play_legend_entrance(side: String, spd: float) -> float:
 	var vfx: BattleVFX3D = _stage.vfx_3d()
 	if vfx != null:
 		vfx.legend_aura(f, col, 1.45 / spd)
-	var dur: float = cam.play_legend_intro(hero_pos, side, spd)
+	var dur: float = cam.play_legend_intro(hero_pos, side, spd, f)
 	var tw: Tween = _track()
 	tw.tween_interval(maxf(0.2, dur - 0.35 / spd))
 	tw.tween_callback(func() -> void:
@@ -119,17 +119,34 @@ func play_swap(side: String, idx: int) -> float:
 	if is_leg:
 		var slot_p: Vector3 = _stage.slot_pos(side, idx)
 		var sgn: float = 1.0 if side == "pl" else -1.0
+		var lf: Tubby3D = _stage.active_fighter(side)
+		var k1_pos: Vector3 = slot_p + Vector3(sgn * 1.95, 1.05, 2.85)
+		var k2_pos: Vector3 = slot_p + Vector3(sgn * 2.25, 1.22, 3.10)
+		var k_look: Vector3 = slot_p + Vector3(0.0, 1.15, 0.0)
+		var k_fov: float = 35.0
+		if lf != null and lf.is_inside_tree():
+			var delta_p: Vector3 = slot_p - lf.global_position
+			var s1: Dictionary = BattleCamera3D.hero_front_shot(lf, {
+				"fov": 35.0, "letterbox": false, "full_body": false,
+				"yaw_bias": 0.34, "pitch_drop": 0.20, "dist_scale": 1.04,
+			})
+			var s2: Dictionary = BattleCamera3D.hero_front_shot(lf, {
+				"fov": 36.5, "letterbox": false, "full_body": false,
+				"yaw_bias": 0.44, "pitch_drop": 0.12, "dist_scale": 1.14,
+			})
+			k1_pos = (s1["pos"] as Vector3) + delta_p
+			k2_pos = (s2["pos"] as Vector3) + delta_p
+			k_look = (s1["look"] as Vector3) + delta_p
+			k_fov = float(s1["fov"])
 		cam.play_shot(
 			[
 				{
-					"pos": slot_p + Vector3(sgn * 1.45, 0.80, 2.35),
-					"look": slot_p + Vector3(0.0, 0.80, 0.0),
-					"fov": 32.0, "roll": -0.04 * sgn, "ease": "out", "dur": 0.34 / spd,
+					"pos": k1_pos, "look": k_look,
+					"fov": k_fov, "roll": -0.035 * sgn, "ease": "out", "dur": 0.34 / spd,
 				},
 				{
-					"pos": slot_p + Vector3(sgn * 1.72, 0.96, 2.65),
-					"look": slot_p + Vector3(0.0, 0.82, 0.0),
-					"fov": 34.0, "roll": 0.0, "ease": "linear", "dur": 0.42 / spd,
+					"pos": k2_pos, "look": k_look + Vector3(0.0, 0.04, 0.0),
+					"fov": k_fov + 1.5, "roll": 0.0, "ease": "linear", "dur": 0.42 / spd,
 				},
 			],
 			"swap"
@@ -349,19 +366,34 @@ func _play_legend_attack(
 	if elem >= 0:
 		col = col.lerp(BattleWorld3D.element_color(elem), 0.55)
 
-	# 1) Dramatic low-angle 3/4-front close-up + aura + wind + eye glow
+	# 1) Dramatic low-angle 3/4-front close-up from real bounds + aura + wind + eye glow
 	var cam: BattleCamera3D = _stage.camera_3d()
+	var c1_pos: Vector3 = home + Vector3(sgn * 1.95, 0.95, 2.75)
+	var c2_pos: Vector3 = home + Vector3(sgn * 2.25, 1.12, 2.95)
+	var c_look: Vector3 = home + Vector3(0.0, 1.15, 0.0)
+	var c_fov: float = 35.0
+	if a != null and a.is_inside_tree():
+		var f1: Dictionary = BattleCamera3D.hero_front_shot(a, {
+			"fov": 35.0, "letterbox": false, "full_body": false,
+			"yaw_bias": 0.32, "pitch_drop": 0.24, "dist_scale": 1.00,
+		})
+		var f2: Dictionary = BattleCamera3D.hero_front_shot(a, {
+			"fov": 33.5, "letterbox": false, "full_body": false,
+			"yaw_bias": 0.42, "pitch_drop": 0.16, "dist_scale": 0.96,
+		})
+		c1_pos = f1["pos"]
+		c2_pos = f2["pos"]
+		c_look = f1["look"]
+		c_fov = float(f1["fov"])
 	cam.play_shot(
 		[
 			{
-				"pos": home + Vector3(sgn * 1.52, 0.66, 2.15),
-				"look": home + Vector3(0.0, 0.84, 0.0),
-				"fov": 33.0, "roll": -0.05 * sgn, "ease": "out", "dur": 0.24 / spd,
+				"pos": c1_pos, "look": c_look,
+				"fov": c_fov, "roll": -0.04 * sgn, "ease": "out", "dur": 0.24 / spd,
 			},
 			{
-				"pos": home + Vector3(sgn * 1.78, 0.80, 2.38),
-				"look": home + Vector3(0.0, 0.86, 0.0),
-				"fov": 31.5, "roll": -0.025 * sgn, "ease": "linear", "dur": 0.24 / spd,
+				"pos": c2_pos, "look": c_look + Vector3(0.0, 0.04, 0.0),
+				"fov": c_fov - 1.5, "roll": -0.02 * sgn, "ease": "linear", "dur": 0.24 / spd,
 			},
 		],
 		"attack_" + actor
