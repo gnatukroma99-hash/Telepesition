@@ -6,12 +6,9 @@ extends SubViewportContainer
 
 const CAM_POS: Vector3 = Vector3(0.0, 1.05, 2.65)
 const CAM_TARGET: Vector3 = Vector3(0.0, 0.56, 0.0)
-# Premium legends: shown a bit smaller than life, camera fitted to the view's aspect so the whole
-# body (hover, ears, halo/crown) is visible; wide wings may be cropped in narrow cards.
+# Premium legends: camera fits the real merged AABB (including wide wings & accessories) so
+# nothing is cropped even in narrow cards.
 const LEGEND_SCALE: float = 0.86
-const LEGEND_CENTER_Y: float = 0.90
-const LEGEND_HALF_H: float = 0.98
-const LEGEND_HALF_W: float = 0.74
 const CAM_FOV: float = 34.0
 const LOOK_PLANE_Z: float = 1.2
 
@@ -46,6 +43,8 @@ func _ready() -> void:
 	# show_creature() before entering the tree already built the creature: do not build it twice.
 	if not _data.is_empty() and not is_instance_valid(_creature):
 		_apply_mode_and_creature()
+	elif _using_3d and is_instance_valid(_creature):
+		_frame_camera()
 
 
 func _enter_tree() -> void:
@@ -294,16 +293,32 @@ func _frame_camera() -> void:
 	var pos: Vector3 = CAM_POS
 	var tgt: Vector3 = CAM_TARGET
 	if is_instance_valid(_creature) and _creature is Legend3D and (_creature as Legend3D).is_premium():
+		var leg: Legend3D = _creature as Legend3D
+		var box: AABB = _transformed_aabb(leg.local_bounds(), leg.transform)
 		var dims: Vector2 = _effective_size()
 		var aspect: float = maxf(dims.x / maxf(dims.y, 1.0), 0.2)
-		var tan_half: float = tan(deg_to_rad(CAM_FOV) * 0.5)
+		var tan_v: float = tan(deg_to_rad(CAM_FOV) * 0.5)
+		var tan_h: float = tan_v * aspect
+		var half_w: float = maxf(box.size.x * 0.5, 0.4)
+		var half_h: float = maxf(box.size.y * 0.5, 0.5)
+		var half_d: float = box.size.z * 0.5
 		var dist: float = maxf(
-			LEGEND_HALF_H * LEGEND_SCALE / tan_half,
-			LEGEND_HALF_W * LEGEND_SCALE / (tan_half * aspect)
-		) * 1.04
-		tgt = Vector3(0.0, LEGEND_CENTER_Y * LEGEND_SCALE, 0.0)
-		pos = tgt + Vector3(0.0, dist * 0.10, dist)
+			half_h * 1.12 / tan_v,
+			half_w * 1.10 / tan_h
+		) + half_d
+		tgt = box.get_center()
+		pos = tgt + Vector3(0.0, dist * 0.08, dist)
+		_camera.near = maxf(0.1, dist * 0.12)
+	else:
+		_camera.near = 0.1
 	_camera.transform = Transform3D(Basis.looking_at(tgt - pos, Vector3.UP), pos)
+
+
+func _transformed_aabb(box: AABB, xf: Transform3D) -> AABB:
+	var out := AABB(xf * box.get_endpoint(0), Vector3.ZERO)
+	for i in range(1, 8):
+		out = out.expand(xf * box.get_endpoint(i))
+	return out
 
 
 func _effective_size() -> Vector2:

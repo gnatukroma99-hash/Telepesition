@@ -7,6 +7,7 @@ const MODEL_DIR: String = "res://assets/models/legends/"
 const BASE_MODEL: String = "res://assets/models/legends/legend_base.glb"
 const SH_HAIR_PATH: String = "res://shaders/hair_toon.gdshader"
 const TUBBY_SCENE: PackedScene = preload("res://scenes/tubby_3d.tscn")
+const PALETTES: Dictionary = LegendLook.PALETTES
 
 const SLUGS: Dictionary = {
 	"8_9_4": "astral_winky",
@@ -22,72 +23,12 @@ const CLIP_LENGTHS: Dictionary = {
 	"idle": 2.4, "intro": 1.2, "attack": 0.9, "cast": 1.0, "hit": 0.45, "ko": 0.9,
 	"victory": 1.6, "ult_charge": 1.6, "ult_release": 1.2, "dash": 0.3,
 }
-
-# Per-slug palettes calibrated directly from the canon arts (assets/art/<slug>.jpg).
-const PALETTES: Dictionary = {
-	"astral_winky": {
-		"fur": "#6232b8", "fur2": "#2a1e68", "hair": "#7c5cff", "hair2": "#5af2ff",
-		"skin": "#eee5ff", "pad": "#6842a8", "eye": "#2cf4ff",
-		"dark": "#1d1433", "gold": "#f5cb4c", "accent": "#c86dff", "glow": "#4df6ff",
-		"cape": "#202f7d", "cape2": "#131947", "wing": "#784dff", "wing2": "#5cf6ff",
-		"membrane": "#2e1f6e", "bandage": "#dce6ff", "metal": "#7e8ec2",
-		"crystal": "#7df6ff", "pumpkin": "#ff8826", "claw": "#62f0ff", "halo": "#5ef4ff",
-		"shadow_tint": "#4c387a", "outline": "#180d2e", "ring": "#d8f8ff", "sparkle": "#d8fbff",
-		"wing_emit": 0.36, "fur_sparkle": 0.4, "hover_amp": 0.075, "hover_base": 0.10,
-		"lashes": 1.0, "star_pupil": 1.0, "black_sclera": 1.0, "fangs": 0.0, "third_eye": 0.0,
-	},
-	"inferno_po": {
-		"fur": "#b8162e", "fur2": "#1c1218", "hair": "#eb261e", "hair2": "#ff9124",
-		"skin": "#f0dfe8", "pad": "#3d1621", "eye": "#ff263c",
-		"dark": "#26161b", "gold": "#f0b93c", "accent": "#ff5b24", "glow": "#ff4a24",
-		"cape": "#1e1219", "cape2": "#61101d", "wing": "#4d0e17", "wing2": "#e83b18",
-		"membrane": "#6e111b", "bandage": "#f2ece4", "metal": "#6e5c64",
-		"crystal": "#ff6a2b", "pumpkin": "#ff8424", "claw": "#ff3824", "halo": "#ff4024",
-		"shadow_tint": "#5c273b", "outline": "#210a12", "ring": "#ffe2b0", "sparkle": "#ffdd78",
-		"wing_emit": 0.28, "fur_sparkle": 0.30, "hover_amp": 0.0, "hover_base": 0.0,
-		"lashes": 1.0, "star_pupil": 0.0, "black_sclera": 1.0, "fangs": 1.0, "third_eye": 0.0,
-	},
-	"solar_po": {
-		"fur": "#ffd24c", "fur2": "#eb4f82", "hair": "#ffd966", "hair2": "#ff6e98",
-		"skin": "#fff0e6", "pad": "#ffe08a", "eye": "#ffba29",
-		"dark": "#52243b", "gold": "#ffd94d", "accent": "#ff7ab0", "glow": "#ffe87a",
-		"cape": "#c42759", "cape2": "#87173f", "wing": "#fff099", "wing2": "#ff7ea8",
-		"membrane": "#ff9ec2", "bandage": "#fff6eb", "metal": "#ffe38f",
-		"crystal": "#ff8ec0", "pumpkin": "#ffa63b", "claw": "#ff6b98", "halo": "#ffd8f0",
-		"shadow_tint": "#8f5278", "outline": "#381429", "ring": "#fff8d6", "sparkle": "#fff7b8",
-		"wing_emit": 0.40, "fur_sparkle": 1.15, "hover_amp": 0.080, "hover_base": 0.11,
-		"lashes": 1.0, "star_pupil": 1.0, "black_sclera": 0.0, "fangs": 0.0, "third_eye": 0.0,
-	},
-	"cave_dipsy": {
-		"fur": "#469e40", "fur2": "#593820", "hair": "#42bd47", "hair2": "#cc2d35",
-		"skin": "#c2a296", "pad": "#ff2454", "eye": "#cc3bff",
-		"dark": "#1f1824", "gold": "#e8ba3c", "accent": "#38ff7a", "glow": "#5eff96",
-		"cape": "#5e3099", "cape2": "#381a63", "wing": "#15141c", "wing2": "#33ff77",
-		"membrane": "#26e86c", "bandage": "#ebe8e0", "metal": "#7c7088",
-		"crystal": "#33ff7a", "pumpkin": "#ff6624", "claw": "#ff2452", "halo": "#5eff96",
-		"shadow_tint": "#3d3354", "outline": "#160f21", "ring": "#b8ffbe", "sparkle": "#7dffaa",
-		"wing_emit": 0.45, "fur_sparkle": 0.35, "hover_amp": 0.0, "hover_base": 0.0,
-		"lashes": 1.0, "star_pupil": 0.0, "black_sclera": 1.0, "fangs": 1.0, "third_eye": 0.0,
-	},
-	"cryo_walten": {
-		"fur": "#e8f4ff", "fur2": "#5ce2ff", "hair": "#d8efff", "hair2": "#74dfff",
-		"skin": "#ffefe8", "pad": "#75dcf5", "eye": "#22dcff",
-		"dark": "#263b5e", "gold": "#f2cc59", "accent": "#8cf2ff", "glow": "#78f5ff",
-		"cape": "#eaf4ff", "cape2": "#b4e0f8", "wing": "#56e8ff", "wing2": "#c48aff",
-		"membrane": "#8ceeff", "bandage": "#f0f8ff", "metal": "#b8dff5",
-		"crystal": "#72efff", "pumpkin": "#ff9c42", "claw": "#6ef0ff", "halo": "#7ef6ff",
-		"shadow_tint": "#5c72ab", "outline": "#1c284a", "ring": "#ffffff", "sparkle": "#d8fbff",
-		"wing_emit": 0.34, "fur_sparkle": 0.55, "hover_amp": 0.065, "hover_base": 0.09,
-		"lashes": 1.0, "star_pupil": 1.0, "black_sclera": 0.0, "fangs": 0.0, "third_eye": 1.0,
-	},
-}
-
 # Bone-attached accessory meshes animated as nodes: [spin rad/s, hover bob m].
 const ACCESSORY_MOTION: Dictionary = {
 	"halo": [0.9, 0.018],
 	"rune_ring": [0.5, 0.012],
 	"crown": [0.3, 0.014],
-	"drops": [0.0, 0.03],
+	"drops": [0.0, 0.030],
 	"pumpkin": [0.0, 0.035],
 }
 
@@ -125,12 +66,13 @@ var _clip_dur: float = 0.0
 
 var _hover_amp: float = 0.0
 var _hover_base: float = 0.0
+var _local_bounds: AABB = AABB(Vector3(-0.7, 0.0, -0.5), Vector3(1.4, 1.7, 1.0))
 var _hair_outline_mat: ShaderMaterial = null
 var _eye_slot_mat: ShaderMaterial = null
 var _no_vcol_cache: Dictionary = {}
 var _cast_glow_tw: Tween = null
 # Applied on enter_tree: GLES3 errors if an off-tree skinned mesh is freed with overrides set.
-var _pending_slot_mats: Dictionary = {}
+var _pending_mat_bundle: Dictionary = {}
 
 var _acc_nodes: Array[Node3D] = []
 var _acc_rest: Array[Transform3D] = []
@@ -240,7 +182,7 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_is_premium = true
 	_slug = str(SLUGS.get(GameData.supreme_key(p), ""))
 
-	var pal: Dictionary = _palette_for(_slug, p)
+	var pal: Dictionary = LegendLook.palette_for(_slug, p)
 	_hover_amp = float(pal.get("hover_amp", 0.0))
 	_hover_base = float(pal.get("hover_base", 0.0))
 	if _hover_base > 0.0:
@@ -250,6 +192,7 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_apply_legend_materials(_kit_root, p, pal)
 	_cache_legend_bones()
 	_collect_accessories()
+	_local_bounds = _compute_local_bounds()
 	_setup_animations()
 	_springs = LegendSprings.new()
 	_springs.setup(_skeleton)
@@ -262,6 +205,11 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 
 func is_premium() -> bool:
 	return _is_premium
+
+
+## Unscaled local-space bounds including wide wings, accessories and hover amplitude.
+func local_bounds() -> AABB:
+	return _local_bounds
 
 
 func clip_length(clip: String) -> float:
@@ -289,9 +237,7 @@ func play_clip(clip: String, blend: float = 0.12, clip_speed: float = 1.0) -> fl
 				super.play_happy()
 		return clip_length(clip) / spd
 
-	var resolved_key: String = clip
-	if not _clip_map.has(resolved_key):
-		resolved_key = "idle"
+	var resolved_key: String = clip if _clip_map.has(clip) else "idle"
 	if not _clip_map.has(resolved_key):
 		return clip_length(clip) / spd
 
@@ -315,7 +261,6 @@ func play_clip(clip: String, blend: float = 0.12, clip_speed: float = 1.0) -> fl
 	_restore_procedural_rest_poses()
 	_anim_player.advance(0.0)
 
-	# Punchy spring impulses matching anime anticipation/impact
 	var fwd_w: Vector3 = global_transform.basis.z if is_inside_tree() else Vector3.BACK
 	if clip == "attack" or clip == "dash":
 		_spring_impulse -= fwd_w * 9.0
@@ -331,10 +276,7 @@ func play_clip(clip: String, blend: float = 0.12, clip_speed: float = 1.0) -> fl
 func set_wind(strength: float, dir: Vector3 = Vector3.BACK) -> void:
 	var s: float = maxf(0.0, strength)
 	_wind_is_default = dir.is_equal_approx(Vector3.BACK)
-	if dir.length_squared() > 1e-6:
-		_wind = dir.normalized() * s
-	else:
-		_wind = Vector3.BACK * s
+	_wind = (dir.normalized() if dir.length_squared() > 1e-6 else Vector3.BACK) * s
 
 
 func set_eye_glow(amount: float) -> void:
@@ -380,7 +322,10 @@ func anchor_position(kind: String = "head") -> Vector3:
 	elif _bi_fx_head >= 0:
 		out = xf * _skeleton.get_bone_global_pose(_bi_fx_head).origin
 	elif _bi_head >= 0:
-		out = xf * _skeleton.get_bone_global_pose(_bi_head).origin + Vector3(0.0, 0.24 * _rig_scale, 0.0)
+		out = (
+			xf * _skeleton.get_bone_global_pose(_bi_head).origin
+			+ Vector3(0.0, 0.24 * _rig_scale, 0.0)
+		)
 	return out
 
 
@@ -487,8 +432,9 @@ func _process(delta: float) -> void:
 				- _anim_player.current_animation_position
 			)
 			var play_spd: float = maxf(absf(_anim_player.get_playing_speed()), 0.05)
-			if rem > 0.005:
-				_anim_player.advance(minf(dt, rem / play_spd))
+			var margin: float = 0.02
+			if rem > margin:
+				_anim_player.advance(minf(dt, (rem - margin) / play_spd))
 			else:
 				_anim_player.advance(0.0)
 		else:
@@ -510,7 +456,7 @@ func _process(delta: float) -> void:
 	# 3) Procedural neck/head look-at layered after animation pose.
 	_apply_head_look()
 
-	# 4) Procedural spring chains (hair, cape, wings, tail, antenna, tentacles, companions).
+	# 4) Procedural spring chains (hair, cape, wings, tail, antenna, tentacles, bandages).
 	if _springs != null and _skeleton != null:
 		var world_wind: Vector3 = _compute_world_wind()
 		_springs.step(dt, world_wind, _spring_impulse, _t, GraphicsQuality.spring_level())
@@ -521,10 +467,60 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_ENTER_TREE and not _pending_slot_mats.is_empty():
+	if what == NOTIFICATION_ENTER_TREE and not _pending_mat_bundle.is_empty():
 		if _kit_root != null and is_instance_valid(_kit_root):
-			_assign_legend_mats_recursive(_kit_root, _pending_slot_mats)
-		_pending_slot_mats = {}
+			LegendLook.assign_recursive(_kit_root, _pending_mat_bundle)
+		_pending_mat_bundle = {}
+
+
+func _apply_legend_materials(root: Node, p: Dictionary, pal: Dictionary) -> void:
+	var shaders: Dictionary = {
+		"toon": _sh_toon, "hair": _sh_hair, "outline": _sh_outline,
+		"face": _sh_face, "screen": _sh_screen,
+	}
+	var built: Dictionary = LegendLook.build_materials(p, pal, shaders, SCREEN_STYLE_IDS)
+	_inst_outline_mat = built["outline_mat"] as ShaderMaterial
+	_hair_outline_mat = built["hair_outline_mat"] as ShaderMaterial
+	_face_mat = built["face_mat"] as ShaderMaterial
+	_screen_mat = built["screen_mat"] as ShaderMaterial
+	_eye_slot_mat = built["eye_slot_mat"] as ShaderMaterial
+	var built_mats: Array[ShaderMaterial] = built["mats"]
+	for m: ShaderMaterial in built_mats:
+		_mats.append(m)
+
+	_no_vcol_cache.clear()
+	var bundle: Dictionary = {
+		"slot_mats": built["slot_mats"],
+		"face_mat": _face_mat,
+		"screen_mat": _screen_mat,
+		"no_vcol": _no_vcol_cache,
+		"mats": _mats,
+	}
+	if is_inside_tree():
+		LegendLook.assign_recursive(root, bundle)
+	else:
+		_pending_mat_bundle = bundle
+
+
+func _compute_local_bounds() -> AABB:
+	var box := AABB()
+	var has_any: bool = false
+	if _kit_root != null:
+		for n: Node in _kit_root.find_children("*", "MeshInstance3D", true, false):
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			var mb: AABB = mi.mesh.get_aabb()
+			if not has_any:
+				box = mb
+				has_any = true
+			else:
+				box = box.merge(mb)
+	if not has_any:
+		return AABB(Vector3(-0.7, 0.0, -0.5), Vector3(1.4, 1.7, 1.0))
+	if _hover_base + _hover_amp > 0.0:
+		box.size.y += _hover_base + _hover_amp
+	return box
 
 
 func _collect_accessories() -> void:
@@ -546,12 +542,13 @@ func _collect_accessories() -> void:
 				continue
 			var mi: MeshInstance3D = ch as MeshInstance3D
 			var aabb: AABB = mi.get_aabb()
-			# Model "up" expressed in the mesh's local space: spin/bob stay vertical.
 			var up_local: Vector3 = ((bone_basis * mi.transform.basis).inverse() * Vector3.UP)
 			_acc_nodes.append(mi)
 			_acc_rest.append(mi.transform)
 			_acc_center.append(aabb.get_center())
-			_acc_axis.append(up_local.normalized() if up_local.length_squared() > 1e-6 else Vector3.UP)
+			_acc_axis.append(
+				up_local.normalized() if up_local.length_squared() > 1e-6 else Vector3.UP
+			)
 			_acc_spin.append(float(motion[0]))
 			_acc_bob.append(float(motion[1]))
 
@@ -615,7 +612,7 @@ func _reset_legend_state() -> void:
 	_hair_outline_mat = null
 	_eye_slot_mat = null
 	_no_vcol_cache.clear()
-	_pending_slot_mats = {}
+	_pending_mat_bundle = {}
 	_acc_nodes.clear()
 	_acc_rest.clear()
 
@@ -641,9 +638,7 @@ func _restore_procedural_rest_poses() -> void:
 
 
 func _apply_head_look() -> void:
-	if _is_ko or _skeleton == null:
-		return
-	if _head_look_cur.length_squared() < 1e-6:
+	if _is_ko or _skeleton == null or _head_look_cur.length_squared() < 1e-6:
 		return
 	var yaw: float = _head_look_cur.x
 	var pitch: float = _head_look_cur.y
@@ -679,10 +674,8 @@ func _cache_legend_bones() -> void:
 	_bone_idx_cache.clear()
 	if _skeleton == null:
 		return
-	var bcount: int = _skeleton.get_bone_count()
-	for i in bcount:
-		var bname: String = _skeleton.get_bone_name(i)
-		_bone_idx_cache[bname] = i
+	for i in _skeleton.get_bone_count():
+		_bone_idx_cache[_skeleton.get_bone_name(i)] = i
 	_bi_root = int(_bone_idx_cache.get("root", -1))
 	_bi_chest = int(_bone_idx_cache.get("chest", _bone_idx_cache.get("spine", -1)))
 	_bi_neck = int(_bone_idx_cache.get("neck", -1))
@@ -704,8 +697,7 @@ func _setup_animations() -> void:
 	if _anim_player == null:
 		return
 	_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	var raw_list: PackedStringArray = _anim_player.get_animation_list()
-	for raw: String in raw_list:
+	for raw: String in _anim_player.get_animation_list():
 		var tail: String = raw.get_slice("/", raw.get_slice_count("/") - 1)
 		if tail.contains("|"):
 			tail = tail.get_slice("|", tail.get_slice_count("|") - 1)
@@ -720,265 +712,6 @@ func _setup_animations() -> void:
 					)
 	if _clip_map.has("idle"):
 		play_clip("idle", 0.0, 1.0)
-
-
-func _palette_for(slug: String, p: Dictionary) -> Dictionary:
-	if PALETTES.has(slug):
-		return PALETTES[slug]
-	# Unknown slug: the reference palette recoloured with the creature's own colours.
-	var pal: Dictionary = (PALETTES["astral_winky"] as Dictionary).duplicate()
-	for k: String in ["fur", "fur2", "hair", "skin", "eye"]:
-		pal[k] = str(p.get(k, pal[k]))
-	pal["hair2"] = pal["fur2"]
-	pal["black_sclera"] = 0.0
-	return pal
-
-
-func _apply_legend_materials(root: Node, p: Dictionary, pal: Dictionary) -> void:
-	var sh_tint: Color = Color(str(pal["shadow_tint"]))
-	var out_col: Color = Color(str(pal["outline"]))
-	var spk_col: Color = Color(str(pal["sparkle"]))
-	var ring_col: Color = Color(str(pal["ring"]))
-	var wing_emit: float = float(pal["wing_emit"])
-	var fur_spk: float = float(pal["fur_sparkle"])
-
-	_inst_outline_mat = _make_outline_mat(out_col, 0.0046, 0.65)
-	_hair_outline_mat = _make_outline_mat(out_col, 0.0038, 0.65)
-
-	var c_fur: Color = Color(str(pal["fur"]))
-	var c_fur2: Color = Color(str(pal["fur2"]))
-	var c_hair: Color = Color(str(pal["hair"]))
-	var c_hair2: Color = Color(str(pal["hair2"]))
-	var c_skin: Color = Color(str(pal["skin"]))
-	var c_eye: Color = Color(str(pal["eye"]))
-	var c_cape: Color = Color(str(pal["cape"]))
-	var c_cape2: Color = Color(str(pal["cape2"]))
-	var c_wing: Color = Color(str(pal["wing"]))
-	var c_wing2: Color = Color(str(pal["wing2"]))
-	var c_glow: Color = Color(str(pal["glow"]))
-	var c_halo: Color = Color(str(pal["halo"]))
-	var fur_tint: Color = sh_tint.lerp(Color(1.0, 1.0, 1.0), 0.22)
-	var gold_tint: Color = sh_tint.lerp(Color("#7a5522"), 0.5)
-	var ice_tint: Color = sh_tint.lerp(Color("#6cb8e6"), 0.5)
-
-	var slot_mats: Dictionary = {
-		"fur": _make_toon_slot(c_fur, c_fur2, fur_tint, spk_col, {
-			"rim": 0.12, "sec": 0.92, "spk": fur_spk, "crev": 0.5, "fuzz": 0.55, "soft": 0.13,
-		}),
-		"fur2": _make_toon_slot(c_fur2, c_fur, fur_tint, spk_col, {
-			"rim": 0.12, "sec": 0.85, "spk": fur_spk * 0.7, "crev": 0.5, "fuzz": 0.55, "soft": 0.13,
-		}),
-		"hair": _make_hair_mat(c_hair, c_hair2, sh_tint, ring_col, spk_col, 0.82),
-		"hair2": _make_hair_mat(c_hair2, c_hair, sh_tint, ring_col, spk_col, 0.78),
-		"skin": _make_toon_slot(c_skin, c_skin, sh_tint.lerp(Color("#e8b8c8"), 0.45), spk_col, {
-			"rim": 0.18, "sec": 0.0, "spk": 0.0, "crev": 0.28, "fuzz": 0.25, "soft": 0.1,
-		}),
-		"pad": _make_toon_slot(Color(str(pal["pad"])), c_glow, sh_tint, spk_col, {
-			"rim": 0.18, "emit": 0.08, "sec": 0.5, "spk": 0.2, "crev": 0.35, "fuzz": 0.3, "soft": 0.1,
-		}),
-		"eye": _make_toon_slot(c_eye, c_glow, sh_tint, spk_col, {
-			"rim": 0.45, "emit": 0.35, "sec": 0.5, "spk": 0.6,
-			"crev": 0.1, "spec": 0.6, "wrap": 0.4, "outline": false,
-		}),
-		"dark": _make_toon_slot(Color(str(pal["dark"])), c_fur2, sh_tint, spk_col, {
-			"rim": 0.28, "sec": 0.45, "spk": 0.2, "crev": 0.55, "spec": 0.18,
-		}),
-		"gold": _make_toon_slot(Color(str(pal["gold"])), Color("#fff2a6"), gold_tint, spk_col, {
-			"rim": 0.66, "emit": 0.12, "sec": 0.5, "spk": 0.5, "crev": 0.45, "spec": 1.15,
-			"wrap": 0.2, "matte": 0.4,
-		}),
-		"accent": _make_toon_slot(Color(str(pal["accent"])), c_glow, sh_tint, spk_col, {
-			"rim": 0.48, "emit": 0.16, "sec": 0.8, "spk": 0.6,
-			"crev": 0.4, "spec": 0.45, "wrap": 0.25,
-		}),
-		"glow": _make_toon_slot(c_glow, Color("#ffffff"), sh_tint, spk_col, {
-			"rim": 0.55, "emit": 1.30, "sec": 0.6, "spk": 0.9,
-			"crev": 0.0, "spec": 0.4, "wrap": 1.0, "outline": false,
-		}),
-		"cape": _make_toon_slot(c_cape, c_cape2, sh_tint, spk_col, {
-			"rim": 0.38, "emit": 0.04, "sec": 0.90, "spk": 0.65,
-			"crev": 0.62, "wrap": 0.1, "soft": 0.08,
-		}),
-		"cape2": _make_toon_slot(c_cape2, c_cape, sh_tint, spk_col, {
-			"rim": 0.26, "emit": 0.02, "sec": 0.85, "spk": 0.55, "crev": 0.62, "soft": 0.08,
-		}),
-		"wing": _make_toon_slot(c_wing, c_wing2, sh_tint, spk_col, {
-			"rim": 0.56, "emit": wing_emit, "sec": 0.95, "spk": 1.25,
-			"crev": 0.45, "spec": 0.2, "wrap": 0.65,
-		}),
-		"wing2": _make_toon_slot(c_wing2, c_wing, sh_tint, spk_col, {
-			"rim": 0.60, "emit": wing_emit * 1.15, "sec": 0.90, "spk": 1.35,
-			"crev": 0.35, "spec": 0.2, "wrap": 0.75,
-		}),
-		"membrane": _make_toon_slot(Color(str(pal["membrane"])), c_wing2, sh_tint, spk_col, {
-			"rim": 0.45, "emit": wing_emit * 0.85, "sec": 0.92, "spk": 0.90,
-			"crev": 0.50, "spec": 0.1, "wrap": 0.50,
-		}),
-		"bandage": _make_toon_slot(Color(str(pal["bandage"])), Color("#d6ccc4"), fur_tint, spk_col, {
-			"rim": 0.22, "sec": 0.4, "spk": 0.0, "crev": 0.65, "fuzz": 0.2, "soft": 0.1}),
-		"metal": _make_toon_slot(Color(str(pal["metal"])), Color("#eef4ff"), sh_tint, spk_col, {
-			"rim": 0.55, "emit": 0.06, "sec": 0.5, "spk": 0.3,
-			"crev": 0.50, "spec": 1.05, "wrap": 0.15, "matte": 0.4,
-		}),
-		"crystal": _make_toon_slot(Color(str(pal["crystal"])), Color("#ffffff"), ice_tint, spk_col, {
-			"rim": 0.82, "emit": 0.38, "sec": 0.8, "spk": 1.1, "crev": 0.25, "spec": 1.35,
-			"wrap": 0.85, "matte": 0.4,
-		}),
-		"pumpkin": _make_toon_slot(
-			Color(str(pal["pumpkin"])), Color("#ffe86b"), sh_tint, Color("#ffe86b"),
-			{"rim": 0.42, "emit": 0.12, "sec": 0.8, "spk": 1.15, "crev": 0.50, "spec": 0.35}
-		),
-		"claw": _make_toon_slot(Color(str(pal["claw"])), Color("#fff0f5"), sh_tint, spk_col, {
-			"rim": 0.62, "emit": 0.72, "sec": 0.7, "spk": 0.6,
-			"crev": 0.20, "spec": 0.95, "wrap": 0.70, "matte": 0.5,
-		}),
-		"halo": _make_toon_slot(c_halo, Color("#ffffff"), sh_tint, spk_col, {
-			"rim": 0.65, "emit": 1.45, "sec": 0.8, "spk": 1.1,
-			"crev": 0.0, "spec": 0.5, "wrap": 1.0, "outline": false,
-		}),
-	}
-	_eye_slot_mat = slot_mats["eye"] as ShaderMaterial
-
-	_face_mat = ShaderMaterial.new()
-	_face_mat.shader = _sh_face
-	_face_mat.set_shader_parameter("skin_color", c_skin)
-	_face_mat.set_shader_parameter("eye_color", c_eye)
-	_face_mat.set_shader_parameter("outline_color", out_col)
-	_face_mat.set_shader_parameter("shadow_tint", sh_tint.lerp(Color("#e8c8dc"), 0.48))
-	_face_mat.set_shader_parameter("spooky", 1.0 if bool(p.get("spooky", false)) else 0.0)
-	_face_mat.set_shader_parameter("starry", 1.0)
-	_face_mat.set_shader_parameter("lashes", float(pal["lashes"]))
-	_face_mat.set_shader_parameter("star_pupil", float(pal["star_pupil"]))
-	_face_mat.set_shader_parameter("black_sclera", float(pal["black_sclera"]))
-	_face_mat.set_shader_parameter("fangs", float(pal["fangs"]))
-	_face_mat.set_shader_parameter("third_eye", float(pal["third_eye"]))
-	_face_mat.set_shader_parameter("eye_glow", 0.0)
-	_face_mat.set_shader_parameter("expression", 0)
-	_face_mat.set_shader_parameter("blink", 0.0)
-	_face_mat.set_shader_parameter("gaze", Vector2.ZERO)
-	slot_mats["face"] = _face_mat
-	_mats.append(_face_mat)
-
-	_screen_mat = ShaderMaterial.new()
-	_screen_mat.shader = _sh_screen
-	var tv_str: String = str(p.get("tv", "classic"))
-	_screen_mat.set_shader_parameter("screen_style", int(SCREEN_STYLE_IDS.get(tv_str, 0)))
-	_screen_mat.set_shader_parameter("accent_color", c_glow)
-	_screen_mat.set_shader_parameter("hdr_boost", 0.55)
-	slot_mats["screen"] = _screen_mat
-	_mats.append(_screen_mat)
-
-	_no_vcol_cache.clear()
-	if is_inside_tree():
-		_assign_legend_mats_recursive(root, slot_mats)
-	else:
-		_pending_slot_mats = slot_mats
-
-
-func _make_outline_mat(col: Color, width: float, dist_scale: float) -> ShaderMaterial:
-	if _sh_outline == null:
-		return null
-	var mat := ShaderMaterial.new()
-	mat.shader = _sh_outline
-	mat.set_shader_parameter("outline_color", col)
-	mat.set_shader_parameter("outline_width", width)
-	mat.set_shader_parameter("distance_scale", dist_scale)
-	mat.set_shader_parameter("dissolve", 0.0)
-	return mat
-
-
-func _make_toon_slot(
-	albedo: Color, secondary: Color, sh_tint: Color, spk_col: Color, opts: Dictionary
-) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = _sh_toon
-	mat.set_shader_parameter("albedo_color", albedo)
-	mat.set_shader_parameter("secondary_color", secondary)
-	mat.set_shader_parameter("shadow_tint", sh_tint)
-	mat.set_shader_parameter("rim_strength", float(opts.get("rim", 0.34)))
-	mat.set_shader_parameter("emission_strength", float(opts.get("emit", 0.0)))
-	mat.set_shader_parameter("use_vcol_mask", 1.0)
-	mat.set_shader_parameter("vcol_secondary_strength", float(opts.get("sec", 0.85)))
-	mat.set_shader_parameter("vcol_sparkle_strength", float(opts.get("spk", 0.0)))
-	mat.set_shader_parameter("sparkle_color", spk_col)
-	mat.set_shader_parameter("vcol_crevice_strength", float(opts.get("crev", 0.45)))
-	mat.set_shader_parameter("spec_strength", float(opts.get("spec", 0.0)))
-	mat.set_shader_parameter("rim_wrap", float(opts.get("wrap", 0.0)))
-	mat.set_shader_parameter("matte", float(opts.get("matte", 1.0)))
-	mat.set_shader_parameter("fuzz_strength", float(opts.get("fuzz", 0.0)))
-	mat.set_shader_parameter("cel_smoothness", float(opts.get("soft", 0.05)))
-	if bool(opts.get("outline", true)) and _inst_outline_mat != null:
-		mat.next_pass = _inst_outline_mat
-	_mats.append(mat)
-	return mat
-
-
-func _make_hair_mat(
-	albedo: Color, secondary: Color, sh_tint: Color,
-	ring_col: Color, spk_col: Color, ring_str: float
-) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = _sh_hair if _sh_hair != null else _sh_toon
-	mat.set_shader_parameter("albedo_color", albedo)
-	mat.set_shader_parameter("secondary_color", secondary)
-	mat.set_shader_parameter("shadow_tint", sh_tint)
-	mat.set_shader_parameter("ring_color", ring_col)
-	mat.set_shader_parameter("ring_strength", ring_str)
-	mat.set_shader_parameter("use_vcol_mask", 1.0)
-	mat.set_shader_parameter("vcol_secondary_strength", 0.94)
-	mat.set_shader_parameter("vcol_sparkle_strength", 0.60)
-	mat.set_shader_parameter("sparkle_color", spk_col)
-	mat.set_shader_parameter("vcol_crevice_strength", 0.62)
-	if _hair_outline_mat != null:
-		mat.next_pass = _hair_outline_mat
-	_mats.append(mat)
-	return mat
-
-
-func _assign_legend_mats_recursive(node: Node, slot_mats: Dictionary) -> void:
-	if node is MeshInstance3D:
-		var mi: MeshInstance3D = node as MeshInstance3D
-		var nname: String = String(mi.name).to_lower()
-		var mesh: Mesh = mi.mesh
-		if mesh != null:
-			var sc: int = mesh.get_surface_count()
-			for si in range(sc):
-				if nname == "face":
-					mi.set_surface_override_material(si, _face_mat)
-					continue
-				if nname == "screen_face":
-					mi.set_surface_override_material(si, _screen_mat)
-					continue
-				var src_mat: Material = mesh.surface_get_material(si)
-				var slot: String = "fur"
-				if src_mat != null and src_mat.resource_name != "":
-					slot = src_mat.resource_name.to_lower().split(".")[0]
-				if slot == "face":
-					mi.set_surface_override_material(si, _face_mat)
-					continue
-				if slot == "screen":
-					mi.set_surface_override_material(si, _screen_mat)
-					continue
-				var base_mat: ShaderMaterial = (
-					slot_mats[slot] if slot_mats.has(slot) else slot_mats["fur"]
-				)
-				var has_vcol: bool = (mesh.surface_get_format(si) & Mesh.ARRAY_FORMAT_COLOR) != 0
-				if has_vcol:
-					mi.set_surface_override_material(si, base_mat)
-				else:
-					mi.set_surface_override_material(si, _no_vcol_variant(slot, base_mat))
-	for ch: Node in node.get_children():
-		_assign_legend_mats_recursive(ch, slot_mats)
-
-
-func _no_vcol_variant(slot: String, base_mat: ShaderMaterial) -> ShaderMaterial:
-	if _no_vcol_cache.has(slot):
-		return _no_vcol_cache[slot] as ShaderMaterial
-	var dup: ShaderMaterial = base_mat.duplicate() as ShaderMaterial
-	dup.set_shader_parameter("use_vcol_mask", 0.0)
-	_no_vcol_cache[slot] = dup
-	_mats.append(dup)
-	return dup
 
 
 static func _load_model(path: String) -> PackedScene:

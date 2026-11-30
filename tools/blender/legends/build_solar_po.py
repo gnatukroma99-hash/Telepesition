@@ -3,14 +3,14 @@
     blender --background --factory-startup --python tools/blender/legends/build_solar_po.py -- <out.glb> [--renders <dir>]
 
 Canon: assets/art/solar_po.jpg. Built on legend_base like the reference build_astral_winky.py:
-  1. Body: golden plush fur fading to pink arms/legs (Col.R) with star sparkles (Col.G), pink ear tips,
-     gold STAR-LOOP antenna (stem -> curly loop -> 3D star) on ant_1/ant_2.
-  2. Hair: hood + swept bangs + cheek locks + wide wavy side volume + back mane to the hips + hair tail;
-     plump flattened locks with S-waves ending in soft ringlet curls; Col.R = gold -> pink by arc length.
-  3. Wings: warm rounded feather cards (primaries / secondaries / mid coverts / gold coverts), gold -> pink.
-  4. Cape: crimson sheet with folds, pink-crimson lining with star specks, gold trim + filigree, shoulder
-     mantle, golden fur ruff and a 3D gold STAR clasp.
-  5. Heart belly screen (screen_frame + screen_face UV 0..1, Godot draws the glow).
+  1. Body: warm golden-apricot fur fading smoothly to rosy-pink arms/legs/ears (Col.R) with star
+     sparkles (Col.G) & soft rose crevice (Col.B); gold STAR-LOOP antenna with orbital swirl + star.
+  2. Hair: hood + layered forehead bangs + collarbone curls + broad overlapping wavy pink-gold side
+     waves + back mane + wavy tail; flattened front-facing ribbons with gentle S-waves & soft tips.
+  3. Wings: warm rounded angelic feather cards (gold arch & tips <-> rosy-pink lower fan).
+  4. Cape: crimson sheet with folds, starry berry lining, gold trim + filigree curls, shoulder mantle,
+     soft V-neck fur tufts, and 3D gold STAR clasp.
+  5. Heart belly screen (3-ring conformed glass UV 0..1, pale rim + inner lip).
   6. Separate bone-attached objects: "crown" (head), "drops" (chest), "rune_ring" (root, spun by Godot).
 """
 import math
@@ -25,7 +25,7 @@ import legend_base as lb  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 SLUG = "solar_po"
-# Preview colours = scripts/legend_3d.gd PALETTES["solar_po"] (Godot recolours by slot).
+# Preview colours = scripts/legend_look.gd PALETTES["solar_po"] (Godot recolours by slot).
 COLORS = {
     "fur": "#ffd24c", "fur2": "#eb4f82", "hair": "#ffd966", "hair2": "#ff6e98", "skin": "#fff0e6",
     "pad": "#ffe08a", "face": "#fff0e6", "screen": "#ffb8d8", "dark": "#52243b", "gold": "#ffd94d",
@@ -40,20 +40,20 @@ P = lb.params(
     shoulder=(0.17, 0.0, 0.705), elbow=(0.308, -0.015, 0.59), wrist=(0.405, -0.035, 0.495),
     arm_r=0.058, hand_r=0.068,
     ear_base=(0.165, 0.01, 1.235), ear_tip=(0.242, 0.028, 1.465), ear_w=0.092,
-    tail=[(0.04, 0.145, 0.355), (0.14, 0.185, 0.275), (0.215, 0.195, 0.165), (0.265, 0.165, 0.065)],
-    tail_r=0.026, face_rx=0.218, face_rz=0.182, face_dz=-0.036,
-    screen_w=0.22, screen_h=0.2, screen_z=0.495,
+    tail=[(0.05, 0.145, 0.355), (0.18, 0.185, 0.275), (0.28, 0.195, 0.16), (0.35, 0.155, 0.075)],
+    tail_r=0.024, face_rx=0.218, face_rz=0.182, face_dz=-0.036,
+    screen_w=0.23, screen_h=0.21, screen_z=0.495,
 )
 HZ = P["head_z"]
 RX, RY, RZ = P["head_r"]
 CROWN = HZ + RZ
 HC = Vector((0.0, 0.0, HZ))
-HOOD_C = Vector((0.0, 0.018, HZ + 0.024))
-HOOD_R = (RX * 1.1, RY * 1.1, RZ * 1.08)
-WING = [(0.075, 0.155, 0.78), (0.28, 0.255, 1.03), (0.55, 0.305, 1.27), (0.86, 0.325, 1.48)]
-# Side hair chains follow the wide wavy volume (same contract names, new positions).
-SIDE_HAIR = [(0.25, 0.04, HZ + 0.04), (0.43, 0.08, HZ - 0.2), (0.48, 0.12, HZ - 0.42), (0.5, 0.14, 0.42)]
-ANT_LOOP = (0.0, -0.01, CROWN + 0.175)   # centre of the star-loop antenna
+HOOD_C = Vector((0.0, 0.018, HZ + 0.02))
+HOOD_R = (RX * 1.07, RY * 1.07, RZ * 1.05)
+WING = [(0.075, 0.155, 0.78), (0.28, 0.255, 1.04), (0.55, 0.305, 1.29), (0.85, 0.325, 1.52)]
+# Side hair chains follow the wide billowing princess volume (exact contract names).
+SIDE_HAIR = [(0.25, 0.03, HZ + 0.02), (0.38, 0.07, HZ - 0.22), (0.45, 0.1, HZ - 0.44), (0.48, 0.12, 0.4)]
+ANT_LOOP = (0.0, -0.01, CROWN + 0.168)
 rng = random.Random(340)
 
 
@@ -86,13 +86,13 @@ def custom_bones():
             extra["wing_%s_%d" % (side, k + 1)] = (f(WING[k]), f(WING[k + 1]), parent, True)
             parent = "head" if k == 0 else "hair_%s_%d" % (side, k)
             extra["hair_%s_%d" % (side, k + 1)] = (f(SIDE_HAIR[k]), f(SIDE_HAIR[k + 1]), parent, True)
-    extra["ant_1"] = ((0.0, 0.0, CROWN - 0.02), (0.0, -0.004, CROWN + 0.095), "head", True)
-    extra["ant_2"] = ((0.0, -0.004, CROWN + 0.095), (0.0, -0.01, CROWN + 0.26), "ant_1", True)
+    extra["ant_1"] = ((0.0, 0.0, CROWN - 0.02), (0.0, -0.004, CROWN + 0.09), "head", True)
+    extra["ant_2"] = ((0.0, -0.004, CROWN + 0.09), (0.0, -0.01, CROWN + 0.255), "ant_1", True)
     return extra
 
 
 def attach_to_bone(obj, rig, bone_name):
-    """Godot animates these as nodes: no skinning, parented to a bone, world placement kept."""
+    """Godot animates these as nodes (spin/bob around AABB center): no skinning, parented to a bone."""
     obj.modifiers.clear()
     for g in list(obj.vertex_groups):
         obj.vertex_groups.remove(g)
@@ -143,48 +143,61 @@ def build_body(mats, col, rig):
     mb = lb.MeshBuilder("body", mats)
 
     def fur_mask(co, i, n):
-        # Art: golden torso, warm pink arms from the shoulder and legs from mid-thigh, pink ear tips.
-        leg = lb.smoothstep(0.4, 0.16, co.z) * lb.smoothstep(0.26, 0.15, abs(co.x))
-        arm = lb.smoothstep(0.2, 0.36, abs(co.x)) * lb.smoothstep(0.34, 0.42, co.z) * lb.smoothstep(0.8, 0.66, co.z)
-        ear = lb.smoothstep(1.3, 1.44, co.z) * lb.smoothstep(0.1, 0.16, abs(co.x)) * 0.85
-        r = max(leg, arm * (0.55 + 0.45 * lb.smoothstep(0.3, 0.44, abs(co.x))), ear)
-        g = 0.95 if hash01(i, int(co.z * 997)) < (0.08 if r > 0.4 else 0.045) else 0.0
-        b = 0.25 * lb.smoothstep(0.84, 0.77, co.z) * lb.smoothstep(0.18, 0.06, abs(co.x))
-        return (r, g, b)
+        # Art: warm honey-apricot torso (subtle pink warmth so it is never flat lemon yellow),
+        # smooth rosy-pink fade down arms from shoulders, down legs from upper thighs, and up ears.
+        warm = 0.07 + 0.07 * lb.smoothstep(0.08, 0.21, abs(co.x)) * lb.smoothstep(0.85, 0.35, co.z)
+        leg = lb.smoothstep(0.46, 0.16, co.z) * lb.smoothstep(0.26, 0.14, abs(co.x))
+        arm = lb.smoothstep(0.18, 0.37, abs(co.x)) * lb.smoothstep(0.32, 0.44, co.z) * lb.smoothstep(0.82, 0.64, co.z)
+        ear = lb.smoothstep(1.27, 1.44, co.z) * lb.smoothstep(0.12, 0.18, abs(co.x)) * 0.92
+        cheek = 0.08 * lb.smoothstep(1.12, 0.92, co.z) * lb.smoothstep(0.86, 0.96, co.z)
+        r = max(warm, leg, arm * (0.48 + 0.52 * lb.smoothstep(0.28, 0.44, abs(co.x))), ear, cheek)
+        g = 0.95 if hash01(i, int(co.z * 997)) < (0.075 if r > 0.38 else 0.035) else 0.0
+        # Soft plum-rose crevice under chin, inner thighs, and armpits.
+        chin = 0.35 * lb.smoothstep(0.86, 0.77, co.z) * lb.smoothstep(0.18, 0.05, abs(co.x))
+        thigh_in = 0.30 * lb.smoothstep(0.38, 0.24, co.z) * lb.smoothstep(0.08, 0.01, abs(co.x))
+        return (r, g, max(chin, thigh_in))
 
     lb.build_base_body(mb, P, fur_mask=fur_mask)
-    # Pink ear tips (the base ears carry no fur mask) + fluffy tufts on the outer edge (plush fox ears).
-    w = P["ear_w"]
+    # Outer ear fur tufts (fox-ear fluff from the art; ear tips themselves now get fur_mask directly).
     for sign, s in ((1.0, "l"), (-1.0, "r")):
         base = Vector((P["ear_base"][0] * sign, P["ear_base"][1], P["ear_base"][2]))
         tip = Vector((P["ear_tip"][0] * sign, P["ear_tip"][1], P["ear_tip"][2]))
-        v0 = mb.begin()
-        lb.sweep(mb, [base.lerp(tip, 0.42), base.lerp(tip, 0.74), tip + Vector((0.0, 0.0, 0.004))],
-                 [w * 0.72, w * 0.4, 0.012], "fur", segs=10, flat=0.48, caps=(True, True))
-        mb.end(v0, ["head", "ear_" + s], mask=lambda co, i, n: (0.3 + 0.6 * lb.smoothstep(1.33, 1.43, co.z), 0.0, 0.0), power=4.0)
-        for k, (frac, ox, oz) in enumerate(((0.2, 0.06, -0.02), (0.4, 0.066, 0.004))):
+        for k, (frac, ox, oz) in enumerate(((0.22, 0.058, -0.018), (0.42, 0.064, 0.004))):
             r_pt = base.lerp(tip, frac) + Vector((0.03 * sign, -0.01, 0.0))
             pts = [r_pt, r_pt + Vector((ox * 0.55 * sign, -0.008, oz * 0.4)), r_pt + Vector((ox * sign, 0.0, oz))]
             v0 = mb.begin()
-            lb.sweep(mb, pts, [0.026 - 0.004 * k, 0.017, 0.005], "fur", segs=7, flat=0.55, caps=(True, True))
-            mb.end(v0, ["head", "ear_" + s], mask=lambda co, i, n: (0.25, 0.0, 0.0), power=4.0)
-    # Star-loop antenna: stem rising from the crown into a curly loop, a gold star on its side.
+            lb.sweep(mb, pts, [0.025 - 0.004 * k, 0.016, 0.005], "fur", segs=6, flat=0.55, caps=(True, True))
+            mb.end(v0, ["head", "ear_" + s], mask=lambda co, i, n: (0.28 + 0.35 * lb.smoothstep(1.3, 1.42, co.z), 0.0, 0.0), power=4.0)
+    # Star-loop antenna: stem -> tilted golden loop -> delicate orbital swirl + 3D star at upper-left (10 o'clock).
     c = Vector(ANT_LOOP)
-    r0 = 0.08
-    path = [Vector((0.0, 0.0, CROWN - 0.03)), Vector((0.0, -0.003, CROWN + 0.04))]
-    n_loop = 28
+    r0 = 0.082
+    path = [Vector((0.0, 0.0, CROWN - 0.03)), Vector((0.0, -0.003, CROWN + 0.038))]
+    n_loop = 24
     for k in range(n_loop):
         t = k / (n_loop - 1)
-        a = -math.pi * 0.5 + t * 2.0 * math.pi * 1.16
-        r = r0 * (1.0 - 0.34 * t)
-        path.append(c + Vector((math.cos(a) * r, -0.014 * math.sin(t * math.pi), math.sin(a) * r)))
-    radii = [0.013, 0.012] + [0.0115 - 0.004 * (k / (n_loop - 1)) ** 2 for k in range(n_loop)]
+        a = -math.pi * 0.5 + t * 2.0 * math.pi * 1.12
+        r = r0 * (1.0 - 0.24 * t)
+        lx, lz = math.cos(a) * r, math.sin(a) * r
+        rx = lx * 0.96 - lz * 0.26
+        rz = lx * 0.26 + lz * 0.96
+        path.append(c + Vector((rx, -0.014 * math.sin(t * math.pi), rz)))
+    radii = [0.013, 0.012] + [0.0115 - 0.0035 * (k / (n_loop - 1)) ** 2 for k in range(n_loop)]
     v0 = mb.begin()
-    lb.sweep(mb, path, radii, "gold", segs=7, caps=(True, True), up=(0.0, -1.0, 0.0))
+    lb.sweep(mb, path, radii, "gold", segs=6, caps=(True, True), up=(0.0, -1.0, 0.0))
+    # Subtle intersecting orbital swirl ribbon around the loop (signature detail from solar_po.jpg).
+    n_orb = 18
+    orb = []
+    for k in range(n_orb + 1):
+        a = 2.0 * math.pi * k / n_orb
+        ox = math.cos(a) * 0.095
+        oy = math.sin(a) * 0.038
+        oz = math.cos(a) * 0.044 + math.sin(a) * 0.022
+        orb.append(c + Vector((ox + 0.008, oy - 0.004, oz - 0.006)))
+    lb.sweep(mb, orb, 0.006, "gold", segs=5, caps=(False, False), up=(0.0, 0.0, 1.0))
     mb.end(v0, ["ant_1", "ant_2"], mask=lambda co, i, n: (0.0, 0.3, 0.0), power=4.0)
     v0 = mb.begin()
-    star_3d(mb, c + Vector((-r0 - 0.006, -0.02, -0.03)), (-0.15, -1.0, 0.1), 0.054, 0.024, 0.019, "gold", tilt=0.25)
-    mb.end(v0, "ant_2", mask=lambda co, i, n: (0.0, 0.6, 0.0))
+    star_3d(mb, c + Vector((-0.078, -0.022, 0.032)), (-0.12, -1.0, 0.12), 0.056, 0.025, 0.019, "gold", tilt=0.24)
+    mb.end(v0, "ant_2", mask=lambda co, i, n: (0.0, 0.65, 0.0))
     return mb.finish(col, rig)
 
 
@@ -199,11 +212,11 @@ def on_hood(az, z, out=0.0):
     return Vector((math.sin(az) * (ax + out) * k, HOOD_C.y - math.cos(az) * (ay + out) * k, z))
 
 
-def lock(mb, ctrl, r0, bones, n=12, flat=0.5, wave=0.0, phase=0.0, freq=2.0, wave_dir=None,
-         curl=0.0, curl_turn=200.0, curl_axis=None, tip=0.28, grad=(0.15, 0.8), r_lo=0.0, r_hi=1.0,
-         spark=0.35, up=None, segs=8, power=4.0):
-    """Plump flattened hair lock along a Catmull-Rom curve: S-wave, rounded taper, optional ringlet
-    curl at the end. Col.R = r_lo -> r_hi along the arc length (gold -> pink), Col.G = sparkles."""
+def lock(mb, ctrl, r0, bones, n=12, flat=0.42, wave=0.0, phase=0.0, freq=2.0, wave_dir=None,
+         curl=0.0, curl_turn=90.0, curl_axis=None, curl_steps=3, tip=0.16, grad=(0.1, 0.65),
+         r_lo=0.0, r_hi=1.0, spark=0.35, crevice=0.32, up=None, segs=7, power=4.0):
+    """Plump flattened wavy hair ribbon along a Catmull-Rom curve: soft S-wave, lush mid-body swell,
+    and graceful curved ribbon tip (no tight tentacle hooks). Col.R = gold -> pink along arc length."""
     pts = catmull(ctrl, n)
     axis = (pts[-1] - pts[0]).normalized()
     if wave:
@@ -213,18 +226,17 @@ def lock(mb, ctrl, r0, bones, n=12, flat=0.5, wave=0.0, phase=0.0, freq=2.0, wav
         side.normalize()
         for i in range(1, n):
             t = i / (n - 1)
-            pts[i] = pts[i] + side * (wave * math.sin(phase + t * math.pi * freq) * lb.smoothstep(0.0, 0.35, t))
+            pts[i] = pts[i] + side * (wave * math.sin(phase + t * math.pi * freq) * lb.smoothstep(0.0, 0.3, t))
     if curl:
         d = (pts[-1] - pts[-2]).normalized()
         ca = Vector(curl_axis) if curl_axis is not None else d.cross(Vector((0.0, -1.0, 0.0)))
         if ca.length < 0.1:
             ca = Vector((1.0, 0.0, 0.0))
         ca.normalize()
-        steps = 5
         p = pts[-1].copy()
-        for k in range(steps):
-            rot = Matrix.Rotation(math.radians(curl_turn * (k + 1) / steps), 3, ca)
-            p = p + (rot @ d) * curl * (1.0 - 0.12 * k)
+        for k in range(curl_steps):
+            rot = Matrix.Rotation(math.radians(curl_turn * (k + 1) / curl_steps), 3, ca)
+            p = p + (rot @ d) * curl * (1.0 - 0.16 * k)
             pts.append(p.copy())
     m = len(pts)
     cum = [0.0]
@@ -234,8 +246,9 @@ def lock(mb, ctrl, r0, bones, n=12, flat=0.5, wave=0.0, phase=0.0, freq=2.0, wav
     radii = []
     for i in range(m):
         t = cum[i] / total
-        swell = 0.78 + 0.32 * math.sin(math.pi * min(1.0, t * 1.5))
-        radii.append(r0 * swell * (1.0 - (1.0 - tip) * t ** 1.7))
+        root_blend = 0.42 + 0.58 * lb.smoothstep(0.0, 0.28, t)
+        swell = root_blend * (0.94 + 0.16 * math.sin(math.pi * min(1.0, t * 1.25)))
+        radii.append(r0 * swell * (1.0 - (1.0 - tip) * t ** 1.65))
     upv = Vector(up) if up is not None else (pts[0] - HC).normalized()
     seed = rng.randint(0, 10000)
 
@@ -247,8 +260,8 @@ def lock(mb, ctrl, r0, bones, n=12, flat=0.5, wave=0.0, phase=0.0, freq=2.0, wav
                 best, bi = dd, k
         t = cum[bi] / total
         r = r_lo + (r_hi - r_lo) * lb.smoothstep(grad[0], grad[1], t)
-        g = 0.9 if t > 0.25 and hash01(i, seed) < 0.05 * spark else 0.0
-        b = 0.3 * (1.0 - lb.smoothstep(0.0, 0.18, t))
+        g = 0.9 if t > 0.25 and hash01(i, seed) < 0.045 * spark else 0.0
+        b = crevice * (1.0 - lb.smoothstep(0.0, 0.22, t))
         return (r, g, b)
 
     v0 = mb.begin()
@@ -257,7 +270,7 @@ def lock(mb, ctrl, r0, bones, n=12, flat=0.5, wave=0.0, phase=0.0, freq=2.0, wav
 
 
 def build_hair(mats, col, rig):
-    """Long wavy pink-gold princess hair to the hips, wider than the shoulders, big soft curls."""
+    """Voluminous wavy pink-gold princess hair to the hips: sculpted forehead bangs + broad soft waves."""
     mb = lb.MeshBuilder("hair", mats)
     bm = mb.bm
     v0 = mb.begin()
@@ -268,69 +281,112 @@ def build_hair(mats, col, rig):
         if f in before:
             continue
         c = f.calc_center_median()
-        if c.y < -RY * 0.25 and c.z < HZ + RZ * 0.62 and abs(c.x) < RX * 0.96:
+        if c.y < -RY * 0.24 and c.z < HZ + RZ * 0.62 and abs(c.x) < RX * 0.96:
             kill.append(f)
         elif c.z < HZ - RZ * 0.5 and c.y < RY * 0.3:
             kill.append(f)
     bmesh.ops.delete(bm, geom=kill, context="FACES")
-    mb.end(v0, "head", mask=lambda co, i, n: (lb.smoothstep(HZ + 0.05, HZ - 0.2, co.z) * 0.45, 0.0, 0.0))
+    mb.end(v0, "head", mask=lambda co, i, n: (lb.smoothstep(HZ + 0.1, HZ - 0.14, co.z) * 0.58, 0.0, 0.08))
 
     front = ["head", "hair_f_1", "hair_f_2"]
-    # Bangs: parted on the legend's left, a big lock sweeping across the forehead to the right temple.
-    bangs = [
-        ([(0.3, HZ + 0.26, 0.0), (0.05, HZ + 0.2, 0.02), (-0.33, HZ + 0.12, 0.026), (-0.7, HZ + 0.04, 0.02),
-          (-0.98, HZ - 0.08, 0.01)], 0.085),
-        ([(0.55, HZ + 0.245, 0.0), (0.33, HZ + 0.19, 0.024), (0.08, HZ + 0.135, 0.03), (-0.16, HZ + 0.1, 0.03),
-          (-0.3, HZ + 0.085, 0.024)], 0.066),
-        ([(0.42, HZ + 0.25, 0.0), (0.62, HZ + 0.15, 0.022), (0.84, HZ + 0.04, 0.02), (1.0, HZ - 0.08, 0.012)], 0.078),
-        ([(0.2, HZ + 0.235, 0.008), (0.27, HZ + 0.16, 0.03), (0.22, HZ + 0.1, 0.032)], 0.048),
+    hs = lb.head_surface
+    # Layered sculpted forehead bangs anchored cleanly on head_surface (dip onto forehead, clear the eyes).
+    bang_specs = [
+        # Main viewer-left sweep across forehead from part (+0.045) to left temple (-0.26)
+        ([(0.05, HZ + 0.235, 0.018), (-0.055, HZ + 0.145, 0.030), (-0.165, HZ + 0.068, 0.034),
+          (-0.235, HZ - 0.01, 0.032), (-0.275, HZ - 0.11, 0.026)], 0.068, 0.0, 0.78),
+        # Upper-left layered wave framing the ear
+        ([(0.02, HZ + 0.245, 0.024), (-0.115, HZ + 0.175, 0.034), (-0.22, HZ + 0.085, 0.038),
+          (-0.285, HZ - 0.05, 0.034)], 0.062, 0.08, 0.88),
+        # Signature center S-curl wisp dipping visibly onto the forehead between the eyes!
+        ([(0.048, HZ + 0.225, 0.022), (0.024, HZ + 0.14, 0.032), (-0.016, HZ + 0.076, 0.032),
+          (-0.055, HZ + 0.032, 0.024)], 0.045, 0.0, 0.62),
+        # Small companion center-right curl beside the part
+        ([(0.055, HZ + 0.22, 0.022), (0.095, HZ + 0.135, 0.032), (0.085, HZ + 0.058, 0.026)], 0.038, 0.0, 0.62),
+        # Main viewer-right sweep from part (+0.05) across right brow to temple (+0.27)
+        ([(0.05, HZ + 0.235, 0.018), (0.145, HZ + 0.145, 0.030), (0.215, HZ + 0.055, 0.034),
+          (0.265, HZ - 0.08, 0.030)], 0.066, 0.0, 0.80),
+        # Upper-right layered wave
+        ([(0.07, HZ + 0.245, 0.024), (0.18, HZ + 0.165, 0.034), (0.26, HZ + 0.065, 0.038),
+          (0.295, HZ - 0.065, 0.034)], 0.060, 0.08, 0.90),
     ]
-    for ctrl, r0 in bangs:
-        pts = [on_hood(a, z, o) for a, z, o in ctrl]
-        lock(mb, pts, r0, front, n=9, flat=0.4, tip=0.3, grad=(0.55, 1.0), r_hi=0.45, spark=0.2, segs=6)
+    for pts_spec, r0, r_lo, r_hi in bang_specs:
+        pts = [hs(P, x, z, out=o) for x, z, o in pts_spec]
+        lock(mb, pts, r0, front, n=8, flat=0.38, tip=0.15, grad=(0.25, 0.90), r_lo=r_lo, r_hi=r_hi,
+             spark=0.18, crevice=0.42, up=(0.0, -1.0, 0.35), segs=6)
+
+    # Broad, soft billowing wavy princess side hair (tucked neatly at temples, flaring gracefully below cheek level).
     for sign, s in ((1.0, "l"), (-1.0, "r")):
         chain = ["head", "hair_%s_1" % s, "hair_%s_2" % s, "hair_%s_3" % s]
-        # Cheek lock framing the face, over the shoulder down to the paws, broad side to the front.
-        ctrl = [on_hood(sign * 1.02, HZ + 0.12, 0.004), on_hood(sign * 1.2, HZ - 0.05, 0.03),
-                Vector((sign * 0.31, -0.15, HZ - 0.25)), Vector((sign * 0.36, -0.14, 0.68)),
-                Vector((sign * 0.38, -0.13, 0.56))]
-        lock(mb, ctrl, 0.088, chain, n=11, flat=0.55, wave=0.04, phase=0.3, wave_dir=(1.0, 0.0, 0.0),
-             curl=0.06, curl_turn=-200.0 * sign, curl_axis=(0.0, 1.0, 0.0), tip=0.45, grad=(0.08, 0.6),
-             r_lo=0.05, up=(0.0, -1.0, 0.0), segs=8)
-        # Wide wavy volume: puffs out under the ears, falls behind the arms to the hips, ringlet ends.
-        for k, z_end in enumerate((0.46, 0.37, 0.52)):
-            root = on_hood(sign * (1.32 + 0.38 * k), HZ + 0.12 - 0.03 * k, -0.015)
-            y = 0.08 + 0.085 * k
+
+        # 1) Delicate front collarbone lock curling sweetly over the crimson capelet edge (matches art!)
+        ctrl = [on_hood(sign * 0.98, HZ + 0.02, 0.005),
+                Vector((sign * 0.255, -0.15, HZ - 0.14)),
+                Vector((sign * 0.205, -0.195, 0.80)),
+                Vector((sign * 0.165, -0.205, 0.69)),
+                Vector((sign * 0.215, -0.192, 0.61))]
+        lock(mb, ctrl, 0.044, chain, n=9, flat=0.42, wave=0.015 * sign, phase=0.2, freq=1.6,
+             wave_dir=(1.0, 0.0, 0.0), curl=0.024, curl_turn=80.0 * sign, curl_axis=(0.0, 1.0, 0.0),
+             curl_steps=3, tip=0.14, grad=(0.05, 0.52), r_lo=0.22, r_hi=0.98, up=(0.0, -1.0, 0.0), segs=6)
+
+        # 2) Lush cheek-to-shoulder wave framing the face and flaring softly below cheek level
+        ctrl = [on_hood(sign * 1.12, HZ + 0.04, 0.004),
+                Vector((sign * 0.315, -0.06, HZ - 0.10)),
+                Vector((sign * 0.375, -0.04, 0.80)),
+                Vector((sign * 0.34, -0.05, 0.66)),
+                Vector((sign * 0.42, -0.04, 0.52))]
+        lock(mb, ctrl, 0.108, chain, n=11, flat=0.42, wave=0.032 * sign, phase=0.4, freq=2.0,
+             wave_dir=(1.0, 0.0, 0.0), curl=0.036, curl_turn=-85.0 * sign, curl_axis=(0.0, 1.0, 0.0),
+             curl_steps=3, tip=0.16, grad=(0.04, 0.48), r_lo=0.22, r_hi=1.0, up=(0.0, -1.0, 0.0), segs=7)
+
+        # 3) Three wide overlapping princess wave ribbons flaring below the ears & cascading behind the arms
+        wave_specs = [
+            # (az_f, y_base, x_up, x_mid, x_low, z_end, r0, r_lo, grad_hi, phase, turn)
+            (1.36, 0.05, 0.335, 0.43, 0.49, 0.54, 0.125, 0.24, 0.52, 0.5, 85.0),
+            (1.66, 0.12, 0.355, 0.48, 0.54, 0.43, 0.130, 0.14, 0.64, 1.8, -90.0),
+            (1.94, 0.19, 0.340, 0.45, 0.49, 0.36, 0.120, 0.28, 0.48, 3.0, 80.0),
+        ]
+        for k, (az_f, yb, xu, xm, xl, ze, r0, rlo, ghi, ph, trn) in enumerate(wave_specs):
+            root = on_hood(sign * az_f, HZ + 0.05 - 0.025 * k, -0.015)
             ctrl = [root,
-                    Vector((sign * (0.4 + 0.02 * k), y - 0.06, HZ - 0.1)),
-                    Vector((sign * (0.5 + 0.02 * k), y - 0.03, 0.8)),
-                    Vector((sign * (0.46 + 0.02 * k), y, (0.8 + z_end) * 0.5)),
-                    Vector((sign * (0.52 + 0.01 * k), y + 0.02, z_end))]
-            turn = (-1.0 if k % 2 == 0 else 1.0) * 190.0 * sign
-            lock(mb, ctrl, 0.125 - 0.008 * k, chain + (["hair_b_2"] if k == 2 else []), n=12, flat=0.66,
-                 wave=0.045, phase=0.6 + 1.4 * k, wave_dir=(1.0, 0.0, 0.0), curl=0.068, curl_turn=turn,
-                 curl_axis=(0.0, 1.0, 0.0), tip=0.42, grad=(0.06, 0.55), r_lo=0.1, segs=8)
-    # Back mane down to the hips, fanning out.
+                    Vector((sign * xu, yb - 0.04, HZ - 0.12)),
+                    Vector((sign * xm, yb - 0.01, 0.80)),
+                    Vector((sign * (xm - 0.03), yb + 0.01, (0.80 + ze) * 0.5)),
+                    Vector((sign * xl, yb + 0.02, ze))]
+            lock(mb, ctrl, r0, chain + (["hair_b_2"] if k == 2 else []), n=11, flat=0.44,
+                 wave=0.042 * sign, phase=ph, freq=2.0, wave_dir=(1.0, 0.0, 0.0),
+                 curl=0.040, curl_turn=trn * sign, curl_axis=(0.0, 1.0, 0.0), curl_steps=3,
+                 tip=0.16, grad=(0.04, ghi), r_lo=rlo, r_hi=1.0, up=(0.0, -1.0, 0.0), segs=7)
+
+    # Wide flowing back mane down to the hips, fanning out softly.
     back = ["head", "hair_b_1", "hair_b_2", "hair_b_3", "hair_b_4"]
     n_back = 5
     for k in range(n_back):
         u = -1.0 + 2.0 * k / (n_back - 1)
-        root = on_hood(math.pi + u * 1.0, HZ + 0.08 - 0.03 * abs(u), -0.015)
-        spread = u * 0.32
+        root = on_hood(math.pi + u * 1.02, HZ + 0.09 - 0.03 * abs(u), -0.014)
+        spread = u * 0.34
         ctrl = [root, root + Vector((spread * 0.3, 0.07, -0.24)),
-                Vector((spread * 0.75 + root.x * 0.3, 0.3, 0.64)), Vector((spread, 0.31, 0.44)),
-                Vector((spread * 1.1, 0.28, 0.3 + rng.uniform(-0.03, 0.03)))]
-        lock(mb, ctrl, 0.125 - 0.01 * abs(u), back, n=11, flat=0.55, wave=0.045, phase=k * 0.9, freq=2.2,
-             curl=0.05, curl_turn=230.0 * (1.0 if u >= 0 else -1.0), curl_axis=(0.0, 1.0, 0.0), tip=0.42,
-             grad=(0.08, 0.6), r_lo=0.08, segs=6)
-    # Lush pink hair tail hanging on the legend's left behind the leg (art: next to the right edge).
+                Vector((spread * 0.75 + root.x * 0.3, 0.29, 0.64)), Vector((spread, 0.30, 0.44)),
+                Vector((spread * 1.08, 0.27, 0.31 + rng.uniform(-0.025, 0.025)))]
+        lock(mb, ctrl, 0.132 - 0.01 * abs(u), back, n=10, flat=0.42, wave=0.04, phase=k * 0.9, freq=2.0,
+             curl=0.036, curl_turn=75.0 * (1.0 if u >= 0 else -1.0), curl_axis=(0.0, 1.0, 0.0), curl_steps=3,
+             tip=0.18, grad=(0.06, 0.58), r_lo=0.14, up=(0.0, -1.0, 0.0), segs=6)
+
+    # Lush wavy pink-gold hair tail sweeping out to viewer's right (+X, matching solar_po.jpg).
     tail_bones = ["hips", "tail_1", "tail_2", "tail_3"]
-    base = Vector((0.04, 0.15, 0.36))
-    for k, (dx, dy, r0, ph) in enumerate(((0.0, 0.0, 0.075, 0.0), (0.03, 0.04, 0.066, 1.2), (-0.02, -0.03, 0.06, 2.3))):
-        ctrl = [base + Vector((dx * 0.3, dy * 0.3, 0.0)), Vector((0.15 + dx, 0.2 + dy, 0.29)),
-                Vector((0.25 + dx, 0.2 + dy, 0.17)), Vector((0.29 + dx, 0.16 + dy, 0.06))]
-        lock(mb, ctrl, r0, tail_bones, n=10, flat=0.6, wave=0.025, phase=ph, curl=0.04, curl_turn=-220.0,
-             curl_axis=(0.0, 1.0, 0.0), tip=0.4, grad=(0.0, 0.6), r_lo=0.35, up=(0.0, -1.0, 0.2), segs=7)
+    base = Vector((0.05, 0.15, 0.36))
+    for k, (dx, dy, r0, ph, rlo) in enumerate((
+        (0.00, 0.00, 0.090, 0.0, 0.16),
+        (0.03, 0.04, 0.080, 1.1, 0.28),
+        (-0.02, -0.03, 0.074, 2.2, 0.35),
+    )):
+        ctrl = [base + Vector((dx * 0.3, dy * 0.3, 0.0)),
+                Vector((0.20 + dx, 0.20 + dy, 0.29)),
+                Vector((0.33 + dx, 0.19 + dy, 0.17)),
+                Vector((0.38 + dx, 0.14 + dy, 0.09))]
+        lock(mb, ctrl, r0, tail_bones, n=9, flat=0.46, wave=0.026, phase=ph, curl=0.042, curl_turn=-125.0,
+             curl_axis=(0.0, 1.0, 0.0), curl_steps=3, tip=0.16, grad=(0.04, 0.56), r_lo=rlo,
+             up=(0.0, -1.0, 0.2), segs=6)
     return mb.finish(col, rig)
 
 
@@ -344,7 +400,7 @@ def plush_feather(mb, root, direction, length, width, side_dir, r_root, r_tip, b
     nrm = d.cross(sd).normalized()
     fr = [0.0, 0.32, 0.66, 0.9, 1.0]
     pts = [root + d * length * f + nrm * curl * math.sin(f * math.pi * 0.9) for f in fr]
-    widths = [width * 0.5, width, width * 0.98, width * 0.7, width * 0.3]
+    widths = [width * 0.54, width * 1.04, width * 1.06, width * 0.80, width * 0.38]
     spark = [rng.random() < 0.3 for _ in fr]
 
     def mask(co, i, n):
@@ -360,7 +416,7 @@ def plush_feather(mb, root, direction, length, width, side_dir, r_root, r_tip, b
 
 
 def build_wings(mats, col, rig):
-    """Radiant angel wings arching above the head: golden arch and coverts, rosy-pink inner feathers."""
+    """Radiant angel wings arching above the head: lush golden outer fan & coverts, rosy-pink heart."""
     mb = lb.MeshBuilder("wings", mats)
     for sign, s in ((1.0, "l"), (-1.0, "r")):
         arm = catmull([(p[0] * sign, p[1], p[2]) for p in WING], 16)
@@ -373,34 +429,34 @@ def build_wings(mats, col, rig):
         n_p = 7
         for k in range(n_p):
             f = k / (n_p - 1)
-            a = math.radians(40.0 - 96.0 * f)
+            a = math.radians(42.0 - 94.0 * f)
             d = Vector((math.cos(a) * sign, 0.08 + 0.04 * f, math.sin(a)))
-            rr, rt = (0.55 - 0.2 * f, 0.05 + 0.2 * f) if f < 0.45 else (0.4 + 0.2 * f, 0.75 + 0.25 * f)
-            plush_feather(mb, at(1.0 - 0.54 * f) + Vector((0.0, 0.02, 0.0)), d, 0.64 - 0.14 * f, 0.19 - 0.01 * f,
+            rr, rt = (0.58 - 0.18 * f, 0.04 + 0.2 * f) if f < 0.48 else (0.42 + 0.2 * f, 0.76 + 0.24 * f)
+            plush_feather(mb, at(1.0 - 0.52 * f) + Vector((0.0, 0.02, 0.0)), d, 0.65 - 0.14 * f, 0.225 - 0.015 * f,
                           along, rr, rt, bones, curl=0.045)
         n_s = 5
         for k in range(n_s):
             f = k / (n_s - 1)
-            a = math.radians(-62.0 - 30.0 * f)
+            a = math.radians(-58.0 - 30.0 * f)
             d = Vector((math.cos(a) * sign * 0.92, 0.08, math.sin(a)))
-            plush_feather(mb, at(0.46 - 0.4 * f) + Vector((0.0, 0.012, 0.0)), d, 0.42 - 0.08 * f, 0.17, along,
-                          0.55, 0.95, bones, curl=0.038)
+            plush_feather(mb, at(0.46 - 0.4 * f) + Vector((0.0, 0.012, 0.0)), d, 0.42 - 0.08 * f, 0.18, along,
+                          0.55, 0.96, bones, curl=0.038)
         n_m = 6
         for k in range(n_m):
             f = k / (n_m - 1)
-            a = math.radians(24.0 - 96.0 * f)
+            a = math.radians(24.0 - 92.0 * f)
             d = Vector((math.cos(a) * sign * 0.96, -0.012, math.sin(a)))
-            plush_feather(mb, at(0.95 - 0.86 * f) + Vector((0.0, -0.014, 0.01)), d, 0.3 - 0.04 * f, 0.16, along,
-                          0.3, 0.85, bones, curl=0.025)
+            plush_feather(mb, at(0.95 - 0.86 * f) + Vector((0.0, -0.014, 0.01)), d, 0.31 - 0.04 * f, 0.17, along,
+                          0.32, 0.88, bones, curl=0.025)
         n_u = 5
         for k in range(n_u):
             f = k / (n_u - 1)
-            a = math.radians(28.0 - 84.0 * f)
+            a = math.radians(28.0 - 82.0 * f)
             d = Vector((math.cos(a) * sign * 0.94, -0.026, math.sin(a)))
-            plush_feather(mb, at(0.86 - 0.82 * f) + Vector((0.0, -0.028, 0.018)), d, 0.2 - 0.03 * f, 0.14, along,
-                          0.0, 0.25, bones, curl=0.018)
+            plush_feather(mb, at(0.86 - 0.82 * f) + Vector((0.0, -0.028, 0.018)), d, 0.21 - 0.03 * f, 0.15, along,
+                          0.0, 0.26, bones, curl=0.018)
         v0 = mb.begin()
-        lb.sweep(mb, arm, [0.036 - 0.018 * i / (len(arm) - 1) for i in range(len(arm))], "wing", segs=7, caps=(True, True))
+        lb.sweep(mb, arm, [0.036 - 0.018 * i / (len(arm) - 1) for i in range(len(arm))], "wing", segs=6, caps=(True, True))
         mb.end(v0, bones, mask=lambda co, i, n: (0.08, 0.25, 0.0), power=4.0)
     return mb.finish(col, rig)
 
@@ -414,20 +470,21 @@ def build_cape(mats, col, rig):
     mi_out = mb.slot("cape")
     mi_in = mb.slot("cape2")
     nu, nv = 19, 10
-    th0, th1 = math.radians(-86.0), math.radians(86.0)
+    th0, th1 = math.radians(-78.0), math.radians(78.0)
     z_top, z_bot = 0.79, 0.04
 
     def pos(i, j, off):
         u = i / (nu - 1)
         v = j / (nv - 1)
-        wrap = 1.0 + 0.28 * v ** 1.3
+        # Wide A-flare framing floating legs while staying cleanly behind the open arms & paws.
+        wrap = 1.0 + 0.16 * v ** 1.3
         th = (th0 + (th1 - th0) * u) * wrap
-        corner_dip = -0.05 * v ** 2.0 * abs(u * 2.0 - 1.0) ** 2.6
-        wave_hem = 0.022 * v ** 1.8 * math.cos((u * 2.0 - 1.0) * math.pi * 2.5)
+        corner_dip = -0.055 * v ** 2.0 * abs(u * 2.0 - 1.0) ** 2.6
+        wave_hem = 0.024 * v ** 1.8 * math.cos((u * 2.0 - 1.0) * math.pi * 2.5)
         z = z_top + (z_bot - z_top) * v + corner_dip + wave_hem
-        r = 0.155 + 0.46 * v ** 0.88 + 0.036 * math.sin(th * 7.0 + 0.35) * v ** 1.15
+        r = 0.155 + 0.49 * v ** 0.88 + 0.036 * math.sin(th * 7.0 + 0.35) * v ** 1.15
         r += 0.025 * (1.0 - v) * math.cos(th) ** 2
-        cy = 0.04 + 0.12 * v
+        cy = 0.07 + 0.14 * v
         return Vector((math.sin(th) * (r + off), cy + math.cos(th) * (r + off), z))
 
     outer, inner = [], []
@@ -450,12 +507,11 @@ def build_cape(mats, col, rig):
                   "cape_r_1", "cape_r_2", "cape_r_3"]
 
     def cape_mask(co, i, n):
-        # Gold star specks on the lining (cape2 has no 2nd colour, Col.G sparkles in Godot).
-        g = 0.95 if hash01(i, 7) < 0.035 and co.z < 0.66 else 0.0
-        return (0.0, g, 0.22 * lb.smoothstep(0.68, 0.78, co.z))
+        g = 0.95 if hash01(i, 7) < 0.038 and co.z < 0.66 else 0.0
+        return (0.0, g, 0.24 * lb.smoothstep(0.68, 0.78, co.z))
 
     mb.end(v0, cape_bones, mask=cape_mask, power=3.8)
-    # Gold trim along the hem and front edges + filigree curls at the lower corners.
+    # Gold trim along hem & front edges + filigree curls at the lower outer corners.
     v0 = mb.begin()
     hem = [pos(i, nv - 1, 0.0) + Vector((0.0, 0.0, 0.008)) for i in range(nu)]
     lb.sweep(mb, hem, 0.013, "gold", segs=6, flat=0.55, caps=(True, True), up=(0.0, 0.0, 1.0))
@@ -467,10 +523,10 @@ def build_cape(mats, col, rig):
         p_up = pos(i, nv - 3, -0.014)
         p_in = pos(i_in, nv - 2, -0.014)
         p_curl = p_tip.lerp(p_in, 0.55) + Vector((0.0, -0.008, 0.045))
-        fil = catmull([p_tip, p_up.lerp(p_curl, 0.45), p_curl, p_in], 9)
-        lb.sweep(mb, fil, [0.006, 0.008, 0.0085, 0.008, 0.0075, 0.007, 0.0065, 0.006, 0.0045], "gold", segs=6, caps=(True, True))
+        fil = catmull([p_tip, p_up.lerp(p_curl, 0.45), p_curl, p_in], 8)
+        lb.sweep(mb, fil, [0.006, 0.008, 0.0085, 0.008, 0.0075, 0.007, 0.006, 0.0045], "gold", segs=5, caps=(True, True))
     mb.end(v0, cape_bones, power=3.8)
-    # Shoulder mantle wrapping to the star clasp, fur ruff under the chin.
+    # Shoulder mantle wrapping cleanly into a soft V at the gold STAR clasp (no beaded spheres).
     v0 = mb.begin()
     mu, mv = 19, 4
     m_out, m_in = [], []
@@ -478,11 +534,11 @@ def build_cape(mats, col, rig):
     def mpos(i, j, off):
         u = i / (mu - 1)
         v = j / (mv - 1)
-        th = math.radians(-172.0 + 344.0 * u)
-        rxx = 0.135 + 0.085 * v
-        ryy = 0.125 + 0.068 * v
-        dip = -0.035 * max(0.0, -math.cos(th))
-        z = 0.815 - 0.072 * v + dip * (0.4 + 0.6 * v)
+        th = math.radians(-170.0 + 340.0 * u)
+        rxx = 0.132 + 0.084 * v
+        ryy = 0.122 + 0.066 * v
+        dip = -0.042 * max(0.0, -math.cos(th))
+        z = 0.812 - 0.070 * v + dip * (0.45 + 0.55 * v)
         return Vector((math.sin(th) * (rxx + off), 0.01 + math.cos(th) * (ryy + off), z))
 
     for j in range(mv):
@@ -499,21 +555,16 @@ def build_cape(mats, col, rig):
         for i in (0, mu - 1):
             q = (m_out[j][i], m_in[j][i], m_in[j + 1][i], m_out[j + 1][i])
             bm.faces.new(q if i == 0 else tuple(reversed(q))).material_index = mi_out
-    lb.sweep(mb, [mpos(i, mv - 1, 0.009) for i in range(mu)], 0.009, "gold", segs=6, caps=(True, True))
-    for k in range(5):
-        u = -1.0 + 2.0 * k / 4.0
-        th = math.radians(180.0 + u * 55.0)
-        c = Vector((math.sin(th) * 0.115, 0.01 + math.cos(th) * 0.125, 0.805 - 0.012 * (1.0 - abs(u))))
-        lb.ellipsoid(mb, c, (0.036, 0.03, 0.026), "fur", segs=7, rings=5)
-    star_3d(mb, Vector((0.0, -0.19, 0.742)), (0.0, -1.0, 0.18), 0.054, 0.025, 0.018, "gold")
+    lb.sweep(mb, [mpos(i, mv - 1, 0.009) for i in range(mu)], 0.0085, "gold", segs=5, caps=(True, True))
+    star_3d(mb, Vector((0.0, -0.180, 0.742)), (0.0, -1.0, 0.16), 0.056, 0.026, 0.018, "gold")
     for sign in (1.0, -1.0):
-        lb.ellipsoid(mb, (sign * 0.068, -0.175, 0.768), (0.015, 0.015, 0.015), "gold", segs=8, rings=6)
+        lb.ellipsoid(mb, (sign * 0.060, -0.166, 0.768), (0.012, 0.012, 0.012), "gold", segs=6, rings=5)
     mb.end(v0, ["chest", "neck"], power=4.0)
     return mb.finish(col, rig)
 
 
 # ---------------------------------------------------------------------------------------------
-# 5. Heart belly screen
+# 5. Heart belly screen (3 concentric rings conformed to torso so belly never pokes through)
 # ---------------------------------------------------------------------------------------------
 def heart_xy(t, rx, rz):
     s, c = math.sin(t), math.cos(t)
@@ -523,13 +574,13 @@ def heart_xy(t, rx, rz):
 
 
 def build_heart_screen(mats, col, rig):
-    """Heart screen conformed to the torso: pale rim (art: silver-white) + gold lip, glass UV 0..1."""
+    """Heart screen conformed to the torso: pale rim + metallic lip, 3-ring glass (UV 0..1)."""
     rx = P["screen_w"] * 0.54
     rz = P["screen_h"] * 0.52
     zc = P["screen_z"]
     frame = lb.MeshBuilder("screen_frame", mats)
     face = lb.MeshBuilder("screen_face", mats)
-    n = 36
+    n = 28
     outer, inner, glass = [], [], []
     for k in range(n):
         hx, hy = heart_xy(2.0 * math.pi * k / n, rx, rz)
@@ -543,7 +594,7 @@ def build_heart_screen(mats, col, rig):
     v0 = frame.begin()
     surf = lb.torso_surface
     o_f = [bm.verts.new(surf(P, x, zc + y, out=0.015)) for x, y in outer]
-    m_f = [bm.verts.new(surf(P, (ox + ix) * 0.5, zc + (oy + iy) * 0.5, out=0.021)) for (ox, oy), (ix, iy) in zip(outer, inner)]
+    m_f = [bm.verts.new(surf(P, (ox + ix) * 0.5, zc + (oy + iy) * 0.5, out=0.022)) for (ox, oy), (ix, iy) in zip(outer, inner)]
     i_f = [bm.verts.new(surf(P, x, zc + y, out=0.012)) for x, y in inner]
     o_b = [bm.verts.new(surf(P, x, zc + y, out=-0.01)) for x, y in outer]
     i_b = [bm.verts.new(surf(P, x, zc + y, out=0.0)) for x, y in inner]
@@ -553,20 +604,30 @@ def build_heart_screen(mats, col, rig):
         bm.faces.new((m_f[k], m_f[kn], i_f[kn], i_f[k])).material_index = mi_lip
         bm.faces.new((o_b[k], o_b[kn], o_f[kn], o_f[k])).material_index = mi_dark
         bm.faces.new((i_f[k], i_f[kn], i_b[kn], i_b[k])).material_index = mi_dark
-    frame.end(v0, ["hips", "spine"], power=3.0)
+    frame.end(v0, ["hips", "spine", "chest"], power=3.0)
     bm2 = face.bm
     mi_s = face.slot("screen")
     v1 = face.begin()
-    ctr = bm2.verts.new(surf(P, 0.0, zc + 0.008, out=0.006))
-    ring = [bm2.verts.new(surf(P, x, zc + y, out=0.005)) for x, y in glass]
+    # 3 concentric conformed rings: prevents the curved plush belly from ever poking through the glass!
+    ctr = bm2.verts.new(surf(P, 0.0, zc + 0.008, out=0.009))
+    rings = [
+        [bm2.verts.new(surf(P, x * f, zc + 0.008 * (1.0 - f) + y * f, out=0.009 - 0.003 * f)) for x, y in glass]
+        for f in (1.0 / 3.0, 2.0 / 3.0, 1.0)
+    ]
     for k in range(n):
-        bm2.faces.new((ctr, ring[k], ring[(k + 1) % n])).material_index = mi_s
+        kn = (k + 1) % n
+        bm2.faces.new((ctr, rings[0][k], rings[0][kn])).material_index = mi_s
+    for ri in range(len(rings) - 1):
+        a, b = rings[ri], rings[ri + 1]
+        for k in range(n):
+            kn = (k + 1) % n
+            bm2.faces.new((a[k], b[k], b[kn], a[kn])).material_index = mi_s
     uv_w, uv_h = rx * 2.15, rz * 2.15
     for f in bm2.faces:
         for loop in f.loops:
             co = loop.vert.co
             loop[face.uv].uv = (0.5 + co.x / uv_w, 0.5 + (co.z - zc) / uv_h)
-    face.end(v1, ["hips", "spine"], power=3.0)
+    face.end(v1, ["hips", "spine", "chest"], power=3.0)
     return frame.finish(col, rig), face.finish(col, rig, facing=(0.0, -1.0, 0.0))
 
 
@@ -574,19 +635,19 @@ def build_heart_screen(mats, col, rig):
 # 6. Floating crown, custard drops, rune ring (separate bone-attached objects)
 # ---------------------------------------------------------------------------------------------
 def build_crown(mats, col, rig):
-    """Small floating gold coronet: pointed peaks with pearls, pink crystal gems on the band."""
+    """Small floating gold coronet: flared 5-peak silhouette with floating pearls & pink crystal gems."""
     mb = lb.MeshBuilder("crown", mats)
     bm = mb.bm
     mi = mb.slot("gold")
-    z0 = CROWN + 0.315
-    r_bot, r_top, thick = 0.05, 0.066, 0.008
+    z0 = CROWN + 0.305
+    r_bot, r_top, thick = 0.056, 0.076, 0.008
     n_seg, n_peaks = 25, 5
     v0 = mb.begin()
     bo, bi, to, ti = [], [], [], []
     for k in range(n_seg):
         a = -math.pi * 0.5 + 2.0 * math.pi * k / n_seg
         wave = 0.5 + 0.5 * math.cos(n_peaks * (a + math.pi * 0.5))
-        h = 0.042 + (0.038 + 0.014 * max(0.0, -math.sin(a)) ** 2) * wave ** 1.7
+        h = 0.042 + (0.040 + 0.014 * max(0.0, -math.sin(a)) ** 2) * wave ** 1.7
         ca, sa = math.cos(a), math.sin(a)
         bo.append(bm.verts.new((ca * (r_bot + thick * 0.5), sa * (r_bot + thick * 0.5), z0)))
         bi.append(bm.verts.new((ca * (r_bot - thick * 0.5), sa * (r_bot - thick * 0.5), z0)))
@@ -598,21 +659,21 @@ def build_crown(mats, col, rig):
         bm.faces.new((bi[kn], bi[k], ti[k], ti[kn])).material_index = mi
         bm.faces.new((to[k], to[kn], ti[kn], ti[k])).material_index = mi
         bm.faces.new((bi[k], bi[kn], bo[kn], bo[k])).material_index = mi
-    rim = [(math.cos(2.0 * math.pi * k / 24) * (r_bot + 0.003), math.sin(2.0 * math.pi * k / 24) * (r_bot + 0.003), z0 + 0.004)
-           for k in range(25)]
+    rim = [(math.cos(2.0 * math.pi * k / 20) * (r_bot + 0.003), math.sin(2.0 * math.pi * k / 20) * (r_bot + 0.003), z0 + 0.004)
+           for k in range(21)]
     lb.sweep(mb, rim, 0.007, "gold", segs=5, caps=(False, False), up=(0.0, 0.0, 1.0))
     for p in range(n_peaks):
         a = -math.pi * 0.5 + 2.0 * math.pi * p / n_peaks
-        h = 0.042 + 0.038 + 0.014 * max(0.0, -math.sin(a)) ** 2 + 0.016
-        pr = 0.01 if p == 0 else 0.008
+        h = 0.042 + 0.040 + 0.014 * max(0.0, -math.sin(a)) ** 2 + 0.017
+        pr = 0.0105 if p == 0 else 0.0085
         lb.ellipsoid(mb, (math.cos(a) * (r_top + 0.004), math.sin(a) * (r_top + 0.004), z0 + h), (pr, pr, pr * 1.15),
-                     "gold", segs=8, rings=6)
+                     "gold", segs=7, rings=5)
     for p in range(3):
         a = -math.pi * 0.5 + (p - 1) * 0.66
         nrm = Vector((math.cos(a), math.sin(a), 0.12)).normalized()
         c = Vector((math.cos(a) * (r_bot + 0.012), math.sin(a) * (r_bot + 0.012), z0 + 0.026))
-        gr = 0.013 if p == 1 else 0.01
-        lb.disc(mb, c, nrm, gr, gr * 1.25, "crystal", segs=10, depth=0.006)
+        gr = 0.013 if p == 1 else 0.010
+        lb.disc(mb, c, nrm, gr, gr * 1.25, "crystal", segs=8, depth=0.006)
     mb.end(v0, "head", mask=lambda co, i, n: (0.0, 0.4, 0.0))
     return attach_to_bone(mb.finish(col, rig), rig, "head")
 
@@ -624,60 +685,79 @@ def teardrop(mb, pos, scale, tilt_x, tilt_y):
     local = [(0.0, 0.0, -0.05), (0.0, 0.0, -0.025), (0.003, 0.0, 0.008), (0.01, 0.0, 0.04), (0.022, 0.0, 0.068)]
     pts = [p0 + rot @ (Vector(lp) * scale) for lp in local]
     radii = [r * scale for r in (0.02, 0.033, 0.026, 0.014, 0.0035)]
-    lb.sweep(mb, pts, radii, "crystal", segs=9, flat=0.92, caps=(True, True), up=(0.0, -1.0, 0.0))
+    lb.sweep(mb, pts, radii, "crystal", segs=8, flat=0.92, caps=(True, True), up=(0.0, -1.0, 0.0))
 
 
 def build_drops(mats, col, rig):
-    """6 floating pink custard drops + 4 tiny beads framing the arms, waist and cape."""
+    """6 floating pink custard drops + 4 tiny beads framing the silhouette cleanly outside hair/cape."""
     mb = lb.MeshBuilder("drops", mats)
-    specs = [((-0.58, -0.05, 0.66), 1.05, 6.0, -18.0), ((-0.52, -0.1, 0.44), 0.78, -5.0, -10.0),
-             ((-0.38, -0.12, 0.12), 0.9, 8.0, 14.0), ((0.6, -0.04, 0.68), 1.0, 5.0, 20.0),
-             ((0.57, -0.09, 0.42), 0.92, -6.0, 16.0), ((0.4, -0.12, 0.08), 0.88, 10.0, -22.0)]
-    beads = [((-0.5, -0.06, 0.74), 0.012), ((-0.45, -0.12, 0.2), 0.011), ((0.66, -0.06, 0.55), 0.011), ((0.47, -0.11, 0.16), 0.012)]
+    specs = [
+        ((-0.66, -0.05, 0.68), 1.06, 6.0, -18.0),
+        ((-0.58, -0.10, 0.48), 0.80, -5.0, -12.0),
+        ((-0.44, -0.12, 0.14), 0.92, 8.0, 14.0),
+        ((0.68, -0.04, 0.66), 1.02, 5.0, 20.0),
+        ((0.63, -0.09, 0.42), 0.92, -6.0, 16.0),
+        ((0.48, -0.12, 0.11), 0.90, 10.0, -22.0),
+    ]
+    beads = [
+        ((-0.57, -0.06, 0.75), 0.012),
+        ((-0.51, -0.12, 0.21), 0.011),
+        ((0.74, -0.06, 0.55), 0.011),
+        ((0.55, -0.11, 0.18), 0.012),
+    ]
     v0 = mb.begin()
     for p, sc, tx, ty in specs:
         teardrop(mb, p, sc, tx, ty)
     for p, r in beads:
-        lb.ellipsoid(mb, p, (r, r, r * 1.1), "crystal", segs=7, rings=5)
+        lb.ellipsoid(mb, p, (r, r, r * 1.1), "crystal", segs=6, rings=5)
     mb.end(v0, "chest", mask=lambda co, i, n: (0.0, 0.45, 0.0))
     return attach_to_bone(mb.finish(col, rig), rig, "chest")
 
 
 def build_rune_ring(mats, col, rig):
-    """Soft glowing double ring around the waist with glyph cards; Godot spins the node about Y."""
+    """Airy glowing double ring around the hips (below paws) with tilted rune glyph cards; Godot spins about Y."""
     mb = lb.MeshBuilder("rune_ring", mats)
-    zc, r_in, r_out, n_seg = 0.4, 0.5, 0.56, 40
+    zc, r_in, r_out, n_seg = 0.35, 0.52, 0.60, 36
     v0 = mb.begin()
-    for rad, th in ((r_in, 0.0045), (r_out, 0.006)):
-        ring = [(math.cos(2.0 * math.pi * k / n_seg) * rad, math.sin(2.0 * math.pi * k / n_seg) * rad, zc) for k in range(n_seg + 1)]
+    for rad, th, dz in ((r_in, 0.0038, -0.008), (r_out, 0.0046, 0.008)):
+        ring = [(math.cos(2.0 * math.pi * k / n_seg) * rad, math.sin(2.0 * math.pi * k / n_seg) * rad, zc + dz)
+                for k in range(n_seg + 1)]
         lb.sweep(mb, ring, th, "halo", segs=4, caps=(False, False), up=(0.0, 0.0, 1.0))
     r_mid = (r_in + r_out) * 0.5
-    n_glyphs = 18
+    n_glyphs = 16
     for k in range(n_glyphs):
         a = 2.0 * math.pi * k / n_glyphs
         rad = Vector((math.cos(a), math.sin(a), 0.0))
         tan = Vector((-math.sin(a), math.cos(a), 0.0))
+        up_t = (rad * 0.45 + Vector((0.0, 0.0, 1.0))).normalized()
         c = Vector((math.cos(a) * r_mid, math.sin(a) * r_mid, zc))
         kind = k % 3
         if kind == 0:
-            lb.card(mb, [c - tan * 0.026 - rad * 0.012, c + tan * 0.026 + rad * 0.012], 0.009, "halo", thick=0.003,
-                    side=(0.0, 0.0, 1.0), across=2)
-            lb.card(mb, [c - rad * 0.014, c + rad * 0.014], 0.008, "halo", thick=0.003, side=(0.0, 0.0, 1.0), across=2)
+            lb.card(mb, [c - tan * 0.028 - rad * 0.015, c + tan * 0.028 + rad * 0.015], 0.008, "halo",
+                    thick=0.003, side=up_t, across=2)
         elif kind == 1:
-            lb.card(mb, [c - tan * 0.02, c, c + tan * 0.02], [0.004, 0.02, 0.004], "halo", thick=0.003, side=rad, across=2)
+            lb.card(mb, [c - tan * 0.024, c, c + tan * 0.024], [0.004, 0.022, 0.004], "halo",
+                    thick=0.003, side=rad, across=2)
         else:
-            lb.card(mb, [c - tan * 0.024 + rad * 0.01, c - rad * 0.012, c + tan * 0.024 + rad * 0.01], 0.008, "halo",
-                    thick=0.003, side=(0.0, 0.0, 1.0), across=2)
+            lb.card(mb, [c - tan * 0.026 + rad * 0.014, c - rad * 0.014, c + tan * 0.026 + rad * 0.014], 0.008,
+                    "halo", thick=0.003, side=up_t, across=2)
     mb.end(v0, "root", mask=lambda co, i, n: (0.0, 0.6, 0.0))
     return attach_to_bone(mb.finish(col, rig), rig, "root")
 
 
 # ---------------------------------------------------------------------------------------------
-# 7. Graceful happy floating idle (art: one knee tucked, paws open)
+# 7. Graceful happy floating idle (art: one knee gently tucked, paws open)
 # ---------------------------------------------------------------------------------------------
 def solar_idle(_p, _default_keys):
-    base = lb.merge(lb.arm_pose(4, 10, 14, side="l"), lb.arm_pose(4, 10, 14, side="r"),
-                    lb.legs_pose(18, 34, -8, 16), {"root_loc": (0.0, 0.11, 0.0)})
+    base = lb.merge(
+        lb.arm_pose(2, 12, 10, twist=-14, side="l"),
+        lb.arm_pose(2, 12, 10, twist=-14, side="r"),
+        {
+            "thigh_l": (22.0, 6.0, -7.0), "shin_l": (-40.0, 0.0, 4.0), "foot_l": (22.0, 0.0, 0.0),
+            "thigh_r": (4.0, -5.0, 5.0), "shin_r": (-12.0, 0.0, -3.0), "foot_r": (14.0, 0.0, 0.0),
+            "head": (-2.0, 0.0, 2.5), "root_loc": (0.0, 0.11, 0.0),
+        },
+    )
 
     def add(d):
         out = dict(base)

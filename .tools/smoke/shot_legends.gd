@@ -1,13 +1,26 @@
 extends "res://__smoke/smoke_base.gd"
-## Stage 3D-3 art review for Legend3D (real renderer):
-## Captures front lineup, 3/4 view, face close-ups (normal + eye glow), clip key poses
-## with wind & springs settled, shader effects (glow/tint/dissolve), CreatureView framing,
-## and a direct shader showcase of all 5 legend faces + hair_toon angel-ring + Col masks.
+## Stage 3D-3 art review for Legend3D (real renderer), saved to .tools/shots/legend3d_*.png:
+## every legend in its own framed panel (3 x 2 grid of sub-viewports): front, 3/4, back, face
+## close-ups (normal + eye glow / expressions), two sets of clip key poses with springs settled,
+## shader effects (glow / tint / dissolve), the shader board and CreatureView cards.
+## Runtime checks on the real models: off-tree re-setup, materials on every surface, springs on
+## every chain type (hair/cape/wing/tail/ant/tent/band), accessories, all clips returning to idle,
+## look-at, dissolve, glow and status tint on every material.
 
 const LEGEND_KEYS: Array[String] = ["8_9_4", "0_8_4", "0_3_4", "2_6_4", "4_7_4"]
+const POSES_A: Array[String] = ["ult_charge", "attack", "victory", "ult_release", "ko"]
+const TIMES_A: Array[float] = [0.85, 0.40, 0.90, 0.50, 0.90]
+const POSES_B: Array[String] = ["intro", "cast", "hit", "dash", "ult_charge"]
+const TIMES_B: Array[float] = [0.55, 0.55, 0.12, 0.20, 1.40]
+const DRIVEN_ASTRAL: Array[String] = [
+	"hair_b_3", "hair_r_3", "cape_c_3", "wing_l_2", "tail_3", "ant_2", "tent_1_2", "tent_3r_3",
+]
+const DRIVEN_INFERNO: Array[String] = ["band_l_2", "band_r_2"]
 
 var out_dir: String = ""
 var world: Node3D = null
+var ui_root: Control = null
+var _cams: Array[Camera3D] = []
 
 
 func _ready() -> void:
@@ -20,92 +33,72 @@ func _ready() -> void:
 	for key: String in LEGEND_KEYS:
 		demos.append(GameData.make_supreme_demo(key))
 
-	var has_prem: bool = Legend3D.model_path(demos[0]) != ""
+	await _runtime_checks(demos)
 
-	# 1. Front lineup (all 5 legends framed cleanly, springs settled)
-	_make_world(Vector3(0.0, 1.30, 8.2), Vector3(0.0, 0.72, 0.0), 30.0)
-	_spawn_row(demos, 1.48, 0.0)
+	var legs: Array[Tubby3D] = _grid(demos, 0.0, "front")
 	await wait(0.9)
 	await shot("legend3d_front")
-	await _clear_world()
+	_clear_grid()
 
-	# 2. 3/4 hero lineup (angle showcases wings, capes, hair angel-ring and outlines)
-	_make_world(Vector3(0.0, 1.35, 8.4), Vector3(0.0, 0.74, 0.0), 30.0)
-	var row_3q: Array[Tubby3D] = _spawn_row(demos, 1.50, 34.0)
-	for i in row_3q.size():
-		if row_3q[i] is Legend3D:
-			(row_3q[i] as Legend3D).set_wind(0.9)
+	legs = _grid(demos, 32.0, "3/4, light wind")
+	for t: Tubby3D in legs:
+		if t is Legend3D:
+			(t as Legend3D).set_wind(0.8)
 	await wait(0.9)
 	await shot("legend3d_3q")
-	await _clear_world()
+	_clear_grid()
 
-	# 3. Face close-ups (lashes, star pupils, black sclera, fangs, third eye)
-	var face_y: float = 0.98 if has_prem else 0.68
-	_make_world(Vector3(0.0, face_y + 0.06, 4.6), Vector3(0.0, face_y, 0.0), 26.0)
-	var row_face: Array[Tubby3D] = _spawn_row(demos, 0.90, 0.0)
-	for t: Tubby3D in row_face:
-		t.look_at_point(Vector3(0.0, face_y + 0.05, 4.0))
+	legs = _grid(demos, 200.0, "back: capes, wings, tails")
+	await wait(0.9)
+	await shot("legend3d_back")
+	_clear_grid()
+
+	legs = _grid(demos, 0.0, "faces")
 	await wait(0.6)
-	await shot("legend3d_faces")
-
-	# 4. Face close-ups with eye glow + expressions
-	for i in row_face.size():
-		if row_face[i] is Legend3D:
-			(row_face[i] as Legend3D).set_eye_glow(1.0)
-		if i == 2:
-			row_face[i].set_expression("happy", 10.0)
-		elif i == 3:
-			row_face[i].set_expression("hurt", 10.0)
+	_frame_faces(legs)
+	for i in legs.size():
+		legs[i].look_at_point(_cams[i].global_position)
 	await wait(0.45)
-	await shot("legend3d_faces_glow")
-	await _clear_world()
-
-	# 5. Clip key poses with wind and settled springs
-	_make_world(Vector3(0.0, 1.35, 8.6), Vector3(0.0, 0.74, 0.0), 31.0)
-	var row_pose: Array[Tubby3D] = _spawn_row(demos, 1.52, 18.0)
-	var pose_clips: Array[String] = ["ult_charge", "attack", "victory", "ult_release", "ko"]
-	var pose_times: Array[float] = [0.85, 0.45, 0.90, 0.60, 0.85]
-	for i in row_pose.size():
-		var t: Tubby3D = row_pose[i]
-		if t is Legend3D and (t as Legend3D).is_premium():
-			var leg: Legend3D = t as Legend3D
-			leg.play_clip(pose_clips[i], 0.0, 1.0)
-			if pose_clips[i] == "ult_charge" or pose_clips[i] == "ult_release":
-				leg.set_wind(2.4)
-				leg.set_eye_glow(0.95)
-			var steps: int = int(pose_times[i] / 0.025)
-			for _s in steps:
-				leg._process(0.025)
-			leg.set_idle_paused(true)
-		else:
-			if i == 1:
-				t.play_attack()
-			elif i == 2:
-				t.play_happy()
-			elif i == 4:
-				t.play_ko()
+	await shot("legend3d_faces")
+	var exprs: Array[String] = ["normal", "hurt", "happy", "normal", "happy"]
+	for i in legs.size():
+		if legs[i] is Legend3D:
+			(legs[i] as Legend3D).set_eye_glow(1.0)
+		legs[i].set_expression(exprs[i], 10.0)
 	await wait(0.35)
-	await shot("legend3d_poses")
-	await _clear_world()
+	await shot("legend3d_faces_glow")
+	_clear_grid()
 
-	# 6. Shader effects (glow, status tint, dissolve)
-	_make_world(Vector3(0.0, 1.30, 8.2), Vector3(0.0, 0.72, 0.0), 30.0)
-	var row_fx: Array[Tubby3D] = _spawn_row(demos, 1.48, 12.0)
-	row_fx[0].set_glow(0.95)
-	row_fx[1].set_status_tint(Color("#ff5522"), 0.55)
-	row_fx[2].set_status_tint(Color("#44ddff"), 0.55)
-	row_fx[3].play_dissolve(1.0)
-	if row_fx[4] is Legend3D:
-		(row_fx[4] as Legend3D).set_eye_glow(1.0)
-		(row_fx[4] as Legend3D).set_wind(2.8)
+	legs = _grid(demos, 18.0, "poses: ult_charge, attack, victory, ult_release, ko")
+	await wait(0.5)
+	_pose(legs, POSES_A, TIMES_A)
+	await wait(0.25)
+	await shot("legend3d_poses")
+	_clear_grid()
+
+	legs = _grid(demos, 18.0, "poses: intro, cast, hit, dash, ult_charge")
+	await wait(0.5)
+	_pose(legs, POSES_B, TIMES_B)
+	await wait(0.25)
+	await shot("legend3d_poses2")
+	_clear_grid()
+
+	legs = _grid(demos, 14.0, "glow, burn tint, freeze tint, dissolve, eye glow + wind")
+	await wait(0.5)
+	legs[0].set_glow(0.95)
+	legs[1].set_status_tint(Color("#ff5522"), 0.55)
+	legs[2].set_status_tint(Color("#44ddff"), 0.55)
+	legs[3].play_dissolve(1.0)
+	if legs[4] is Legend3D:
+		(legs[4] as Legend3D).set_eye_glow(1.0)
+		(legs[4] as Legend3D).set_wind(2.8)
 	await wait(0.45)
 	await shot("legend3d_effects")
-	await _clear_world()
+	_clear_grid()
 
-	# 7. Direct shader board: all 5 legend faces + hair_toon angel-ring + toon Col masks
 	_make_world(Vector3(0.0, 1.05, 5.4), Vector3(0.0, 0.92, 0.0), 30.0)
 	var face_mats: Array[ShaderMaterial] = _build_shader_board()
-	await wait(0.5)
+	await wait(0.45)
 	await shot("legend3d_shaders")
 	for fm: ShaderMaterial in face_mats:
 		fm.set_shader_parameter("eye_glow", 1.0)
@@ -113,33 +106,314 @@ func _ready() -> void:
 	await shot("legend3d_shaders_glow")
 	await _clear_world()
 
-	# 8. CreatureView framing check (5 showcase cards)
-	var ui_root := Control.new()
+	_views(demos)
+	await wait(0.9)
+	await shot("legend3d_views")
+	ui_root.queue_free()
+	ui_root = null
+	await frames(2)
+
+	_verify_springs_and_quality()
+	finish()
+
+
+## One sub-viewport per legend (3 columns); the sixth cell names the shot.
+func _grid(demos: Array, yaw_deg: float, title: String) -> Array[Tubby3D]:
+	ui_root = Control.new()
 	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	get_tree().root.add_child(ui_root)
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color("#0e0820")
+	ui_root.add_child(bg)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	ui_root.add_child(grid)
+	_cams.clear()
+	var out: Array[Tubby3D] = []
+	for i in demos.size():
+		var cont := SubViewportContainer.new()
+		cont.stretch = true
+		cont.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cont.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		grid.add_child(cont)
+		var vp := SubViewport.new()
+		vp.own_world_3d = true
+		vp.msaa_3d = Viewport.MSAA_4X
+		cont.add_child(vp)
+		var cam: Camera3D = _cell_world(vp)
+		_cams.append(cam)
+		var t: Tubby3D = Legend3D.spawn(demos[i])
+		vp.add_child(t)
+		t.setup(demos[i], 1.0, 1.0)
+		t.rotation_degrees.y = yaw_deg
+		out.append(t)
+		var tgt := Vector3(0.0, 0.88, 0.0)
+		cam.look_at_from_position(tgt + Vector3(0.0, 0.42, 5.4), tgt)
+	var lbl := Label.new()
+	lbl.text = "Legend3D\n" + title
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", 22)
+	grid.add_child(lbl)
+	return out
+
+
+func _cell_world(vp: SubViewport) -> Camera3D:
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("#231541")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("#948bc4")
+	env.environment.ambient_light_energy = 0.72
+	env.environment.glow_enabled = true
+	env.environment.glow_intensity = 0.42
+	env.environment.glow_bloom = 0.12
+	env.environment.glow_hdr_threshold = 0.95
+	vp.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("#fff6e8")
+	sun.light_energy = 1.2
+	sun.rotation_degrees = Vector3(-38.0, 28.0, 0.0)
+	sun.shadow_enabled = true
+	vp.add_child(sun)
+	var rim_l := DirectionalLight3D.new()
+	rim_l.light_color = Color("#99ccff")
+	rim_l.light_energy = 0.35
+	rim_l.rotation_degrees = Vector3(-18.0, -145.0, 0.0)
+	vp.add_child(rim_l)
+	var disk := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.5
+	cyl.bottom_radius = 1.5
+	cyl.height = 0.02
+	cyl.radial_segments = 48
+	disk.mesh = cyl
+	disk.position = Vector3(0.0, -0.01, 0.0)
+	var fmat := StandardMaterial3D.new()
+	fmat.albedo_color = Color("#3a2768")
+	fmat.roughness = 0.9
+	disk.material_override = fmat
+	vp.add_child(disk)
+	var cam := Camera3D.new()
+	cam.fov = 30.0
+	vp.add_child(cam)
+	cam.make_current()
+	return cam
+
+
+func _frame_faces(legs: Array[Tubby3D]) -> void:
+	for i in legs.size():
+		var head: Vector3 = legs[i].anchor_position("head")
+		if legs[i] is Legend3D:
+			head = (legs[i] as Legend3D).bone_position("head") + Vector3(0.0, 0.13, 0.0)
+		_cams[i].look_at_from_position(head + Vector3(0.0, 0.05, 1.75), head)
+
+
+## Plays each legend's clip from the start and steps it to a key pose with the springs following.
+func _pose(legs: Array[Tubby3D], clips: Array[String], times: Array[float]) -> void:
+	for i in legs.size():
+		if not (legs[i] is Legend3D and (legs[i] as Legend3D).is_premium()):
+			continue
+		var leg: Legend3D = legs[i] as Legend3D
+		leg.play_clip(clips[i], 0.0, 1.0)
+		if clips[i].begins_with("ult"):
+			leg.set_wind(2.2)
+			leg.set_eye_glow(0.9)
+		for _s in int(times[i] / 0.025):
+			leg._process(0.025)
+		leg.set_idle_paused(true)
+
+
+func _clear_grid() -> void:
+	if ui_root != null and is_instance_valid(ui_root):
+		ui_root.queue_free()
+	ui_root = null
+	_cams.clear()
+
+
+func _views(demos: Array) -> void:
+	ui_root = Control.new()
+	ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	get_tree().root.add_child(ui_root)
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.color = Color("#160b2e")
 	ui_root.add_child(bg)
-	var hbox := HBoxContainer.new()
-	hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hbox.add_theme_constant_override("separation", 12)
-	ui_root.add_child(hbox)
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.add_theme_constant_override("separation", 10)
+	ui_root.add_child(vbox)
+	var top := HBoxContainer.new()
+	top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	top.add_theme_constant_override("separation", 10)
+	vbox.add_child(top)
 	for demo in demos:
 		var cv := CreatureView.new()
 		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cv.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		hbox.add_child(cv)
 		cv.show_creature(demo, 1.0)
-	get_tree().root.add_child(ui_root)
-	await wait(0.9)
-	await shot("legend3d_views")
-	ui_root.queue_free()
+		top.add_child(cv)
+	# Real card sizes of Супердом / Лаборатория / Высш. леги (main.gd).
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom.add_theme_constant_override("separation", 24)
+	vbox.add_child(bottom)
+	var sizes: Array[Vector2] = [Vector2(260, 260), Vector2(220, 220), Vector2(200, 210)]
+	for i in sizes.size():
+		var cv := CreatureView.new()
+		cv.custom_minimum_size = sizes[i]
+		bottom.add_child(cv)
+		cv.show_creature(demos[i * 2], -1.0 if i == 2 else 1.0)
+
+
+func _runtime_checks(demos: Array) -> void:
+	var w := Node3D.new()
+	get_tree().root.add_child(w)
+	var legs: Array[Legend3D] = []
+	for d in demos:
+		var t: Tubby3D = Legend3D.spawn(d)
+		var leg: Legend3D = t as Legend3D
+		check(leg != null, "Legend3D.spawn gives Legend3D for %s" % str(d.get("name", "?")))
+		if leg == null:
+			t.free()
+			continue
+		# CreatureView-like: set up twice off-tree, then enter the tree.
+		var holder := Node3D.new()
+		holder.add_child(leg)
+		leg.setup(d, 1.0, 1.0)
+		leg.setup(d, 1.0, 1.0)
+		w.add_child(holder)
+		legs.append(leg)
+	await frames(3)
+	for leg: Legend3D in legs:
+		var label: String = leg._slug
+		check(leg.is_premium(), "%s is premium (%s)" % [label, Legend3D.model_path(leg.data)])
+		check(_materials_ok(leg), "%s: every surface has a legend material" % label)
+		check(leg._springs != null and leg._springs.bone_count() >= 20, (
+			"%s: %d spring bones" % [label, leg._springs.bone_count() if leg._springs else 0]
+		))
+	if legs.size() >= 2:
+		await _check_springs_and_accessories(legs)
+		await _check_clips_look_and_fx(legs)
+	w.queue_free()
 	await frames(2)
 
-	# 9. Live spring solver & CreatureView GraphicsQuality smoke verification
-	_verify_springs_and_quality()
 
-	finish()
+func _check_springs_and_accessories(legs: Array[Legend3D]) -> void:
+	var astral: Legend3D = legs[0]
+	var inferno: Legend3D = legs[1]
+	astral.set_wind(1.5)
+	inferno.set_wind(1.5)
+	var b_a: Array[Quaternion] = _bone_rots(astral, DRIVEN_ASTRAL)
+	var b_i: Array[Quaternion] = _bone_rots(inferno, DRIVEN_INFERNO)
+	var acc_before: Array[Array] = []
+	for leg: Legend3D in legs:
+		var arr: Array[Transform3D] = []
+		for n: Node3D in leg._acc_nodes:
+			arr.append(n.transform)
+		acc_before.append(arr)
+	await wait(0.35)
+	var a_a: Array[Quaternion] = _bone_rots(astral, DRIVEN_ASTRAL)
+	for i in DRIVEN_ASTRAL.size():
+		var moved: float = b_a[i].angle_to(a_a[i])
+		check(moved > 0.002, "astral spring %s moves (%.4f rad)" % [DRIVEN_ASTRAL[i], moved])
+	var a_i: Array[Quaternion] = _bone_rots(inferno, DRIVEN_INFERNO)
+	for i in DRIVEN_INFERNO.size():
+		if inferno._skeleton.find_bone(DRIVEN_INFERNO[i]) >= 0:
+			var moved: float = b_i[i].angle_to(a_i[i])
+			check(moved > 0.002, "inferno spring %s moves (%.4f rad)" % [DRIVEN_INFERNO[i], moved])
+	for li in legs.size():
+		var leg: Legend3D = legs[li]
+		for ai in leg._acc_nodes.size():
+			var prev_xf: Transform3D = acc_before[li][ai]
+			var moved_acc: bool = not leg._acc_nodes[ai].transform.is_equal_approx(prev_xf)
+			check(moved_acc, "%s accessory %s animates" % [leg._slug, leg._acc_nodes[ai].name])
+
+
+func _check_clips_look_and_fx(legs: Array[Legend3D]) -> void:
+	var astral: Legend3D = legs[0]
+	for clip: String in Legend3D.CLIPS:
+		if clip == "idle" or clip == "ko":
+			continue
+		var dur: float = astral.play_clip(clip, 0.12)
+		check(dur > 0.1 and astral._anim_player.current_animation == clip, "clip %s plays" % clip)
+		var steps: int = int(ceil((dur + 0.15) / 0.05))
+		for _s in steps:
+			astral._process(0.05)
+		check(astral._anim_player.current_animation == "idle", "clip %s returns to idle" % clip)
+	astral.play_clip("ko", 0.1)
+	for _s in 30:
+		astral._process(0.05)
+	check(astral._anim_player.current_animation == "ko", "ko clip holds at end")
+	astral.play_clip("idle", 0.0)
+
+	astral.look_at_point(astral.global_position + Vector3(2.0, 1.2, 1.0))
+	await wait(0.4)
+	check(astral._head_look_cur.x > 0.12, "head turns to the look-at point")
+
+	for leg: Legend3D in legs:
+		leg.set_glow(0.8)
+		leg.set_status_tint(Color("#ff5522"), 0.5)
+		check(_all_param_near(leg, "glow_boost", 0.8), "%s glow on every material" % leg._slug)
+		check(_all_param_near(leg, "tint_amount", 0.5), "%s tint on every material" % leg._slug)
+		leg.set_glow(0.0)
+		leg.set_status_tint(Color.WHITE, 0.0)
+		leg.play_dissolve(0.18)
+	await wait(0.35)
+	for leg: Legend3D in legs:
+		check(not leg.visible and _all_dissolved(leg), "%s dissolves fully" % leg._slug)
+		leg.reset_dissolve()
+
+
+func _bone_rots(leg: Legend3D, names: Array[String]) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for bn: String in names:
+		var bi: int = leg._skeleton.find_bone(bn)
+		out.append(leg._skeleton.get_bone_pose_rotation(bi) if bi >= 0 else Quaternion())
+	return out
+
+
+func _meshes(leg: Legend3D) -> Array[Node]:
+	return leg._kit_root.find_children("*", "MeshInstance3D", true, false)
+
+
+func _materials_ok(leg: Legend3D) -> bool:
+	for n: Node in _meshes(leg):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for si in mi.mesh.get_surface_count():
+			var m: Material = mi.get_surface_override_material(si)
+			if not (m is ShaderMaterial) or not leg._mats.has(m):
+				return false
+	return true
+
+
+func _all_param_near(leg: Legend3D, pname: String, want: float) -> bool:
+	for n: Node in _meshes(leg):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for si in mi.mesh.get_surface_count():
+			var m: ShaderMaterial = mi.get_surface_override_material(si) as ShaderMaterial
+			if m == null or absf(float(m.get_shader_parameter(pname)) - want) > 0.05:
+				return false
+	return true
+
+
+func _all_dissolved(leg: Legend3D) -> bool:
+	for n: Node in _meshes(leg):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for si in mi.mesh.get_surface_count():
+			var m: ShaderMaterial = mi.get_surface_override_material(si) as ShaderMaterial
+			while m != null:
+				if float(m.get_shader_parameter("dissolve")) < 0.99:
+					return false
+				m = m.next_pass as ShaderMaterial
+	return true
 
 
 func _make_world(cam_pos: Vector3, look: Vector3, fov: float) -> void:
@@ -157,48 +431,17 @@ func _make_world(cam_pos: Vector3, look: Vector3, fov: float) -> void:
 	env.environment.glow_bloom = 0.16
 	env.environment.glow_hdr_threshold = 0.92
 	world.add_child(env)
-
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color("#fff6e8")
 	sun.light_energy = 1.25
 	sun.rotation_degrees = Vector3(-38.0, 28.0, 0.0)
 	sun.shadow_enabled = true
 	world.add_child(sun)
-
-	var rim_l := DirectionalLight3D.new()
-	rim_l.light_color = Color("#99ccff")
-	rim_l.light_energy = 0.45
-	rim_l.rotation_degrees = Vector3(-18.0, -145.0, 0.0)
-	world.add_child(rim_l)
-
-	var floor_mi := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(22.0, 12.0)
-	floor_mi.mesh = plane
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color("#28184d")
-	fmat.roughness = 0.85
-	floor_mi.material_override = fmat
-	world.add_child(floor_mi)
-
 	var cam := Camera3D.new()
 	cam.fov = fov
 	world.add_child(cam)
 	cam.look_at_from_position(cam_pos, look)
 	cam.make_current()
-
-
-func _spawn_row(list: Array, spacing: float, yaw_deg: float) -> Array[Tubby3D]:
-	var out: Array[Tubby3D] = []
-	var x0: float = -spacing * float(list.size() - 1) * 0.5
-	for i in list.size():
-		var t: Tubby3D = Legend3D.spawn(list[i])
-		world.add_child(t)
-		t.position = Vector3(x0 + spacing * float(i), 0.0, 0.0)
-		t.setup(list[i], 1.0, 1.0)
-		t.rotation_degrees.y = yaw_deg
-		out.append(t)
-	return out
 
 
 func _build_shader_board() -> Array[ShaderMaterial]:
@@ -216,7 +459,7 @@ func _build_shader_board() -> Array[ShaderMaterial]:
 	for i in LEGEND_KEYS.size():
 		var key: String = LEGEND_KEYS[i]
 		var slug: String = str(Legend3D.SLUGS[key])
-		var pal: Dictionary = Legend3D.PALETTES[slug]
+		var pal: Dictionary = LegendLook.PALETTES[slug]
 		var x: float = x0 + spacing * float(i)
 		var out_mat := ShaderMaterial.new()
 		out_mat.shader = sh_out
@@ -224,7 +467,6 @@ func _build_shader_board() -> Array[ShaderMaterial]:
 		out_mat.set_shader_parameter("outline_width", 0.008)
 		out_mat.set_shader_parameter("distance_scale", 0.5)
 
-		# Top row: legend face shader with all bespoke options
 		var fmat := ShaderMaterial.new()
 		fmat.shader = sh_face
 		fmat.set_shader_parameter("skin_color", Color(str(pal["skin"])))
@@ -243,7 +485,6 @@ func _build_shader_board() -> Array[ShaderMaterial]:
 		fmi.position = Vector3(x, 1.50, 0.0)
 		world.add_child(fmi)
 
-		# Middle row: hair_toon angel-ring + ombre + sparkle + outline
 		var hmat := ShaderMaterial.new()
 		hmat.shader = sh_hair
 		hmat.set_shader_parameter("albedo_color", Color(str(pal["hair"])))
@@ -263,7 +504,6 @@ func _build_shader_board() -> Array[ShaderMaterial]:
 		hmi.position = Vector3(x, 0.88, 0.0)
 		world.add_child(hmi)
 
-		# Bottom row: toon Col masks (wing gradient + star sparkle + crevice + specular)
 		var tmat := ShaderMaterial.new()
 		tmat.shader = sh_toon
 		tmat.set_shader_parameter("albedo_color", Color(str(pal["wing"])))
@@ -316,7 +556,6 @@ func _emit_vcol_tri(
 ) -> void:
 	for pt: Vector3 in [a, b, c]:
 		var n: Vector3 = pt.normalized()
-		# R = bottom-to-top ombre, G = star sparkle spots, B = equatorial crevice band
 		var r_mask: float = clampf((rad - pt.y) / (2.0 * rad), 0.0, 1.0)
 		var spk: float = (
 			1.0 if sin(pt.x * 55.0) * sin(pt.y * 55.0) * cos(pt.z * 55.0) > 0.72 else 0.0
@@ -343,28 +582,25 @@ func _verify_springs_and_quality() -> void:
 		skel.set_bone_rest(i, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.18, 0.0)))
 	var sp := LegendSprings.new()
 	sp.setup(skel)
-	assert(sp.bone_count() == 9, "expected 9 spring bones")
+	check(sp.bone_count() == 9, "procedural springs found 9 bones")
 	for q_lvl in [0, 1, 2]:
 		sp.restore_rest_poses()
 		sp.step(0.016, Vector3(0.0, 0.0, -5.0), Vector3(1.0, 0.0, 0.0), 0.5, q_lvl)
-	var rot_after: Quaternion = skel.get_bone_pose_rotation(3)
-	assert(rot_after.is_normalized(), "spring rotation stays normalized")
+	check(skel.get_bone_pose_rotation(3).is_normalized(), "spring rotation stays normalized")
 	skel.queue_free()
 
-	# Verify CreatureView tracks Settings.changed("quality") live
 	var saved_q: String = Settings.quality
 	var cv := CreatureView.new()
 	get_tree().root.add_child(cv)
 	for q: String in ["low", "medium", "high", "ultra"]:
 		Settings.set_quality(q)
-		assert(cv._viewport.msaa_3d == GraphicsQuality.msaa(), "CreatureView MSAA live")
-		assert(
+		check(cv._viewport.msaa_3d == GraphicsQuality.msaa(), "CreatureView MSAA live (%s)" % q)
+		check(
 			absf(cv._viewport.scaling_3d_scale - GraphicsQuality.scale_3d()) < 0.001,
-			"CreatureView 3D scale live"
+			"CreatureView 3D scale live (%s)" % q
 		)
 	Settings.set_quality(saved_q)
 	cv.queue_free()
-	print("SMOKE pass: springs (", sp.bone_count(), " chains) + CreatureView live quality")
 
 
 func _clear_world() -> void:

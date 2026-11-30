@@ -739,7 +739,7 @@ def build_screen(P, mats, col, rig, w=None, h=None, heart=False):
     for k in range(n):
         kn = (k + 1) % n
         bm.faces.new((i_f[k], i_f[kn], i_b[kn], i_b[k])).material_index = mi_dark
-    frame.end(v0, ["hips", "spine"], power=3.0)
+    frame.end(v0, ["hips", "spine", "chest"], power=3.0)
     bm2 = face.bm
     mi_s = face.slot("screen")
     v1 = face.begin()
@@ -756,7 +756,7 @@ def build_screen(P, mats, col, rig, w=None, h=None, heart=False):
         for loop in f.loops:
             co = loop.vert.co
             loop[face.uv].uv = (0.5 + co.x / w, 0.5 + (co.z - zc) / h)
-    face.end(v1, ["hips", "spine"], power=3.0)
+    face.end(v1, ["hips", "spine", "chest"], power=3.0)
     return frame.finish(col, rig), face.finish(col, rig, facing=(0.0, -1.0, 0.0))
 
 
@@ -1134,7 +1134,7 @@ def render_previews(prefix, out_dir, col, rig, P, poses=None, size=900, art=None
         scene.render.resolution_x = 768
         scene.render.resolution_y = 768
         _look(cam, shots[0][1], tgt)
-        tmp = os.path.join(out_dir, "_front768.png")
+        tmp = os.path.join(out_dir, "_%s_front768.png" % prefix)  # prefixed: legends build in parallel
         scene.render.filepath = tmp
         bpy.ops.render.render(write_still=True)
         _contact_sheet([tmp, art], os.path.join(out_dir, "%s_vs_art.png" % prefix), 768, cols=2)
@@ -1148,7 +1148,7 @@ def render_previews(prefix, out_dir, col, rig, P, poses=None, size=900, art=None
     tiles = []
     for clip, frame in poses:
         set_pose(rig, P, clip, frame)
-        fp = os.path.join(out_dir, "_tile_%s_%d.png" % (clip, frame))
+        fp = os.path.join(out_dir, "_%s_tile_%s_%d.png" % (prefix, clip, frame))
         scene.render.filepath = fp
         bpy.ops.render.render(write_still=True)
         tiles.append(fp)

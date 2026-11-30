@@ -116,7 +116,7 @@ void fragment() {
 
 	float g = clamp(glow_boost, 0.0, 1.0);
 	vec3 glow_emit = mix(base, vec3(1.0, 0.96, 0.88), 0.25) * (g * 0.36);
-	EMISSION = base * (0.16 + emission_strength)
+	EMISSION = base * (0.06 + emission_strength)
 		+ sparkle_color.rgb * spk * 0.95
 		+ glow_emit
 		+ flash_color.rgb * flash_amount * 0.85

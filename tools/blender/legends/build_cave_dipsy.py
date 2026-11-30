@@ -2,21 +2,21 @@
 
     blender --background --factory-startup --python tools/blender/legends/build_cave_dipsy.py -- <out.glb> [--renders <dir>]
 
-Canon: assets/art/cave_dipsy.jpg. A broad heavy TITAN in a wide crouched stance:
-  - green plush fur with crisp brown spots (conformal fur2 decals snapped to the body) and brown
-    "gloves" / "boots" on forearms, paws and shins (Col.R -> fur2)
-  - long wild wavy green hair, whole crimson streak strands (Col.R = 1 -> hair2)
-  - cow-print top hat (bandage crown/brim + dark conformal cow spots), curved ridged horns, glowing
-    green cross antenna on the ant_1/ant_2 chain
-  - torn glowing wings: one slab per wing over a polar grid (jagged spikes, ripped holes), black inner
-    "flame" panel (wing slot, Col.R = 0) inside the glowing green membrane
-  - purple tattered cape (slab grid with torn hem + holes, cape2 inside), gold trim, high collar,
-    gold ring clasps and a double gold chain necklace
-  - glowing red claws on every paw, heart palm pads, metal belly-screen bezel (Godot draws the cracked
-    red glitch screen, violet eyes and the fanged grin)
-  - heavy clips: slow weighty idle, two-handed overhead slam attack, stomp intro, quake ult_release.
-Helpers here (generic, not in legend_base): lazy grid_slab (closed slab with holes, no vertex deletion),
-shell (partial ellipsoid without deletion), decal (conformal patch snapped with a BVH).
+Canon: assets/art/cave_dipsy.jpg. A broad heavy TITAN in a wide crouched battle stance:
+  - green plush fur with crisp brown spots (conformal fur2 decals snapped via BVH) and dark brown
+    gloves/boots on forearms, paws, shins and feet (Col.R -> fur2)
+  - lush wild wavy green hair with bold crimson-red streak strands (whole strands Col.R = 1 -> hair2)
+    curling around the face, billowing past the shoulders and sweeping between the splayed legs
+  - jaunty tilted cow-print top hat (bandage white crown/brim + dark conformal cow patches), thick
+    curved ridged bull horns hugging the crown, and a glowing green trefoil cross antenna (ant_1/ant_2)
+  - bat-like torn glowing wings: wide razor upper tip + scalloped jagged lobes + torn holes, with a
+    seam-free pitch-black flame-burst inner panel (wing slot) inside the glowing neon-green membrane
+  - wide flaring fan-shaped purple tattered cape (fully visible in front view with ripped holes &
+    ragged hem), sweeping gold trim along front edges and high flared collar, gold clasps & double chain
+  - thick glowing crimson claws on hands and feet, red heart palm pads, metal belly-screen bezel
+    re-skinned to match the torso bones so the screen never clips when bending
+  - heavy titan clips: wide crouched stance across all clips, slow weighty idle, dramatic two-handed
+    overhead slam attack, heavy stomp intro, twin-fist quake ult_release.
 """
 import math
 import os
@@ -31,34 +31,38 @@ from mathutils import Matrix, Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
 SLUG = "cave_dipsy"
-# Preview colours = scripts/legend_3d.gd PALETTES["cave_dipsy"] (Godot recolours by slot name).
+# Preview colours calibrated to scripts/legend_3d.gd PALETTES["cave_dipsy"] (Godot recolours by slot).
 COLORS = {
     "fur": "#469e40", "fur2": "#593820", "hair": "#42bd47", "hair2": "#cc2d35", "skin": "#c2a296",
     "face": "#c2a296", "pad": "#ff2454", "eye": "#cc3bff", "screen": "#b81d33", "dark": "#1f1824",
     "gold": "#e8ba3c", "accent": "#38ff7a", "glow": "#5eff96", "cape": "#5e3099", "cape2": "#381a63",
-    "wing": "#15141c", "wing2": "#33ff77", "membrane": "#26e86c", "bandage": "#ebe8e0", "metal": "#7c7088",
+    "wing": "#0d0c12", "wing2": "#33ff77", "membrane": "#26e86c", "bandage": "#ebe8e0", "metal": "#7c7088",
     "crystal": "#33ff7a", "pumpkin": "#ff6624", "claw": "#ff2452", "halo": "#5eff96",
 }
+
+# Broad, heavy pear-shaped titan proportions
 P = lb.params(
-    stance="titan", motion=0.9,
-    head_z=1.0, head_r=(0.272, 0.248, 0.246),
-    torso_z=0.5, torso_r=(0.272, 0.238, 0.31), belly=0.3,
-    hip_z=0.34, leg_x=0.185, leg_r=0.108, foot_r=(0.12, 0.162, 0.074),
-    shoulder=(0.25, -0.01, 0.72), elbow=(0.43, -0.05, 0.575), wrist=(0.53, -0.1, 0.43),
-    arm_r=0.088, hand_r=0.11,
-    ear_base=(0.205, 0.02, 1.06), ear_tip=(0.43, 0.055, 1.27), ear_w=0.108,
-    tail=[(0.0, 0.2, 0.33), (0.0, 0.3, 0.29), (0.0, 0.36, 0.22), (0.0, 0.39, 0.15)], tail_r=0.05,
-    face_rx=0.205, face_rz=0.162, face_dz=-0.032,
-    screen_w=0.27, screen_h=0.19, screen_z=0.5,
+    stance="titan", motion=0.88,
+    head_z=1.01, head_r=(0.276, 0.25, 0.246),
+    torso_z=0.505, torso_r=(0.288, 0.246, 0.315), belly=0.35,
+    hip_z=0.345, leg_x=0.208, leg_r=0.118, foot_r=(0.134, 0.176, 0.078),
+    shoulder=(0.268, -0.01, 0.725), elbow=(0.458, -0.055, 0.58), wrist=(0.562, -0.115, 0.44),
+    arm_r=0.095, hand_r=0.118,
+    ear_base=(0.205, 0.02, 1.055), ear_tip=(0.465, 0.048, 1.29), ear_w=0.122,
+    tail=[(0.0, 0.21, 0.33), (0.0, 0.31, 0.29), (0.0, 0.37, 0.22), (0.0, 0.4, 0.14)], tail_r=0.052,
+    face_rx=0.208, face_rz=0.164, face_dz=-0.03,
+    screen_w=0.276, screen_h=0.192, screen_z=0.505,
 )
 HC = Vector((0.0, 0.0, P["head_z"]))
 CROWN = P["head_z"] + P["head_r"][2]
-HAT_BASE = Vector((-0.012, 0.012, CROWN - 0.012))
-HAT_TILT = Matrix.Rotation(math.radians(-8.0), 3, "Y")
-HAT_H = 0.255
-WROOT = Vector((0.11, 0.2, 0.87))
+HAT_BASE = Vector((-0.016, 0.012, CROWN - 0.014))
+HAT_TILT = Matrix.Rotation(math.radians(-10.0), 3, "Y")
+HAT_H = 0.28
+
+# Wing frame: sweeps wide & diagonally up-outward (bat/dragon silhouette matching canon art)
+WROOT = Vector((0.14, 0.22, 0.865))
 W_OUT = Vector((math.cos(math.radians(14.0)), math.sin(math.radians(14.0)), 0.0))
-W_A0, W_A1 = -32.0, 80.0
+W_A0, W_A1 = -28.0, 64.0
 rng = random.Random(264)
 
 
@@ -78,7 +82,7 @@ def wing_pt(sign, r, a_deg):
     a = math.radians(a_deg)
     out = Vector((W_OUT.x * sign, W_OUT.y, 0.0))
     root = Vector((WROOT.x * sign, WROOT.y, WROOT.z))
-    return root + out * (r * math.cos(a)) + Vector((0.0, 0.0, r * math.sin(a))) + Vector((0.0, 0.12 * r * r, 0.0))
+    return root + out * (r * math.cos(a)) + Vector((0.0, 0.0, r * math.sin(a))) + Vector((0.0, 0.09 * r * r, 0.0))
 
 
 def catmull(points, n):
@@ -96,37 +100,35 @@ def catmull(points, n):
 
 
 def rig_extra():
-    """Chains re-fitted to the broad titan: wings, cape, side hair, antenna above the top hat."""
+    """Refit contract chains (wings, cape, side hair, antenna) to the broad titan silhouette."""
     extra = {}
-    chain = [wing_pt(1.0, r, 38.0) for r in (0.04, 0.32, 0.6, 0.88)]
+    chain = [wing_pt(1.0, r, 35.0) for r in (0.04, 0.38, 0.74, 1.1)]
     cz = P["shoulder"][2] + 0.06
-    hz, hx = P["head_z"], P["head_r"][0] * 0.96
-    for s, f, sg in (("l", lambda p: tuple(p), 1.0), ("r", mirror, -1.0)):
+    hz, hx = P["head_z"], P["head_r"][0] * 0.98
+    for s, f in (("l", lambda p: tuple(p)), ("r", mirror)):
         for k in range(3):
             extra["wing_%s_%d" % (s, k + 1)] = (f(chain[k]), f(chain[k + 1]), "chest" if k == 0 else "wing_%s_%d" % (s, k), True)
-        cp = [(0.24, 0.12, cz), (0.36, 0.2, cz - 0.22), (0.47, 0.24, cz - 0.45), (0.56, 0.24, cz - 0.68)]
-        hp = [(hx, -0.02, hz + 0.02), (hx + 0.08, 0.0, hz - 0.2), (hx + 0.15, 0.03, hz - 0.42), (hx + 0.2, 0.06, hz - 0.62)]
+        cp = [(0.26, 0.16, cz), (0.46, 0.18, cz - 0.24), (0.66, 0.16, cz - 0.48), (0.85, 0.12, cz - 0.72)]
+        hp = [(hx, -0.02, hz + 0.02), (hx + 0.1, 0.0, hz - 0.2), (hx + 0.18, 0.03, hz - 0.4), (hx + 0.24, 0.05, hz - 0.56)]
         for k in range(3):
             extra["cape_%s_%d" % (s, k + 1)] = (f(cp[k]), f(cp[k + 1]), "chest" if k == 0 else "cape_%s_%d" % (s, k), True)
             extra["hair_%s_%d" % (s, k + 1)] = (f(hp[k]), f(hp[k + 1]), "head" if k == 0 else "hair_%s_%d" % (s, k), True)
-    cc = [(0.0, 0.3, cz + 0.01), (0.0, 0.36, cz - 0.22), (0.0, 0.42, cz - 0.45), (0.0, 0.46, cz - 0.68)]
+    cc = [(0.0, 0.28, cz + 0.01), (0.0, 0.36, cz - 0.24), (0.0, 0.44, cz - 0.48), (0.0, 0.50, cz - 0.72)]
     for k in range(3):
         extra["cape_c_%d" % (k + 1)] = (cc[k], cc[k + 1], "chest" if k == 0 else "cape_c_%d" % k, True)
-    a0 = hat_pt(0.0, 0.0, HAT_H + 0.02)
-    a1 = a0 + Vector((0.0, 0.0, 0.08))
-    a2 = a1 + Vector((0.0, 0.0, 0.12))
+    a0 = hat_pt(0.0, 0.0, HAT_H + 0.015)
+    a1 = a0 + Vector((0.0, 0.0, 0.09))
+    a2 = a1 + Vector((0.0, 0.0, 0.13))
     extra["ant_1"] = (tuple(a0), tuple(a1), "head", True)
     extra["ant_2"] = (tuple(a1), tuple(a2), "ant_1", True)
     return extra
 
 
 # ---------------------------------------------------------------------------------------------
-# Generic helpers
+# Generic geometry & skinning helpers
 # ---------------------------------------------------------------------------------------------
 def grid_slab(mb, nu, nv, pos, nrm, thick, keep, slot_of, bones, mask=None, power=3.0):
-    """Closed slab over a nu x nv vertex grid. Kept cells get both sides, exposed cell borders get walls
-    (jagged edges, torn holes). Vertices are created lazily: no bmesh deletion, so later parts keep their
-    vertex ranges. slot_of(i, j, outer) -> slot name."""
+    """Closed slab over a nu x nv grid; kept cells get front/back faces, exposed edges get walls."""
     bm = mb.bm
     cache = {}
 
@@ -151,8 +153,8 @@ def grid_slab(mb, nu, nv, pos, nrm, thick, keep, slot_of, bones, mask=None, powe
     mb.end(v0, bones, mask=mask, power=power)
 
 
-def shell(mb, center, radii, slot, keep, segs=26, rings=15):
-    """Ellipsoid surface keeping only faces whose centre passes keep(c) (lazy vertices, open edges)."""
+def shell(mb, center, radii, slot, keep, segs=22, rings=13):
+    """Partial ellipsoid keeping only faces passing keep(center)."""
     bm = mb.bm
     mi = mb.slot(slot)
     cx, cy, cz = center
@@ -188,7 +190,6 @@ def shell(mb, center, radii, slot, keep, segs=26, rings=15):
 
 
 def body_tree(mb):
-    """BVH of the body built so far (normals recalculated on a copy) for snapping decals."""
     bm = mb.bm.copy()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     tree = BVHTree.FromBMesh(bm)
@@ -196,8 +197,8 @@ def body_tree(mb):
     return tree
 
 
-def decal(mb, tree, near, radius, slot, seed, lift=0.0032, thick=0.007, n=11, wobble=0.24):
-    """Organic spot hugging the surface nearest to `near`: centre + mid ring + rim, thin closed slab."""
+def decal(mb, tree, near, radius, slot, seed, lift=0.0046, thick=0.0085, n=8, wobble=0.24):
+    """Crisp organic spot snapped cleanly above the body facets via BVH (zero facet poke-through)."""
     loc, nrm, _i, _d = tree.find_nearest(Vector(near))
     if loc is None:
         return
@@ -208,21 +209,20 @@ def decal(mb, tree, near, radius, slot, seed, lift=0.0032, thick=0.007, n=11, wo
     bm = mb.bm
     mi = mb.slot(slot)
     rings_top, rings_bot = [], []
-    for f in (0.55, 1.0):
+    for f, ef in ((0.55, 0.92), (1.0, 0.72)):
         top, bot = [], []
         for k in range(n):
             a = math.tau * k / n
-            w = 1.0 + wobble * math.sin(2 * a + ph[0]) + wobble * 0.6 * math.sin(3 * a + ph[1]) + wobble * 0.3 * math.sin(5 * a + ph[2])
+            w = 1.0 + wobble * math.sin(2 * a + ph[0]) + wobble * 0.55 * math.sin(3 * a + ph[1]) + wobble * 0.25 * math.sin(5 * a + ph[2])
             p = loc + (t1 * math.cos(a) + t2 * math.sin(a)) * radius * f * w
             q, qn, _qi, _qd = tree.find_nearest(p)
             if q is None:
                 q, qn = p, nrm
-            edge = 0.45 if f == 1.0 else 1.0
-            top.append(bm.verts.new(q + qn * lift * edge))
+            top.append(bm.verts.new(q + qn * (lift * ef)))
             bot.append(bm.verts.new(q - qn * (thick - lift)))
         rings_top.append(top)
         rings_bot.append(bot)
-    ct = bm.verts.new(loc + nrm * (lift + 0.0006))
+    ct = bm.verts.new(loc + nrm * (lift + 0.0008))
     cb = bm.verts.new(loc - nrm * (thick - lift))
     for k in range(n):
         kn = (k + 1) % n
@@ -232,8 +232,9 @@ def decal(mb, tree, near, radius, slot, seed, lift=0.0032, thick=0.007, n=11, wo
         bm.faces.new((cb, rings_bot[1][kn], rings_bot[1][k])).material_index = mi
 
 
-def strand(mb, ctrl, r0, slot, bones, n=8, flat=0.45, tip=0.005, power=4.0, segs=6, wave=0.0, phase=0.0, red=False):
-    """Tapered wavy lock; red=True sets Col.R = 1 on the whole strand (hair2 crimson streak)."""
+def strand(mb, ctrl, r0, slot, bones, n=8, flat=0.46, tip=0.006, power=4.0, segs=6, wave=0.0, phase=0.0,
+           red=False, taper=1.75):
+    """Lush plush wavy hair lock; higher taper keeps mid-body thick & curly until the pointed tip."""
     pts = catmull(ctrl, n)
     if wave:
         axis = (pts[-1] - pts[0]).normalized()
@@ -243,62 +244,54 @@ def strand(mb, ctrl, r0, slot, bones, n=8, flat=0.45, tip=0.005, power=4.0, segs
         side.normalize()
         for i in range(1, n):
             t = i / (n - 1)
-            pts[i] = pts[i] + side * (wave * math.sin(phase + t * math.pi * 2.3) * (0.25 + 0.75 * t))
-    radii = [max(tip, r0 * (1.0 - (i / (n - 1)) ** 1.4)) for i in range(n)]
+            pts[i] = pts[i] + side * (wave * math.sin(phase + t * math.pi * 2.5) * (0.22 + 0.78 * t))
+    radii = [max(tip, r0 * (1.0 - (i / (n - 1)) ** taper)) for i in range(n)]
     up = (pts[0] - HC).normalized()
 
     def mask(co, i, total):
         t = min(n - 1, i // max(1, segs)) / max(1, n - 1)
-        return (1.0 if red else 0.0, 0.0, 0.3 * (1.0 - t))
+        return (1.0 if red else 0.0, 0.0, 0.25 * (1.0 - t))
 
     v0 = mb.begin()
-    lb.sweep(mb, pts, radii, slot, segs=segs, flat=flat, caps=(True, True), up=up)
+    lb.sweep(mb, pts, radii, slot, segs=segs, flat=flat, caps=(False, True), up=up)
     mb.end(v0, bones, mask=mask, power=power)
 
 
 def claw(mb, base, direction, curl, length, r0, n=5):
-    """Curved glowing claw: cone along `direction`, tip hooking towards `curl`."""
+    """Thick curved glowing talon (base buried in paw: caps=(False, True) saves tris)."""
     d = direction.normalized()
     c = curl.normalized()
-    pts = [base + d * (length * t) + c * (length * 0.45 * t * t) for t in [k / (n - 1) for k in range(n)]]
-    radii = [max(0.0025, r0 * (1.0 - k / (n - 1)) ** 0.8) for k in range(n)]
-    lb.sweep(mb, pts, radii, "claw", segs=6, flat=0.8, caps=(True, True))
+    pts = [base + d * (length * t) + c * (length * 0.42 * t * t) for t in [k / (n - 1) for k in range(n)]]
+    radii = [max(0.003, r0 * (1.0 - k / (n - 1)) ** 0.8) for k in range(n)]
+    lb.sweep(mb, pts, radii, "claw", segs=5, flat=0.78, caps=(False, True))
 
 
-def build_screen_face(mats, col, rig):
-    """Belly glass with concentric rings: lb.build_screen's single fan dips under the curved belly and
-    lets the fur poke through. Same superellipse outline, UV 0..1 and skinning."""
-    w, h, zc = P["screen_w"], P["screen_h"], P["screen_z"]
-    mb = lb.MeshBuilder("screen_face", mats)
-    bm = mb.bm
-    mi = mb.slot("screen")
-    n = 28
-    outline = []
-    for k in range(n):
-        a = 2.0 * math.pi * k / n
-        c, s = math.cos(a), math.sin(a)
-        outline.append((math.copysign(abs(c) ** (1.0 / 3.0), c) * (w * 0.5 - 0.004), math.copysign(abs(s) ** (1.0 / 3.0), s) * (h * 0.5 - 0.004)))
-    v0 = mb.begin()
-    ctr = bm.verts.new(lb.torso_surface(P, 0.0, zc, out=0.003))
-    rings = [[bm.verts.new(lb.torso_surface(P, x * f, zc + y * f, out=0.003)) for x, y in outline] for f in (0.25, 0.5, 0.75, 1.0)]
-    for k in range(n):
-        kn = (k + 1) % n
-        bm.faces.new((ctr, rings[0][k], rings[0][kn])).material_index = mi
-        for r in range(3):
-            bm.faces.new((rings[r][k], rings[r + 1][k], rings[r + 1][kn], rings[r][kn])).material_index = mi
-    for f in bm.faces:
-        for loop in f.loops:
-            co = loop.vert.co
-            loop[mb.uv].uv = (0.5 + co.x / w, 0.5 + (co.z - zc) / h)
-    mb.end(v0, ["hips", "spine"], power=3.0)
-    return mb.finish(col, rig, facing=(0.0, -1.0, 0.0))
+def reskin_to_bones(obj, rig, bone_names, power=3.0):
+    """Re-weight an object with exact distance weighting (syncs belly screen with torso bones)."""
+    defs = rig["bone_defs"]
+    segs = [(n, Vector(defs[n][0]), Vector(defs[n][1])) for n in bone_names]
+    obj.vertex_groups.clear()
+    groups = {n: obj.vertex_groups.new(name=n) for n in bone_names}
+    for v in obj.data.vertices:
+        p = v.co
+        ws = []
+        for name, a, b in segs:
+            ab = b - a
+            t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+            dist = (p - (a + ab * t)).length
+            ws.append((1.0 / (max(dist, 0.004) ** power), name))
+        ws.sort(reverse=True)
+        ws = ws[:3]
+        total = sum(w for w, _n in ws)
+        for w, name in ws:
+            if w / total > 0.02:
+                groups[name].add([v.index], w / total, "REPLACE")
 
 
 # ---------------------------------------------------------------------------------------------
-# Body
+# Body: broad green titan with bold brown spots, muddy paws/boots, heart pads, fierce red claws
 # ---------------------------------------------------------------------------------------------
 def _arm_t(co):
-    """(t along shoulder->wrist, distance to that line) for the arm on the vertex's side."""
     sg = 1.0 if co.x >= 0 else -1.0
     a = Vector((P["shoulder"][0] * sg, P["shoulder"][1], P["shoulder"][2]))
     b = Vector((P["wrist"][0] * sg, P["wrist"][1], P["wrist"][2]))
@@ -309,21 +302,22 @@ def _arm_t(co):
 
 def fur_mask(co, i, n):
     t, dist = _arm_t(co)
-    glove = lb.smoothstep(0.52, 0.66, t) * (1.0 if dist < P["arm_r"] * 2.4 else 0.0)
-    boot = lb.smoothstep(0.235, 0.165, co.z) * (1.0 if abs(co.x) > 0.06 else 0.0)
-    crev = lb.smoothstep(0.3, 0.2, co.z) * 0.25
+    glove = lb.smoothstep(0.54, 0.68, t) * (1.0 if dist < P["arm_r"] * 2.45 else 0.0)
+    boot = lb.smoothstep(0.24, 0.165, co.z) * (1.0 if abs(co.x) > 0.07 else 0.0)
+    crev = lb.smoothstep(0.3, 0.19, co.z) * 0.22
     return (max(glove, boot), 0.0, crev)
 
 
+# Bold asymmetric cave spots matching assets/art/cave_dipsy.jpg (positioned cleanly away from limb seams)
 SPOTS_TORSO = [  # (x, z, front(+1)/back(-1), radius)
-    (0.235, 0.33, 1, 0.07), (-0.25, 0.38, 1, 0.075), (0.3, 0.55, 1, 0.05), (-0.19, 0.67, 1, 0.045),
-    (0.17, 0.7, 1, 0.032), (-0.09, 0.27, 1, 0.042), (0.11, 0.235, 1, 0.03), (-0.3, 0.52, 1, 0.035),
-    (0.12, 0.55, -1, 0.075), (-0.16, 0.4, -1, 0.08), (0.0, 0.7, -1, 0.05), (-0.24, 0.64, -1, 0.05),
-    (0.27, 0.36, -1, 0.06),
+    (-0.25, 0.37, 1, 0.095), (-0.17, 0.26, 1, 0.044),  # Big viewer-right belly flank patch + dot
+    (0.25, 0.41, 1, 0.082), (0.18, 0.28, 1, 0.042),    # Viewer-left belly flank patch + dot
+    (0.28, 0.56, 1, 0.046), (-0.27, 0.57, 1, 0.044),   # Side rib spots
+    (0.14, 0.52, -1, 0.082), (-0.17, 0.39, -1, 0.082), (0.0, 0.68, -1, 0.055),  # Back spots
 ]
-SPOTS_LIMB = [  # (part, t along the part axis, angle from the front towards the outside (deg), radius)
-    ("arm", 0.28, 40.0, 0.04), ("arm", 0.5, -30.0, 0.032), ("arm", 0.4, 120.0, 0.035),
-    ("thigh", 0.3, 30.0, 0.055), ("thigh", 0.55, -45.0, 0.04), ("thigh", 0.35, 120.0, 0.045),
+SPOTS_LIMB = [  # (part, t, angle from front toward outside deg, radius)
+    ("arm", 0.32, 32.0, 0.044), ("arm", 0.54, -18.0, 0.032),
+    ("thigh", 0.32, 26.0, 0.062), ("thigh", 0.58, -28.0, 0.040), ("thigh", 0.40, 102.0, 0.044),
 ]
 
 
@@ -331,7 +325,6 @@ def build_body(mats, col, rig):
     mb = lb.MeshBuilder("body", mats)
     lb.build_base_body(mb, P, fur_mask=fur_mask)
     tree = body_tree(mb)
-    # Crisp brown spots (art: big organic patches on belly flanks, back, upper arms and thighs).
     v0 = mb.begin()
     for k, (x, z, fb, r) in enumerate(SPOTS_TORSO):
         p = lb.torso_surface(P, x, z, out=0.01)
@@ -340,7 +333,7 @@ def build_body(mats, col, rig):
     for sign, s in ((1.0, "l"), (-1.0, "r")):
         sh = Vector((P["shoulder"][0] * sign, P["shoulder"][1], P["shoulder"][2]))
         el = Vector((P["elbow"][0] * sign, P["elbow"][1], P["elbow"][2]))
-        hip = Vector((P["leg_x"] * sign, 0.0, P["hip_z"] + 0.02))
+        hip = Vector((P["leg_x"] * sign, 0.0, P["hip_z"] + 0.01))
         knee = Vector((P["leg_x"] * sign * 1.05, 0.0, P["hip_z"] * 0.35))
         for k, (part, t, ang, r) in enumerate(SPOTS_LIMB):
             a, b, rad = (sh, el, P["arm_r"]) if part == "arm" else (hip, knee, P["leg_r"])
@@ -351,56 +344,48 @@ def build_body(mats, col, rig):
             bones = ["chest", "shoulder_" + s, "arm_" + s, "forearm_" + s] if part == "arm" else ["hips", "thigh_" + s, "shin_" + s]
             mb.end(v0, bones, power=4.0)
     for sign, s in ((1.0, "l"), (-1.0, "r")):
-        # Paw claws: 4 thick hooked claws around the front-bottom rim + a thumb claw.
         wr = Vector((P["wrist"][0] * sign, P["wrist"][1], P["wrist"][2]))
         hc = wr + Vector((0.032 * sign, -0.008, -0.05))
         hr = P["hand_r"]
+        # 4 thick glowing crimson finger talons + opposable thumb talon
         v0 = mb.begin()
         for k in range(4):
-            u = -0.75 + 0.5 * k
-            base_dir = Vector((u * 0.55 * sign + 0.25 * sign, -0.55, -0.85)).normalized()
-            base = hc + Vector((base_dir.x * hr * 0.92, base_dir.y * hr * 0.82, base_dir.z * hr))
-            claw(mb, base, Vector((base_dir.x * 0.6, -0.35, -1.0)), Vector((0.0, -1.0, 0.25)), 0.078 - 0.01 * abs(u), 0.021)
-        tb = hc + Vector((-0.07 * sign, -0.06, -0.01))
-        claw(mb, tb, Vector((-0.6 * sign, -0.7, -0.3)), Vector((0.3 * sign, -0.2, -1.0)), 0.06, 0.018)
+            u = -0.78 + 0.52 * k
+            bdir = Vector((u * 0.52 * sign + 0.22 * sign, -0.58, -0.82)).normalized()
+            base = hc + Vector((bdir.x * hr * 0.88, bdir.y * hr * 0.82, bdir.z * hr * 0.94))
+            claw(mb, base, Vector((bdir.x * 0.58, -0.44, -1.0)), Vector((0.0, -1.0, 0.22)), 0.098 - 0.012 * abs(u), 0.028)
+        tb = hc + Vector((-0.072 * sign, -0.068, -0.012))
+        claw(mb, tb, Vector((-0.62 * sign, -0.72, -0.28)), Vector((0.28 * sign, -0.22, -1.0)), 0.078, 0.025)
         mb.end(v0, "hand_" + s)
-        # Heart pad on the palm (art: red heart on the raised paw).
+        # Glowing heart-shaped palm pad (canon art detail!)
         pad_n = Vector((0.15 * sign, -1.0, -0.35)).normalized()
         palm = hc + pad_n * hr * 0.84
         side = Vector((0.0, 0.0, 1.0)).cross(pad_n).normalized()
         v0 = mb.begin()
-        for dx, dz, rr in ((0.015, 0.012, 0.019), (-0.015, 0.012, 0.019), (0.0, -0.008, 0.02)):
-            lb.disc(mb, palm + side * dx + Vector((0.0, 0.0, dz)), pad_n, rr, rr * (1.15 if dz < 0 else 1.0), "pad", segs=10, depth=0.005)
+        for dx, dz, rr in ((0.017, 0.014, 0.022), (-0.017, 0.014, 0.022), (0.0, -0.01, 0.023)):
+            lb.disc(mb, palm + side * dx + Vector((0.0, 0.0, dz)), pad_n, rr, rr * (1.15 if dz < 0 else 1.0), "pad", segs=8, depth=0.005)
         mb.end(v0, "hand_" + s)
-        # Toe claws: 4 big claws curving down to the ground.
+        # 4 big thick crimson toe claws curving forward & down
         fr = P["foot_r"]
         fc = Vector((P["leg_x"] * sign * 1.07, -0.028, fr[2] * 0.95))
         v0 = mb.begin()
         for k in range(4):
-            u = -0.72 + 0.48 * k
-            base = fc + Vector((u * fr[0] * 0.95, -fr[1] * 0.86 * math.cos(u * 0.75), -0.01))
-            claw(mb, base, Vector((u * 0.4, -1.0, 0.25)), Vector((0.0, -0.2, -1.0)), 0.075, 0.022)
+            u = -0.74 + 0.49 * k
+            base = fc + Vector((u * fr[0] * 0.94, -fr[1] * 0.82 * math.cos(u * 0.72), -0.01))
+            claw(mb, base, Vector((u * 0.38, -1.0, 0.24)), Vector((0.0, -0.2, -1.0)), 0.095, 0.030)
         mb.end(v0, "foot_" + s)
-        # Fluffy elbow + cheek tufts for the heavy plush silhouette.
+        # Subtle elbow fur tuft
         v0 = mb.begin()
         el = Vector((P["elbow"][0] * sign, P["elbow"][1], P["elbow"][2]))
-        for k in range(2):
-            p0 = el + Vector((0.03 * sign, 0.05, 0.01 - 0.03 * k))
-            lb.sweep(mb, [p0, p0 + Vector((0.05 * sign, 0.04, -0.02)), p0 + Vector((0.08 * sign, 0.05, -0.06))],
-                     [0.03, 0.02, 0.004], "fur", segs=6, flat=0.5)
+        p0 = el + Vector((0.03 * sign, 0.05, 0.0))
+        lb.sweep(mb, [p0, p0 + Vector((0.055 * sign, 0.04, -0.025)), p0 + Vector((0.09 * sign, 0.05, -0.065))],
+                 [0.034, 0.022, 0.004], "fur", segs=5, flat=0.5, caps=(False, True))
         mb.end(v0, ["arm_" + s, "forearm_" + s], power=4.0)
-    v0 = mb.begin()
-    for sign in (1.0, -1.0):
-        for k in range(2):
-            p0 = Vector((0.2 * sign, -0.16 + 0.05 * k, P["head_z"] - 0.1 - 0.03 * k))
-            lb.sweep(mb, [p0, p0 + Vector((0.05 * sign, -0.01, -0.03)), p0 + Vector((0.085 * sign, 0.0, -0.075))],
-                     [0.032, 0.022, 0.004], "fur", segs=6, flat=0.5)
-    mb.end(v0, "head")
     return mb.finish(col, rig)
 
 
 # ---------------------------------------------------------------------------------------------
-# Hair
+# Hair: plush, curly, voluminous wavy green mane with bold crimson streaks (anime curves!)
 # ---------------------------------------------------------------------------------------------
 def build_hair(mats, col, rig):
     mb = lb.MeshBuilder("hair", mats)
@@ -412,61 +397,104 @@ def build_hair(mats, col, rig):
         return not (c.z < hz - rz * 0.48 and c.y < ry * 0.35)
 
     v0 = mb.begin()
-    shell(mb, (0.0, 0.02, hz + 0.018), (rx * 1.12, ry * 1.12, rz * 1.1), "hair", keep, segs=24, rings=14)
+    shell(mb, (0.0, 0.02, hz + 0.018), (rx * 1.12, ry * 1.12, rz * 1.1), "hair", keep, segs=22, rings=13)
     mb.end(v0, "head")
     front = ["head", "hair_f_1", "hair_f_2"]
-    # Chunky bangs under the hat brim, one lock dropping between the eyes.
-    for k, (u, low, sw, rad, red) in enumerate((
-            (-0.95, 0.0, -0.05, 0.06, False), (-0.6, 0.06, -0.05, 0.068, True), (-0.22, 0.075, -0.03, 0.066, False),
-            (0.06, -0.005, 0.0, 0.045, False), (0.3, 0.075, 0.035, 0.066, True), (0.64, 0.06, 0.05, 0.068, False),
-            (0.96, 0.0, 0.06, 0.06, False))):
+    # Soft asymmetric anime bangs under the hat brim (natural green center, curved crimson streaks!)
+    for u, low, sw, rad, red in (
+        (-0.96, -0.02, -0.045, 0.076, False),
+        (-0.62, 0.042, -0.068, 0.084, True),   # Curved crimson streak framing outer right brow
+        (-0.28, 0.045, -0.052, 0.080, False),  # Plush green brow sweep
+        (0.02, -0.008, -0.028, 0.064, False),  # Iconic green center tuft dipping gently between brows
+        (0.28, 0.052, 0.056, 0.076, True),     # Asymmetric crimson accent streak
+        (0.62, 0.040, 0.068, 0.084, False),
+        (0.96, -0.02, 0.050, 0.076, False),
+    ):
         ang = u * 1.02
         root = Vector((math.sin(ang) * rx * 0.88, -math.cos(ang) * ry * 0.9, hz + rz * 0.84 - abs(u) * 0.045))
-        ctrl = [root, root + Vector((sw * 0.45, -0.075, (hz + low - root.z) * 0.42)),
-                Vector((root.x + sw, -ry * 1.12 + abs(u) * 0.055, hz + low))]
-        strand(mb, ctrl, rad, "hair", front, n=7, flat=0.3, segs=6, red=red)
+        ctrl = [
+            root,
+            root + Vector((sw * 0.4, -0.078, (hz + low - root.z) * 0.42)),
+            Vector((root.x + sw, -ry * 1.13 + abs(u) * 0.055, hz + low)),
+        ]
+        strand(mb, ctrl, rad, "hair", front, n=7, flat=0.36, segs=6, red=red, taper=1.6)
+
     for sign, s in ((1.0, "l"), (-1.0, "r")):
         chain = ["head", "hair_%s_1" % s, "hair_%s_2" % s, "hair_%s_3" % s]
-        # Face-framing curtains falling in front of the shoulders down to the belly.
-        for rxm, rym, drop, rad, wv, ph, red in ((0.86, -0.42, 0.5, 0.072, 0.06, 0.4, False),
-                                                 (0.93, -0.22, 0.56, 0.078, 0.075, 1.8, True),
-                                                 (0.98, -0.02, 0.6, 0.082, 0.08, 3.1, False)):
+        # Lush curly cheek-framing locks hugging jaw & curling outward over the purple collar!
+        for rxm, rym, drop, rad, wv, ph, red in (
+            (0.84, -0.44, 0.38, 0.088, 0.065, 0.4, False),
+            (0.92, -0.24, 0.45, 0.095, 0.082, 2.0, True),
+            (0.98, -0.04, 0.48, 0.098, 0.085, 3.4, False),
+        ):
             root = Vector((sign * rx * rxm, ry * rym, hz + 0.04))
-            ctrl = [root, root + Vector((sign * 0.07, -0.05, -drop * 0.28)), root + Vector((sign * 0.13, -0.04, -drop * 0.58)),
-                    root + Vector((sign * 0.18, -0.01, -drop * 0.86)), root + Vector((sign * 0.24, 0.02, -drop))]
-            strand(mb, ctrl, rad, "hair", chain, n=8, flat=0.48, wave=wv, phase=ph, red=red)
-        # Big wild volume flaring out behind the ears (art: wider than the shoulders).
-        for rxm, rym, dz, drop, fx, rad, ph, red in ((0.95, 0.14, 0.05, 0.5, 0.3, 0.092, 0.6, False),
-                                                     (0.95, 0.36, 0.03, 0.62, 0.38, 0.096, 2.2, True),
-                                                     (0.9, 0.56, 0.0, 0.7, 0.36, 0.09, 3.8, False)):
+            ctrl = [
+                root,
+                root + Vector((sign * 0.06, -0.06, -drop * 0.28)),
+                root + Vector((sign * 0.04, -0.05, -drop * 0.60)),  # Hugs softly inward around the cheek!
+                root + Vector((sign * 0.13, -0.02, -drop * 0.86)),
+                root + Vector((sign * 0.20, 0.01, -drop)),          # Curls outward at the tip!
+            ]
+            strand(mb, ctrl, rad, "hair", chain, n=8, flat=0.5, wave=wv, phase=ph, red=red, taper=1.85)
+        # Big fluffy curly billows fanning out behind the ears & cascading over the shoulders!
+        for rxm, rym, dz, drop, fx, rad, wv, ph, red in (
+            (0.96, 0.12, 0.04, 0.42, 0.28, 0.114, 0.085, 0.3, False),
+            (0.96, 0.28, 0.02, 0.50, 0.38, 0.118, 0.098, 1.8, True),
+            (0.94, 0.44, 0.00, 0.56, 0.42, 0.116, 0.095, 3.2, False),
+            (0.90, 0.58, -0.02, 0.60, 0.36, 0.110, 0.088, 4.6, True),
+            (0.84, 0.72, -0.04, 0.64, 0.28, 0.104, 0.080, 5.8, False),
+        ):
             root = Vector((sign * rx * rxm, ry * rym, hz + dz))
-            ctrl = [root, root + Vector((sign * fx * 0.35, 0.04, -drop * 0.25)), root + Vector((sign * fx * 0.75, 0.07, -drop * 0.56)),
-                    root + Vector((sign * fx, 0.06, -drop * 0.84)), root + Vector((sign * (fx + 0.05), 0.03, -drop))]
-            strand(mb, ctrl, rad, "hair", chain + ["hair_b_2"], n=8, flat=0.5, wave=0.085, phase=ph, red=red)
+            ctrl = [
+                root,
+                root + Vector((sign * fx * 0.44, 0.03, -drop * 0.24)),
+                root + Vector((sign * fx * 0.88, 0.05, -drop * 0.54)),
+                root + Vector((sign * fx * 0.98, 0.04, -drop * 0.82)),
+                root + Vector((sign * (fx * 1.06), 0.01, -drop * 0.90)),
+            ]
+            strand(mb, ctrl, rad, "hair", chain + ["hair_b_2"], n=8, flat=0.52, wave=wv, phase=ph, red=red, taper=1.9)
+
+    # Full wavy back mane
     back = ["head", "hair_b_1", "hair_b_2", "hair_b_3", "hair_b_4"]
-    for k in range(9):
-        u = -1.0 + 2.0 * k / 8.0
-        ang = math.pi + u * 1.05
+    for k in range(7):
+        u = -1.0 + 2.0 * k / 6.0
+        ang = math.pi + u * 1.02
         root = Vector((math.sin(ang) * rx * 0.96, -math.cos(ang) * ry * 0.96, hz + 0.08 + 0.04 * math.cos(u * 1.4)))
-        spread = u * 0.42
-        length = 0.86 - abs(u) * 0.14 + rng.uniform(-0.03, 0.03)
-        ctrl = [root, root + Vector((spread * 0.22, 0.14, -length * 0.24)), root + Vector((spread * 0.55, 0.2, -length * 0.54)),
-                root + Vector((spread * 0.86, 0.2, -length * 0.84)), root + Vector((spread * 1.05, 0.15, -length))]
-        strand(mb, ctrl, 0.104 - abs(u) * 0.012, "hair", back, n=8, flat=0.5, wave=0.07, phase=k * 1.15, red=(k % 3 == 1))
-    # Hair tuft on the tail (art: green/red locks hanging between the legs).
+        spread = u * 0.38
+        length = 0.80 - abs(u) * 0.14 + rng.uniform(-0.02, 0.02)
+        ctrl = [
+            root,
+            root + Vector((spread * 0.24, 0.14, -length * 0.24)),
+            root + Vector((spread * 0.58, 0.20, -length * 0.54)),
+            root + Vector((spread * 0.86, 0.19, -length * 0.84)),
+            root + Vector((spread * 1.02, 0.14, -length)),
+        ]
+        strand(mb, ctrl, 0.122 - abs(u) * 0.014, "hair", back, n=8, flat=0.52, wave=0.07, phase=k * 1.2,
+               red=(k % 2 == 1), taper=1.85)
+
+    # Lush wavy green/red hair-tail plume sweeping between the splayed titan legs (matches art!)
     tail = ["hips", "tail_1", "tail_2", "tail_3"]
-    for k, (sx, red) in enumerate(((-0.035, False), (0.03, True), (0.0, False))):
-        root = Vector(P["tail"][1]) + Vector((sx, 0.0, 0.01))
-        ctrl = [root, root + Vector((sx * 1.5, 0.03, -0.1)), root + Vector((sx * 2.2 - 0.02, 0.0, -0.22)),
-                root + Vector((sx * 2.5 + 0.02, -0.04, -0.3))]
-        strand(mb, ctrl, 0.05, "hair", tail, n=7, flat=0.5, wave=0.03, phase=k * 1.7, red=red)
+    for k, (sx, sy, ln, rad, red) in enumerate((
+        (-0.055, 0.07, 0.38, 0.082, False),
+        (0.015, 0.09, 0.40, 0.084, True),
+        (-0.020, 0.12, 0.36, 0.080, False),
+        (0.065, 0.11, 0.33, 0.072, True),
+    )):
+        root = Vector((sx, sy, 0.35))
+        ctrl = [
+            root,
+            root + Vector((sx * 0.9 - 0.03, 0.03, -ln * 0.32)),
+            root + Vector((sx * 1.3 - 0.06, 0.01, -ln * 0.68)),
+            root + Vector((sx * 1.5 - 0.02, -0.02, -ln)),
+        ]
+        strand(mb, ctrl, rad, "hair", tail, n=7, flat=0.5, wave=0.048, phase=k * 1.7, red=red, taper=1.85)
     return mb.finish(col, rig)
 
 
 # ---------------------------------------------------------------------------------------------
-# Cow-print top hat, horns, cross antenna
+# Cow-print top hat, thick ridged bull horns, glowing green trefoil cross antenna
 # ---------------------------------------------------------------------------------------------
-def blob_uv(u0, v0, ru, rv, n=11, seed=0, wobble=0.24):
+def blob_uv(u0, v0, ru, rv, n=9, seed=0, wobble=0.24):
     r = random.Random(seed)
     p = [r.uniform(0.0, math.tau) for _ in range(3)]
     out = []
@@ -477,8 +505,7 @@ def blob_uv(u0, v0, ru, rv, n=11, seed=0, wobble=0.24):
     return out
 
 
-def uv_patch(mb, ring, ev_pt, ev_nrm, slot, lift=0.0035, thick=0.005):
-    """Raised plaque over a parametric surface (cow spots on the hat)."""
+def uv_patch(mb, ring, ev_pt, ev_nrm, slot, lift=0.0038, thick=0.0055):
     bm = mb.bm
     mi = mb.slot(slot)
     k = len(ring)
@@ -500,10 +527,10 @@ def build_hat(mats, col, rig):
     bm = mb.bm
     mi_w = mb.slot("bandage")
     mi_d = mb.slot("dark")
-    nu, nv = 24, 7
+    nu, nv = 20, 5
 
     def crown_r(v):
-        return 0.148 - 0.014 * math.sin(v * math.pi * 0.85) + 0.028 * v ** 1.6
+        return 0.136 - 0.014 * math.sin(v * math.pi * 0.85) + 0.033 * (v ** 1.5)
 
     def crown_pt(u, v):
         r = crown_r(v)
@@ -513,10 +540,10 @@ def build_hat(mats, col, rig):
         return hat_dir(math.cos(u) / 1.04, math.sin(u) / 0.96, 0.0)
 
     def brim_z(u, v):
-        return 0.018 + 0.06 * math.cos(u) ** 2 * v ** 1.35 - 0.02 * max(0.0, -math.sin(u)) * v + 0.024 * max(0.0, math.sin(u)) * v
+        return 0.018 + 0.056 * math.cos(u) ** 2 * v ** 1.35 - 0.022 * max(0.0, -math.sin(u)) * v + 0.022 * max(0.0, math.sin(u)) * v
 
     def brim_pt(u, v, dz=0.0):
-        r = 0.138 + v * 0.14
+        r = 0.128 + v * 0.120
         return hat_pt(math.cos(u) * r * 1.08, math.sin(u) * r * 0.98, brim_z(u, v) + dz)
 
     def brim_n(u, v):
@@ -528,8 +555,7 @@ def build_hat(mats, col, rig):
         for i in range(nu):
             k = (i + 1) % nu
             bm.faces.new((rings[j][i], rings[j][k], rings[j + 1][k], rings[j + 1][i])).material_index = mi_w
-    # Dark lid (art: black top) with a rounded rim.
-    lid = [bm.verts.new(hat_pt(math.cos(math.tau * i / nu) * 0.15, math.sin(math.tau * i / nu) * 0.138, 0.015 + HAT_H + 0.01)) for i in range(nu)]
+    lid = [bm.verts.new(hat_pt(math.cos(math.tau * i / nu) * 0.145, math.sin(math.tau * i / nu) * 0.134, 0.015 + HAT_H + 0.01)) for i in range(nu)]
     top = bm.verts.new(hat_pt(0.0, 0.0, 0.015 + HAT_H + 0.016))
     bot = bm.verts.new(hat_pt(0.0, 0.0, 0.01))
     for i in range(nu):
@@ -537,7 +563,7 @@ def build_hat(mats, col, rig):
         bm.faces.new((rings[-1][i], rings[-1][k], lid[k], lid[i])).material_index = mi_d
         bm.faces.new((lid[i], lid[k], top)).material_index = mi_d
         bm.faces.new((bot, rings[0][k], rings[0][i])).material_index = mi_w
-    nr = 4
+    nr = 3
     bt, bb = [], []
     for j in range(nr):
         v = j / (nr - 1)
@@ -553,74 +579,109 @@ def build_hat(mats, col, rig):
         k = (i + 1) % nu
         bm.faces.new((bt[-1][i], bt[-1][k], bb[-1][k], bb[-1][i])).material_index = mi_w
         bm.faces.new((bb[0][i], bb[0][k], bt[0][k], bt[0][i])).material_index = mi_w
-    band = [crown_pt(math.tau * i / 24, 0.06) + crown_n(math.tau * i / 24, 0.06) * 0.004 for i in range(25)]
-    lb.sweep(mb, band, 0.011, "dark", segs=5, flat=0.5, caps=(False, False), up=hat_dir(0.0, 0.0, 1.0))
-    # Cow print (front = u -pi/2): big black patches over the white crown and brim.
-    for k, (u0, sv, ru, rv) in enumerate(((-1.85, 0.72, 0.46, 0.2), (-1.2, 0.42, 0.44, 0.2), (-1.75, 0.27, 0.3, 0.12),
-                                          (-1.05, 0.85, 0.3, 0.12), (-0.45, 0.6, 0.45, 0.22), (-2.5, 0.5, 0.42, 0.24),
-                                          (0.25, 0.3, 0.42, 0.18), (2.85, 0.72, 0.4, 0.2), (1.15, 0.62, 0.5, 0.24),
-                                          (1.95, 0.32, 0.46, 0.2))):
-        ring = [(u, max(0.14, min(0.94, v))) for u, v in blob_uv(u0, sv, ru, rv, seed=101 + k)]
+    band = [crown_pt(math.tau * i / 20, 0.05) + crown_n(math.tau * i / 20, 0.05) * 0.004 for i in range(21)]
+    lb.sweep(mb, band, 0.01, "dark", segs=4, flat=0.5, caps=(False, False), up=hat_dir(0.0, 0.0, 1.0))
+
+    # Bold cow-print spots on crown (front = -pi/2) and brim (clamped cleanly inside brim edge)
+    for k, (u0, sv, ru, rv) in enumerate((
+        (-1.86, 0.74, 0.48, 0.22), (-1.18, 0.44, 0.46, 0.22), (-1.78, 0.25, 0.34, 0.14),
+        (-1.05, 0.86, 0.32, 0.13), (-0.42, 0.62, 0.46, 0.22), (-2.52, 0.52, 0.44, 0.24),
+        (0.28, 0.32, 0.44, 0.19), (1.18, 0.64, 0.52, 0.24), (2.05, 0.36, 0.48, 0.22),
+    )):
+        ring = [(u, max(0.12, min(0.95, v))) for u, v in blob_uv(u0, sv, ru, rv, n=9, seed=101 + k)]
         uv_patch(mb, ring, crown_pt, crown_n, "dark")
-    for k, (u0, sv, ru, rv) in enumerate(((-1.95, 0.55, 0.36, 0.28), (-1.15, 0.5, 0.34, 0.26), (-0.3, 0.58, 0.34, 0.26),
-                                          (-2.75, 0.55, 0.34, 0.26), (1.55, 0.55, 0.44, 0.28))):
-        ring = [(u, max(0.12, min(0.9, v))) for u, v in blob_uv(u0, sv, ru, rv, n=9, seed=201 + k)]
+    for k, (u0, sv, ru, rv) in enumerate((
+        (-1.92, 0.52, 0.35, 0.22), (-1.18, 0.50, 0.34, 0.22), (-0.32, 0.52, 0.34, 0.22), (1.55, 0.52, 0.44, 0.24),
+    )):
+        ring = [(u, max(0.18, min(0.82, v))) for u, v in blob_uv(u0, sv, ru, rv, n=8, seed=201 + k)]
         uv_patch(mb, ring, lambda u, v: brim_pt(u, v, 0.0075), brim_n, "dark")
     mb.end(v0, "head")
-    # Curved ridged horns from under the brim: out, up and hooking inwards (dark, brown ridges via Col.R).
+
+    # THICK, CHUNKY, RIDGED BULL HORNS emerging right above the brim and hugging the crown!
     for sign in (1.0, -1.0):
-        ctrl = [hat_pt(sign * 0.12, 0.0, 0.0), hat_pt(sign * 0.25, -0.02, 0.05), hat_pt(sign * 0.3, -0.035, 0.16),
-                hat_pt(sign * 0.27, -0.045, 0.27), hat_pt(sign * 0.2, -0.05, 0.34)]
-        pts = catmull(ctrl, 14)
-        radii = [max(0.004, 0.052 * (1.0 - i / 13.0) ** 0.75 * (1.0 + 0.09 * math.sin(i * 2.6) * math.sin(math.pi * i / 13.0)))
-                 for i in range(14)]
+        ctrl = [
+            hat_pt(sign * 0.135, 0.0, 0.042),
+            hat_pt(sign * 0.215, -0.012, 0.088),
+            hat_pt(sign * 0.238, -0.022, 0.180),
+            hat_pt(sign * 0.212, -0.028, 0.275),
+            hat_pt(sign * 0.162, -0.032, 0.350),
+        ]
+        pts = catmull(ctrl, 12)
+        radii = [max(0.005, 0.068 * (1.0 - i / 11.0) ** 0.72 * (1.0 + 0.11 * math.sin(i * 3.1) * math.sin(math.pi * i / 11.0)))
+                 for i in range(12)]
 
         def horn_mask(co, i, n):
-            ring = i // 8
-            return (0.35 + 0.65 * (ring % 2), 0.0, 0.0)
+            ring = i // 7
+            return (0.55 + 0.45 * (ring % 2), 0.0, 0.0)
 
         v0 = mb.begin()
-        lb.sweep(mb, pts, radii, "dark", segs=8, flat=0.92, caps=(True, True))
+        lb.sweep(mb, pts, radii, "dark", segs=7, flat=0.92, caps=(False, True))
         mb.end(v0, "head", mask=horn_mask)
-    # Glowing cross antenna: dark stem on the lid, cross with bulbed (botonnee) ends.
-    base = hat_pt(0.0, 0.0, HAT_H + 0.02)
+
+    # Glowing green ornate TREFOIL CROSS antenna rising from top of the hat (ant_1/ant_2)
+    base = hat_pt(0.0, 0.0, HAT_H + 0.015)
     up = Vector((0.0, 0.0, 1.0))
-    mid = base + up * 0.115
-    v0 = mb.begin()
-    lb.sweep(mb, [base - up * 0.01, base + up * 0.03], 0.014, "dark", segs=6)
-    lb.sweep(mb, [base + up * 0.02, base + up * 0.07, mid, mid + up * 0.06, mid + up * 0.075],
-             [0.017, 0.014, 0.014, 0.016, 0.019], "glow", segs=8, flat=0.7, up=(0.0, -1.0, 0.0))
     side = Vector((1.0, 0.0, 0.0))
-    lb.sweep(mb, [mid - side * 0.075, mid - side * 0.06, mid, mid + side * 0.06, mid + side * 0.075],
-             [0.019, 0.016, 0.014, 0.016, 0.019], "glow", segs=8, flat=0.7, up=(0.0, -1.0, 0.0))
-    mb.end(v0, ["ant_1", "ant_2"], mask=lambda co, i, n: (0.0, 0.8, 0.0), power=3.5)
+    mid = base + up * 0.125
+    top_p = base + up * 0.212
+    v0 = mb.begin()
+    lb.sweep(mb, [base - up * 0.01, base + up * 0.025], 0.015, "dark", segs=6, caps=(False, True))
+    lb.sweep(mb, [base + up * 0.015, base + up * 0.07, mid, top_p],
+             [0.016, 0.014, 0.015, 0.014], "glow", segs=6, flat=0.68, caps=(True, True), up=(0.0, -1.0, 0.0))
+    lb.sweep(mb, [mid - side * 0.084, mid, mid + side * 0.084],
+             [0.014, 0.015, 0.014], "glow", segs=6, flat=0.68, caps=(True, True), up=(0.0, -1.0, 0.0))
+    for c_bud, r_bud in (
+        (top_p + up * 0.018, (0.016, 0.011, 0.016)),
+        (top_p + side * 0.015 + up * 0.005, (0.013, 0.010, 0.013)),
+        (top_p - side * 0.015 + up * 0.005, (0.013, 0.010, 0.013)),
+    ):
+        lb.ellipsoid(mb, c_bud, r_bud, "glow", segs=6, rings=4)
+    for sgn in (1.0, -1.0):
+        tip = mid + side * (sgn * 0.084)
+        for c_bud, r_bud in (
+            (tip + side * (sgn * 0.018), (0.016, 0.011, 0.016)),
+            (tip + side * (sgn * 0.005) + up * 0.015, (0.013, 0.010, 0.013)),
+            (tip + side * (sgn * 0.005) - up * 0.015, (0.013, 0.010, 0.013)),
+        ):
+            lb.ellipsoid(mb, c_bud, r_bud, "glow", segs=6, rings=4)
+    mb.end(v0, ["ant_1", "ant_2"], mask=lambda co, i, n: (0.0, 0.75, 0.0), power=3.5)
     return mb.finish(col, rig)
 
 
 # ---------------------------------------------------------------------------------------------
-# Torn glowing wings
+# Bat-like torn glowing wings: seamless contour-aligned black flame inner panel + neon-green lobes
 # ---------------------------------------------------------------------------------------------
-W_ENV = [(-32.0, 0.5), (-12.0, 0.62), (10.0, 0.74), (30.0, 0.84), (50.0, 0.92), (66.0, 1.0), (80.0, 0.74)]
-W_JAG = [1.1, 0.86, 0.68, 0.9]
+# (angle_deg, outer_radius, black_flame_fraction) — calibrated directly to assets/art/cave_dipsy.jpg!
+W_PROFILE = [
+    (-28.0, 0.44, 0.36),  # Lower tattered trailing corner
+    (-20.0, 0.62, 0.58),  # Lower jagged lobe tooth
+    (-12.0, 0.52, 0.42),  # Lower scalloped bay
+    (-2.0,  0.78, 0.68),  # Lower-mid bat lobe tip (bold black flame tongue!)
+    (8.0,   0.62, 0.46),  # Concave scalloped bay
+    (17.0,  0.88, 0.70),  # Upper-mid bat lobe tip (bold black flame tongue!)
+    (26.0,  0.72, 0.48),  # Upper scalloped notch
+    (34.0,  1.10, 0.74),  # Approach to razor primary tip
+    (38.0,  1.26, 0.76),  # GIANT RAZOR UPPER WINGTIP!
+    (45.0,  0.84, 0.68),  # Leading edge drop
+    (52.0,  0.44, 0.58),  # Deep inner crest notch beside ear/hat
+    (60.0,  0.64, 0.78),  # Inner upper crest spur (bold black flame with crisp green rim!)
+    (64.0,  0.38, 0.68),  # Inner root taper
+]
 
 
-def _env(a):
-    for (a0, r0), (a1, r1) in zip(W_ENV, W_ENV[1:]):
-        if a <= a1:
-            t = (a - a0) / (a1 - a0)
-            return r0 + (r1 - r0) * t
-    return W_ENV[-1][1]
+def _wing_sample(a_deg):
+    for (a0, r0, b0), (a1, r1, b1) in zip(W_PROFILE, W_PROFILE[1:]):
+        if a_deg <= a1:
+            t = (a_deg - a0) / max(1e-6, a1 - a0)
+            return r0 + (r1 - r0) * t, b0 + (b1 - b0) * t
+    return W_PROFILE[-1][1], W_PROFILE[-1][2]
 
 
 def build_wings(mats, col, rig):
     mb = lb.MeshBuilder("wings", mats)
-    na, nr = 25, 9
-    wr = random.Random(77)
-    jag = [W_JAG[i % 4] * (1.0 + wr.uniform(-0.06, 0.06)) for i in range(na)]
-    jag[0] = 0.8
-    jag[-1] = 1.0
-    black = [0.36 + (0.32 if i % 4 == 2 else 0.08 if i % 4 in (1, 3) else 0.0) for i in range(na)]
-    holes = {(5, 6), (9, 5), (14, 6), (18, 5), (21, 6), (11, 7)}
+    na, nr, j_split = 27, 9, 4  # Row j == j_split IS the exact jagged black/green flame contour (ZERO stair-steps!)
+    # Small ripped holes tucked cleanly inside the green outer lobes (j >= j_split + 1)
+    holes = {(6, 6), (11, 6), (17, 6), (14, 7)}
     for sign, s in ((1.0, "l"), (-1.0, "r")):
         bones = ["chest", "wing_%s_1" % s, "wing_%s_2" % s, "wing_%s_3" % s]
 
@@ -628,9 +689,16 @@ def build_wings(mats, col, rig):
             return W_A0 + (W_A1 - W_A0) * i / (na - 1)
 
         def pos(i, j, sign=sign):
-            v = j / (nr - 1)
-            r = 0.035 + _env(ang(i)) * (v ** 0.95) * (1.0 + (jag[i] - 1.0) * v ** 2.2)
-            return wing_pt(sign, r, ang(i))
+            a = ang(i)
+            rmax, bfrac = _wing_sample(a)
+            if j <= j_split:
+                t = j / j_split
+                r = 0.04 + (rmax * bfrac - 0.04) * (t ** 0.92)
+            else:
+                t = (j - j_split) / (nr - 1 - j_split)
+                tooth = 1.0 + (0.045 if i % 2 == 0 else -0.045) * (t ** 2.5) if 0 < i < na - 1 else 1.0
+                r = rmax * bfrac + rmax * (1.0 - bfrac) * t * tooth
+            return wing_pt(sign, r, a)
 
         def nrm(i, j, sign=sign):
             a = math.radians(ang(i))
@@ -639,164 +707,224 @@ def build_wings(mats, col, rig):
             tan_a = out * -math.sin(a) + Vector((0.0, 0.0, math.cos(a)))
             return tan_r.cross(tan_a).normalized()
 
-        def keep(i, j):
-            return (i, j) not in holes
-
         def slot_of(i, j):
-            v = (j + 0.5) / (nr - 1)
-            return "wing" if v < black[i] or v < black[i + 1] * 0.92 else "membrane"
+            return "wing" if j < j_split else "membrane"
 
         def mask(co, i, n):
-            return (0.0, 0.7 if (i * 2654435761) % 41 < 2 else 0.0, 0.0)
+            # Subtle bright mint highlight on the outer green wingtips (Col.R = 0 keeps black "wing" pure black!)
+            d = (co - Vector((WROOT.x * sign, WROOT.y, WROOT.z))).length
+            r_glow = lb.smoothstep(0.68, 1.15, d) * 0.55 if d > 0.68 else 0.0
+            return (r_glow, 0.0, 0.0)
 
-        grid_slab(mb, na, nr, pos, nrm, 0.014, keep, lambda i, j, outer: slot_of(i, j), bones, mask=mask, power=3.0)
-        # Dark bony leading edge along the upper rim + root knuckle.
-        edge = [pos(na - 1, j) for j in range(nr)]
+        grid_slab(mb, na, nr, pos, nrm, 0.015, lambda i, j: (i, j) not in holes,
+                  lambda i, j, outer: slot_of(i, j), bones, mask=mask, power=3.0)
+        # Sleek dark leading-edge bone strut running along the main upper wingtip ray (+38 deg)
+        spine_idx = min(range(na), key=lambda i: abs(ang(i) - 38.0))
+        edge = [pos(spine_idx, j) for j in range(nr)]
         v0 = mb.begin()
-        lb.sweep(mb, edge, [0.028 - 0.022 * j / (nr - 1) for j in range(nr)], "wing", segs=6, flat=0.8)
-        lb.ellipsoid(mb, wing_pt(sign, 0.04, 30.0), (0.045, 0.04, 0.045), "wing", segs=8, rings=6)
+        lb.sweep(mb, edge, [0.028 - 0.023 * j / (nr - 1) for j in range(nr)], "wing", segs=5, flat=0.75, caps=(False, True))
+        lb.ellipsoid(mb, wing_pt(sign, 0.04, 24.0), (0.048, 0.04, 0.048), "wing", segs=6, rings=5)
         mb.end(v0, bones, power=3.0)
     return mb.finish(col, rig)
 
 
 # ---------------------------------------------------------------------------------------------
-# Tattered cape, collar, clasps, chain
+# Wide fan-flaring purple tattered cape (fully visible in front view!), high collar, clasps & chain
 # ---------------------------------------------------------------------------------------------
 def build_cape(mats, col, rig):
     mb = lb.MeshBuilder("cape", mats)
-    nu, nv = 27, 12
+    nu, nv = 21, 10
     z_top = 0.81
     cr = random.Random(31)
     hem = []
     for i in range(nu):
         u = i / (nu - 1)
         e = min(u, 1.0 - u)
-        if e < 0.1:
-            hem.append(0.035 + e * 0.35)
+        if e < 0.12:
+            # Long sweeping pointed outer tips reaching near the ground beside the splayed feet!
+            hem.append(-0.02 + e * 0.25)
         else:
-            tooth = (0.0, 0.07, 0.13, 0.05)[i % 4]
-            hem.append(0.08 + tooth + 0.04 * math.sin(u * 17.0) + cr.uniform(-0.015, 0.015))
-    holes = {(5, 9), (8, 10), (13, 9), (17, 10), (20, 9), (11, 7)}
-
-    def theta(i, j):
-        u = i / (nu - 1)
-        v = j / (nv - 1)
-        th_max = math.radians(92.0 + 22.0 * v * v)
-        return -th_max + 2.0 * th_max * u
+            tooth = (0.0, 0.085, 0.145, 0.05)[i % 4]
+            hem.append(0.04 + tooth + 0.036 * math.sin(u * 15.0) + cr.uniform(-0.012, 0.012))
+    # Torn holes inside the wide visible purple cape wings beside the legs!
+    holes = {(2, 7), (4, 8), (6, 7), (13, 8), (15, 7), (17, 8)}
 
     def pos(i, j):
-        v = j / (nv - 1)
-        th = theta(i, j)
+        u = (i / (nu - 1)) * 2.0 - 1.0  # -1 (right) .. +1 (left)
+        v = j / (nv - 1)                # 0 (shoulder) .. 1 (hem)
+        # Convex billowing royal cloak arch (v^0.58) so the rich purple fabric fills the front view
+        # cleanly outside the arms and wide splayed thighs all the way to the hooked gold tips!
+        half_w = 0.26 + 0.64 * (v ** 0.58)
+        x = u * half_w
+        # Shallow curve from center-back (+0.24..+0.36) to outer edge (+0.15..+0.19) so the entire
+        # purple cape faces the front camera instead of turning edge-on!
+        y_center = 0.24 + 0.13 * v
+        y_edge = 0.15 + 0.03 * v
+        fold = 0.032 * math.sin(u * math.pi * 3.5) * (v ** 1.1) * (1.0 - 0.5 * u * u)
+        y = y_center + (y_edge - y_center) * (abs(u) ** 2.6) + fold
         z = z_top + (hem[i] - z_top) * v
-        r = 0.27 + 0.36 * v ** 0.9 + 0.038 * math.sin(th * 7.0 + 0.3) * v ** 1.1 + 0.03 * (1.0 - v) * math.cos(th) ** 2
-        cy = 0.04 + 0.1 * v
-        return Vector((math.sin(th) * r, cy + math.cos(th) * r, z))
+        return Vector((x, y, z))
 
     def nrm(i, j):
-        th = theta(i, j)
-        return Vector((math.sin(th), math.cos(th), 0.0))
+        i0, i1 = max(0, i - 1), min(nu - 1, i + 1)
+        j0, j1 = max(0, j - 1), min(nv - 1, j + 1)
+        du = pos(i1, j) - pos(i0, j)
+        dv = pos(i, j1) - pos(i, j0)
+        return dv.cross(du).normalized()
 
     bones = ["chest", "cape_l_1", "cape_l_2", "cape_l_3", "cape_c_1", "cape_c_2", "cape_c_3", "cape_r_1", "cape_r_2", "cape_r_3"]
-    grid_slab(mb, nu, nv, pos, nrm, 0.014, lambda i, j: (i, j) not in holes,
-              lambda i, j, outer: "cape" if outer else "cape2", bones, power=4.0)
+
+    def cape_mask(co, i, n):
+        # Vibrant royal purple across the wide visible sides; deeper shadow behind the torso/legs
+        d = lb.smoothstep(0.42, 0.10, abs(co.x)) * lb.smoothstep(0.20, 0.36, co.y)
+        return (d * 0.55, 0.0, d * 0.28)
+
+    grid_slab(mb, nu, nv, pos, nrm, 0.015, lambda i, j: (i, j) not in holes,
+              lambda i, j, outer: "cape", bones, mask=cape_mask, power=4.0)
+
+    # Bold sweeping GOLD TRIM down both flared front edges and wrapping cleanly around the hooked bottom tips!
     v0 = mb.begin()
-    for i, sg in ((0, -1.0), (nu - 1, 1.0)):
-        edge = [pos(i, j) + nrm(i, j) * 0.004 for j in range(nv)]
-        lb.sweep(mb, edge, 0.013, "gold", segs=6, flat=0.55)
-        corner = [pos(k, nv - 1) + Vector((0.0, 0.0, 0.01)) for k in (range(0, 4) if i == 0 else range(nu - 4, nu))]
-        lb.sweep(mb, corner, 0.012, "gold", segs=6, flat=0.55, up=(0.0, 0.0, 1.0))
+    for i in (0, nu - 1):
+        edge = [pos(i, j) + Vector((0.0, -0.008, 0.0)) for j in range(nv)]
+        lb.sweep(mb, edge, 0.017, "gold", segs=5, flat=0.58)
+        corner = [pos(k, nv - 1) + Vector((0.0, -0.006, 0.01)) for k in (range(0, 3) if i == 0 else range(nu - 3, nu))]
+        lb.sweep(mb, corner, 0.015, "gold", segs=5, flat=0.58, up=(0.0, 0.0, 1.0))
     mb.end(v0, bones, power=4.0)
-    # High villain collar behind the neck: pointed flares at the sides, gold rim.
+
+    # High flared dramatic purple villain collar peeking out below the ears with crisp gold rim!
     v0 = mb.begin()
     pts, ws = [], []
-    for i in range(17):
-        u = -1.0 + 2.0 * i / 16
-        th = math.radians(u * 122.0)
-        flare = 0.08 + 0.07 * math.exp(-((abs(u) - 0.66) / 0.26) ** 2) + 0.025 * math.cos(th) ** 2
-        rc = 0.22 + 0.04 * (1.0 - abs(u) * 0.4)
-        pts.append(Vector((math.sin(th) * rc, 0.02 + math.cos(th) * rc * 0.92, 0.83 + flare * 0.45)))
+    for i in range(15):
+        u = -1.0 + 2.0 * i / 14
+        th = math.radians(u * 124.0)
+        flare = 0.095 + 0.120 * math.exp(-((abs(u) - 0.62) / 0.24) ** 2) + 0.025 * math.cos(th) ** 2
+        rc = 0.285 + 0.07 * math.exp(-((abs(u) - 0.62) / 0.3) ** 2)
+        pts.append(Vector((math.sin(th) * rc, 0.015 + math.cos(th) * rc * 0.80, 0.845 + flare * 0.52)))
         ws.append(flare)
-    lb.card(mb, pts, ws, "cape", thick=0.014, side=(0.0, 0.0, 1.0), across=3, bend=-0.18)
-    lb.sweep(mb, [p + Vector((0.0, 0.0, w * 0.52)) for p, w in zip(pts, ws)], 0.011, "gold", segs=6)
-    # Shoulder mantle joining the collar to the clasps.
+    lb.card(mb, pts, ws, "cape", thick=0.014, side=(0.0, 0.0, 1.0), across=3, bend=-0.22)
+    lb.sweep(mb, [p + Vector((0.0, 0.0, w * 0.52)) for p, w in zip(pts, ws)], 0.013, "gold", segs=5)
+
+    # Shoulder mantle drape connecting collar to front gold clasps
     for sign in (1.0, -1.0):
-        sp = [Vector((sign * 0.15, -0.17, 0.79)), Vector((sign * 0.24, -0.08, 0.81)), Vector((sign * 0.3, 0.05, 0.79)),
-              Vector((sign * 0.27, 0.17, 0.78))]
-        lb.card(mb, sp, [0.06, 0.1, 0.11, 0.09], "cape", thick=0.014, side=(0.0, 0.0, 1.0), across=3, bend=0.1)
-        lb.sweep(mb, [p + Vector((0.0, 0.0, -0.05)) for p in sp[:3]], 0.0095, "gold", segs=6)
-    # Gold ring clasps + double gold chain (bumpy sweep reads as links at game scale).
-    clasps = []
+        sp = [
+            Vector((sign * 0.155, -0.175, 0.795)),
+            Vector((sign * 0.265, -0.08, 0.818)),
+            Vector((sign * 0.34, 0.05, 0.80)),
+            Vector((sign * 0.29, 0.18, 0.79)),
+        ]
+        lb.card(mb, sp, [0.06, 0.11, 0.12, 0.10], "cape", thick=0.014, side=(0.0, 0.0, 1.0), across=3, bend=0.1)
+        lb.sweep(mb, [p + Vector((0.0, 0.0, -0.054)) for p in sp[:3]], 0.011, "gold", segs=5)
+
+    # Gold medallion ring clasps + double draped gold chain necklace
     for sign in (1.0, -1.0):
-        c = lb.torso_surface(P, 0.14 * sign, 0.765, out=0.022)
+        c = lb.torso_surface(P, 0.148 * sign, 0.77, out=0.024)
         n = Vector((sign * 0.3, -1.0, 0.25)).normalized()
-        ring = [c + (Vector((1.0, 0.0, 0.0)) * math.cos(a) + Vector((0.0, 0.0, 1.0)) * math.sin(a)) * 0.032
-                for a in [math.tau * k / 16 for k in range(17)]]
-        lb.sweep(mb, ring, 0.0085, "gold", segs=6, caps=(False, False), up=n)
-        lb.disc(mb, c, n, 0.018, 0.018, "gold", segs=10, depth=0.006)
-        clasps.append(c)
-    for sag, lift in ((0.07, 0.016), (0.115, 0.02)):
-        pts = []
-        for k in range(29):
-            t = k / 28
+        ring = [c + (Vector((1.0, 0.0, 0.0)) * math.cos(a) + Vector((0.0, 0.0, 1.0)) * math.sin(a)) * 0.034
+                for a in [math.tau * k / 12 for k in range(13)]]
+        lb.sweep(mb, ring, 0.0085, "gold", segs=5, caps=(False, False), up=n)
+        lb.disc(mb, c, n, 0.019, 0.019, "gold", segs=8, depth=0.006)
+    for sag, lift in ((0.068, 0.016), (0.112, 0.02)):
+        cpts = []
+        for k in range(19):
+            t = k / 18
             u = t * 2.0 - 1.0
-            pts.append(lb.torso_surface(P, -0.14 + 0.28 * t, 0.765 - sag * (1.0 - u * u), out=lift))
-        radii = [0.0085 if k % 2 == 0 else 0.0055 for k in range(29)]
-        lb.sweep(mb, pts, radii, "gold", segs=6, twist=math.pi * 6.0)
+            cpts.append(lb.torso_surface(P, -0.148 + 0.296 * t, 0.77 - sag * (1.0 - u * u), out=lift))
+        radii = [0.009 if k % 2 == 0 else 0.006 for k in range(19)]
+        lb.sweep(mb, cpts, radii, "gold", segs=5, twist=math.pi * 5.0)
     mb.end(v0, ["chest", "neck"], power=4.0)
     return mb.finish(col, rig)
 
 
 # ---------------------------------------------------------------------------------------------
-# Heavy titan clips
+# Heavy Titan Animations: wide crouched stance across ALL clips + heavy idle, dramatic two-handed
+# overhead slam attack, stomp intro and quake ult_release
 # ---------------------------------------------------------------------------------------------
+STANCE_DELTA = {
+    "thigh_l": (6.0, -15.0, 14.0), "shin_l": (-11.0, 0.0, -11.0), "foot_l": (5.0, 0.0, -3.0),
+    "thigh_r": (6.0, 15.0, -14.0), "shin_r": (-11.0, 0.0, 11.0), "foot_r": (5.0, 0.0, 3.0),
+    "arm_l": (6.0, -6.0, 6.0), "forearm_l": (12.0, 0.0, 0.0),
+    "arm_r": (6.0, 6.0, -6.0), "forearm_r": (12.0, 0.0, 0.0),
+    "root_loc": (0.0, -0.022, 0.0),
+}
+STANCE_LEGS_ONLY = {k: v for k, v in STANCE_DELTA.items() if k.startswith(("thigh", "shin", "foot"))}
+
+
+def _add(base, delta):
+    out = dict(base)
+    for k, v in delta.items():
+        b = base.get(k, (0.0, 0.0, 0.0))
+        out[k] = (b[0] + v[0], b[1] + v[1], b[2] + v[2])
+    return out
+
+
+def titan_rest():
+    return _add(lb.rest_pose(P), STANCE_DELTA)
+
+
 def _clip(keys):
-    R = lb.rest_pose(P)
-    return [(f, lb._rel(R, d)) for f, d in keys]
+    R = titan_rest()
+    return [(f, _add(R, d)) for f, d in keys]
+
+
+def _rebase_default(P_, default_keys, legs_only=False):
+    delta = STANCE_LEGS_ONLY if legs_only else STANCE_DELTA
+    return [(f, _add(pose, delta)) for f, pose in default_keys]
 
 
 def clip_idle(P_, _default):
-    """Slow heavy breathing crouch: chest heaves, weight shifts, claws flex (72 f, loops)."""
-    lean = {"spine": (-2.5, 0, 1.2), "chest": (-3.5, 0, 1.5), "head": (2.5, 3.0, -1.5), "arm_l": (3.0, 0, 4.5),
-            "forearm_l": (4.0, 0, 0), "arm_r": (3.0, 0, -4.5), "forearm_r": (4.0, 0, 0), "thigh_l": (2.0, 0, 0),
-            "shin_l": (-4.0, 0, 0), "thigh_r": (2.0, 0, 0), "shin_r": (-4.0, 0, 0), "root_loc": (0.0, 0.012, 0.0)}
+    """Slow heavy menacing titan breathing crouch (72 f, exact loop)."""
+    lean = {"spine": (-2.5, 0, 1.2), "chest": (-3.5, 0, 1.5), "head": (2.5, 3.0, -1.5),
+            "arm_l": (3.0, 0, 4.5), "forearm_l": (4.0, 0, 0), "arm_r": (3.0, 0, -4.5), "forearm_r": (4.0, 0, 0),
+            "thigh_l": (2.0, 0, 0), "shin_l": (-4.0, 0, 0), "thigh_r": (2.0, 0, 0), "shin_r": (-4.0, 0, 0),
+            "root_loc": (0.0, 0.012, 0.0)}
     mirror_lean = dict(lean, spine=(-2.5, 0, -1.2), chest=(-3.5, 0, -1.5), head=(2.5, -3.0, 1.5))
-    sink = {"spine": (3.0, 0, 0), "chest": (2.0, 0, 0), "head": (-3.0, 0, 0), "arm_l": (-2.0, 0, -2.5), "forearm_l": (-3.0, 0, 0),
-            "arm_r": (-2.0, 0, 2.5), "forearm_r": (-3.0, 0, 0), "thigh_l": (-3.0, 0, 0), "shin_l": (-5.0, 0, 0),
-            "thigh_r": (-3.0, 0, 0), "shin_r": (-5.0, 0, 0), "root_loc": (0.0, -0.014, 0.008)}
+    sink = {"spine": (3.0, 0, 0), "chest": (2.0, 0, 0), "head": (-3.0, 0, 0),
+            "arm_l": (-2.0, 0, -2.5), "forearm_l": (-3.0, 0, 0), "arm_r": (-2.0, 0, 2.5), "forearm_r": (-3.0, 0, 0),
+            "thigh_l": (-3.0, 0, 0), "shin_l": (-5.0, 0, 0), "thigh_r": (-3.0, 0, 0), "shin_r": (-5.0, 0, 0),
+            "root_loc": (0.0, -0.014, 0.008)}
     return _clip([(0, {}), (18, lean), (36, sink), (54, mirror_lean), (72, {})])
 
 
 def clip_attack(P_, _default):
-    """Two-handed overhead slam: heavy wind-up, heave, ground impact, shock hold, recover (27 f)."""
+    """Massive two-handed overhead ground slam (27 f: high overhead wind-up -> apex -> smash -> hold -> recover)."""
     return _clip([
         (0, {}),
-        (8, {"spine": (-16, 0, 0), "chest": (-14, 0, 0), "head": (-14, 0, 0), "arm_l": (42, 0, 118), "forearm_l": (48, 0, 0),
-             "arm_r": (42, 0, -118), "forearm_r": (48, 0, 0), "thigh_l": (16, 0, 6), "shin_l": (-28, 0, 0),
-             "thigh_r": (16, 0, -6), "shin_r": (-28, 0, 0), "root_loc": (0.0, -0.04, -0.04)}),
-        (10, {"spine": (-10, 0, 0), "chest": (-8, 0, 0), "head": (-8, 0, 0), "arm_l": (65, 0, 110), "forearm_l": (24, 0, 0),
-              "arm_r": (65, 0, -110), "forearm_r": (24, 0, 0), "thigh_l": (8, 0, 4), "shin_l": (-14, 0, 0),
-              "thigh_r": (8, 0, -4), "shin_r": (-14, 0, 0), "root_loc": (0.0, 0.055, 0.02)}),
-        (13, {"spine": (28, 0, 0), "chest": (18, 0, 0), "head": (-16, 0, 0), "arm_l": (88, 0, -16), "forearm_l": (12, 0, 0),
-              "arm_r": (88, 0, 16), "forearm_r": (12, 0, 0), "thigh_l": (26, 0, 8), "shin_l": (-44, 0, 0),
-              "thigh_r": (26, 0, -8), "shin_r": (-44, 0, 0), "root_loc": (0.0, -0.085, 0.11)}),
-        (18, {"spine": (24, 0, 0), "chest": (15, 0, 0), "head": (-14, 0, 0), "arm_l": (82, 0, -14), "forearm_l": (16, 0, 0),
-              "arm_r": (82, 0, 14), "forearm_r": (16, 0, 0), "thigh_l": (22, 0, 6), "shin_l": (-38, 0, 0),
-              "thigh_r": (22, 0, -6), "shin_r": (-38, 0, 0), "root_loc": (0.0, -0.07, 0.095)}),
+        # Big readable overhead wind-up: BOTH clawed arms raised wide and high above the head!
+        (7, {"spine": (-18, 0, 0), "chest": (-16, 0, 0), "head": (-18, 0, 0),
+             "arm_l": (-22, 0, 118), "forearm_l": (-18, 0, 0), "arm_r": (-22, 0, -118), "forearm_r": (-18, 0, 0),
+             "thigh_l": (12, 0, 4), "shin_l": (-22, 0, 0), "thigh_r": (12, 0, -4), "shin_r": (-22, 0, 0),
+             "root_loc": (0.0, -0.025, -0.04)}),
+        (10, {"spine": (-10, 0, 0), "chest": (-8, 0, 0), "head": (-10, 0, 0),
+              "arm_l": (16, 0, 128), "forearm_l": (-12, 0, 0), "arm_r": (16, 0, -128), "forearm_r": (-12, 0, 0),
+              "thigh_l": (6, 0, 2), "shin_l": (-12, 0, 0), "thigh_r": (6, 0, -2), "shin_r": (-12, 0, 0),
+              "root_loc": (0.0, 0.055, 0.02)}),
+        # IMPACT: both giant clawed fists smash down hard in front!
+        (13, {"spine": (26, 0, 0), "chest": (16, 0, 0), "head": (-16, 0, 0),
+              "arm_l": (76, 0, -22), "forearm_l": (-6, 0, 0), "arm_r": (76, 0, 22), "forearm_r": (-6, 0, 0),
+              "thigh_l": (22, 0, 6), "shin_l": (-38, 0, 0), "thigh_r": (22, 0, -6), "shin_r": (-38, 0, 0),
+              "root_loc": (0.0, -0.075, 0.11)}),
+        (18, {"spine": (22, 0, 0), "chest": (14, 0, 0), "head": (-14, 0, 0),
+              "arm_l": (70, 0, -18), "forearm_l": (-2, 0, 0), "arm_r": (70, 0, 18), "forearm_r": (-2, 0, 0),
+              "thigh_l": (18, 0, 4), "shin_l": (-32, 0, 0), "thigh_r": (18, 0, -4), "shin_r": (-32, 0, 0),
+              "root_loc": (0.0, -0.06, 0.095)}),
         (27, {}),
     ])
 
 
 def clip_intro(P_, _default):
-    """Drop-stomp and clawed roar entrance (36 f)."""
+    """Heavy titan drop-stomp and intimidating clawed roar entrance (36 f)."""
     return _clip([
-        (0, {"spine": (22, 0, 0), "chest": (14, 0, 0), "head": (12, 0, 0), "arm_l": (25, 0, -18), "forearm_l": (45, 0, 0),
-             "arm_r": (25, 0, 18), "forearm_r": (45, 0, 0), "thigh_l": (32, 0, 8), "shin_l": (-52, 0, 0),
-             "thigh_r": (32, 0, -8), "shin_r": (-52, 0, 0), "root_loc": (0.0, -0.095, 0.0)}),
-        (11, {"spine": (-14, 0, 0), "chest": (-12, 0, 0), "head": (-18, 0, 0), "arm_l": (18, 0, 62), "forearm_l": (32, 0, 0),
-              "arm_r": (18, 0, -62), "forearm_r": (32, 0, 0), "thigh_l": (4, 0, 4), "shin_l": (-10, 0, 0),
-              "thigh_r": (4, 0, -4), "shin_r": (-10, 0, 0), "root_loc": (0.0, 0.04, 0.0)}),
-        (19, {"spine": (-6, 0, 0), "chest": (-6, 0, 0), "head": (-8, 0, 0), "arm_l": (24, 0, 42), "forearm_l": (38, 0, 0),
-              "arm_r": (24, 0, -42), "forearm_r": (38, 0, 0), "root_loc": (0.0, 0.0, 0.02)}),
+        (0, {"spine": (20, 0, 0), "chest": (12, 0, 0), "head": (12, 0, 0),
+             "arm_l": (24, 0, -18), "forearm_l": (36, 0, 0), "arm_r": (24, 0, 18), "forearm_r": (36, 0, 0),
+             "thigh_l": (28, 0, 6), "shin_l": (-46, 0, 0), "thigh_r": (28, 0, -6), "shin_r": (-46, 0, 0),
+             "root_loc": (0.0, -0.09, 0.0)}),
+        (11, {"spine": (-14, 0, 0), "chest": (-12, 0, 0), "head": (-18, 0, 0),
+              "arm_l": (-12, 0, 68), "forearm_l": (16, 0, 0), "arm_r": (-12, 0, -68), "forearm_r": (16, 0, 0),
+              "thigh_l": (4, 0, 3), "shin_l": (-10, 0, 0), "thigh_r": (4, 0, -3), "shin_r": (-10, 0, 0),
+              "root_loc": (0.0, 0.04, 0.0)}),
+        (19, {"spine": (-6, 0, 0), "chest": (-6, 0, 0), "head": (-8, 0, 0),
+              "arm_l": (4, 0, 46), "forearm_l": (22, 0, 0), "arm_r": (4, 0, -46), "forearm_r": (22, 0, 0),
+              "root_loc": (0.0, 0.0, 0.02)}),
         (36, {}),
     ])
 
@@ -804,32 +932,38 @@ def clip_intro(P_, _default):
 def clip_ult_release(P_, _default):
     """Earth-shattering twin-fist quake slam, held (36 f)."""
     return _clip([
-        (0, {"spine": (-16, 0, 0), "chest": (-14, 0, 0), "head": (-22, 0, 0), "arm_l": (20, 0, 96), "arm_r": (20, 0, -96),
-             "root_loc": (0.0, 0.08, 0.0)}),
-        (8, {"spine": (-22, 0, 0), "chest": (-18, 0, 0), "head": (-18, 0, 0), "arm_l": (45, 0, 128), "forearm_l": (38, 0, 0),
-             "arm_r": (45, 0, -128), "forearm_r": (38, 0, 0), "root_loc": (0.0, 0.14, -0.04)}),
-        (13, {"spine": (32, 0, 0), "chest": (20, 0, 0), "head": (-14, 0, 0), "arm_l": (92, 0, -14), "forearm_l": (10, 0, 0),
-              "arm_r": (92, 0, 14), "forearm_r": (10, 0, 0), "thigh_l": (30, 0, 10), "shin_l": (-50, 0, 0),
-              "thigh_r": (30, 0, -10), "shin_r": (-50, 0, 0), "root_loc": (0.0, -0.1, 0.14)}),
-        (22, {"spine": (24, 0, 0), "chest": (15, 0, 0), "head": (-12, 0, 0), "arm_l": (84, 0, -10), "forearm_l": (14, 0, 0),
-              "arm_r": (84, 0, 10), "forearm_r": (14, 0, 0), "thigh_l": (24, 0, 8), "shin_l": (-40, 0, 0),
-              "thigh_r": (24, 0, -8), "shin_r": (-40, 0, 0), "root_loc": (0.0, -0.08, 0.12)}),
-        (36, {"spine": (18, 0, 0), "chest": (12, 0, 0), "head": (-10, 0, 0), "arm_l": (76, 0, -8), "arm_r": (76, 0, 8),
-              "thigh_l": (20, 0, 6), "shin_l": (-34, 0, 0), "thigh_r": (20, 0, -6), "shin_r": (-34, 0, 0),
-              "root_loc": (0.0, -0.06, 0.09)}),
+        (0, {"spine": (-16, 0, 0), "chest": (-14, 0, 0), "head": (-22, 0, 0),
+             "arm_l": (-16, 0, 102), "arm_r": (-16, 0, -102), "root_loc": (0.0, 0.08, 0.0)}),
+        (8, {"spine": (-22, 0, 0), "chest": (-18, 0, 0), "head": (-18, 0, 0),
+             "arm_l": (-12, 0, 130), "forearm_l": (-10, 0, 0), "arm_r": (-12, 0, -130), "forearm_r": (-10, 0, 0),
+             "root_loc": (0.0, 0.14, -0.04)}),
+        (13, {"spine": (30, 0, 0), "chest": (18, 0, 0), "head": (-14, 0, 0),
+              "arm_l": (82, 0, -20), "forearm_l": (-8, 0, 0), "arm_r": (82, 0, 20), "forearm_r": (-8, 0, 0),
+              "thigh_l": (26, 0, 8), "shin_l": (-44, 0, 0), "thigh_r": (26, 0, -8), "shin_r": (-44, 0, 0),
+              "root_loc": (0.0, -0.09, 0.14)}),
+        (22, {"spine": (22, 0, 0), "chest": (14, 0, 0), "head": (-12, 0, 0),
+              "arm_l": (76, 0, -16), "forearm_l": (-4, 0, 0), "arm_r": (76, 0, 16), "forearm_r": (-4, 0, 0),
+              "thigh_l": (20, 0, 6), "shin_l": (-36, 0, 0), "thigh_r": (20, 0, -6), "shin_r": (-36, 0, 0),
+              "root_loc": (0.0, -0.075, 0.12)}),
+        (36, {"spine": (16, 0, 0), "chest": (11, 0, 0), "head": (-10, 0, 0),
+              "arm_l": (70, 0, -12), "arm_r": (70, 0, 12),
+              "thigh_l": (16, 0, 5), "shin_l": (-30, 0, 0), "thigh_r": (16, 0, -5), "shin_r": (-30, 0, 0),
+              "root_loc": (0.0, -0.055, 0.09)}),
     ])
 
 
-OVERRIDES = {"idle": clip_idle, "attack": clip_attack, "intro": clip_intro, "ult_release": clip_ult_release}
-_base_default_clips = lb.default_clips
-
-
-def _clips_with_overrides(P_):
-    """lb.render_previews/set_pose read lb.default_clips: route them to the bespoke clips too."""
-    clips = _base_default_clips(P_)
-    for name, fn in OVERRIDES.items():
-        clips[name] = fn(P_, clips.get(name))
-    return clips
+OVERRIDES = {
+    "idle": clip_idle,
+    "attack": clip_attack,
+    "intro": clip_intro,
+    "ult_release": clip_ult_release,
+    "cast": lambda P_, d: _rebase_default(P_, d),
+    "hit": lambda P_, d: _rebase_default(P_, d),
+    "victory": lambda P_, d: _rebase_default(P_, d),
+    "ult_charge": lambda P_, d: _rebase_default(P_, d),
+    "ko": lambda P_, d: _rebase_default(P_, d, legs_only=True),
+    "dash": lambda P_, d: _rebase_default(P_, d, legs_only=True),
+}
 
 
 def main():
@@ -847,23 +981,31 @@ def main():
     build_cape(mats, col, rig)
     lb.build_face(P, mats, col, rig)
     frame, glass = lb.build_screen(P, mats, col, rig)
-    old_mesh = glass.data
-    bpy.data.objects.remove(glass, do_unlink=True)
-    bpy.data.meshes.remove(old_mesh)
-    build_screen_face(mats, col, rig)
-    # Art: chunky grey metal bezel around the cracked screen instead of the gold rim.
+    # Match the canon art's chunky grey metal belly screen bezel instead of gold
     for i, m in enumerate(frame.data.materials):
         if m == mats["gold"]:
             frame.data.materials[i] = mats["metal"]
-    lb.default_clips = _clips_with_overrides
+    # Sync belly screen weights with torso (hips+spine+chest) so fur never pokes through when bending!
+    reskin_to_bones(frame, rig, ["hips", "spine", "chest"], power=3.0)
+    reskin_to_bones(glass, rig, ["hips", "spine", "chest"], power=3.0)
     lb.author_clips(rig, P, overrides=OVERRIDES)
     for obj in col.objects:
         if obj.type == "MESH":
             print("PART %-14s %6d" % (obj.name, sum(len(p.vertices) - 2 for p in obj.data.polygons)))
     print("LEGEND %s tris: %d bones: %d" % (SLUG, lb.tri_count(col), len(rig.data.bones)))
     if renders:
-        lb.render_previews("legend_" + SLUG, renders, col, rig, P,
+        # Isolate legend_base.render_previews temp tiles (_tile_*.png / _front768.png) from parallel builds.
+        tmp_dir = os.path.join(renders, "_tmp_" + SLUG)
+        os.makedirs(tmp_dir, exist_ok=True)
+        lb.render_previews("legend_" + SLUG, tmp_dir, col, rig, P,
                            art=os.path.join(here, "..", "..", "..", "assets", "art", SLUG + ".jpg"))
+        for fn in os.listdir(tmp_dir):
+            if fn.startswith("legend_" + SLUG):
+                os.replace(os.path.join(tmp_dir, fn), os.path.join(renders, fn))
+        try:
+            os.rmdir(tmp_dir)
+        except OSError:
+            pass
     lb.export_glb(os.path.abspath(out), col)
     print("LEGEND exported:", os.path.abspath(out))
 

@@ -28,7 +28,7 @@ const TELEPORT_DIST_SQ: float = 1.44
 # Per-kind tuning: [stiffness, damping, gravity_w, wind_w, inertia_w, max_angle, freq, sway, main]
 const KIND_CFG: Dictionary = {
 	ChainKind.HAIR: [30.0, 0.86, 0.55, 1.25, 1.15, 0.82, 2.3, 0.22, 1.0],
-	ChainKind.HAIR_FRONT: [48.0, 0.84, 0.35, 0.72, 0.85, 0.42, 2.6, 0.10, 0.0],
+	ChainKind.HAIR_FRONT: [62.0, 0.85, 0.14, 0.58, 0.72, 0.28, 2.6, 0.08, 0.0],
 	ChainKind.CAPE: [22.0, 0.84, 0.72, 1.55, 1.30, 1.02, 1.9, 0.30, 1.0],
 	ChainKind.WING: [54.0, 0.82, 0.14, 0.72, 0.75, 0.50, 3.1, 0.34, 1.0],
 	ChainKind.TAIL: [34.0, 0.83, 0.32, 0.80, 1.10, 0.76, 2.8, 0.38, 1.0],
@@ -301,7 +301,7 @@ func _integrate_pass(
 	if _chest_bone >= 0:
 		chest_c = skel_world * _skel.get_bone_global_pose(_chest_bone).origin
 		has_chest_col = true
-	var head_r: float = 0.20 * world_scale
+	var head_r: float = 0.23 * world_scale
 	var chest_r: float = 0.24 * world_scale
 	var right_w: Vector3 = skel_basis_n.x
 	var back_w: Vector3 = -skel_basis_n.z
@@ -354,13 +354,13 @@ func _integrate_pass(
 		tip += vel * sub_dt
 
 		# Soft sphere push-out against head/chest for hair and capes so they do not clip the face.
-		if k == ChainKind.HAIR or k == ChainKind.CAPE:
+		if k == ChainKind.HAIR or k == ChainKind.HAIR_FRONT or k == ChainKind.CAPE:
 			if has_head_col:
 				var dh: Vector3 = tip - head_c
 				var dhl: float = dh.length()
 				if dhl > 0.0001 and dhl < head_r:
 					tip = head_c + (dh / dhl) * head_r
-			if has_chest_col:
+			if has_chest_col and k != ChainKind.HAIR_FRONT:
 				var dc: Vector3 = tip - chest_c
 				var dcl: float = dc.length()
 				if dcl > 0.0001 and dcl < chest_r:
