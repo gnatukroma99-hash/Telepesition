@@ -78,9 +78,19 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   RefCounted so ui/theme_gen_run.gd regenerates headless), Nunito static TTFs, ui/skin; I 62 icons (PhotoCraft CLI
   rasterised all 62 = second renderer check), star_empty hollow; W-A split, smoke_1 leak warning gone, 92 tests.
   Review notes for later polish: day BadgeLabel looks fuzzy (outline on light chip); ProgressBar % text outline.
-- Phase 2 RUNNING: W-B ses_dd23f708cffewPLO7C05ro0S2K, H ses_dd2231943ffeEgRUAPPp5hH9A1 (shot_home),
+- Phase 2 sessions: W-B ses_dd23f708cffewPLO7C05ro0S2K, H ses_dd2231943ffeEgRUAPPp5hH9A1 (shot_home),
   L ses_dd222bb46ffeFDSnqHoSmTORpN (shot_l_screens). Then: full check + smoke_8_ui scans + review all PNGs,
   commit, merge --no-ff, push, zip Downloads\tubbytopia_stage2.zip, report.
+- PAUSED (Neon quota out): W-B, H, L all ended "Forbidden" mid-work, no reports; a 1-line Neon ping also
+  "Forbidden". User chose «Ждать Neon» (do NOT switch to Opus without asking). Partial unverified work committed
+  b55ab79 on wip/stage2-agents (pushed; 36 files, +5.7k lines): W top_bar/nav_bar/settings_panel/ui_fx/
+  smoke_8_ui/shot_ui/test_ui_window/TweenFX + main/project edits; H creature_card/hero_panel/team_slot + home;
+  L battle_arena/energy_gauge/fx_manager/ult_button edits (no lab/arena/legends screen edits yet). check -Smoke
+  -Tests -Lint at b55ab79: import 0/0, smoke_1_main FAILS with repeated "Trying to assign an array of type Array
+  to Array[int]" (owner unknown; rest of that run not read).
+  RESUME (user «продолжай»): ping Neon first; then send each of the 3 sessions: «you were cut off by quota; your
+  partial work is in the tree (git diff fd43d9d -- <your files>); continue your task from the same prompt, fix
+  what you left broken». If the sessions expired: new sessions with the same prompts + that note.
 - Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
   (APK: first build after stage 3, rebuild after each later stage).
 
