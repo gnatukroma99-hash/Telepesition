@@ -130,6 +130,14 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   (19,956: halo ring 33x6, hair shell 24x14). Sculptors continue in their sessions (TODOs above), G continues
   (install shot_legends, palettes vs art, split legend_3d.gd, CreatureView wing fit, full check), new agent T
   ses_dd28b25efffeJ8njRMPCIuCiwl writes tests/test_legend3d.gd (tris <= 20,000) + .tools/smoke/smoke_7_ults.
+- ALL 5 LEGENDS DONE (Neon): astral 19,956 / inferno 18,616 / solar 18,356 / cave 18,036 / cryo 19,314 tris;
+  T PASS (74 tests, smoke_7_ults 29 checks); G PASS (legend_3d 731 + legend_look 355 lines, CreatureView fits
+  local_bounds, shot_legends 3x2 grid). legend_base: screen skinned hips/spine/chest, preview temp files prefixed.
+  Full check PASS (all smoke/tests/13 shot scenes/gdlint; smoke_1 exit warning = pending await on a timer).
+  Review found: ult CHARGE shots break with the real models (camera inside wings, face out of frame / seen from
+  behind: cut_u_carnival_charge, cut_u_eclipse_charge) -> C ses_dd411abc3ffewIrJPQ3x36Ulaj (Neon) reframes all
+  ult phases + legend cinematics from local_bounds()/bone_position("head"). After C: full check, review cut_*,
+  merge wip -> main (--no-ff), push, zip Downloads\tubbytopia_stage3d3.zip, stage report, wait «дальше».
 - RESUMED (user «продолжай»): check of wip/3d3-agents: ult_cutin.gd:61 Color.distance_to parse error broke the
   stage/arena/main chain (C), arena 1120 + main 1008 lines (A), vfx_ults 1082 + vfx_assets 1001 lines (V),
   trial 4 = 34 % (U), lint in legend_3d/choreo (G/C); smoke_9 ULTS fixture needs a refresh after U's tuning.

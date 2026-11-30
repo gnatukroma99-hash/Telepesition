@@ -58,8 +58,8 @@ P = lb.params(
     ear_base=(0.2, 0.012, 1.17),
     ear_tip=(0.37, 0.035, 1.37),
     ear_w=0.108,
-    tail=[(0.0, 0.16, 0.34), (0.14, 0.22, 0.27), (0.28, 0.16, 0.21), (0.40, 0.08, 0.30)],
-    tail_r=0.044,
+    tail=[(0.0, 0.16, 0.34), (0.14, 0.21, 0.27), (0.27, 0.16, 0.22), (0.36, 0.11, 0.26)],
+    tail_r=0.036,
     face_rx=0.214,
     face_rz=0.176,
     face_dz=-0.032,
@@ -73,26 +73,26 @@ rng = random.Random(840)
 # Bat wing skeleton curves (left side +X; mirrored for right side -X).
 WING_ARM = [
     (0.08, 0.17, 0.78),   # shoulder root on upper back
-    (0.22, 0.26, 1.16),   # upper elbow
-    (0.36, 0.28, 1.52),   # high wrist apex above the ears (with thumb claw)
-    (0.64, 0.25, 1.24),   # outer leading arch
+    (0.24, 0.27, 1.18),   # upper elbow
+    (0.43, 0.28, 1.54),   # high wrist apex above the ears (with thumb claw)
+    (0.77, 0.25, 1.24),   # outer leading arch
 ]
-WING_OUTER_TIP = (0.76, 0.20, 0.66)
+WING_OUTER_TIP = (0.90, 0.20, 0.56)
 WING_FINGERS = [
     # (name_suffix, control points from wrist apex down to trailing edge tip)
-    ("f1", [(0.36, 0.28, 1.52), (0.58, 0.26, 1.02), (0.66, 0.22, 0.46)]),
-    ("f2", [(0.36, 0.28, 1.52), (0.49, 0.26, 1.0), (0.52, 0.24, 0.44)]),
-    ("f3", [(0.36, 0.28, 1.52), (0.38, 0.25, 1.02), (0.37, 0.23, 0.5)]),
+    ("f1", [(0.43, 0.28, 1.54), (0.68, 0.26, 1.02), (0.76, 0.22, 0.44)]),
+    ("f2", [(0.43, 0.28, 1.54), (0.56, 0.26, 1.00), (0.59, 0.24, 0.44)]),
+    ("f3", [(0.43, 0.28, 1.54), (0.42, 0.25, 1.02), (0.40, 0.23, 0.50)]),
 ]
-WING_BODY_ANCHOR = [(0.08, 0.17, 0.78), (0.15, 0.19, 0.64), (0.21, 0.2, 0.52)]
+WING_BODY_ANCHOR = [(0.08, 0.17, 0.78), (0.16, 0.19, 0.64), (0.22, 0.20, 0.52)]
 
 # Loose torn bandage tails hanging from the hip wrap (left +X short, right -X long, like the art).
 BAND_TAIL_L = [(0.18, -0.09, 0.27), (0.22, -0.11, 0.2), (0.24, -0.1, 0.14)]
 BAND_TAIL_R = [(-0.19, -0.08, 0.3), (-0.235, -0.1, 0.2), (-0.26, -0.09, 0.09)]
 
 # Floating pumpkin companion position (viewer's right = +X, beside the shoulder / gloved paw).
-PUMPKIN_POS = Vector((0.66, -0.1, 0.78))
-PUMPKIN_BONE = ((0.46, -0.05, 0.74), (0.66, -0.1, 0.78))
+PUMPKIN_POS = Vector((0.72, -0.10, 0.76))
+PUMPKIN_BONE = ((0.50, -0.05, 0.74), (0.72, -0.10, 0.76))
 
 
 def mirror(p):
@@ -147,15 +147,8 @@ def extra_bones():
     return extra
 
 
-def fix_preview_materials(mats):
-    """Align Blender EEVEE preview with Godot's legend_3d.gd where membrane mixes to wing2 (flame)."""
-    mat = mats.get("membrane")
-    if mat and mat.node_tree:
-        for node in mat.node_tree.nodes:
-            if node.type == "MIX" and node.data_type == "RGBA":
-                node.inputs[7].default_value = lb.hex_rgba(COLORS["wing2"])
-                break
-    # Give pumpkin preview subtle warm glow on Col.R -> yellow just like Godot.
+def setup_pumpkin_preview(mats):
+    """Align Blender EEVEE preview with Godot's legend_3d.gd where pumpkin mixes to warm yellow on Col.R."""
     pmat = mats.get("pumpkin")
     if pmat and pmat.node_tree:
         nt = pmat.node_tree
@@ -184,15 +177,15 @@ def tip_mask(n_rings, segs, r_start=0.30, g_tip=0.22, b_root=0.25):
     def fn(co, i, n):
         ring = min(n_rings - 1, i // max(1, segs))
         t = ring / max(1, n_rings - 1)
-        r = lb.smoothstep(r_start, 0.96, t)
+        r = 0.0 if r_start >= 0.96 else lb.smoothstep(r_start, 0.96, t)
         g = g_tip * lb.smoothstep(0.65, 1.0, t)
         b = b_root * (1.0 - lb.smoothstep(0.0, 0.35, t))
         return (r, g, b)
     return fn
 
 
-def strand(mb, ctrl, r0, slot, bones, n=9, flat=0.44, tip=0.004, power=4.0, segs=7,
-           wave=0.0, phase=0.0, wave_freq=2.1, r_start=0.30, g_tip=0.20, up_hint=None):
+def strand(mb, ctrl, r0, slot, bones, n=9, flat=0.44, tip=0.006, power=4.0, segs=7,
+           wave=0.0, phase=0.0, wave_freq=2.1, r_start=0.30, g_tip=0.20, up_hint=None, profile="taper"):
     pts = catmull(ctrl, n)
     if wave:
         a = pts[0]
@@ -205,7 +198,18 @@ def strand(mb, ctrl, r0, slot, bones, n=9, flat=0.44, tip=0.004, power=4.0, segs
         for i in range(1, n):
             t = i / (n - 1)
             pts[i] = pts[i] + side * (wave * math.sin(phase + t * math.pi * wave_freq) * t)
-    radii = [max(tip, r0 * (1.0 - (i / (n - 1)) ** 1.32)) for i in range(n)]
+    radii = []
+    for i in range(n):
+        t = i / (n - 1)
+        if profile == "flame":
+            # Graceful, lush anime flame-wave: full through the mid-body, tapering fluidly into a curved point.
+            val = r0 * (0.88 + 0.36 * math.sin(t * math.pi * 0.9)) * ((1.0 - t) ** 0.68)
+        elif profile == "plume":
+            # Bushy kitsune/flame tail plume: wraps base tail, swells lushly mid-plume, sweeps to a flame point.
+            val = r0 * (0.78 + 0.52 * math.sin(t * math.pi * 0.9)) * ((1.0 - t) ** 0.72)
+        else:
+            val = r0 * (1.0 - t ** 1.32)
+        radii.append(max(tip, val))
     up = Vector(up_hint).normalized() if up_hint is not None else (pts[0] - HC).normalized()
     v0 = mb.begin()
     lb.sweep(mb, pts, radii, slot, segs=segs, flat=flat, caps=(True, True), up=up)
@@ -342,29 +346,26 @@ def build_body(mats, col, rig):
         lb.sweep(mb, pts, radii, "dark", segs=8, flat=0.92, caps=(True, True), up=(0.0, -1.0, 0.0))
         mb.end(v0, "head", mask=horn_mask)
 
-    # Lush fiery flame-tipped tail enveloping P["tail"] and curving up into blazing flame licks
+    # Lush fiery flame-tipped tail seamlessly enveloping P["tail"] and sweeping beside right leg (+X)
     tail_bones = ["hips", "tail_1", "tail_2", "tail_3"]
     t_pts = P["tail"]
-    # Main fluffy flame-tail volume along the tail path
     flame_main = [
         t_pts[0],
-        (0.16, 0.21, 0.28),
-        (0.30, 0.15, 0.20),
-        (0.41, 0.08, 0.25),
-        (0.47, 0.03, 0.37),
+        t_pts[1],
+        t_pts[2],
+        (0.40, 0.09, 0.28),
+        (0.49, 0.05, 0.46),
     ]
-    strand(mb, flame_main, 0.082, "hair", tail_bones, n=10, flat=0.72, tip=0.006, segs=8,
-           wave=0.025, phase=0.4, r_start=0.22, g_tip=0.45, up_hint=(0.0, -1.0, 0.0))
-    # Layered flame-lick tongues flaring off the bushy tail
-    tail_licks = [
-        ([(0.20, 0.20, 0.25), (0.32, 0.17, 0.16), (0.43, 0.11, 0.19), (0.50, 0.06, 0.28)], 0.056),
-        ([(0.26, 0.17, 0.22), (0.37, 0.12, 0.22), (0.45, 0.06, 0.30), (0.44, 0.04, 0.42)], 0.050),
-        ([(0.14, 0.21, 0.29), (0.26, 0.21, 0.26), (0.35, 0.18, 0.32), (0.39, 0.15, 0.42)], 0.048),
-        ([(0.30, 0.14, 0.20), (0.39, 0.09, 0.15), (0.49, 0.04, 0.19), (0.54, 0.01, 0.26)], 0.042),
+    strand(mb, flame_main, 0.098, "hair", tail_bones, n=9, flat=0.88, tip=0.009, segs=7,
+           wave=0.0, phase=0.0, r_start=0.34, g_tip=0.0, up_hint=(0.0, -1.0, 0.0), profile="plume")
+    # Two broad overlapping flame-wave tongues curling up off the lush tail body
+    tail_plumes = [
+        ([(0.22, 0.17, 0.24), (0.35, 0.13, 0.16), (0.48, 0.08, 0.21), (0.56, 0.05, 0.36)], 0.072, 0.26),
+        ([(0.27, 0.16, 0.24), (0.39, 0.11, 0.27), (0.46, 0.07, 0.39), (0.44, 0.06, 0.53)], 0.062, 0.34),
     ]
-    for idx, (ctrl, rad) in enumerate(tail_licks):
-        strand(mb, ctrl, rad, "hair", tail_bones, n=8, flat=0.58, tip=0.004, segs=7,
-               wave=0.018, phase=idx * 1.4, r_start=0.15, g_tip=0.55, up_hint=(0.0, -1.0, 0.0))
+    for idx, (ctrl, rad, r_st) in enumerate(tail_plumes):
+        strand(mb, ctrl, rad, "hair", tail_bones, n=7, flat=0.55, tip=0.008, segs=6,
+               wave=0.012, phase=idx * 1.5, r_start=r_st, g_tip=0.0, up_hint=(0.0, -1.0, 0.0), profile="flame")
 
     return mb.finish(col, rig)
 
@@ -373,8 +374,8 @@ def build_body(mats, col, rig):
 # Wild Fiery Hair (red -> glowing orange tips, spiky crown + pointed bangs + huge flame mane)
 # ---------------------------------------------------------------------------------------------
 def build_hair(mats, col, rig):
-    """Wild fiery mane (art: red roots -> orange tips, wider than the shoulders, down to the hips).
-    Broad flattened clumps that overlap (no spaghetti), tips flicking outwards/upwards like flames."""
+    """Wild fiery mane (art: red roots -> orange tips, wider than the shoulders, billowing behind arms).
+    Lush flame-tapered clumps (no thin spikes); short cheek curls leave the high collar & clasps clear."""
     mb = lb.MeshBuilder("hair", mats)
     hz, (rx, ry, rz) = P["head_z"], P["head_r"]
     bm = mb.bm
@@ -382,13 +383,13 @@ def build_hair(mats, col, rig):
     # 1) Hood shell with a face window (the clumps below hide its edges).
     v0 = mb.begin()
     before = set(bm.faces)
-    lb.ellipsoid(mb, (0.0, 0.02, hz + 0.02), (rx * 1.1, ry * 1.1, rz * 1.09), "hair", segs=24, rings=14)
+    lb.ellipsoid(mb, (0.0, 0.02, hz + 0.02), (rx * 1.1, ry * 1.1, rz * 1.09), "hair", segs=22, rings=13)
     kill = []
     for f in bm.faces:
         if f in before:
             continue
         c = f.calc_center_median()
-        if c.y < -ry * 0.28 and c.z < hz + rz * 0.58 and abs(c.x) < rx * 0.95:
+        if c.y < -ry * 0.28 and c.z < hz + rz * 0.54 and abs(c.x) < rx * 0.88:
             kill.append(f)
         elif c.z < hz - rz * 0.5 and c.y < ry * 0.35:
             kill.append(f)
@@ -398,87 +399,91 @@ def build_hair(mats, col, rig):
     def hs(x, z, out):
         return lb.head_surface(P, x, z, out=out)
 
-    # 2) Messy crown: spiky tufts between the horns around the antenna stick.
-    crown_z = hz + rz
-    for k, (ang, lean, ln) in enumerate(((0.0, 0.0, 0.11), (0.9, 0.5, 0.1), (-0.9, -0.5, 0.1), (2.2, 0.9, 0.09),
-                                         (-2.2, -0.9, 0.09), (3.14, 0.0, 0.1))):
-        root = HC + Vector((math.sin(ang) * 0.06, -math.cos(ang) * 0.06 + 0.02, rz * 1.04))
-        d = Vector((math.sin(ang) * 0.6 + lean * 0.3, -math.cos(ang) * 0.6, 0.75)).normalized()
-        ctrl = [root, root + d * ln * 0.55 + Vector((0.0, 0.0, 0.01)), root + d * ln + Vector((lean * 0.03, 0.0, -0.01))]
-        strand(mb, ctrl, 0.05, "hair", "head", n=5, flat=0.42, segs=6, r_start=0.6, g_tip=0.0)
-    del crown_z
+    # 2) Wild crimson crown tufts between the horns around the antenna stick (pure crimson, no yellow bulb).
+    for ang, lean, ln in ((0.2, 0.25, 0.11), (-0.45, -0.35, 0.105), (1.05, 0.55, 0.10),
+                          (-1.05, -0.55, 0.10), (2.3, 0.75, 0.09), (-2.3, -0.75, 0.09)):
+        root = HC + Vector((math.sin(ang) * 0.068, -math.cos(ang) * 0.068 + 0.015, rz * 1.01))
+        d = Vector((math.sin(ang) * 0.60 + lean * 0.35, -math.cos(ang) * 0.55, 0.76)).normalized()
+        ctrl = [root, root + d * ln * 0.55 + Vector((0.0, 0.0, 0.01)), root + d * ln + Vector((lean * 0.035, 0.0, -0.015))]
+        strand(mb, ctrl, 0.052, "hair", "head", n=5, flat=0.38, tip=0.007, segs=6, r_start=1.05, g_tip=0.0,
+               profile="flame")
 
-    # 3) Pointed messy bangs over the forehead, stopping above the eyes; one lock between the eyes.
+    # 3) Fuller layered crimson bangs over the forehead (central V-lock between eyes, soft side sweeps).
     front = ["head", "hair_f_1", "hair_f_2"]
     bangs = [
         # (root x, tip x, tip z offset from hz, radius)
-        (0.0, 0.012, 0.0, 0.06),
-        (0.07, 0.1, 0.06, 0.066),
-        (-0.07, -0.095, 0.065, 0.066),
-        (0.14, 0.18, 0.04, 0.07),
-        (-0.14, -0.19, 0.035, 0.07),
-        (0.2, 0.25, -0.03, 0.068),
-        (-0.2, -0.255, -0.035, 0.068),
-        (0.035, 0.05, 0.1, 0.05),
-        (-0.04, -0.03, 0.11, 0.05),
+        (0.0, 0.014, 0.02, 0.068),
+        (0.075, 0.115, 0.075, 0.074),
+        (-0.075, -0.11, 0.08, 0.074),
+        (0.15, 0.215, 0.025, 0.078),
+        (-0.15, -0.22, 0.02, 0.078),
+        (-0.03, 0.055, 0.11, 0.058),
     ]
-    for k, (x0, x1, tz, rad) in enumerate(bangs):
-        root = hs(x0 * 0.7, hz + rz * 0.86, 0.03)
-        mid = hs((x0 + x1) * 0.5, hz + 0.16 + tz * 0.3, 0.05)
-        tip = hs(x1, hz + tz, 0.028)
-        strand(mb, [root, mid, tip], rad, "hair", front, n=6, flat=0.3, segs=6, r_start=0.5, g_tip=0.0)
+    for x0, x1, tz, rad in bangs:
+        root = hs(x0 * 0.72, hz + rz * 0.87, 0.032)
+        mid = hs((x0 + x1) * 0.52, hz + 0.165 + tz * 0.25, 0.052)
+        tip = hs(x1, hz + tz, 0.03)
+        strand(mb, [root, mid, tip], rad, "hair", front, n=6, flat=0.32, tip=0.008, segs=6, r_start=0.80, g_tip=0.0,
+               profile="flame")
 
     for sign, s in ((1.0, "l"), (-1.0, "r")):
         chain = ["head", "hair_%s_1" % s, "hair_%s_2" % s, "hair_%s_3" % s]
         sx = sign
 
-        # 4) Face-framing locks in front of the shoulders, flaring outwards at chest height.
-        locks = [
-            ([(rx * 0.84, -ry * 0.5, hz + 0.1), (rx * 1.02, -ry * 0.6, hz - 0.08), (rx * 0.98, -ry * 0.62, hz - 0.26),
-              (rx * 1.12, -ry * 0.55, hz - 0.42), (rx * 1.38, -ry * 0.44, hz - 0.52), (rx * 1.58, -ry * 0.38, hz - 0.5)], 0.088),
-            ([(rx * 0.95, -ry * 0.3, hz + 0.08), (rx * 1.18, -ry * 0.36, hz - 0.1), (rx * 1.3, -ry * 0.32, hz - 0.3),
-              (rx * 1.5, -ry * 0.22, hz - 0.46), (rx * 1.78, -ry * 0.14, hz - 0.54), (rx * 1.98, -ry * 0.1, hz - 0.5)], 0.105),
+        # 4) Sleek wavy cheek curl hugging the jaw -> collarbone clasp (leaves the high vampire collar open!).
+        cheek_ctrl = [
+            (rx * 0.84, -ry * 0.50, hz + 0.08),
+            (rx * 0.90, -ry * 0.58, hz - 0.06),
+            (rx * 0.70, -ry * 0.66, hz - 0.20),
+            (rx * 0.62, -ry * 0.64, hz - 0.30),
+            (rx * 0.78, -ry * 0.58, hz - 0.36),
         ]
-        for k, (ctrl, rad) in enumerate(locks):
-            pts = [Vector((p[0] * sx, p[1], p[2])) for p in ctrl]
-            strand(mb, pts, rad, "hair", chain, n=10, flat=0.34, wave=0.025, phase=k * 1.7, segs=6, r_start=0.5, g_tip=0.0,
-                   up_hint=(0.3 * sx, -1.0, 0.0))
+        strand(mb, [Vector((p[0] * sx, p[1], p[2])) for p in cheek_ctrl], 0.066, "hair", chain[:3], n=8,
+               flat=0.38, tip=0.008, wave=0.010, phase=0.5, segs=6, r_start=0.52, g_tip=0.0,
+               up_hint=(0.35 * sx, -1.0, 0.0), profile="flame")
 
-        # 5) Big side mane: broad clumps behind the shoulders, far wider than the body, flame-flicked tips.
+        # 5) Big billowing fiery side mane BEHIND the vampire collar (y >= 0.08), flowing flame-wave S-curves.
         mane = [
-            ([(rx * 0.98, -0.02, hz + 0.14), (0.4, -0.02, hz + 0.07), (0.53, 0.0, hz - 0.04), (0.63, 0.0, hz - 0.06),
-              (0.71, -0.01, hz - 0.02)], 0.09),
-            ([(rx * 0.98, 0.04, hz + 0.06), (0.42, 0.05, hz - 0.1), (0.56, 0.06, hz - 0.26), (0.67, 0.05, hz - 0.36),
-              (0.77, 0.03, hz - 0.33)], 0.12),
-            ([(rx * 0.92, 0.1, hz + 0.02), (0.4, 0.1, hz - 0.2), (0.5, 0.1, hz - 0.42), (0.6, 0.08, hz - 0.6),
-              (0.7, 0.05, hz - 0.62)], 0.13),
-            ([(rx * 0.8, 0.16, hz), (0.32, 0.12, hz - 0.26), (0.4, 0.1, hz - 0.52), (0.46, 0.08, hz - 0.72),
-              (0.56, 0.05, hz - 0.78)], 0.12),
+            # Upper flare right under the ear
+            ([(rx * 0.92, 0.08, hz + 0.13), (0.37, 0.09, hz + 0.07), (0.49, 0.10, hz + 0.01),
+              (0.58, 0.09, hz + 0.05)], 0.078),
+            # Upper-mid sweeping wave
+            ([(rx * 0.94, 0.10, hz + 0.06), (0.41, 0.12, hz - 0.05), (0.55, 0.12, hz - 0.16),
+              (0.67, 0.11, hz - 0.18), (0.75, 0.09, hz - 0.09)], 0.108),
+            # Main wide shoulder-level fiery wave
+            ([(rx * 0.90, 0.13, hz + 0.01), (0.41, 0.14, hz - 0.16), (0.56, 0.14, hz - 0.31),
+              (0.66, 0.12, hz - 0.38), (0.74, 0.10, hz - 0.32)], 0.116),
+            # Lower curling wave behind forearm/elbow
+            ([(rx * 0.84, 0.16, hz - 0.04), (0.37, 0.16, hz - 0.25), (0.49, 0.15, hz - 0.44),
+              (0.58, 0.13, hz - 0.56), (0.67, 0.11, hz - 0.52)], 0.112),
+            # Inner cascading flame wave bridging toward back mane & waist
+            ([(rx * 0.72, 0.19, hz - 0.06), (0.31, 0.18, hz - 0.30), (0.40, 0.17, hz - 0.50),
+              (0.47, 0.14, hz - 0.64), (0.56, 0.12, hz - 0.62)], 0.102),
         ]
         for k, (ctrl, rad) in enumerate(mane):
             pts = [Vector((p[0] * sx, p[1], p[2])) for p in ctrl]
-            strand(mb, pts, rad, "hair", chain + ["hair_b_2", "hair_b_3"], n=9, flat=0.32, wave=0.03,
-                   phase=k * 1.3 + (0.6 if sign < 0 else 0.0), segs=6, r_start=0.48, g_tip=0.0,
-                   up_hint=(0.25 * sx, -1.0, 0.1))
+            strand(mb, pts, rad, "hair", chain + ["hair_b_2", "hair_b_3"], n=8, flat=0.33, tip=0.008, wave=0.022,
+                   phase=k * 1.2 + (0.6 if sign < 0 else 0.0), segs=6, r_start=0.45, g_tip=0.0,
+                   up_hint=(0.20 * sx, -1.0, 0.08), profile="flame")
 
-    # 6) Back mane down the back, fanning out over the cape, flame-curled tips.
+    # 6) Voluminous back mane fanning behind neck/back over the cape.
     back = ["head", "hair_b_1", "hair_b_2", "hair_b_3", "hair_b_4"]
-    n_back = 7
+    n_back = 6
     for k in range(n_back):
         u = -1.0 + 2.0 * k / (n_back - 1)
-        ang = math.pi + u * 1.0
+        ang = math.pi + u * 0.96
         root = Vector((math.sin(ang) * rx * 0.95, -math.cos(ang) * ry * 0.95, hz + 0.1 + 0.04 * math.cos(u * 1.5)))
-        spread = u * 0.42
-        length = 0.74 - abs(u) * 0.12 + rng.uniform(-0.03, 0.03)
+        spread = u * 0.40
+        length = 0.70 - abs(u) * 0.10 + rng.uniform(-0.025, 0.025)
         ctrl = [
             root,
-            root + Vector((spread * 0.3, 0.13, -length * 0.24)),
-            root + Vector((spread * 0.7, 0.2, -length * 0.56)),
-            root + Vector((spread * 1.0, 0.2, -length * 0.88)),
-            root + Vector((spread * 1.25 + u * 0.06, 0.16, -length + 0.05 * abs(u))),
+            root + Vector((spread * 0.3, 0.14, -length * 0.24)),
+            root + Vector((spread * 0.7, 0.21, -length * 0.56)),
+            root + Vector((spread * 1.0, 0.21, -length * 0.86)),
+            root + Vector((spread * 1.22 + u * 0.05, 0.17, -length + 0.05 * abs(u))),
         ]
-        strand(mb, ctrl, 0.13 - abs(u) * 0.02, "hair", back, n=8, flat=0.4,
-               wave=0.04, phase=k * 0.95, segs=6, r_start=0.5, g_tip=0.0)
+        strand(mb, ctrl, 0.125 - abs(u) * 0.018, "hair", back, n=8, flat=0.40, tip=0.014,
+               wave=0.032, phase=k * 0.95, segs=6, r_start=0.48, g_tip=0.0, profile="flame")
 
     return mb.finish(col, rig)
 
@@ -486,12 +491,26 @@ def build_hair(mats, col, rig):
 # ---------------------------------------------------------------------------------------------
 # Huge Sweeping Bat Wings with Dark Finger Struts & Scalloped Flame-Pattern Membranes
 # ---------------------------------------------------------------------------------------------
-def _add_membrane_panel(mb, curve_a, curve_b, bones, scallop_depth, phase, thick=0.0085, nu=7, nv=9):
-    """Closed double-sided curved bat-wing membrane bay between two finger curves with flame Col.R."""
+def _sample_sub(points, n, t0=0.0, t1=1.0):
+    dense = catmull(points, 33)
+    out = []
+    for i in range(n):
+        f = t0 + (t1 - t0) * i / max(1, n - 1)
+        idx = f * (len(dense) - 1)
+        k = min(len(dense) - 2, int(idx))
+        out.append(dense[k].lerp(dense[k + 1], idx - k))
+    return out
+
+
+def _add_membrane_panel(mb, curve_a, curve_b, bones, scallop_depth, phase, thick=0.0085, nu=7, nv=8):
+    """Closed double-sided curved bat-wing membrane bay between two finger curves with flame Col.R.
+    Starts slightly past shared apexes (hidden inside the wrist tube) so no zero-area quads occur."""
     bm = mb.bm
     mi = mb.slot("membrane")
-    ca = catmull(curve_a, nv)
-    cb = catmull(curve_b, nv)
+    t0 = 0.055 if (Vector(curve_a[0]) - Vector(curve_b[0])).length < 0.012 else 0.0
+    t1 = 0.945 if (Vector(curve_a[-1]) - Vector(curve_b[-1])).length < 0.012 else 1.0
+    ca = _sample_sub(curve_a, nv, t0, t1)
+    cb = _sample_sub(curve_b, nv, t0, t1)
 
     # Precompute surface positions and front/back normals
     pos_grid = []
@@ -558,14 +577,14 @@ def _add_membrane_panel(mb, curve_a, curve_b, bones, scallop_depth, phase, thick
         u, v = uvs[min(idx, len(uvs) - 1)]
         # Multi-harmonic flame tongue height profile along the bay width
         tongue = (
-            0.4
-            + 0.24 * math.sin(u * math.pi * 2.4 + ph)
-            + 0.14 * math.sin(u * math.pi * 5.2 + ph * 1.7)
-            + 0.08 * math.cos(u * math.pi * 8.0 - ph)
+            0.42
+            + 0.26 * math.sin(u * math.pi * 2.5 + ph)
+            + 0.14 * math.sin(u * math.pi * 5.4 + ph * 1.7)
+            + 0.07 * math.cos(u * math.pi * 8.0 - ph)
         )
         # v=1 is bottom edge, v=0 is top arm; flames lick upward from v=1 toward v=0.22
         edge_dist = v - (1.0 - tongue)
-        r = lb.smoothstep(-0.05, 0.1, edge_dist)
+        r = lb.smoothstep(-0.04, 0.09, edge_dist)
         # Sparse ember specks inside the flames only (Col.G = sparkle; a broad G washes the membrane pink)
         g = 0.7 if (edge_dist > 0.12 and (idx * 2654435761) % 41 == 0) else 0.0
         # Dark crevice shadow near top wing arm root
@@ -654,9 +673,9 @@ def build_wings(mats, col, rig):
         )
         # Small upper patagium membrane filling between arm shoulder-elbow-wrist and finger 3
         _add_membrane_panel(
-            mb, inner_top, [m(WING_ARM[2]), m((0.3, 0.26, 1.15)), m(WING_BODY_ANCHOR[0])],
+            mb, inner_top, [m(WING_ARM[2]), m((0.34, 0.26, 1.16)), m(WING_BODY_ANCHOR[0])],
             ["chest", "wing_%s_1" % s, "wing_%s_2" % s],
-            scallop_depth=0.04, phase=2.2, nu=5, nv=6,
+            scallop_depth=0.04, phase=2.2, nu=5, nv=5,
         )
 
     return mb.finish(col, rig)
@@ -671,36 +690,37 @@ def build_cape(mats, col, rig):
     mi_out = mb.slot("cape")
     mi_in = mb.slot("cape2")
 
-    # 1) Main wide ragged/tattered cape body sweeping behind hips & flaring wide at bottom
-    nu, nv = 17, 11
-    th0, th1 = math.radians(-86.0), math.radians(86.0)
-    z_top = 0.79
+    # 1) Main wide ragged/tattered cape opening wide behind hips so dark-red cape2 lining shows boldly
+    nu, nv = 19, 9
+    th0, th1 = math.radians(-82.0), math.radians(82.0)
+    z_top = 0.775
 
     def tatter_z(u):
-        # Asymmetric torn bat-like jagged tatters along the hem (deep notches + sharp points)
-        w1 = 0.085 * abs(math.sin(u * math.pi * 6.0))
-        w2 = 0.045 * math.sin(u * math.pi * 11.0 + 0.6)
-        side_flare = -0.05 * ((2.0 * u - 1.0) ** 2)  # outer corners hang lower like bat points!
-        return 0.09 + w1 + w2 + side_flare
+        # Asymmetric torn bat-like jagged tatters along the hem (deep notches + sharp outer points)
+        w1 = 0.105 * abs(math.sin(u * math.pi * 5.0))
+        w2 = 0.050 * math.sin(u * math.pi * 10.0 + 0.5)
+        side_flare = -0.085 * ((2.0 * u - 1.0) ** 2)
+        return 0.095 + w1 + w2 + side_flare
 
     def pos(i, j, off):
         u = i / (nu - 1)
         v = j / (nv - 1)
-        wrap = 1.0 + 0.28 * (v ** 1.25)
+        # Wide open bat-cloak arch so the dark-red cape2 inner lining faces forward & catches light!
+        wrap = 1.0 + 0.07 * (v ** 1.15)
         th = (th0 + (th1 - th0) * u) * wrap
         zb = tatter_z(u)
         z = z_top + (zb - z_top) * v
-        # Dramatic wide bat-cloak flare at bottom with deep fabric folds
-        r = 0.165 + 0.50 * (v ** 0.92) + 0.038 * math.sin(th * 7.5 + 0.3) * (v ** 1.1)
-        r += 0.03 * (1.0 - v) * (math.cos(th) ** 2)
-        cy = 0.04 + 0.12 * v
-        return Vector((math.sin(th) * (r + off), cy + math.cos(th) * (r + off), z))
+        fold = 0.038 * math.sin(th * 6.5 + 0.3) * (v ** 1.05)
+        rx_c = 0.19 + 0.65 * (v ** 0.82) + fold
+        ry_c = 0.13 + 0.15 * (v ** 0.90) + fold * 0.45
+        cy = 0.05 + 0.11 * v
+        return Vector((math.sin(th) * (rx_c + off), cy + math.cos(th) * (ry_c + off), z))
 
     outer, inner = [], []
     v0 = mb.begin()
     for j in range(nv):
-        outer.append([bm.verts.new(pos(i, j, 0.006)) for i in range(nu)])
-        inner.append([bm.verts.new(pos(i, j, -0.006)) for i in range(nu)])
+        outer.append([bm.verts.new(pos(i, j, 0.007)) for i in range(nu)])
+        inner.append([bm.verts.new(pos(i, j, -0.007)) for i in range(nu)])
     for j in range(nv - 1):
         for i in range(nu - 1):
             bm.faces.new((outer[j][i], outer[j + 1][i], outer[j + 1][i + 1], outer[j][i + 1])).material_index = mi_out
@@ -714,9 +734,9 @@ def build_cape(mats, col, rig):
         bm.faces.new((outer[0][i], inner[0][i], inner[0][i + 1], outer[0][i + 1])).material_index = mi_out
 
     def cape_mask(co, idx, n_tot):
-        # Subtle dark crimson edge wear near bottom tatters + fold shadows
-        r = lb.smoothstep(0.32, 0.08, co.z) * 0.28
-        b = lb.smoothstep(0.75, 0.55, co.z) * 0.25
+        # Darkened tattered tips & fold shadows (on cape2, Col.R mixes toward near-black cape)
+        r = lb.smoothstep(0.26, 0.05, co.z) * 0.32 + lb.smoothstep(0.55, 0.80, abs(co.x)) * 0.25
+        b = lb.smoothstep(0.74, 0.50, co.z) * 0.28
         return (r, 0.0, b)
 
     cape_bones = [
@@ -726,28 +746,29 @@ def build_cape(mats, col, rig):
     ]
     mb.end(v0, cape_bones, mask=cape_mask, power=3.8)
 
-    # 2) Dramatic HIGH VAMPIRE COLLAR (black outside, crimson-red cape2 inside, visible behind jaw!)
-    nc_u, nc_v = 17, 6
+    # 2) Dramatic HIGH RAGGED VAMPIRE COLLAR (black cape outside, dark-red cape2 inside, framing jaw!)
+    nc_u, nc_v = 15, 5
     c_out, c_in = [], []
 
     def col_pos(i, j, off):
         u = i / (nc_u - 1)
-        v = j / (nc_v - 1)  # 0 = neck base, 1 = high flared rim
-        th = math.radians(-124.0 + 248.0 * u)
-        # Tall pointed flares at the sides (near u=0.15 and u=0.85) like Dracula/demon collar!
-        side_peak = 0.075 * math.exp(-((abs(2.0 * u - 1.0) - 0.72) / 0.28) ** 2)
-        h = (0.195 + side_peak) * v
-        z = 0.775 + h
-        # Flaring dramatically outward as it rises
-        rx_c = 0.165 + 0.175 * (v ** 1.15)
-        ry_c = 0.145 + 0.115 * (v ** 1.15)
-        cy_c = 0.025 + 0.035 * v
+        v = j / (nc_v - 1)  # 0 = neck/shoulder base, 1 = high flared jagged rim
+        # Open Dracula collar (±86°) flat enough in Y so the dark-red cape2 lining faces forward cleanly!
+        th = math.radians(-86.0 + 172.0 * u)
+        # Bold pointed bat-collar peaks flanking the cheeks between cheek curl & mane
+        side_peak = 0.095 * math.exp(-((abs(2.0 * u - 1.0) - 0.84) / 0.26) ** 2)
+        ragged = 0.016 * math.sin(u * math.pi * 7.0) * (v ** 1.4)
+        h = (0.145 + side_peak + ragged) * v
+        z = 0.755 + h
+        rx_c = 0.175 + 0.215 * (v ** 1.0)
+        ry_c = 0.115 + 0.015 * v
+        cy_c = 0.055 - 0.01 * v
         return Vector((math.sin(th) * (rx_c + off), cy_c + math.cos(th) * (ry_c + off), z))
 
     v0 = mb.begin()
     for j in range(nc_v):
-        c_out.append([bm.verts.new(col_pos(i, j, 0.006)) for i in range(nc_u)])
-        c_in.append([bm.verts.new(col_pos(i, j, -0.006)) for i in range(nc_u)])
+        c_out.append([bm.verts.new(col_pos(i, j, 0.007)) for i in range(nc_u)])
+        c_in.append([bm.verts.new(col_pos(i, j, -0.007)) for i in range(nc_u)])
     for j in range(nc_v - 1):
         for i in range(nc_u - 1):
             bm.faces.new((c_out[j][i], c_out[j][i + 1], c_out[j + 1][i + 1], c_out[j + 1][i])).material_index = mi_out
@@ -756,9 +777,23 @@ def build_cape(mats, col, rig):
         bm.faces.new((c_out[j][0], c_out[j + 1][0], c_in[j + 1][0], c_in[j][0])).material_index = mi_out
         bm.faces.new((c_out[j][-1], c_in[j][-1], c_in[j + 1][-1], c_out[j + 1][-1])).material_index = mi_out
     for i in range(nc_u - 1):
-        bm.faces.new((c_out[-1][i], c_out[-1][i + 1], c_in[-1][i + 1], c_in[-1][i])).material_index = mi_in
+        bm.faces.new((c_out[-1][i], c_out[-1][i + 1], c_in[-1][i + 1], c_in[-1][i])).material_index = mi_out
         bm.faces.new((c_out[0][i], c_in[0][i], c_in[0][i + 1], c_out[0][i + 1])).material_index = mi_out
     mb.end(v0, ["chest", "neck"], power=4.5)
+
+    # 2b) Black shoulder mantle caps draping over the tops of both shoulders (above the white arm wraps)
+    for sign, s in ((1.0, "l"), (-1.0, "r")):
+        sh = Vector((P["shoulder"][0] * sign, P["shoulder"][1], P["shoulder"][2]))
+        m_pts = [
+            Vector((0.10 * sign, -0.11, 0.775)),
+            sh + Vector((0.02 * sign, -0.04, 0.068)),
+            sh + Vector((0.08 * sign, 0.03, 0.035)),
+            Vector((0.17 * sign, 0.14, 0.76)),
+        ]
+        v0 = mb.begin()
+        lb.card(mb, m_pts, [0.055, 0.088, 0.082, 0.06], "cape", thick=0.011,
+                side=(0.0, 0.0, 1.0), across=2, bend=-0.18)
+        mb.end(v0, ["chest", "shoulder_" + s, "arm_" + s], power=4.0)
 
     # 3) Gold clasp button (viewer's left chest) + gold chain across dark chest ruff (from art!)
     v0 = mb.begin()
@@ -841,10 +876,10 @@ def build_bandages(mats, col, rig):
     up = (0.0, 0.0, 1.0)
 
     # 1) Chest X: two long diagonal wraps crossing on the sternum above the belly screen.
-    _wrap_ribbon(mb, _plane_torso(0.655, 0.5, -180, 180, 19, 0.014), 0.056, torso_bones, side_vec=up)
-    _wrap_ribbon(mb, _plane_torso(0.655, -0.5, -180, 180, 19, 0.021), 0.054, torso_bones, side_vec=up)
+    _wrap_ribbon(mb, _plane_torso(0.655, 0.5, -180, 180, 19, 0.014), 0.056, torso_bones, side_vec=up, power=3.0)
+    _wrap_ribbon(mb, _plane_torso(0.655, -0.5, -180, 180, 19, 0.021), 0.054, torso_bones, side_vec=up, power=3.0)
     # 2) Band right under the screen, slightly tilted.
-    _wrap_ribbon(mb, _plane_torso(0.322, 0.06, -180, 180, 19, 0.016), 0.048, ["hips", "spine"], side_vec=up)
+    _wrap_ribbon(mb, _plane_torso(0.322, 0.06, -180, 180, 19, 0.016), 0.048, torso_bones, side_vec=up, power=3.0)
     # 3) Diagonal hip wraps (viewer's left hip high -> viewer's right thigh low, and a shorter crossing one).
     _wrap_ribbon(mb, _plane_torso(0.262, -0.32, -105, 95, 13, 0.042), 0.046, ["hips", "thigh_l", "thigh_r"], side_vec=up)
     _wrap_ribbon(mb, _plane_torso(0.258, 0.2, -40, 100, 10, 0.05), 0.04, ["hips", "thigh_l", "thigh_r"], side_vec=up)
@@ -970,7 +1005,7 @@ def build_pumpkin(mats, col, rig):
     mouth_pts = [pump_front(mx, mz, out=0.008) for mx, mz in mouth_local]
     mouth_rad = [0.006, 0.013, 0.014, 0.015, 0.014, 0.013, 0.006]
     lb.sweep(mb, mouth_pts, mouth_rad, "glow", segs=6, flat=0.45, caps=(True, True))
-    mb.end(v0, "chest")
+    mb.end(v0, "chest", mask=lambda co, i, n: (0.55, 0.3, 0.0))
 
     # 4) Orbiting tiny glowing flame wisps around the pumpkin (matches art's floating sparks!)
     wisps = [
@@ -1007,18 +1042,18 @@ def build_pumpkin(mats, col, rig):
 def inferno_idle(P_, default_keys):
     """Confident wide menacing standing idle: subtle chest breathe, cocked head, poised paws."""
     base = lb.merge(
-        lb.arm_pose(4, 10, 22, side="l"),
+        lb.arm_pose(4, 10, 20, side="l"),
         lb.arm_pose(2, 6, 16, side="r"),
         {
-            "spine": (3, -4, 0),
+            "spine": (4, -4, 0),
             "chest": (2, -3, 0),
-            "head": (-3, 5, -4),
-            "thigh_l": (4, 0, -7),
-            "shin_l": (-6, 0, 0),
-            "foot_l": (3, 0, 0),
-            "thigh_r": (-3, 0, 7),
-            "shin_r": (-4, 0, 0),
-            "foot_r": (2, 0, 0),
+            "head": (-4, 5, -3),
+            "thigh_l": (6, 0, 9),
+            "shin_l": (-8, 0, 0),
+            "foot_l": (3, 0, -4),
+            "thigh_r": (-4, 0, -10),
+            "shin_r": (-6, 0, 0),
+            "foot_r": (3, 0, 4),
         },
     )
 
@@ -1045,7 +1080,7 @@ def main():
     col = lb.new_scene()
     rig = lb.build_rig(P, col, extra_bones=extra_bones())
     mats = lb.make_materials(COLORS)
-    fix_preview_materials(mats)
+    setup_pumpkin_preview(mats)
 
     build_body(mats, col, rig)
     build_hair(mats, col, rig)
@@ -1058,9 +1093,17 @@ def main():
 
     lb.author_clips(rig, P, overrides={"idle": inferno_idle})
     print("LEGEND %s tris: %d bones: %d" % (SLUG, lb.tri_count(col), len(rig.data.bones)))
+    bad = 0
     for obj in col.objects:
         if obj.type == "MESH":
-            print("  part %-14s %6d tris" % (obj.name, sum(len(p.vertices) - 2 for p in obj.data.polygons)))
+            n_bad = sum(1 for p in obj.data.polygons if p.area < 1e-7 or p.normal.length < 0.5)
+            bad += n_bad
+            print("  part %-14s %6d tris%s" % (
+                obj.name,
+                sum(len(p.vertices) - 2 for p in obj.data.polygons),
+                ("  [DEGEN: %d]" % n_bad) if n_bad else "",
+            ))
+    print("LEGEND %s degenerate_faces: %d" % (SLUG, bad))
 
     if renders:
         lb.render_previews(
