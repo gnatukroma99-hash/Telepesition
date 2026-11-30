@@ -65,8 +65,27 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 - Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
   (APK: first build after stage 3, rebuild after each later stage).
 
-## 3D-2 DONE (contract .tools/stage3d2_contract.md), zip Downloads\tubbytopia_stage3d2.zip — CHECKPOINT:
-## report sent, waiting for «дальше» -> 3D-3 «Высшие легенды». History below.
+## 3D-3 IN PROGRESS (contract .tools/stage3d3_contract.md) — user: «дальше но это должно быть совсем премиум»
+## + «несколько режимов графики, чтобы на ПК можно было включить красивее» (-> Settings.quality, §9)
+- Base commit 7a37712: GameData.ULTS (5 ults designed by orchestrator) + supreme_key; BattleRules ULT_ACTION/
+  ENERGY_*/action_skill/ult_ready/ult_skill + "ult" event; Settings.quality + scripts/graphics_quality.gd presets;
+  skeletons Legend3D (spawn/play_clip/...), stage play_ult/skip_cutscene/cutscene_active (TEMP max-file-lines
+  disable, C removes), VFX ult_effect/legend_aura (TEMP max-public-methods disable, V removes); tests
+  test_graphics_quality + stage ultimate test (58 tests green).
+- Agents (Neon xhigh): R ses_dd4129091ffewWu6G09XmFyxxB (Blender legend_base module + rig + clips), U
+  ses_dd4125370ffeDKS1HyYp47P1M2 (rules/energy/AI/balance + tests/test_ults.gd), G ses_dd41208a7ffextAP0y9nKfRbZX
+  (Legend3D, springs, hair/face shaders, CreatureView), C ses_dd411abc3ffewIrJPQ3x36Ulaj (cutscenes, cut-in, post,
+  stage split, graphics modes on the stage), V ses_dd4116836ffevqrapqOCdtbkEu (ult VFX), A
+  ses_dd41120e6ffeAVfZNnAJVLbz1j (arena ult button/gauges/skip + main «Графика» selector + legend cards).
+- NEXT after R reports: launch L1..L5 (one Blender agent per legend: tools/blender/legends/build_<slug>.py ->
+  assets/models/legends/<slug>.glb, §2). Then orchestrator: tests/test_legend3d.gd, smoke_7_ults, shot_ults.
+- Legend slugs: 8_9_4 astral_winky, 0_8_4 inferno_po, 0_3_4 solar_po, 2_6_4 cave_dipsy, 4_7_4 cryo_walten.
+- PAUSED: user warned the Neon quota is at ~10 %; all 6 agents were told to wrap up (files compiling, short
+  report). On resume: read their reports / `git status` + `git diff`, run check.ps1 -Tests -Lint -Smoke, commit
+  what is green (WIP commits per area), then continue each agent via its session id (or new sessions with this
+  contract if the ids expired). If Neon is still limited, ask the user before switching to Opus high.
+
+## 3D-2 DONE (contract .tools/stage3d2_contract.md), zip Downloads\tubbytopia_stage3d2.zip. History below.
 ## 3D-2 history — user said «продолжай» (= 3D-1 style approved)
 - Agents (Neon xhigh): E ses_dd4b58355ffe9R6NAT1qEzlP5t (Blender arena_kit.glb), S ses_dd4adf225ffeSR71DeBLVy5HaR
   (battle_stage_3d/camera/world + sky/env/vignette shaders), V ses_dd4ada3a3ffeeQ4fKCPmEceyRk (battle_vfx_3d +
