@@ -61,11 +61,16 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 ## Stage status
 - 0 DONE (777ea3c). 1 DONE (da849d0): loop, BattleRules, balance (start 64%, normal 57-80%, trials 46-68%).
 - 3D-1 DONE (07a6f84, zip Downloads\tubbytopia_stage3d1.zip), style approved («продолжай»).
-- 3D-2 DONE (3D battle stage, see the 3D-2 section). Next: 3D-3 after the user's «дальше».
+- 3D-2 DONE (3D battle stage, see the 3D-2 section).
+- 3D-3 DONE (merge dada751 on main, zip Downloads\tubbytopia_stage3d3.zip via git archive without .tools).
+  Next: stage 2 after the user's «дальше». Carry-over: practice gives BOTH sides 100 energy (an enemy legend
+  ults right after the player's ult); smoke_1 exit warning = pending await on a SceneTreeTimer at quit; Cave-
+  Dipsy reads dark in Godot (by the art); 2D damage numbers vs moving 3D camera, white number on white flash,
+  reserves near the camera as large as active fighters (stage 4).
 - Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
   (APK: first build after stage 3, rebuild after each later stage).
 
-## 3D-3 IN PROGRESS (contract .tools/stage3d3_contract.md) — user: «дальше но это должно быть совсем премиум»
+## 3D-3 DONE (contract .tools/stage3d3_contract.md) — user: «дальше но это должно быть совсем премиум»
 ## + «несколько режимов графики, чтобы на ПК можно было включить красивее» (-> Settings.quality, §9)
 - Base commit 7a37712: GameData.ULTS (5 ults designed by orchestrator) + supreme_key; BattleRules ULT_ACTION/
   ENERGY_*/action_skill/ult_ready/ult_skill + "ult" event; Settings.quality + scripts/graphics_quality.gd presets;
