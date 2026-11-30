@@ -22,7 +22,7 @@ extends RefCounted
 ## - "revive":     {who: "d"}
 ## - "swap":       {side: "pl"|"en"} (from check_faints)
 ## - "ult":        {id: String, name: String, who: "a"} (a Supreme Legend's ultimate starts;
-##                 its hits follow as "hit" events with "ult": true)
+##                 its hits follow as "hit" events with "ult": true, "hit_index": int)
 ## In resolve_turn events are additionally tagged with "phase" ("skill"|"eot"),
 ## "actor" ("pl"|"en") and "target" ("en"|"pl") so BattleArena can replay them.
 
@@ -49,8 +49,8 @@ const STATUS_TURNS_MAX: int = 3
 const ULT_ACTION: int = 100
 const ENERGY_MAX: int = 100
 const ENERGY_START: int = 50
-const ENERGY_PER_ACTION: int = 25
-const ENERGY_PER_HIT_TAKEN: int = 15
+const ENERGY_PER_ACTION: int = 20
+const ENERGY_PER_HIT_TAKEN: int = 10
 
 
 static func make_fighter(p: Dictionary, practice: bool = false) -> Dictionary:
@@ -61,7 +61,12 @@ static func make_fighter(p: Dictionary, practice: bool = false) -> Dictionary:
 	var ult: Dictionary = GameData.ULTS.get(GameData.supreme_key(p), {})
 	var start_en: int = 0
 	if not ult.is_empty():
-		start_en = ENERGY_MAX if practice else ENERGY_START
+		if practice:
+			start_en = ENERGY_MAX
+		elif bool(p.get("boss", false)):
+			start_en = 0
+		else:
+			start_en = ENERGY_START
 	return {
 		"ult": ult,
 		"energy": start_en,

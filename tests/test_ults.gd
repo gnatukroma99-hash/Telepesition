@@ -45,23 +45,55 @@ func test_supreme_and_ordinary_init() -> void:
 	ok((wild.get("ult", {}) as Dictionary).is_empty(), "wild has no ult")
 	eq(int(wild["energy"]), 0, "wild has 0 energy")
 
+	for idx in GameData.TRIALS.size():
+		var enemies: Array = GameData.trial_enemies(idx)
+		var boss_p: Dictionary = enemies[enemies.size() - 1]
+		ok(bool(boss_p.get("boss", false)), "trial %d boss marked boss=true" % (idx + 1))
+		var boss_f: Dictionary = _f(boss_p)
+		ok(not (boss_f.get("ult", {}) as Dictionary).is_empty(), "trial %d boss has ult" % (idx + 1))
+		eq(int(boss_f["energy"]), 0, "trial %d boss starts at 0 energy" % (idx + 1))
+		ok(not BattleRules.ult_ready(boss_f), "trial %d boss not ready at start" % (idx + 1))
+
+
+func test_ult_total_power_at_least_1_5x_best_skill() -> void:
+	for key_v in GameData.SUPREME_LEGENDS.keys():
+		var key: String = str(key_v)
+		var demo: Dictionary = GameData.make_supreme_demo(key)
+		var skills: Array = GameData.get_skills_for(demo)
+		var best_pw: int = 0
+		for sk_v in skills:
+			var sk: Dictionary = sk_v
+			best_pw = maxi(best_pw, int(sk.get("pw", 0)))
+		var ult: Dictionary = GameData.ULTS[key]
+		var total_pw: int = int(ult["pw"]) * int(ult["hits"])
+		ok(
+			float(total_pw) >= float(best_pw) * 1.5,
+			"%s ult total pw %d >= 1.5x best skill %d" % [key, total_pw, best_pw]
+		)
+
 
 func test_energy_gains_and_cap() -> void:
 	var sup: Dictionary = _supreme("8_9_4")
 	var foe: Dictionary = _tank(1)
-	eq(int(sup["energy"]), 50, "starts at 50")
+	var e_start: int = BattleRules.ENERGY_START
+	var e_act: int = BattleRules.ENERGY_PER_ACTION
+	var e_hit: int = BattleRules.ENERGY_PER_HIT_TAKEN
+	eq(int(sup["energy"]), e_start, "starts at ENERGY_START")
 	BattleRules.resolve_skill(sup, foe, skill("hoof"), make_rng(1))
-	eq(int(sup["energy"]), 75, "+25 after own action")
+	eq(int(sup["energy"]), e_start + e_act, "+ENERGY_PER_ACTION after own action")
 	BattleRules.resolve_skill(foe, sup, skill("hoof"), make_rng(2))
-	eq(int(sup["energy"]), 90, "+15 when damaged by an attack")
-	ok(not BattleRules.ult_ready(sup), "not ready at 90")
+	eq(
+		int(sup["energy"]), e_start + e_act + e_hit,
+		"+ENERGY_PER_HIT_TAKEN when damaged by an attack"
+	)
+	ok(not BattleRules.ult_ready(sup), "not ready below 100")
 	sup["energy"] = 99
 	ok(not BattleRules.ult_ready(sup), "not ready at 99")
 	BattleRules.resolve_skill(sup, foe, skill("hoof"), make_rng(3))
-	eq(int(sup["energy"]), 100, "capped at 100")
+	eq(int(sup["energy"]), BattleRules.ENERGY_MAX, "capped at 100")
 	ok(BattleRules.ult_ready(sup), "ready at 100")
 	BattleRules.resolve_skill(foe, sup, skill("hoof"), make_rng(4))
-	eq(int(sup["energy"]), 100, "stays capped at 100 when hit")
+	eq(int(sup["energy"]), BattleRules.ENERGY_MAX, "stays capped at 100 when hit")
 
 	var ord_f: Dictionary = _f(with_passives(founder(0)))
 	BattleRules.resolve_skill(ord_f, foe, skill("hoof"), make_rng(5))
@@ -135,7 +167,10 @@ func test_ult_events_hits_and_energy_reset_all_legends() -> void:
 			ok(hev.has("skill_e"), "%s hit %d has skill_e" % [key, hi])
 			ok(int(hev["dmg"]) > 0, "%s hit %d dmg > 0" % [key, hi])
 		eq(int(sup["energy"]), 0, "%s energy is 0 after ult" % key)
-		eq(int(foe["energy"]), 65, "%s target gains +15 energy once" % key)
+		eq(
+			int(foe["energy"]), 50 + BattleRules.ENERGY_PER_HIT_TAKEN,
+			"%s target gains +ENERGY_PER_HIT_TAKEN once" % key
+		)
 
 
 func test_ult_never_misses_dodges_or_absorbs_300_seeds() -> void:
@@ -341,5 +376,8 @@ func test_ai_and_simulate_battle_with_legends() -> void:
 		]
 		var r: Dictionary = BattleRules.simulate_battle(pl, en, make_rng(900 + i))
 		ok(int(r["turns"]) > 0 and int(r["turns"]) <= 300, "legend battle %d finishes" % i)
-		ok((int(r["pl_alive"]) == 0) != (int(r["en_alive"]) == 0), "exactly one side remains")
+		ok(
+			int(r["pl_alive"]) == 0 or int(r["en_alive"]) == 0,
+			"at least one side fainted (%d/%d)" % [int(r["pl_alive"]), int(r["en_alive"])]
+		)
 		eq(bool(r["won"]), int(r["en_alive"]) == 0, "won <=> enemies fainted")

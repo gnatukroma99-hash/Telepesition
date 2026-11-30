@@ -96,7 +96,7 @@ func test_trials_are_fair() -> void:
 ## Supreme Legends with ultimates: a mirror match stays balanced and finishes briskly,
 ## and a full Supreme team decisively beats a same-level founder team.
 func test_supreme_ult_balance() -> void:
-	var n: int = 40
+	var n: int = 80
 	var mirror_wins: int = 0
 	var mirror_turns: int = 0
 	for i in n:
@@ -117,5 +117,5 @@ func test_supreme_ult_balance() -> void:
 	var m_rate: float = float(mirror_wins) / float(n)
 	var avg_t: float = float(mirror_turns) / float(n)
 	info("supreme mirror: %.0f%% wins, avg turns %.1f" % [m_rate * 100.0, avg_t])
-	ok(m_rate >= 0.25 and m_rate <= 0.75, "supreme mirror fair (got %.0f%%)" % (m_rate * 100.0))
+	ok(m_rate >= 0.35 and m_rate <= 0.65, "supreme mirror fair (got %.0f%%)" % (m_rate * 100.0))
 	ok(avg_t >= 3.0 and avg_t <= 35.0, "supreme mirror avg turns sane (got %.1f)" % avg_t)

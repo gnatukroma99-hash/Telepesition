@@ -234,27 +234,27 @@ const SUPREME_LEGENDS := {
 ## els: the legend's two elements (the more effective one vs the target is used), pw: power per hit.
 const ULTS: Dictionary = {
 	"8_9_4": {
-		"id": "u_eclipse", "n": "Галактическое Затмение", "els": [8, 9], "k": "m", "pw": 130, "hits": 1,
+		"id": "u_eclipse", "n": "Галактическое Затмение", "els": [8, 9], "k": "m", "pw": 160, "hits": 1,
 		"st": "curse", "col": "#7c5cff",
 		"d": "Галактический экран открывает затмение: мощный удар Тенью или Космосом и проклятие.",
 	},
 	"0_8_4": {
-		"id": "u_carnival", "n": "Кошмарный Карнавал", "els": [0, 8], "k": "p", "pw": 34, "hits": 3,
+		"id": "u_carnival", "n": "Кошмарный Карнавал", "els": [0, 8], "k": "p", "pw": 50, "hits": 3,
 		"st": "burn", "col": "#ff3b1f",
 		"d": "Тыквенные духи взрываются трижды: три удара Пламенем или Тенью и ожог.",
 	},
 	"0_3_4": {
-		"id": "u_supernova", "n": "Сердце Сверхновой", "els": [0, 3], "k": "m", "pw": 110, "hits": 1,
-		"heal": 0.15, "col": "#ffb700",
-		"d": "Сердце-экран зажигает маленькое солнце: огромный удар и восстановление здоровья.",
+		"id": "u_supernova", "n": "Сердце Сверхновой", "els": [0, 3], "k": "m", "pw": 155, "hits": 1,
+		"heal": 0.20, "col": "#ffb700",
+		"d": "Сердце-экран зажигает маленькое солнце: огромный удар и лечение.",
 	},
 	"2_6_4": {
-		"id": "u_army", "n": "Армия Ну-Ну", "els": [2, 6], "k": "p", "pw": 26, "hits": 4,
+		"id": "u_army", "n": "Армия Ну-Ну", "els": [2, 6], "k": "p", "pw": 38, "hits": 4,
 		"brk": true, "col": "#3dc94b",
 		"d": "Приспешники Ну-Ну вырываются из-под земли: четыре удара и пробитая защита.",
 	},
 	"4_7_4": {
-		"id": "u_chrono", "n": "Хроно-Аврора", "els": [4, 7], "k": "m", "pw": 115, "hits": 1,
+		"id": "u_chrono", "n": "Хроно-Аврора", "els": [4, 7], "k": "m", "pw": 140, "hits": 1,
 		"st": "freeze", "heal": 0.12, "col": "#4ce8ff",
 		"d": "Время замирает в сиянии: удар Льдом или Светом, заморозка и лечение.",
 	},
@@ -993,6 +993,7 @@ func trial_enemies(index: int) -> Array:
 		out.append(make_wild(esc_lvl, esc_tier))
 	var boss: Dictionary = make_supreme_demo(str(tr["key"]))
 	boss["lvl"] = boss_lvl
+	boss["boss"] = true
 	out.append(boss)
 	return out
 
