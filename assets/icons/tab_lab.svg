@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Floating bubbles above flask -->
+  <circle cx="27" cy="9" r="3.2" fill="#a5f3fc" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="38" cy="11" r="2.6" fill="#f5d0fe" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Flask glass body -->
+  <path d="M25 18 L39 18 L39 27 L52 46 C54.8 50.2, 52 56, 46.8 56 L17.2 56 C12 56, 9.2 50.2, 12 46 L25 27 Z" fill="#e0f2fe" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Potion liquid inside -->
+  <path d="M17.5 39 C23 36, 29 42, 35 39 C40 36.5, 44 38, 46.5 39 L51 46 C53.4 49.6, 51 54.5, 46.5 54.5 L17.5 54.5 C13 54.5, 10.6 49.6, 13 46 Z" fill="#c084fc"/>
+  <path d="M17.5 39 C23 36, 29 42, 35 39 C40 36.5, 44 38, 46.5 39" fill="none" stroke="#231338" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Bubbles in potion -->
+  <circle cx="26" cy="47" r="3" fill="#67e8f9"/>
+  <circle cx="37" cy="49" r="2.2" fill="#f9a8d4"/>
+  <!-- Re-stroke flask outline on top of liquid -->
+  <path d="M25 18 L39 18 L39 27 L52 46 C54.8 50.2, 52 56, 46.8 56 L17.2 56 C12 56, 9.2 50.2, 12 46 L25 27 Z" fill="none" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Flask neck rim -->
+  <rect x="21" y="15" width="22" height="6" rx="3" fill="#93c5fd" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Glass highlight -->
+  <path d="M23 33 L17 44" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

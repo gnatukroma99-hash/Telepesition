@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Cute skull-free purple hex sigil with bolder wisps & eye -->
+  <path d="M11 19 C6.5 27, 6.5 38, 13 46" fill="none" stroke="#231338" stroke-width="9" stroke-linecap="round"/>
+  <path d="M53 19 C57.5 27, 57.5 38, 51 46" fill="none" stroke="#231338" stroke-width="9" stroke-linecap="round"/>
+  <path d="M11 19 C6.5 27, 6.5 38, 13 46" fill="none" stroke="#c084fc" stroke-width="4" stroke-linecap="round"/>
+  <path d="M53 19 C57.5 27, 57.5 38, 51 46" fill="none" stroke="#c084fc" stroke-width="4" stroke-linecap="round"/>
+  <!-- Bold hex amulet -->
+  <path d="M32 7 L51 32 L32 57 L13 32 Z" fill="#7e22ce" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 14 L44 32 L32 50 L20 32 Z" fill="#a855f7"/>
+  <!-- Cute mystic eye -->
+  <path d="M19 32 C24 24, 40 24, 45 32 C40 40, 24 40, 19 32 Z" fill="#fae8ff" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="4.8" fill="#ec4899" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="30.5" cy="30.2" r="1.7" fill="#ffffff"/>
+</svg>

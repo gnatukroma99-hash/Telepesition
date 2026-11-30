@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Settings autoload: graphics mode default, saving, loading, change signal (own settings file).
+## Settings autoload: defaults, persistence round-trip, change signals, helpers, audio mute.
 
 const TEST_PATH: String = "user://tests_settings.cfg"
 
@@ -24,6 +24,33 @@ func _fresh() -> Node:
 	return load("res://scripts/settings.gd").new()
 
 
+func _snapshot_settings() -> Dictionary:
+	return {
+		"settings_path": Settings.settings_path,
+		"graphics_3d": Settings.graphics_3d,
+		"quality": Settings.quality,
+		"battle_speed": Settings.battle_speed,
+		"sound": Settings.sound,
+		"music": Settings.music,
+		"fullscreen": Settings.fullscreen,
+		"vibration": Settings.vibration,
+		"reduce_shake": Settings.reduce_shake,
+	}
+
+
+func _restore_settings(snap: Dictionary) -> void:
+	Settings.settings_path = str(snap["settings_path"])
+	Settings.graphics_3d = bool(snap["graphics_3d"])
+	Settings.quality = str(snap["quality"])
+	Settings.battle_speed = int(snap["battle_speed"])
+	Settings.sound = bool(snap["sound"])
+	Settings.music = bool(snap["music"])
+	Settings.fullscreen = bool(snap["fullscreen"])
+	Settings.vibration = bool(snap["vibration"])
+	Settings.reduce_shake = bool(snap["reduce_shake"])
+	Settings.apply_audio()
+
+
 func test_default_is_3d() -> void:
 	var s: Node = _fresh()
 	s.settings_path = "user://tests_missing_settings.cfg"
@@ -32,9 +59,23 @@ func test_default_is_3d() -> void:
 	s.free()
 
 
+func test_stage2_defaults() -> void:
+	var s: Node = _fresh()
+	s.settings_path = "user://tests_missing_settings.cfg"
+	s.load_settings()
+	eq(s.battle_speed, 1, "default battle_speed is 1")
+	eq(s.sound, true, "default sound is true")
+	eq(s.music, true, "default music is true")
+	eq(s.fullscreen, false, "default fullscreen is false")
+	eq(s.vibration, true, "default vibration is true")
+	eq(s.reduce_shake, false, "default reduce_shake is false")
+	eq(s.get_value("reduce_shake", true), false, "get_value reads typed reduce_shake")
+	near(s.shake_scale(), 1.0, 0.001, "shake_scale is 1.0 when reduce_shake is false")
+	s.free()
+
+
 func test_graphics_setting_saves_loads_and_signals() -> void:
-	var real_path: String = Settings.settings_path
-	var real_mode: bool = Settings.graphics_3d
+	var snap: Dictionary = _snapshot_settings()
 	Settings.settings_path = TEST_PATH
 	_changed.clear()
 	Settings.changed.connect(_on_changed)
@@ -49,5 +90,59 @@ func test_graphics_setting_saves_loads_and_signals() -> void:
 	s.free()
 	Settings.changed.disconnect(_on_changed)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
-	Settings.settings_path = real_path
-	Settings.graphics_3d = real_mode
+	_restore_settings(snap)
+
+
+func test_stage2_keys_persist_and_signal() -> void:
+	var snap: Dictionary = _snapshot_settings()
+	Settings.settings_path = TEST_PATH
+	_changed.clear()
+	Settings.changed.connect(_on_changed)
+
+	Settings.set_battle_speed(2)
+	Settings.set_battle_speed(9)
+	Settings.set_sound(false)
+	Settings.set_music(false)
+	Settings.set_fullscreen(true)
+	Settings.set_vibration(false)
+	Settings.set_reduce_shake(true)
+
+	eq(Settings.battle_speed, 2, "battle_speed set to 2 and rejects invalid 9")
+	eq(Settings.sound, false, "sound set to false")
+	eq(Settings.music, false, "music set to false")
+	eq(Settings.fullscreen, true, "fullscreen set to true")
+	eq(Settings.vibration, false, "vibration set to false")
+	eq(Settings.reduce_shake, true, "reduce_shake set to true")
+	eq(bool(Settings.get_value("reduce_shake", false)), true, "get_value('reduce_shake') is true")
+	ok(Settings.shake_scale() < 1.0, "shake_scale reduced when reduce_shake is true")
+
+	for k: String in ["battle_speed", "sound", "music", "fullscreen", "vibration", "reduce_shake"]:
+		ok(k in _changed, "changed signal emitted for %s" % k)
+
+	var music_idx: int = AudioServer.get_bus_index("Music")
+	var sfx_idx: int = AudioServer.get_bus_index("SFX")
+	ok(music_idx >= 0, "Music audio bus exists")
+	ok(sfx_idx >= 0, "SFX audio bus exists")
+	if music_idx >= 0:
+		eq(AudioServer.is_bus_mute(music_idx), true, "Music bus muted when music=false")
+	if sfx_idx >= 0:
+		eq(AudioServer.is_bus_mute(sfx_idx), true, "SFX bus muted when sound=false")
+
+	var s: Node = _fresh()
+	s.settings_path = TEST_PATH
+	s.load_settings()
+	eq(s.battle_speed, 2, "battle_speed persists across reload")
+	eq(s.sound, false, "sound persists across reload")
+	eq(s.music, false, "music persists across reload")
+	eq(s.fullscreen, true, "fullscreen persists across reload")
+	eq(s.vibration, false, "vibration persists across reload")
+	eq(s.reduce_shake, true, "reduce_shake persists across reload")
+	s.free()
+
+	Settings.set_value("reduce_shake", false)
+	eq(Settings.reduce_shake, false, "set_value updates typed reduce_shake")
+	Settings.vibrate(20)
+
+	Settings.changed.disconnect(_on_changed)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
+	_restore_settings(snap)

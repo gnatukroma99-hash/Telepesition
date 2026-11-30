@@ -2,6 +2,11 @@
 extends Node
 
 signal creature_leveled_up(uid: int, new_lvl: int)
+signal custard_changed(value: int)
+signal roster_changed
+signal team_changed
+signal night_mode_changed(is_night: bool)
+signal progress_reset
 
 const SAVE_PATH := "user://tubbytopia_save.json"
 const SAVE_VERSION: int = 2
@@ -395,7 +400,13 @@ const SKILLS := [
 ]
 
 var save_path: String = SAVE_PATH
-var custard: int = 600
+var custard: int = 600:
+	set(value):
+		if custard == value:
+			return
+		custard = value
+		if not _suppress_signals:
+			custard_changed.emit(custard)
 var roster: Array = []
 var team: Array = []
 var lab_pair: Array = [0, 0]
@@ -404,7 +415,14 @@ var pity_count: int = 0
 var next_uid: int = 1
 var wins: int = 0
 var bred: int = 0
-var night_mode: bool = true
+var night_mode: bool = true:
+	set(value):
+		if night_mode == value:
+			return
+		night_mode = value
+		if not _suppress_signals:
+			night_mode_changed.emit(night_mode)
+var _suppress_signals: bool = false
 var _wild_uid_seq: int = -1000
 
 func _ready() -> void:
@@ -412,6 +430,7 @@ func _ready() -> void:
 	load_game()
 
 func new_game() -> void:
+	_suppress_signals = true
 	custard = 600
 	roster.clear()
 	team.clear()
@@ -425,6 +444,17 @@ func new_game() -> void:
 	team = [roster[9]["uid"], roster[0]["uid"], roster[2]["uid"]]
 	lab_pair = [roster[9]["uid"], roster[8]["uid"]]
 	save_game()
+	_suppress_signals = false
+	custard_changed.emit(custard)
+	roster_changed.emit()
+	team_changed.emit()
+	night_mode_changed.emit(night_mode)
+
+func reset_progress() -> void:
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	new_game()
+	progress_reset.emit()
 
 func make_founder_instance(f: Dictionary) -> Dictionary:
 	var uid := next_uid
@@ -649,6 +679,7 @@ func apply_battle_result(
 		if gained > 0:
 			level_ups.append({"uid": uid, "from": before, "to": int(p["lvl"])})
 	save_game()
+	roster_changed.emit()
 	return {
 		"won": won,
 		"custard": total_custard,
@@ -678,6 +709,7 @@ func team_add(uid: int) -> bool:
 		return false
 	team.append(uid)
 	save_game()
+	team_changed.emit()
 	return true
 
 func team_remove(uid: int) -> bool:
@@ -685,6 +717,7 @@ func team_remove(uid: int) -> bool:
 		if int(team[i]) == uid:
 			team.remove_at(i)
 			save_game()
+			team_changed.emit()
 			return true
 	return false
 
@@ -702,6 +735,7 @@ func team_move(uid: int, delta: int) -> bool:
 	team.remove_at(idx)
 	team.insert(target, uid)
 	save_game()
+	team_changed.emit()
 	return true
 
 func can_release(uid: int) -> bool:
@@ -720,9 +754,10 @@ func release(uid: int) -> int:
 		if int(roster[i]["uid"]) == uid:
 			var refund: int = release_refund(roster[i])
 			roster.remove_at(i)
-			custard += refund
 			lab_pair = _normalize_lab_pair(lab_pair, roster)
+			custard += refund
 			save_game()
+			roster_changed.emit()
 			return refund
 	return 0
 
@@ -898,6 +933,7 @@ func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 	bred += 1
 	roster.append(child)
 	save_game()
+	roster_changed.emit()
 	return child
 
 func make_wild(lvl: int, tier: int) -> Dictionary:
@@ -1009,11 +1045,13 @@ func mutate_existing(p: Dictionary) -> String:
 		var picked: String = pool[randi() % pool.size()]
 		p["muts"].append(picked)
 		save_game()
+		roster_changed.emit()
 		return get_mut(picked)["n"]
 	var m1: String = MUTATIONS[randi() % MUTATIONS.size()]["id"]
 	var m2: String = MUTATIONS[randi() % MUTATIONS.size()]["id"]
 	p["muts"] = [m1] if m1 == m2 else [m1, m2]
 	save_game()
+	roster_changed.emit()
 	return get_mut(m1)["n"]
 
 func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
@@ -1288,13 +1326,19 @@ func load_game() -> void:
 	if data["roster"].is_empty():
 		new_game()
 		return
-	custard = data["custard"]
+	_suppress_signals = true
+	custard = int(data["custard"])
 	roster = data["roster"]
 	team = data["team"]
 	lab_pair = data["lab_pair"]
 	trials_done = data["trials_done"]
-	pity_count = data["pity_count"]
-	next_uid = data["next_uid"]
-	wins = data["wins"]
-	bred = data["bred"]
-	night_mode = data["night_mode"]
+	pity_count = int(data["pity_count"])
+	next_uid = int(data["next_uid"])
+	wins = int(data["wins"])
+	bred = int(data["bred"])
+	night_mode = bool(data["night_mode"])
+	_suppress_signals = false
+	custard_changed.emit(custard)
+	roster_changed.emit()
+	team_changed.emit()
+	night_mode_changed.emit(night_mode)

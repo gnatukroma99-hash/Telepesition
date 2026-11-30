@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Two solidly connected crossed heroic cartoon swords -->
+  <!-- Handles behind blades -->
+  <line x1="41" y1="41" x2="52" y2="52" stroke="#231338" stroke-width="11" stroke-linecap="round"/>
+  <line x1="41" y1="41" x2="52" y2="52" stroke="#8b5cf6" stroke-width="5" stroke-linecap="round"/>
+  <line x1="23" y1="41" x2="12" y2="52" stroke="#231338" stroke-width="11" stroke-linecap="round"/>
+  <line x1="23" y1="41" x2="12" y2="52" stroke="#3b82f6" stroke-width="5" stroke-linecap="round"/>
+  <!-- Blade 1 -->
+  <path d="M10 10 L25 13 L45 33 L33 45 L13 25 Z" fill="#cbd5e1" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M14 14 L23 16 L40 33 L36 37 L16 17 Z" fill="#ffffff"/>
+  <!-- Blade 2 -->
+  <path d="M54 10 L39 13 L19 33 L31 45 L51 25 Z" fill="#e2e8f0" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M50 14 L41 16 L24 33 L28 37 L48 17 Z" fill="#ffffff"/>
+  <!-- Crossguards -->
+  <path d="M34 48 L48 34" stroke="#231338" stroke-width="10" stroke-linecap="round"/>
+  <path d="M34 48 L48 34" stroke="#c084fc" stroke-width="4.6" stroke-linecap="round"/>
+  <path d="M30 48 L16 34" stroke="#231338" stroke-width="10" stroke-linecap="round"/>
+  <path d="M30 48 L16 34" stroke="#60a5fa" stroke-width="4.6" stroke-linecap="round"/>
+  <!-- Pommels -->
+  <circle cx="52" cy="52" r="4.5" fill="#e9d5ff" stroke="#231338" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="12" cy="52" r="4.5" fill="#bfdbfe" stroke="#231338" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Bright clash spark -->
+  <circle cx="32" cy="26" r="4.2" fill="#fff5a8" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

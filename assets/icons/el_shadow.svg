@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Swirling dark-violet shadow wisp -->
+  <path d="M30 8 C46 8, 56 19, 55 34 C54 47, 44 56, 31 56 C18 56, 9 47, 10 34 C11 26, 15 21, 19 16 C17 22, 18 27, 22 29 C20 20, 23 13, 30 8 Z" fill="#7b4fc9" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Deep inner shadow swirl -->
+  <path d="M34 22 C43 24, 48 31, 46 40 C44 47, 38 51, 31 51 C23 51, 18 45, 19 37 C20 31, 26 30, 30 33 C28 28, 30 23, 34 22 Z" fill="#4c288f"/>
+  <!-- Glowing lavender highlight crescent inside wisp -->
+  <path d="M33 27 C27 28, 23 33, 24 39 C25 44, 30 47, 36 46 C31 44, 29 40, 29.5 35 C30 31, 31.5 29, 33 27 Z" fill="#d8b4fe"/>
+  <!-- Cute twin shadow spirit eyes/sparks -->
+  <circle cx="40" cy="36" r="3" fill="#e9d5ff"/>
+  <circle cx="13" cy="18" r="3.4" fill="#c084fc" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

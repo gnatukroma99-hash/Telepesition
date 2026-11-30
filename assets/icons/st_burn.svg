@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!-- Bright ember sparks -->
+  <circle cx="15" cy="15" r="3.6" fill="#ffd23f" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="50" cy="17" r="3.2" fill="#ff944d" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Glowing hot ember ring base -->
+  <ellipse cx="32" cy="51" rx="22" ry="7" fill="#ffa33d" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Fierce searing flame -->
+  <path d="M32 9 C43 19, 49 29, 46 41 C44 49, 38 52, 32 52 C23 52, 16 46, 17 36 C18 28, 22 24, 24 21 C24 25, 26 27, 27 27 C26 19, 28 13, 32 9 Z" fill="#ff4733" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 24 C38 31, 40 39, 37 46 C35 49, 29 49, 27 46 C24.5 41, 27 33, 32 24 Z" fill="#ffe675"/>
+</svg>

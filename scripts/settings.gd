@@ -5,14 +5,28 @@ signal changed(key: String)
 
 const SECTION: String = "settings"
 const QUALITY_LEVELS: Array[String] = ["low", "medium", "high", "ultra"]
+const BATTLE_SPEEDS: Array[int] = [1, 2]
+const REDUCE_SHAKE_SCALE: float = 0.35
 const DEFAULTS: Dictionary = {
 	"graphics_3d": true,
+	"battle_speed": 1,
+	"sound": true,
+	"music": true,
+	"fullscreen": false,
+	"vibration": true,
+	"reduce_shake": false,
 }
 
 var settings_path: String = "user://settings.cfg"
 var graphics_3d: bool = true
 ## 3D graphics mode: "low" | "medium" | "high" | "ultra" (presets in GraphicsQuality).
 var quality: String = "high"
+var battle_speed: int = 1
+var sound: bool = true
+var music: bool = true
+var fullscreen: bool = false
+var vibration: bool = true
+var reduce_shake: bool = false
 
 var _cfg: ConfigFile = ConfigFile.new()
 
@@ -35,35 +49,76 @@ func load_settings() -> void:
 	graphics_3d = bool(_cfg.get_value(SECTION, "graphics_3d", DEFAULTS["graphics_3d"]))
 	var q: String = str(_cfg.get_value(SECTION, "quality", default_quality()))
 	quality = q if q in QUALITY_LEVELS else default_quality()
+	var spd: int = int(_cfg.get_value(SECTION, "battle_speed", DEFAULTS["battle_speed"]))
+	battle_speed = spd if spd in BATTLE_SPEEDS else int(DEFAULTS["battle_speed"])
+	sound = bool(_cfg.get_value(SECTION, "sound", DEFAULTS["sound"]))
+	music = bool(_cfg.get_value(SECTION, "music", DEFAULTS["music"]))
+	fullscreen = bool(_cfg.get_value(SECTION, "fullscreen", DEFAULTS["fullscreen"]))
+	vibration = bool(_cfg.get_value(SECTION, "vibration", DEFAULTS["vibration"]))
+	reduce_shake = bool(_cfg.get_value(SECTION, "reduce_shake", DEFAULTS["reduce_shake"]))
+	if is_inside_tree():
+		apply_audio()
 
 
 func save_settings() -> void:
 	_cfg.set_value(SECTION, "graphics_3d", graphics_3d)
 	_cfg.set_value(SECTION, "quality", quality)
+	_cfg.set_value(SECTION, "battle_speed", battle_speed)
+	_cfg.set_value(SECTION, "sound", sound)
+	_cfg.set_value(SECTION, "music", music)
+	_cfg.set_value(SECTION, "fullscreen", fullscreen)
+	_cfg.set_value(SECTION, "vibration", vibration)
+	_cfg.set_value(SECTION, "reduce_shake", reduce_shake)
 	var err: Error = _cfg.save(settings_path)
 	if err != OK:
 		push_error("Settings: failed to save %s (err=%d)" % [settings_path, err])
 
 
 func get_value(key: String, default_val: Variant = null) -> Variant:
-	if key == "graphics_3d":
-		return graphics_3d
-	if key == "quality":
-		return quality
 	var fallback: Variant = DEFAULTS.get(key, default_val)
-	return _cfg.get_value(SECTION, key, fallback)
+	var out: Variant = _cfg.get_value(SECTION, key, fallback)
+	match key:
+		"graphics_3d":
+			out = graphics_3d
+		"quality":
+			out = quality
+		"battle_speed":
+			out = battle_speed
+		"sound":
+			out = sound
+		"music":
+			out = music
+		"fullscreen":
+			out = fullscreen
+		"vibration":
+			out = vibration
+		"reduce_shake":
+			out = reduce_shake
+	return out
 
 
 func set_value(key: String, value: Variant) -> void:
-	if key == "graphics_3d":
-		set_graphics_3d(bool(value))
-		return
-	if key == "quality":
-		set_quality(str(value))
-		return
-	_cfg.set_value(SECTION, key, value)
-	save_settings()
-	changed.emit(key)
+	match key:
+		"graphics_3d":
+			set_graphics_3d(bool(value))
+		"quality":
+			set_quality(str(value))
+		"battle_speed":
+			set_battle_speed(int(value))
+		"sound":
+			set_sound(bool(value))
+		"music":
+			set_music(bool(value))
+		"fullscreen":
+			set_fullscreen(bool(value))
+		"vibration":
+			set_vibration(bool(value))
+		"reduce_shake":
+			set_reduce_shake(bool(value))
+		_:
+			_cfg.set_value(SECTION, key, value)
+			save_settings()
+			changed.emit(key)
 
 
 func set_graphics_3d(on: bool) -> void:
@@ -78,3 +133,65 @@ func set_quality(q: String) -> void:
 	quality = q
 	save_settings()
 	changed.emit("quality")
+
+
+func set_battle_speed(spd: int) -> void:
+	if not spd in BATTLE_SPEEDS:
+		return
+	battle_speed = spd
+	save_settings()
+	changed.emit("battle_speed")
+
+
+func set_sound(on: bool) -> void:
+	sound = on
+	if is_inside_tree():
+		apply_audio()
+	save_settings()
+	changed.emit("sound")
+
+
+func set_music(on: bool) -> void:
+	music = on
+	if is_inside_tree():
+		apply_audio()
+	save_settings()
+	changed.emit("music")
+
+
+func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	save_settings()
+	changed.emit("fullscreen")
+
+
+func set_vibration(on: bool) -> void:
+	vibration = on
+	save_settings()
+	changed.emit("vibration")
+
+
+func set_reduce_shake(on: bool) -> void:
+	reduce_shake = on
+	save_settings()
+	changed.emit("reduce_shake")
+
+
+func shake_scale() -> float:
+	return REDUCE_SHAKE_SCALE if reduce_shake else 1.0
+
+
+func vibrate(ms: int) -> void:
+	if not vibration or ms <= 0:
+		return
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+
+func apply_audio() -> void:
+	var music_idx: int = AudioServer.get_bus_index("Music")
+	if music_idx >= 0:
+		AudioServer.set_bus_mute(music_idx, not music)
+	var sfx_idx: int = AudioServer.get_bus_index("SFX")
+	if sfx_idx >= 0:
+		AudioServer.set_bus_mute(sfx_idx, not sound)
