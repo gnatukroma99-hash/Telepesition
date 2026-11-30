@@ -457,17 +457,17 @@ func _on_legend_impact(
 		)
 		_stage.set_post_param("focal_point", _stage.stage_uv_for(pt))
 		_stage.set_post_param("flash_color", Color.WHITE)
-		_stage.set_post_param("flash_amount", 0.34 if crit else 0.22)
-		_stage.set_post_param("radial_blur", 0.52 if crit else 0.36)
-		_stage.set_post_param("chromatic", 0.45 if crit else 0.28)
+		_stage.set_post_param("flash_amount", 0.24 if crit else 0.16)
+		_stage.set_post_param("radial_blur", 0.38 if crit else 0.26)
+		_stage.set_post_param("chromatic", 0.32 if crit else 0.22)
 		var ptw: Tween = _track()
-		ptw.tween_method(_fade_legend_post, 1.0, 0.0, 0.38 / spd).set_trans(Tween.TRANS_QUAD)
+		ptw.tween_method(_fade_legend_post, 1.0, 0.0, 0.16 / spd).set_trans(Tween.TRANS_QUAD)
 
 
 func _fade_legend_post(w: float) -> void:
-	_stage.set_post_param("flash_amount", w * 0.28)
-	_stage.set_post_param("radial_blur", w * 0.44)
-	_stage.set_post_param("chromatic", w * 0.36)
+	_stage.set_post_param("flash_amount", maxf(0.0, (w - 0.55) / 0.45) * 0.22)
+	_stage.set_post_param("radial_blur", w * 0.36)
+	_stage.set_post_param("chromatic", w * 0.30)
 
 
 func _finish_legend_attack(a_v: Variant, spd: float) -> void:

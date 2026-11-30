@@ -334,7 +334,7 @@ func _ev_release(dur: float, prof: Dictionary) -> void:
 		vfx.ult_effect(_ult_id, "release", caster, target, dur)
 
 
-func _ev_hit(idx: int, total: int, prof: Dictionary) -> void:
+func _ev_hit(idx: int, total: int, _prof: Dictionary) -> void:
 	var is_final: bool = idx >= total - 1
 	var caster: Tubby3D = _stage.active_fighter(_side)
 	var target: Tubby3D = _stage.active_fighter(_target)
@@ -362,38 +362,71 @@ func _ev_hit(idx: int, total: int, prof: Dictionary) -> void:
 		_kb_tw.tween_property(t_h, "position", foe + flat.normalized() * kb, 0.06 / _spd)
 		_kb_tw.tween_property(t_h, "position", foe, 0.24 / _spd).set_trans(Tween.TRANS_BACK)
 
-	# Post FX climax: white/element flash + radial blur + chromatic split + shockwave
-	_desat_tgt = 0.0 if _ult_id == "u_chrono" else float(prof["release_desat"]) * 0.5
+	# Crisp, saturated, readable impact: short white flash (<= 2-3 frames), NO desaturation,
+	# brief edge radial blur (<= 0.12 s), subtle chromatic fringe, expanding shockwave ring.
+	_desat_cur = 0.0
+	_desat_tgt = 0.0
+	_dim_tgt = 0.10
+	_dim_cur = minf(_dim_cur, 0.14)
 	_stage.set_post_param(
-		"flash_color", Color.WHITE if is_final else _col.lerp(Color.WHITE, 0.62)
+		"flash_color", Color.WHITE if is_final else _col.lerp(Color.WHITE, 0.55)
 	)
-	_flash_cur = 0.56 if is_final else 0.36
-	_blur_cur = 0.98 if is_final else 0.58
-	_chrom_cur = 0.96 if is_final else 0.52
+	_flash_cur = 0.30 if is_final else 0.18
+	_blur_cur = 0.50 if is_final else 0.32
+	_chrom_cur = 0.48 if is_final else 0.30
 	_shock_active = true
-	_shock_t = 0.05
-	_shock_strength = 1.0 if is_final else 0.65
-	_stage.add_trauma(0.92 if is_final else (0.52 + float(idx) * 0.12))
+	_shock_t = 0.04
+	_shock_strength = 0.88 if is_final else 0.55
+	_stage.add_trauma(0.76 if is_final else (0.45 + float(idx) * 0.10))
 
-	# Alternating punchy camera angles per hit; final hit gets bullet-time 0.3x slow-mo
-	var alt: float = 1.0 if (idx % 2 == 0) else -1.0
-	var cam_off := Vector3(-alt * (0.95 if not is_final else 0.42), 1.28, 3.35 if is_final else 3.80)
-	cam.play_shot(
-		[{
-			"pos": foe + cam_off,
-			"look": foe + Vector3(0.0, 0.60, 0.0),
-			"fov": 28.5 if is_final else 32.0,
-			"roll": (0.06 if is_final else 0.08 * alt),
-			"ease": "expo_out", "unscaled": true, "dur": 0.14 / _spd,
-		}],
-		"impact"
-	)
+	# Pull back and elevate impact camera well outside VFX volumes so target + effects read clearly
+	var cam_shot: Dictionary = _impact_camera_key(foe, idx, is_final)
+	cam.play_shot([cam_shot], "impact")
 	if is_final:
 		_start_slowmo(0.30, 0.38 / _spd)
 
 	if vfx != null:
 		vfx.impact(impact_pt, _elem, 2)
 		vfx.ult_effect(_ult_id, "hit", caster, target, 0.65 / _spd)
+
+
+func _impact_camera_key(foe: Vector3, idx: int, is_final: bool) -> Dictionary:
+	var alt: float = 1.0 if (idx % 2 == 0) else -1.0
+	var sgn: float = 1.0 if _target == "en" else -1.0
+	var off := Vector3(-sgn * 1.35 * alt, 1.75, 4.25)
+	var look := foe + Vector3(0.0, 0.65, 0.0)
+	var fov_v: float = 36.0 if is_final else 38.0
+	var roll_v: float = 0.035 if is_final else 0.045 * alt
+	match _ult_id:
+		"u_eclipse":
+			off = Vector3(-sgn * 1.45, 1.78, 4.20)
+			look = foe + Vector3(0.0, 0.72, 0.0)
+			fov_v = 36.0
+		"u_carnival":
+			off = Vector3(-sgn * (1.40 if is_final else 1.65 * alt), 1.85, 4.30)
+			look = foe + Vector3(0.0, 0.70, 0.0)
+			fov_v = 37.0
+		"u_supernova":
+			off = Vector3(-sgn * 1.35, 1.95, 4.70)
+			look = foe + Vector3(0.0, 0.72, 0.0)
+			fov_v = 38.5
+		"u_army":
+			off = Vector3(-sgn * (1.85 if is_final else 1.70 * alt), 2.60, 5.20)
+			look = foe + Vector3(-sgn * 0.40, 0.58, 0.0)
+			fov_v = 40.5
+		"u_chrono":
+			off = Vector3(-sgn * 1.45, 1.85, 4.45)
+			look = foe + Vector3(0.0, 0.72, 0.0)
+			fov_v = 37.5
+	return {
+		"pos": foe + off,
+		"look": look,
+		"fov": fov_v,
+		"roll": roll_v,
+		"ease": "expo_out",
+		"unscaled": true,
+		"dur": 0.12 / _spd,
+	}
 
 
 func _ev_finale(dur: float, _prof: Dictionary) -> void:
@@ -474,12 +507,12 @@ func _step_fx(dt_real: float) -> void:
 	_dim_cur = move_toward(_dim_cur, _dim_tgt, dt_real * 2.8)
 	_desat_cur = move_toward(_desat_cur, _desat_tgt, dt_real * 2.6)
 	_mood_cur = move_toward(_mood_cur, _mood_tgt, dt_real * 2.4)
-	_flash_cur = move_toward(_flash_cur, 0.0, dt_real * 2.5)
-	_blur_cur = move_toward(_blur_cur, 0.0, dt_real * 1.65)
-	_chrom_cur = move_toward(_chrom_cur, 0.0, dt_real * 1.55)
+	_flash_cur = move_toward(_flash_cur, 0.0, dt_real * 8.5)
+	_blur_cur = move_toward(_blur_cur, 0.0, dt_real * 4.8)
+	_chrom_cur = move_toward(_chrom_cur, 0.0, dt_real * 3.8)
 
 	if _shock_active:
-		_shock_t += dt_real * 1.85
+		_shock_t += dt_real * 2.35
 		if _shock_t >= 1.0:
 			_shock_active = false
 			_shock_t = 0.0

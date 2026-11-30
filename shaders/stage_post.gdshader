@@ -39,34 +39,35 @@ void fragment() {
 		float ring_glow = 0.0;
 		if (post_level >= 1 && shockwave_strength > 0.001 && shockwave_progress > 0.001) {
 			float radius = shockwave_progress * 0.92;
-			float band = 0.085;
+			float band = 0.065;
 			float diff = abs(dist - radius);
 			float ring = smoothstep(band, 0.0, diff) * (1.0 - shockwave_progress * 0.85);
 			ring_glow = ring * shockwave_strength;
 			if (post_level >= 2) {
-				uv -= dir * ring * shockwave_strength * 0.028;
+				uv -= dir * ring * shockwave_strength * 0.012;
 			}
 		}
 
-		// Radial zoom blur + chromatic split (scaled by post_level)
+		// Edge-weighted radial zoom blur + subtle chromatic fringe (keeps target crisp!)
 		vec3 col = vec3(0.0);
 		float alpha = 1.0;
+		float edge_mask = smoothstep(0.18, 0.72, dist);
 		float blur_s = post_level == 2 ? radial_blur : (post_level == 1 ? radial_blur * 0.55 : 0.0);
 		float chrom_s = post_level == 2 ? chromatic : (post_level == 1 ? chromatic * 0.55 : 0.0);
 
-		if (blur_s > 0.002) {
-			int taps = post_level >= 2 ? 8 : 4;
+		if (blur_s > 0.002 && edge_mask > 0.002) {
+			int taps = post_level >= 2 ? 6 : 4;
 			float inv_taps = 1.0 / float(taps);
-			float step_len = blur_s * 0.036 * clamp(dist * 1.4, 0.15, 1.2);
+			float step_len = blur_s * 0.018 * edge_mask;
 			vec3 acc = vec3(0.0);
-			for (int i = 0; i < 8; i++) {
+			for (int i = 0; i < 6; i++) {
 				if (i >= taps) {
 					break;
 				}
 				float fi = (float(i) + 0.5) * inv_taps;
 				vec2 suv = clamp(uv - dir * step_len * fi, vec2(0.001), vec2(0.999));
 				if (chrom_s > 0.002) {
-					vec2 coff = dir * chrom_s * 0.014 * (0.4 + 0.6 * dist);
+					vec2 coff = dir * chrom_s * 0.0045 * edge_mask;
 					float r = texture(TEXTURE, clamp(suv + coff, vec2(0.001), vec2(0.999))).r;
 					float g = texture(TEXTURE, suv).g;
 					float b = texture(TEXTURE, clamp(suv - coff, vec2(0.001), vec2(0.999))).b;
@@ -77,8 +78,8 @@ void fragment() {
 			}
 			col = acc * inv_taps;
 			alpha = texture(TEXTURE, clamp(uv, vec2(0.001), vec2(0.999))).a;
-		} else if (chrom_s > 0.002) {
-			vec2 coff = dir * chrom_s * 0.016 * (0.35 + 0.65 * dist);
+		} else if (chrom_s > 0.002 && edge_mask > 0.002) {
+			vec2 coff = dir * chrom_s * 0.0045 * edge_mask;
 			vec4 base_s = texture(TEXTURE, clamp(uv, vec2(0.001), vec2(0.999)));
 			float r = texture(TEXTURE, clamp(uv + coff, vec2(0.001), vec2(0.999))).r;
 			float b = texture(TEXTURE, clamp(uv - coff, vec2(0.001), vec2(0.999))).b;
@@ -111,12 +112,12 @@ void fragment() {
 		// Luminous shockwave rim
 		if (ring_glow > 0.001) {
 			vec3 ring_col = mix(tint_color.rgb, vec3(1.0, 0.98, 0.94), 0.55);
-			col += ring_col * ring_glow * 0.55;
+			col += ring_col * ring_glow * 0.30;
 		}
 
-		// Impact white/element flash
+		// Brief crisp impact white/element flash
 		if (flash_amount > 0.001) {
-			col = mix(col, flash_color.rgb, clamp(flash_amount, 0.0, 0.95));
+			col = mix(col, flash_color.rgb, clamp(flash_amount, 0.0, 0.42));
 		}
 
 		COLOR = vec4(col, alpha);

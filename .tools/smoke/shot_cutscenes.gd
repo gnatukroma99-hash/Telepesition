@@ -114,24 +114,38 @@ func _capture_ult(sp: Dictionary) -> void:
 	var t_charge: float = 0.85
 	var t_cutin: float = cutin_at + cutin_dur * 0.45
 	var t_release: float = cutin_at + cutin_dur + 0.45
-	var t_impact: float = last_hit + 0.04
-	var t_finale: float = last_hit + 0.72
 
 	var cursor: float = 0.0
-	var marks: Array = [
+	var pre_marks: Array = [
 		[t_charge, "charge"],
 		[t_cutin, "cutin"],
 		[t_release, "release"],
-		[t_impact, "impact"],
-		[t_finale, "finale"],
+		[last_hit, ""],
 	]
-	for m: Array in marks:
+	for m: Array in pre_marks:
 		var target_t: float = float(m[0])
 		var phase_name: String = str(m[1])
-		var step: float = maxf(0.02, target_t - cursor)
+		var step: float = maxf(0.01, target_t - cursor)
 		await _wait_scaled(step)
 		cursor = target_t
-		await shot("cut_%s_%s" % [uid, phase_name])
+		if phase_name != "":
+			await shot("cut_%s_%s" % [uid, phase_name])
+
+	# Capture 3 real-time impact frames (+0.03 s, +0.12 s, +0.30 s after hit)
+	var real_cursor: float = 0.0
+	var imp_marks: Array = [
+		[0.03, "impact_03"],
+		[0.12, "impact_12"],
+		[0.30, "impact_30"],
+	]
+	for im: Array in imp_marks:
+		var rt: float = float(im[0])
+		await _wait_real(maxf(0.01, rt - real_cursor))
+		real_cursor = rt
+		await shot("cut_%s_%s" % [uid, str(im[1])])
+
+	await _wait_scaled(0.55)
+	await shot("cut_%s_finale" % uid)
 
 	stage.skip_cutscene()
 	await wait(0.25)
@@ -139,6 +153,10 @@ func _capture_ult(sp: Dictionary) -> void:
 
 func _wait_scaled(sec: float) -> void:
 	await get_tree().create_timer(sec).timeout
+
+
+func _wait_real(sec: float) -> void:
+	await get_tree().create_timer(sec, true, false, true).timeout
 
 
 func _find_skill(sk_id: String) -> Dictionary:
