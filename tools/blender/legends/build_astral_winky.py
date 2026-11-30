@@ -118,7 +118,7 @@ def build_hair(mats, col, rig):
     bm = mb.bm
     v0 = mb.begin()
     before = set(bm.faces)
-    lb.ellipsoid(mb, (0.0, 0.02, hz + 0.02), (rx * 1.12, ry * 1.12, rz * 1.1), "hair", segs=28, rings=16)
+    lb.ellipsoid(mb, (0.0, 0.02, hz + 0.02), (rx * 1.12, ry * 1.12, rz * 1.1), "hair", segs=24, rings=14)
     kill = []
     for f in bm.faces:
         if f in before:
@@ -357,11 +357,11 @@ def build_halo(mats, col, rig):
     mb = lb.MeshBuilder("halo", mats)
     crown = P["head_z"] + P["head_r"][2]
     ring = []
-    for k in range(41):
-        a = 2.0 * math.pi * k / 40
+    for k in range(33):
+        a = 2.0 * math.pi * k / 32
         ring.append((math.cos(a) * 0.17, math.sin(a) * 0.17 * 0.98, crown + 0.2))
     v0 = mb.begin()
-    lb.sweep(mb, ring, 0.011, "halo", segs=8, caps=(False, False), up=(0.0, 0.0, 1.0))
+    lb.sweep(mb, ring, 0.011, "halo", segs=6, caps=(False, False), up=(0.0, 0.0, 1.0))
     for k in range(6):
         a = 2.0 * math.pi * (k + 0.3) / 6.0
         c = Vector((math.cos(a) * 0.2, math.sin(a) * 0.2, crown + 0.2 + (0.012 if k % 2 else -0.01)))

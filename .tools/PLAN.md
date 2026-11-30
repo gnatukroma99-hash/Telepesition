@@ -122,6 +122,14 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
     must be wing2 (not wing); deleting verts mid-build shifts the vertex ranges used for skinning later parts.
   - Resume: same session ids (Opus high or Neon after reset), then the orchestrator integration steps
     (tests/test_legend3d.gd, smoke_7_ults, shot_ults, full check, merge, zip, report).
+- RESUMED on Neon xhigh (user: «запусти неончиков на экстра хай»). Orchestrator fixed legend_base.py: parts are
+  tagged per vertex (int layer lb_part) and begin() plugs slots freed by deletions (verified: bmesh reuses freed
+  slots mid-order, which mis-skinned the hair shell vs strands in astral/inferno/solar/cryo), screen glass =
+  3 rings (+112 tris), author_clips registers clips for set_pose/render_previews, ears get fur_mask, membrane
+  2nd preview colour wing2, export drops loose verts/edges. Rebuilt legend_base.glb (5,344) and astral_winky.glb
+  (19,956: halo ring 33x6, hair shell 24x14). Sculptors continue in their sessions (TODOs above), G continues
+  (install shot_legends, palettes vs art, split legend_3d.gd, CreatureView wing fit, full check), new agent T
+  ses_dd28b25efffeJ8njRMPCIuCiwl writes tests/test_legend3d.gd (tris <= 20,000) + .tools/smoke/smoke_7_ults.
 - RESUMED (user «продолжай»): check of wip/3d3-agents: ult_cutin.gd:61 Color.distance_to parse error broke the
   stage/arena/main chain (C), arena 1120 + main 1008 lines (A), vfx_ults 1082 + vfx_assets 1001 lines (V),
   trial 4 = 34 % (U), lint in legend_3d/choreo (G/C); smoke_9 ULTS fixture needs a refresh after U's tuning.

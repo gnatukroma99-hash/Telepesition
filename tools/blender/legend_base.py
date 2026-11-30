@@ -12,12 +12,14 @@ API (Blender coordinates: X = the legend's left, -Y = front (glTF +Z), Z = up, m
     mb = lb.MeshBuilder("body", mats)                 # one skinned mesh made of parts:
         v0 = mb.begin(); lb.ellipsoid(mb, ...); mb.end(v0, ["hips", "spine"], mask=fn)
         primitives: ellipsoid, sweep (tube/strand along a path), card (ribbon with thickness), disc
+        a part = every vertex made since the previous end() (tagged per vertex, so deleting geometry inside
+        a part before its end() is safe; masks get (co, i, n) with i in creation order)
     lb.build_base_body(mb, P)                         # plush body: torso, head, ears, arms, paws, legs, feet, tail
     obj = mb.finish(col, rig)                         # mesh object skinned to rig, Col masks, smooth shading
     lb.build_face(P, mats, col, rig), lb.build_screen(P, mats, col, rig)   # UV 0..1 patches for the shaders
     lb.author_clips(rig, P, overrides={"idle": fn})   # idle intro attack cast hit ko victory ult_charge ult_release dash
     lb.export_glb(path, col)                          # skins + all clips (separate glTF animations), COLOR_0, UVs
-    lb.render_previews(prefix, out_dir, col, rig)     # front / 3-4 / poses contact sheet (EEVEE)
+    lb.render_previews(prefix, out_dir, col, rig, P)  # front / 3-4 / poses contact sheet (EEVEE), authored clips
 
 Masks (vertex colour "Col"): R = 2nd-colour mix, G = sparkle/emission, B = crevice shadow, A = 1.
 Chains (hair_*, cape_*, wing_*, tail_*, ant_*, extra) are left to Godot springs: clips key body bones only.
@@ -114,7 +116,7 @@ def new_scene(col_name="Legend"):
     return col
 
 
-SECOND_COLOR = {"fur": "fur2", "hair": "hair2", "hair2": "hair", "wing": "wing2", "cape": "cape2", "membrane": "wing"}
+SECOND_COLOR = {"fur": "fur2", "hair": "hair2", "hair2": "hair", "wing": "wing2", "cape": "cape2", "membrane": "wing2"}
 
 
 def make_materials(colors=None):
@@ -277,13 +279,14 @@ def _dist_to_segment(p, a, b):
 # Mesh building
 # ---------------------------------------------------------------------------------------------
 class MeshBuilder:
-    """One skinned mesh object assembled from parts. Each part: vertex range + bones (+ mask fn)."""
+    """One skinned mesh object assembled from parts. Each part: its vertices (tagged) + bones (+ mask fn)."""
 
     def __init__(self, name, mats):
         self.name = name
         self.mats = mats
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
+        self.tag = self.bm.verts.layers.int.new("lb_part")  # 0 = not yet in a part, -1 = plug
         self.slots = []
         self.parts = []
 
@@ -293,15 +296,35 @@ class MeshBuilder:
         return self.slots.index(name)
 
     def begin(self):
-        return len(self.bm.verts)
+        """bmesh reuses the slots of deleted vertices, which puts new vertices in the middle of the vertex
+        order; plug those slots first (plugs are dropped in finish) so a part is appended in creation order."""
+        bm = self.bm
+        while True:
+            probe = bm.verts.new()
+            probe[self.tag] = -2
+            bm.verts.ensure_lookup_table()
+            if bm.verts[len(bm.verts) - 1][self.tag] == -2:
+                bm.verts.remove(probe)
+                break
+            probe[self.tag] = -1
+        return len(bm.verts)
 
     def end(self, v0, bones, mask=None, power=5.0):
-        """bones: list of bone names (distance weighting) or a single name (rigid)."""
-        self.parts.append((v0, len(self.bm.verts), bones, mask, power))
+        """bones: list of bone names (distance weighting) or a single name (rigid). The part takes every
+        vertex made since the previous end(); v0 is kept for the scripts' own bookkeeping."""
+        pid = len(self.parts) + 1
+        tag = self.tag
+        for v in self.bm.verts:
+            if v[tag] == 0:
+                v[tag] = pid
+        self.parts.append((pid, bones, mask, power))
 
     def finish(self, col, rig, smooth=True, facing=None):
         """facing: force open patches (face, screen) to face this direction, e.g. (0, -1, 0)."""
         bm = self.bm
+        plugs = [v for v in bm.verts if v[self.tag] < 0]
+        if plugs:
+            bmesh.ops.delete(bm, geom=plugs, context="VERTS")
         # Godot culls back faces: every closed part must face outwards.
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         bm.normal_update()
@@ -318,12 +341,25 @@ class MeshBuilder:
         mesh.polygons.foreach_set("use_smooth", [smooth] * len(mesh.polygons))
         obj = bpy.data.objects.new(self.name, mesh)
         col.objects.link(obj)
-        _skin(obj, rig, self.parts)
-        _masks(obj, self.parts)
+        members = _part_members(mesh, len(self.parts))
+        mesh.attributes.remove(mesh.attributes["lb_part"])
+        _skin(obj, rig, self.parts, members)
+        _masks(obj, self.parts, members)
         return obj
 
 
-def _skin(obj, rig, parts):
+def _part_members(mesh, n_parts):
+    """Vertex indices of every part (1-based ids) in mesh order = creation order."""
+    vals = [0] * len(mesh.vertices)
+    mesh.attributes["lb_part"].data.foreach_get("value", vals)
+    members = [[] for _i in range(n_parts + 1)]
+    for i, p in enumerate(vals):
+        if 0 < p <= n_parts:
+            members[p].append(i)
+    return members
+
+
+def _skin(obj, rig, parts, members):
     mesh = obj.data
     groups = {}
 
@@ -332,13 +368,15 @@ def _skin(obj, rig, parts):
             groups[n] = obj.vertex_groups.new(name=n)
         return groups[n]
 
-    for v0, v1, bones, _mask, power in parts:
+    for pid, bones, _mask, power in parts:
+        idx = members[pid]
+        if not idx:
+            continue
         if isinstance(bones, str):
-            g = group(bones)
-            g.add(list(range(v0, v1)), 1.0, "REPLACE")
+            group(bones).add(idx, 1.0, "REPLACE")
             continue
         segs = _segments(rig, bones)
-        for i in range(v0, v1):
+        for i in idx:
             p = mesh.vertices[i].co
             ws = []
             for name, a, b in segs:
@@ -355,15 +393,16 @@ def _skin(obj, rig, parts):
     obj.parent = rig
 
 
-def _masks(obj, parts):
+def _masks(obj, parts, members):
     mesh = obj.data
     attr = mesh.color_attributes.new("Col", "BYTE_COLOR", "POINT")
     data = [0.0, 0.0, 0.0, 1.0] * len(mesh.vertices)
-    for v0, v1, _bones, mask, _p in parts:
+    for pid, _bones, mask, _p in parts:
         if mask is None:
             continue
-        for i in range(v0, v1):
-            r, g, b = mask(mesh.vertices[i].co, i - v0, v1 - v0)
+        idx = members[pid]
+        for k, i in enumerate(idx):
+            r, g, b = mask(mesh.vertices[i].co, k, len(idx))
             data[i * 4:i * 4 + 3] = [max(0.0, min(1.0, r)), max(0.0, min(1.0, g)), max(0.0, min(1.0, b))]
     attr.data.foreach_set("color", data)
     mesh.color_attributes.active_color = attr
@@ -587,7 +626,7 @@ def build_base_body(mb, P, fur_mask=None):
         w = P["ear_w"]
         v0 = mb.begin()
         sweep(mb, [base, mid, tip], [w, w * 0.62, 0.006], "fur", segs=12, flat=0.42, caps=(True, True))
-        mb.end(v0, ["head", "ear_" + s], power=4.0)
+        mb.end(v0, ["head", "ear_" + s], mask=fur_mask, power=4.0)
         inner_off = Vector((0.0, -w * 0.3, 0.0))
         v0 = mb.begin()
         sweep(mb, [base + inner_off + Vector((0, 0, 0.02)), mid + inner_off, tip + inner_off * 0.6 - Vector((0, 0, 0.025))],
@@ -704,11 +743,15 @@ def build_screen(P, mats, col, rig, w=None, h=None, heart=False):
     bm2 = face.bm
     mi_s = face.slot("screen")
     v1 = face.begin()
+    # Concentric rings conformed to the torso: a single fan's chords dip under the curved belly.
     ctr = bm2.verts.new(torso_surface(P, 0.0, zc, out=0.003))
-    ring = [bm2.verts.new(torso_surface(P, x, zc + y, out=0.002)) for x, y in glass]
+    rings = [[bm2.verts.new(torso_surface(P, x * f, zc + y * f, out=0.003 - 0.001 * f)) for x, y in glass]
+             for f in (1.0 / 3.0, 2.0 / 3.0, 1.0)]
     for k in range(n):
         kn = (k + 1) % n
-        bm2.faces.new((ctr, ring[k], ring[kn])).material_index = mi_s
+        bm2.faces.new((ctr, rings[0][k], rings[0][kn])).material_index = mi_s
+        for a, b in zip(rings, rings[1:]):
+            bm2.faces.new((a[k], b[k], b[kn], a[kn])).material_index = mi_s
     for f in bm2.faces:
         for loop in f.loops:
             co = loop.vert.co
@@ -926,6 +969,9 @@ def default_clips(P):
     }
 
 
+_AUTHORED = {}  # rig name -> clips as authored (set_pose / render_previews pose from these)
+
+
 def author_clips(rig, P, overrides=None, extra_keyed=None):
     """Creates one action per clip (stashed on NLA tracks so the glTF exporter writes them all).
     overrides: {clip: callable(P, default_keys) -> keys}. extra_keyed: more bones to key (e.g. wings)."""
@@ -933,6 +979,7 @@ def author_clips(rig, P, overrides=None, extra_keyed=None):
     if overrides:
         for name, fn in overrides.items():
             clips[name] = fn(P, clips.get(name))
+    _AUTHORED[rig.name] = clips
     keyed = set(BODY_BONES) | set(extra_keyed or [])
     ad = rig.animation_data_create()
     scene = bpy.context.scene
@@ -957,8 +1004,9 @@ def author_clips(rig, P, overrides=None, extra_keyed=None):
 
 
 def set_pose(rig, P, clip, frame):
-    """Applies a clip's pose at a frame (previews) by evaluating the authored keys linearly."""
-    keys = default_clips(P)[clip] if isinstance(clip, str) else clip
+    """Applies a clip's pose at a frame (previews): the clips given to author_clips (overrides included),
+    or the defaults before author_clips ran; clip may also be a key list."""
+    keys = (_AUTHORED.get(rig.name) or default_clips(P))[clip] if isinstance(clip, str) else clip
     prev = keys[0]
     nxt = keys[-1]
     for k in keys:
@@ -1005,6 +1053,7 @@ def export_glb(path, col):
         "export_animations": True, "export_animation_mode": "ACTIONS", "export_anim_single_armature": True,
         "export_reset_pose_bones": True, "export_force_sampling": True, "export_frame_range": False,
         "export_vertex_color": "ACTIVE", "export_all_vertex_colors": False,
+        "export_loose_edges": False, "export_loose_points": False,
         "export_cameras": False, "export_lights": False, "export_extras": False,
     }
     props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
