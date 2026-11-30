@@ -101,9 +101,16 @@ var _ant_vel: Vector2 = Vector2.ZERO
 
 var _action_tw: Tween = null
 var _flash_tw: Tween = null
+var _fade_tw: Tween = null
+var _idle_paused: bool = false
+var _base_glow: float = 0.0
+var _cast_glow: float = 0.0
+var _cast_arm_lift: float = 0.0
+var _dissolve_val: float = 0.0
 
 var _face_mat: ShaderMaterial = null
 var _screen_mat: ShaderMaterial = null
+var _inst_outline_mat: ShaderMaterial = null
 var _mats: Array[ShaderMaterial] = []
 var _shown_parts: PackedStringArray = PackedStringArray()
 
@@ -150,6 +157,11 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 		_blink_timer = randf_range(2.2, 4.8)
 
 	_kill_tweens()
+	reset_dissolve()
+	_idle_paused = false
+	_base_glow = 0.0
+	_cast_glow = 0.0
+	_cast_arm_lift = 0.0
 	_is_ko = false
 	_expr = "normal"
 	_expr_timer = 0.0
@@ -185,6 +197,8 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_apply_materials(_kit_root, data)
 	_cache_bones_and_parts(_kit_root)
 	_set_flash(0.0)
+	_apply_glow()
+	_set_dissolve(0.0)
 
 
 func set_expression(e: String, dur: float = 0.8) -> void:
@@ -210,8 +224,7 @@ func play_attack() -> void:
 	tw.tween_property(
 		_anim_pivot, "rotation:x", -0.14, 0.08
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().set_parallel(true)
-	tw.tween_property(
+	tw.chain().tween_property(
 		_anim_pivot, "position:z", 0.28, 0.12
 	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(
@@ -220,8 +233,7 @@ func play_attack() -> void:
 	tw.tween_property(
 		_anim_pivot, "scale", Vector3(0.94, 1.10, 1.06), 0.12
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().set_parallel(true)
-	tw.tween_property(
+	tw.chain().tween_property(
 		_anim_pivot, "position", Vector3.ZERO, 0.18
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(
@@ -252,8 +264,7 @@ func play_hit() -> void:
 	tw.tween_property(_anim_pivot, "scale", Vector3(1.16, 0.84, 1.16), 0.05)
 	tw.chain().tween_property(_anim_pivot, "position:x", 0.07, 0.05)
 	tw.chain().tween_property(_anim_pivot, "position:x", -0.05, 0.05)
-	tw.chain().set_parallel(true)
-	tw.tween_property(
+	tw.chain().tween_property(
 		_anim_pivot, "position", Vector3.ZERO, 0.12
 	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(
@@ -271,18 +282,17 @@ func play_happy() -> void:
 	_ant_vel += Vector2(4.0, 5.0)
 	var tw: Tween = create_tween()
 	_action_tw = tw
+	tw.set_parallel(true)
 	tw.tween_property(
 		_anim_pivot, "scale", Vector3(1.14, 0.86, 1.14), 0.09
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().set_parallel(true)
-	tw.tween_property(
+	tw.chain().tween_property(
 		_anim_pivot, "position:y", 0.16, 0.15
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(
 		_anim_pivot, "scale", Vector3(0.92, 1.14, 0.92), 0.15
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().set_parallel(true)
-	tw.tween_property(
+	tw.chain().tween_property(
 		_anim_pivot, "position:y", 0.0, 0.14
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(
@@ -291,6 +301,12 @@ func play_happy() -> void:
 	tw.chain().tween_property(
 		_anim_pivot, "scale", Vector3.ONE, 0.16
 	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		_anim_pivot, "position", Vector3.ZERO, 0.16
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		_anim_pivot, "rotation", Vector3.ZERO, 0.16
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func play_ko() -> void:
@@ -359,11 +375,89 @@ func set_status_tint(col: Color, amount: float) -> void:
 		m.set_shader_parameter("tint_amount", clamped)
 
 
+func play_cast(dur: float = 0.3) -> void:
+	_ensure_pivot()
+	_kill_action_tween()
+	var d: float = maxf(0.08, dur)
+	_ant_vel += Vector2(-5.5, 4.0)
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	tw.set_parallel(true)
+	tw.tween_property(
+		_anim_pivot, "rotation:x", -0.22, d * 0.55
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		_anim_pivot, "position:y", 0.05, d * 0.55
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		_anim_pivot, "scale", Vector3(0.94, 1.09, 0.94), d * 0.55
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(
+		_set_cast_pose, 0.0, 1.0, d * 0.55
+	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_property(
+		_anim_pivot, "rotation", Vector3(0.08, 0.0, 0.0), d * 0.2
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(
+		_anim_pivot, "position:y", 0.0, d * 0.2
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(
+		_anim_pivot, "scale", Vector3(1.06, 0.94, 1.06), d * 0.2
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_property(
+		_anim_pivot, "rotation", Vector3.ZERO, d * 0.25
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		_anim_pivot, "position", Vector3.ZERO, d * 0.25
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(
+		_anim_pivot, "scale", Vector3.ONE, d * 0.25
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(
+		_set_cast_pose, 1.0, 0.0, d * 0.25
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func play_dissolve(dur: float = 0.5) -> void:
+	_ensure_pivot()
+	if _fade_tw != null and _fade_tw.is_valid():
+		_fade_tw.kill()
+	var d: float = maxf(0.05, dur)
+	var edge_c: Color = Color("#ffe45e")
+	if not data.is_empty():
+		var e1: int = clampi(int(data.get("e1", 0)), 0, GameData.ELEMENTS.size() - 1)
+		edge_c = Color(str(GameData.ELEMENTS[e1]["c"])).lerp(Color("#fff2a8"), 0.55)
+	_set_dissolve_color(edge_c)
+	_fade_tw = create_tween()
+	_fade_tw.tween_method(
+		_set_dissolve, _dissolve_val, 1.0, d
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_fade_tw.tween_callback(hide)
+
+
+func reset_dissolve() -> void:
+	if _fade_tw != null and _fade_tw.is_valid():
+		_fade_tw.kill()
+	_fade_tw = null
+	_set_dissolve(0.0)
+	show()
+	if _anim_pivot != null:
+		_anim_pivot.scale = Vector3.ONE
+
+
+func set_idle_paused(on: bool) -> void:
+	_idle_paused = on
+
+
+func set_glow(amount: float) -> void:
+	_base_glow = clampf(amount, 0.0, 1.0)
+	_apply_glow()
+
+
 func _process(delta: float) -> void:
 	if data.is_empty():
 		return
 	var dt: float = minf(delta, 0.05)
-	_t += dt
 
 	# Expression timer
 	if _expr_timer > 0.0 and _expr != "ko":
@@ -371,15 +465,21 @@ func _process(delta: float) -> void:
 		if _expr_timer <= 0.0:
 			set_expression("normal", 0.0)
 
-	# Smooth blink animation
-	_update_blink(dt)
-
 	# Smooth eye gaze & head look
 	var look_w: float = minf(1.0, dt * 10.0)
 	_gaze_cur = _gaze_cur.lerp(_gaze_target, look_w)
 	_head_look_cur = _head_look_cur.lerp(_head_look_target, minf(1.0, dt * 7.0))
 	if _face_mat != null:
 		_face_mat.set_shader_parameter("gaze", _gaze_cur)
+
+	if _idle_paused:
+		_apply_cast_arms(0.0)
+		return
+
+	_t += dt
+
+	# Smooth blink animation
+	_update_blink(dt)
 
 	if _kit_root == null or _is_ko:
 		return
@@ -410,10 +510,7 @@ func _process(delta: float) -> void:
 			_rest_ears_rot.z + sin((_t - 0.22) * 2.2) * 0.055
 		)
 
-	if _n_arm_l != null:
-		_n_arm_l.rotation.x = _rest_arm_l_rot.x + sin(_t * 3.0) * 0.09
-	if _n_arm_r != null:
-		_n_arm_r.rotation.x = _rest_arm_r_rot.x - sin(_t * 3.0) * 0.09
+	_apply_cast_arms(sin(_t * 3.0) * 0.09)
 
 	if _n_tail != null:
 		_n_tail.rotation.y = _rest_tail_rot.y + bob_tail * 0.24
@@ -503,6 +600,7 @@ func _clear_kit() -> void:
 	_kit_root = null
 	_face_mat = null
 	_screen_mat = null
+	_inst_outline_mat = null
 	_mats.clear()
 	_shown_parts = PackedStringArray()
 	_n_body = null
@@ -525,6 +623,7 @@ func _kill_action_tween() -> void:
 	if _action_tw != null and _action_tw.is_valid():
 		_action_tw.kill()
 	_action_tw = null
+	_set_cast_pose(0.0)
 
 
 func _kill_tweens() -> void:
@@ -537,6 +636,52 @@ func _kill_tweens() -> void:
 func _set_flash(v: float) -> void:
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("flash_amount", v)
+
+
+func _set_cast_pose(v: float) -> void:
+	_cast_arm_lift = clampf(v, 0.0, 1.0)
+	_cast_glow = _cast_arm_lift * 0.72
+	_apply_glow()
+	_apply_cast_arms(0.0)
+
+
+func _apply_cast_arms(idle_swing: float) -> void:
+	var lift: float = _cast_arm_lift
+	if _n_arm_l != null:
+		_n_arm_l.rotation = Vector3(
+			_rest_arm_l_rot.x + idle_swing * (1.0 - lift) - lift * 0.55,
+			_rest_arm_l_rot.y,
+			_rest_arm_l_rot.z + lift * 1.15
+		)
+	if _n_arm_r != null:
+		_n_arm_r.rotation = Vector3(
+			_rest_arm_r_rot.x - idle_swing * (1.0 - lift) - lift * 0.55,
+			_rest_arm_r_rot.y,
+			_rest_arm_r_rot.z - lift * 1.15
+		)
+
+
+func _apply_glow() -> void:
+	var total: float = clampf(_base_glow + _cast_glow, 0.0, 1.6)
+	for m: ShaderMaterial in _mats:
+		m.set_shader_parameter("glow_boost", total)
+	if _screen_mat != null:
+		_screen_mat.set_shader_parameter("glow_boost", total + _cast_glow * 0.55)
+
+
+func _set_dissolve(v: float) -> void:
+	_dissolve_val = clampf(v, 0.0, 1.0)
+	for m: ShaderMaterial in _mats:
+		m.set_shader_parameter("dissolve", _dissolve_val)
+	if _inst_outline_mat != null:
+		_inst_outline_mat.set_shader_parameter("dissolve", _dissolve_val)
+
+
+func _set_dissolve_color(col: Color) -> void:
+	for m: ShaderMaterial in _mats:
+		m.set_shader_parameter("dissolve_color", col)
+	if _inst_outline_mat != null:
+		_inst_outline_mat.set_shader_parameter("dissolve_color", col)
 
 
 static func _load_kit() -> PackedScene:
@@ -668,6 +813,11 @@ func _apply_materials(root: Node, p: Dictionary) -> void:
 	var accent_c: Color = fur2_c if (sup and fur2_c.get_luminance() >= 0.25) else el_c
 	var glow_c: Color = fur2_c if fur2_c.get_luminance() >= 0.25 else el_c
 
+	if _sh_outline != null:
+		_inst_outline_mat = ShaderMaterial.new()
+		_inst_outline_mat.shader = _sh_outline
+		_inst_outline_mat.set_shader_parameter("dissolve", 0.0)
+
 	var slot_mats: Dictionary = {
 		"fur": _make_toon_mat(fur_c, fur2_c, pat, 0.32, 0.0, true),
 		"fur2": _make_toon_mat(fur2_c, fur2_c, 0, 0.34, 0.0, true),
@@ -727,7 +877,9 @@ func _make_toon_mat(
 	mat.set_shader_parameter("pattern_id", pat)
 	mat.set_shader_parameter("rim_strength", rim_str)
 	mat.set_shader_parameter("emission_strength", emissive)
-	if use_outline and _outline_mat != null:
+	if use_outline and _inst_outline_mat != null:
+		mat.next_pass = _inst_outline_mat
+	elif use_outline and _outline_mat != null:
 		mat.next_pass = _outline_mat
 	_mats.append(mat)
 	return mat

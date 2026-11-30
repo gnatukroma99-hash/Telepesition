@@ -15,11 +15,39 @@ uniform vec4 tint_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float tint_amount : hint_range(0.0, 1.0) = 0.0;
 uniform int pattern_id : hint_range(0, 4) = 0;
 uniform float emission_strength : hint_range(0.0, 3.0) = 0.0;
+uniform float glow_boost : hint_range(0.0, 2.0) = 0.0;
+uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 dissolve_color : source_color = vec4(1.0, 0.88, 0.45, 1.0);
 
 varying vec3 local_pos;
 
 void vertex() {
 	local_pos = VERTEX;
+}
+
+float dissolve_hash(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float dissolve_noise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n000 = dissolve_hash(i);
+	float n100 = dissolve_hash(i + vec3(1.0, 0.0, 0.0));
+	float n010 = dissolve_hash(i + vec3(0.0, 1.0, 0.0));
+	float n110 = dissolve_hash(i + vec3(1.0, 1.0, 0.0));
+	float n001 = dissolve_hash(i + vec3(0.0, 0.0, 1.0));
+	float n101 = dissolve_hash(i + vec3(1.0, 0.0, 1.0));
+	float n011 = dissolve_hash(i + vec3(0.0, 1.0, 1.0));
+	float n111 = dissolve_hash(i + vec3(1.0, 1.0, 1.0));
+	float nx00 = mix(n000, n100, f.x);
+	float nx10 = mix(n010, n110, f.x);
+	float nx01 = mix(n001, n101, f.x);
+	float nx11 = mix(n011, n111, f.x);
+	return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
 }
 
 float compute_pattern(vec3 p, int pid) {
@@ -44,12 +72,26 @@ float compute_pattern(vec3 p, int pid) {
 }
 
 void fragment() {
+	float edge_glow = 0.0;
+	if (dissolve > 0.001) {
+		if (dissolve >= 0.999) {
+			discard;
+		}
+		float dn = dissolve_noise(local_pos * 8.0) * 0.72 + dissolve_noise(local_pos * 16.0) * 0.28;
+		float cut = dissolve * 1.14 - 0.14;
+		if (dn < cut) {
+			discard;
+		}
+		edge_glow = 1.0 - smoothstep(0.0, 0.14, dn - cut);
+	}
 	float pat_mix = compute_pattern(local_pos, pattern_id);
 	vec3 base = mix(albedo_color.rgb, secondary_color.rgb, pat_mix);
 	base = mix(base, tint_color.rgb, tint_amount);
 	base = mix(base, flash_color.rgb, flash_amount);
-	ALBEDO = base;
-	EMISSION = base * (0.14 + emission_strength) + flash_color.rgb * flash_amount * 0.85;
+	ALBEDO = mix(base, dissolve_color.rgb, edge_glow * 0.75);
+	EMISSION = base * (0.14 + emission_strength + glow_boost * 1.15)
+		+ flash_color.rgb * (flash_amount * 0.85 + glow_boost * 0.16)
+		+ dissolve_color.rgb * edge_glow * 2.2;
 }
 
 void light() {
