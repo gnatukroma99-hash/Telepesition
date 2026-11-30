@@ -21,6 +21,8 @@ extends RefCounted
 ## - "mega":       {id: String, text: String} (+ optional who/dmg/amount)
 ## - "revive":     {who: "d"}
 ## - "swap":       {side: "pl"|"en"} (from check_faints)
+## - "ult":        {id: String, name: String, who: "a"} (a Supreme Legend's ultimate starts;
+##                 its hits follow as "hit" events with "ult": true)
 ## In resolve_turn events are additionally tagged with "phase" ("skill"|"eot"),
 ## "actor" ("pl"|"en") and "target" ("en"|"pl") so BattleArena can replay them.
 
@@ -43,13 +45,23 @@ const TIME_LOOP_MOD: float = 0.65
 const STATUS_TURNS_MIN: int = 2
 const STATUS_TURNS_MAX: int = 3
 
+## Ultimates (Supreme Legends only): pass ULT_ACTION as the skill index when ult_ready().
+const ULT_ACTION: int = 100
+const ENERGY_MAX: int = 100
+const ENERGY_START: int = 50
+const ENERGY_PER_ACTION: int = 25
+const ENERGY_PER_HIT_TAKEN: int = 15
+
 
 static func make_fighter(p: Dictionary) -> Dictionary:
 	var st: Array = GameData.calc_stats(p)
 	var ps: Dictionary = p.get("pass", {})
 	var u: Array = ps.get("u", [])
 	var m: String = str(ps.get("m", ""))
+	var ult: Dictionary = GameData.ULTS.get(GameData.supreme_key(p), {})
 	return {
+		"ult": ult,
+		"energy": ENERGY_START if not ult.is_empty() else 0,
 		"p": p,
 		"st": st,
 		"max": int(st[0]),
@@ -64,6 +76,33 @@ static func make_fighter(p: Dictionary) -> Dictionary:
 		"time_loop": m == "m_time",
 		"def_mod": 1.0,
 		"mag_mod": 1.0,
+	}
+
+
+## Skill dictionary for an action index: the ultimate for ULT_ACTION when ready, otherwise a skill
+## (ULT_ACTION without energy falls back to skill 0).
+static func action_skill(f: Dictionary, idx: int) -> Dictionary:
+	if idx == ULT_ACTION and ult_ready(f):
+		return ult_skill(f)
+	var skills: Array = f["skills"]
+	if idx == ULT_ACTION or idx < 0 or idx >= skills.size():
+		return skills[0]
+	return skills[idx]
+
+
+static func ult_ready(f: Dictionary) -> bool:
+	var ult: Dictionary = f.get("ult", {})
+	return not ult.is_empty() and int(f.get("energy", 0)) >= ENERGY_MAX
+
+
+## The ultimate as a skill dictionary (k/pw/e of the ULTS entry; "ult": true marks it).
+static func ult_skill(f: Dictionary) -> Dictionary:
+	var ult: Dictionary = f.get("ult", {})
+	var els: Array = ult.get("els", [-1])
+	return {
+		"id": str(ult.get("id", "")), "n": str(ult.get("n", "")), "e": int(els[0]),
+		"k": str(ult.get("k", "m")), "pw": int(ult.get("pw", 100)) * int(ult.get("hits", 1)),
+		"acc": 100, "pri": 3, "ult": true,
 	}
 
 
@@ -241,6 +280,12 @@ static func resolve_skill(
 	if not skip_ev.is_empty():
 		events.append(skip_ev)
 		return events
+	if bool(sk.get("ult", false)):
+		a["energy"] = 0
+		events.append({
+			"type": "ult", "id": str(sk["id"]), "name": str(sk["n"]), "who": "a",
+			"text": "%s: «%s»!" % [a["p"]["name"], sk["n"]],
+		})
 	if str(sk.get("k", "p")) == "s":
 		_resolve_heal(a, d, sk, events)
 		return events
@@ -295,8 +340,8 @@ static func resolve_turn(
 	rng: RandomNumberGenerator
 ) -> Array:
 	var events: Array = []
-	var p_sk: Dictionary = pl["skills"][pl_skill_idx]
-	var e_sk: Dictionary = en["skills"][en_skill_idx]
+	var p_sk: Dictionary = action_skill(pl, pl_skill_idx)
+	var e_sk: Dictionary = action_skill(en, en_skill_idx)
 	var pl_first: bool = a_moves_first(pl, en, p_sk, e_sk, rng)
 	if pl_first:
 		_tag_events(events, resolve_skill(pl, en, p_sk, rng), "skill", "pl", "en")

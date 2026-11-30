@@ -193,6 +193,39 @@ func test_freeing_the_stage_mid_action_is_safe() -> void:
 	eq(Engine.time_scale, 1.0, "time scale fine after free()")
 
 
+func test_ultimate_timing_skip_and_free() -> void:
+	var st: BattleStage3D = _stage()
+	await get_tree().process_frame
+	st.setup_battle(
+		[GameData.make_supreme_demo("2_6_4")],
+		[GameData.make_supreme_demo("8_9_4"), founder(3)]
+	)
+	await _wait(0.1)
+	for key: String in GameData.ULTS:
+		var ult: Dictionary = GameData.ULTS[key]
+		var hits: int = int(ult["hits"])
+		var r: Dictionary = st.play_ult("pl", ult, hits)
+		var times: Array = r.get("hit_times", [])
+		eq(times.size(), hits, "%s: one time per hit" % key)
+		var last: float = 0.0
+		for t_v in times:
+			ok(float(t_v) > last, "%s: hit times increase (%s)" % [key, str(times)])
+			last = float(t_v)
+		var end: float = float(r.get("end", 0.0))
+		ok(end >= last and end < 12.0, "%s: ends after the last hit, under 12 s (%.2f)" % [key, end])
+		ok(typeof(st.cutscene_active()) == TYPE_BOOL, "cutscene_active is a bool")
+		await _wait(minf(1.0, last * 0.5))
+		st.skip_cutscene()
+		await _wait(0.4)
+		ok(not st.cutscene_active(), "%s: skip ends the cutscene" % key)
+		eq(Engine.time_scale, 1.0, "%s: time scale restored after skip" % key)
+	st.play_ult("en", GameData.ULTS["8_9_4"], 1)
+	await _wait(0.5)
+	st.queue_free()
+	await _wait(0.4)
+	eq(Engine.time_scale, 1.0, "time scale restored when freed mid-ultimate")
+
+
 func find_tubbies(root: Node) -> Array:
 	var out: Array = []
 	for c in root.get_children():

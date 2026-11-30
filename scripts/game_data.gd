@@ -230,6 +230,36 @@ const SUPREME_LEGENDS := {
 	},
 }
 
+## Ultimates of the Supreme Legends (stage 3D-3), keyed like SUPREME_LEGENDS.
+## els: the legend's two elements (the more effective one vs the target is used), pw: power per hit.
+const ULTS: Dictionary = {
+	"8_9_4": {
+		"id": "u_eclipse", "n": "Галактическое Затмение", "els": [8, 9], "k": "m", "pw": 150, "hits": 1,
+		"st": "curse", "col": "#7c5cff",
+		"d": "Галактический экран открывает затмение: мощный удар Тенью или Космосом и проклятие.",
+	},
+	"0_8_4": {
+		"id": "u_carnival", "n": "Кошмарный Карнавал", "els": [0, 8], "k": "p", "pw": 55, "hits": 3,
+		"st": "burn", "col": "#ff3b1f",
+		"d": "Тыквенные духи взрываются трижды: три удара Пламенем или Тенью и ожог.",
+	},
+	"0_3_4": {
+		"id": "u_supernova", "n": "Сердце Сверхновой", "els": [0, 3], "k": "m", "pw": 165, "hits": 1,
+		"heal": 0.25, "col": "#ffb700",
+		"d": "Сердце-экран зажигает маленькое солнце: огромный удар и лечение на четверть здоровья.",
+	},
+	"2_6_4": {
+		"id": "u_army", "n": "Армия Ну-Ну", "els": [2, 6], "k": "p", "pw": 42, "hits": 4,
+		"brk": true, "col": "#3dc94b",
+		"d": "Приспешники Ну-Ну вырываются из-под земли: четыре удара и пробитая защита.",
+	},
+	"4_7_4": {
+		"id": "u_chrono", "n": "Хроно-Аврора", "els": [4, 7], "k": "m", "pw": 140, "hits": 1,
+		"st": "freeze", "heal": 0.15, "col": "#4ce8ff",
+		"d": "Время замирает в сиянии: удар Льдом или Светом, заморозка и лечение.",
+	},
+}
+
 const MUTATIONS := [
 	{"id": "horns", "n": "Рога демона", "d": "+12% Сила", "st": [1.0, 1.12, 1.0, 1.0, 1.0]},
 	{"id": "halo_glitch", "n": "Глитч-нимб", "d": "+12% Магия", "st": [1.0, 1.0, 1.0, 1.12, 1.0]},
@@ -407,6 +437,16 @@ func make_founder_instance(f: Dictionary) -> Dictionary:
 		"ear_type": 0, "pat": 0, "art": "", "supreme": false, "muts": [],
 		"pass": roll_passives(2, ""), "bio": f["bio"], "show_art": false
 	}
+
+## SUPREME_LEGENDS / ULTS key of a Supreme Legend ("lo_hi_4"), "" for everyone else.
+func supreme_key(p: Dictionary) -> String:
+	if not bool(p.get("supreme", false)):
+		return ""
+	var a: int = int(p.get("e1", 0))
+	var b: int = int(p.get("e2", 0))
+	var key: String = "%d_%d_4" % [mini(a, b), maxi(a, b)]
+	return key if SUPREME_LEGENDS.has(key) else ""
+
 
 func make_supreme_demo(key: String) -> Dictionary:
 	var parts := key.split("_")

@@ -1,4 +1,4 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-public-methods,max-file-lines
 class_name BattleStage3D
 extends SubViewportContainer
 ## 3D battle stage (2.5D like Honkai: Star Rail) shown inside BattleArena.stage.
@@ -176,6 +176,28 @@ func play_attack(
 	if kind == "p":
 		return _play_physical_attack(actor, target, skill_id, elem, outcome, crit, big, spd)
 	return _play_magic_attack(actor, target, skill_id, elem, outcome, crit, big, spd)
+
+
+## Ultimate of side's active legend. Returns {"hit_times": [seconds from now...], "end": seconds}.
+## Orchestrator skeleton: a strong attack per hit; owner C builds the real cutscene.
+func play_ult(side: String, ult: Dictionary, hits: int) -> Dictionary:
+	var els: Array = ult.get("els", [-1])
+	var skill: Dictionary = {
+		"id": str(ult.get("id", "")), "e": int(els[0]), "k": str(ult.get("k", "m")),
+	}
+	var first: float = play_attack(side, skill, "hit", true, true)
+	var times: Array = []
+	for i in maxi(1, hits):
+		times.append(first + 0.25 * float(i) / speed)
+	return {"hit_times": times, "end": float(times[times.size() - 1]) + impact_recover_time()}
+
+
+func skip_cutscene() -> void:
+	_kill_action_tweens()
+
+
+func cutscene_active() -> bool:
+	return false
 
 
 func impact_recover_time() -> float:

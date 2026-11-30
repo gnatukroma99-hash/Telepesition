@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name BattleVFX3D
 extends Node3D
 ## Pooled 3D battle effects (CPUParticles3D + custom ArrayMesh shaders). All positions world-space.
@@ -382,6 +383,25 @@ func confetti(pos: Vector3) -> void:
 			Vector3(12, 1.15, 0.72), Vector4(0.13, 0.21, 2.2, 4.0),
 			Vector3.UP, Vector3(0.0, -3.4, 0.0), Vector4(82.0, 0.35, 0.0, 0.8), F_ALPHA
 		)
+
+
+## Ultimate effect phase ("charge" | "release" | "hit" | "finale") of GameData.ULTS id.
+## Orchestrator skeleton (owner V builds the bespoke ults in vfx_ults.gd).
+func ult_effect(ult_id: String, phase: String, caster: Node3D, target: Node3D, _dur: float) -> void:
+	var col: Color = Color("#ffd23f")
+	for u_v in GameData.ULTS.values():
+		var u: Dictionary = u_v
+		if str(u["id"]) == ult_id:
+			col = Color(str(u["col"]))
+	if phase == "charge" and is_instance_valid(caster):
+		mega_aura(caster.global_position + Vector3(0.0, 0.6, 0.0), col)
+	elif phase == "hit" and is_instance_valid(target):
+		impact(target.global_position + Vector3(0.0, 0.55, 0.0), -1, 2)
+
+
+func legend_aura(caster: Node3D, col: Color, _dur: float) -> void:
+	if is_instance_valid(caster):
+		mega_aura(caster.global_position + Vector3(0.0, 0.6, 0.0), col)
 
 
 func active_count() -> int:
