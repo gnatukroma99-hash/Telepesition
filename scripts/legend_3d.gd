@@ -33,7 +33,7 @@ const PALETTES: Dictionary = {
 		"membrane": "#2e1f6e", "bandage": "#dce6ff", "metal": "#7e8ec2",
 		"crystal": "#7df6ff", "pumpkin": "#ff8826", "claw": "#62f0ff", "halo": "#5ef4ff",
 		"shadow_tint": "#4c387a", "outline": "#180d2e", "ring": "#d8f8ff", "sparkle": "#d8fbff",
-		"wing_emit": 0.36, "fur_sparkle": 0.95, "hover_amp": 0.075, "hover_base": 0.10,
+		"wing_emit": 0.36, "fur_sparkle": 0.4, "hover_amp": 0.075, "hover_base": 0.10,
 		"lashes": 1.0, "star_pupil": 1.0, "black_sclera": 1.0, "fangs": 0.0, "third_eye": 0.0,
 	},
 	"inferno_po": {
@@ -77,12 +77,22 @@ const PALETTES: Dictionary = {
 		"membrane": "#8ceeff", "bandage": "#f0f8ff", "metal": "#b8dff5",
 		"crystal": "#72efff", "pumpkin": "#ff9c42", "claw": "#6ef0ff", "halo": "#7ef6ff",
 		"shadow_tint": "#5c72ab", "outline": "#1c284a", "ring": "#ffffff", "sparkle": "#d8fbff",
-		"wing_emit": 0.34, "fur_sparkle": 0.75, "hover_amp": 0.065, "hover_base": 0.09,
+		"wing_emit": 0.34, "fur_sparkle": 0.55, "hover_amp": 0.065, "hover_base": 0.09,
 		"lashes": 1.0, "star_pupil": 1.0, "black_sclera": 0.0, "fangs": 0.0, "third_eye": 1.0,
 	},
 }
 
+# Bone-attached accessory meshes animated as nodes: [spin rad/s, hover bob m].
+const ACCESSORY_MOTION: Dictionary = {
+	"halo": [0.9, 0.018],
+	"rune_ring": [0.5, 0.012],
+	"crown": [0.3, 0.014],
+	"drops": [0.0, 0.03],
+	"pumpkin": [0.0, 0.035],
+}
+
 static var _model_cache: Dictionary = {}
+static var _usable_cache: Dictionary = {}
 static var _sh_hair: Shader = null
 
 var _is_premium: bool = false
@@ -119,6 +129,15 @@ var _hair_outline_mat: ShaderMaterial = null
 var _eye_slot_mat: ShaderMaterial = null
 var _no_vcol_cache: Dictionary = {}
 var _cast_glow_tw: Tween = null
+# Applied on enter_tree: GLES3 errors if an off-tree skinned mesh is freed with overrides set.
+var _pending_slot_mats: Dictionary = {}
+
+var _acc_nodes: Array[Node3D] = []
+var _acc_rest: Array[Transform3D] = []
+var _acc_center: PackedVector3Array = PackedVector3Array()
+var _acc_axis: PackedVector3Array = PackedVector3Array()
+var _acc_spin: PackedFloat32Array = PackedFloat32Array()
+var _acc_bob: PackedFloat32Array = PackedFloat32Array()
 
 
 ## Model of a Supreme Legend: its own glb, or the shared base body until the bespoke one exists.
@@ -127,9 +146,25 @@ static func model_path(p: Dictionary) -> String:
 	if slug == "":
 		return ""
 	var own: String = MODEL_DIR + slug + ".glb"
-	if ResourceLoader.exists(own):
+	if _model_usable(own):
 		return own
-	return BASE_MODEL if ResourceLoader.exists(BASE_MODEL) else ""
+	return BASE_MODEL if _model_usable(BASE_MODEL) else ""
+
+
+## True when the glb exists and holds at least one mesh (a rig-only export is not showable).
+static func _model_usable(path: String) -> bool:
+	if _usable_cache.has(path):
+		return bool(_usable_cache[path])
+	var ok: bool = false
+	var scene: PackedScene = _load_model(path)
+	if scene != null:
+		var st: SceneState = scene.get_state()
+		for i in st.get_node_count():
+			if st.get_node_type(i) == &"MeshInstance3D":
+				ok = true
+				break
+	_usable_cache[path] = ok
+	return ok
 
 
 ## Creates the right 3D creature for p (not yet in the tree, setup() not called).
@@ -214,6 +249,7 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_find_rig_nodes(_kit_root)
 	_apply_legend_materials(_kit_root, p, pal)
 	_cache_legend_bones()
+	_collect_accessories()
 	_setup_animations()
 	_springs = LegendSprings.new()
 	_springs.setup(_skeleton)
@@ -480,11 +516,54 @@ func _process(delta: float) -> void:
 		_springs.step(dt, world_wind, _spring_impulse, _t, GraphicsQuality.spring_level())
 		_spring_impulse = Vector3.ZERO
 
-	# 5) Optional gentle spin on non-skinned floating halo/rune_ring nodes if present.
-	if _n_rune_ring != null:
-		_n_rune_ring.rotation.y += dt * 0.65
-	if _n_halo != null:
-		_n_halo.rotation.y += dt * 0.95
+	# 5) Bone-attached accessories (halo, rune ring, crown, drops, pumpkin): spin + hover.
+	_animate_accessories()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ENTER_TREE and not _pending_slot_mats.is_empty():
+		if _kit_root != null and is_instance_valid(_kit_root):
+			_assign_legend_mats_recursive(_kit_root, _pending_slot_mats)
+		_pending_slot_mats = {}
+
+
+func _collect_accessories() -> void:
+	_acc_center = PackedVector3Array()
+	_acc_axis = PackedVector3Array()
+	_acc_spin = PackedFloat32Array()
+	_acc_bob = PackedFloat32Array()
+	if _skeleton == null:
+		return
+	for n: Node in _skeleton.find_children("*", "BoneAttachment3D", true, false):
+		var att: BoneAttachment3D = n as BoneAttachment3D
+		var bi: int = _skeleton.find_bone(att.bone_name)
+		var bone_basis: Basis = (
+			_skeleton.get_bone_global_rest(bi).basis if bi >= 0 else Basis.IDENTITY
+		)
+		var motion: Array = ACCESSORY_MOTION.get(String(att.name).to_lower(), [0.0, 0.015])
+		for ch: Node in att.get_children():
+			if not (ch is MeshInstance3D):
+				continue
+			var mi: MeshInstance3D = ch as MeshInstance3D
+			var aabb: AABB = mi.get_aabb()
+			# Model "up" expressed in the mesh's local space: spin/bob stay vertical.
+			var up_local: Vector3 = ((bone_basis * mi.transform.basis).inverse() * Vector3.UP)
+			_acc_nodes.append(mi)
+			_acc_rest.append(mi.transform)
+			_acc_center.append(aabb.get_center())
+			_acc_axis.append(up_local.normalized() if up_local.length_squared() > 1e-6 else Vector3.UP)
+			_acc_spin.append(float(motion[0]))
+			_acc_bob.append(float(motion[1]))
+
+
+func _animate_accessories() -> void:
+	for i in _acc_nodes.size():
+		var axis: Vector3 = _acc_axis[i]
+		var c: Vector3 = _acc_center[i]
+		var rot: Basis = Basis(axis, _t * _acc_spin[i])
+		var bob: float = sin(_t * 2.6 + float(i) * 1.3) * _acc_bob[i]
+		var local_xf := Transform3D(rot, c - rot * c + axis * bob)
+		_acc_nodes[i].transform = _acc_rest[i] * local_xf
 
 
 func _set_dissolve(v: float) -> void:
@@ -536,6 +615,9 @@ func _reset_legend_state() -> void:
 	_hair_outline_mat = null
 	_eye_slot_mat = null
 	_no_vcol_cache.clear()
+	_pending_slot_mats = {}
+	_acc_nodes.clear()
+	_acc_rest.clear()
 
 
 func _compute_world_wind() -> Vector3:
@@ -589,12 +671,6 @@ func _scan_rig_recursive(node: Node, parts: PackedStringArray) -> void:
 		_skeleton = node as Skeleton3D
 	elif node is AnimationPlayer and _anim_player == null:
 		_anim_player = node as AnimationPlayer
-	elif node is Node3D and not (node is Skeleton3D):
-		var lo: String = nname.to_lower()
-		if lo == "rune_ring" or lo == "halo_ring":
-			_n_rune_ring = node as Node3D
-		elif lo == "halo" or lo == "mut_halo_glitch":
-			_n_halo = node as Node3D
 	for ch: Node in node.get_children():
 		_scan_rig_recursive(ch, parts)
 
@@ -649,21 +725,13 @@ func _setup_animations() -> void:
 func _palette_for(slug: String, p: Dictionary) -> Dictionary:
 	if PALETTES.has(slug):
 		return PALETTES[slug]
-	return {
-		"fur": str(p.get("fur", "#7c3aed")), "fur2": str(p.get("fur2", "#00e5ff")),
-		"hair": str(p.get("hair", "#7c3aed")), "hair2": str(p.get("fur2", "#00e5ff")),
-		"skin": str(p.get("skin", "#ffe8dc")), "pad": str(p.get("fur2", "#00e5ff")),
-		"eye": str(p.get("eye", "#3b82f6")), "dark": "#231338", "gold": "#ffd23f",
-		"accent": str(p.get("fur2", "#00e5ff")), "glow": str(p.get("fur2", "#00e5ff")),
-		"cape": str(p.get("fur", "#4b239e")), "cape2": "#1c1338",
-		"wing": str(p.get("fur", "#7c3aed")), "wing2": str(p.get("fur2", "#00e5ff")),
-		"membrane": "#381c52", "bandage": "#f2ece4", "metal": "#8b98b8",
-		"crystal": "#7af2ff", "pumpkin": "#ff7b1c", "claw": "#ff385c",
-		"halo": str(p.get("fur2", "#00e5ff")), "shadow_tint": "#5a4b78",
-		"outline": "#1d0f30", "ring": "#ffffff", "sparkle": "#fff7d6",
-		"wing_emit": 0.30, "fur_sparkle": 0.60, "hover_amp": 0.0, "hover_base": 0.0,
-		"lashes": 1.0, "star_pupil": 1.0, "black_sclera": 0.0, "fangs": 0.0, "third_eye": 0.0,
-	}
+	# Unknown slug: the reference palette recoloured with the creature's own colours.
+	var pal: Dictionary = (PALETTES["astral_winky"] as Dictionary).duplicate()
+	for k: String in ["fur", "fur2", "hair", "skin", "eye"]:
+		pal[k] = str(p.get(k, pal[k]))
+	pal["hair2"] = pal["fur2"]
+	pal["black_sclera"] = 0.0
+	return pal
 
 
 func _apply_legend_materials(root: Node, p: Dictionary, pal: Dictionary) -> void:
@@ -689,37 +757,36 @@ func _apply_legend_materials(root: Node, p: Dictionary, pal: Dictionary) -> void
 	var c_wing2: Color = Color(str(pal["wing2"]))
 	var c_glow: Color = Color(str(pal["glow"]))
 	var c_halo: Color = Color(str(pal["halo"]))
+	var fur_tint: Color = sh_tint.lerp(Color(1.0, 1.0, 1.0), 0.22)
+	var gold_tint: Color = sh_tint.lerp(Color("#7a5522"), 0.5)
+	var ice_tint: Color = sh_tint.lerp(Color("#6cb8e6"), 0.5)
 
 	var slot_mats: Dictionary = {
-		"fur": _make_toon_slot(c_fur, c_fur2, sh_tint, spk_col, {
-			"rim": 0.36, "sec": 0.92, "spk": fur_spk, "crev": 0.55,
+		"fur": _make_toon_slot(c_fur, c_fur2, fur_tint, spk_col, {
+			"rim": 0.12, "sec": 0.92, "spk": fur_spk, "crev": 0.5, "fuzz": 0.55, "soft": 0.13,
 		}),
-		"fur2": _make_toon_slot(c_fur2, c_fur, sh_tint, spk_col, {
-			"rim": 0.34, "sec": 0.85, "spk": fur_spk * 0.7, "crev": 0.55,
+		"fur2": _make_toon_slot(c_fur2, c_fur, fur_tint, spk_col, {
+			"rim": 0.12, "sec": 0.85, "spk": fur_spk * 0.7, "crev": 0.5, "fuzz": 0.55, "soft": 0.13,
 		}),
 		"hair": _make_hair_mat(c_hair, c_hair2, sh_tint, ring_col, spk_col, 0.82),
 		"hair2": _make_hair_mat(c_hair2, c_hair, sh_tint, ring_col, spk_col, 0.78),
 		"skin": _make_toon_slot(c_skin, c_skin, sh_tint.lerp(Color("#e8b8c8"), 0.45), spk_col, {
-			"rim": 0.22, "sec": 0.0, "spk": 0.0, "crev": 0.28,
+			"rim": 0.18, "sec": 0.0, "spk": 0.0, "crev": 0.28, "fuzz": 0.25, "soft": 0.1,
 		}),
 		"pad": _make_toon_slot(Color(str(pal["pad"])), c_glow, sh_tint, spk_col, {
-			"rim": 0.30, "emit": 0.08, "sec": 0.5, "spk": 0.2, "crev": 0.35, "spec": 0.25,
+			"rim": 0.18, "emit": 0.08, "sec": 0.5, "spk": 0.2, "crev": 0.35, "fuzz": 0.3, "soft": 0.1,
 		}),
 		"eye": _make_toon_slot(c_eye, c_glow, sh_tint, spk_col, {
 			"rim": 0.45, "emit": 0.35, "sec": 0.5, "spk": 0.6,
 			"crev": 0.1, "spec": 0.6, "wrap": 0.4, "outline": false,
 		}),
 		"dark": _make_toon_slot(Color(str(pal["dark"])), c_fur2, sh_tint, spk_col, {
-			"rim": 0.34, "sec": 0.45, "spk": 0.2, "crev": 0.55, "spec": 0.52,
+			"rim": 0.28, "sec": 0.45, "spk": 0.2, "crev": 0.55, "spec": 0.18,
 		}),
-		"gold": _make_toon_slot(
-			Color(str(pal["gold"])), Color("#fff2a6"),
-			sh_tint.lerp(Color("#7a5522"), 0.5), spk_col,
-			{
-				"rim": 0.66, "emit": 0.12, "sec": 0.5, "spk": 0.5,
-				"crev": 0.45, "spec": 1.15, "wrap": 0.2,
-			}
-		),
+		"gold": _make_toon_slot(Color(str(pal["gold"])), Color("#fff2a6"), gold_tint, spk_col, {
+			"rim": 0.66, "emit": 0.12, "sec": 0.5, "spk": 0.5, "crev": 0.45, "spec": 1.15,
+			"wrap": 0.2, "matte": 0.4,
+		}),
 		"accent": _make_toon_slot(Color(str(pal["accent"])), c_glow, sh_tint, spk_col, {
 			"rim": 0.48, "emit": 0.16, "sec": 0.8, "spk": 0.6,
 			"crev": 0.4, "spec": 0.45, "wrap": 0.25,
@@ -730,47 +797,40 @@ func _apply_legend_materials(root: Node, p: Dictionary, pal: Dictionary) -> void
 		}),
 		"cape": _make_toon_slot(c_cape, c_cape2, sh_tint, spk_col, {
 			"rim": 0.38, "emit": 0.04, "sec": 0.90, "spk": 0.65,
-			"crev": 0.62, "spec": 0.15, "wrap": 0.1,
+			"crev": 0.62, "wrap": 0.1, "soft": 0.08,
 		}),
 		"cape2": _make_toon_slot(c_cape2, c_cape, sh_tint, spk_col, {
-			"rim": 0.32, "emit": 0.02, "sec": 0.85, "spk": 0.55, "crev": 0.62, "spec": 0.10,
+			"rim": 0.26, "emit": 0.02, "sec": 0.85, "spk": 0.55, "crev": 0.62, "soft": 0.08,
 		}),
 		"wing": _make_toon_slot(c_wing, c_wing2, sh_tint, spk_col, {
 			"rim": 0.56, "emit": wing_emit, "sec": 0.95, "spk": 1.25,
-			"crev": 0.45, "spec": 0.35, "wrap": 0.65,
+			"crev": 0.45, "spec": 0.2, "wrap": 0.65,
 		}),
 		"wing2": _make_toon_slot(c_wing2, c_wing, sh_tint, spk_col, {
 			"rim": 0.60, "emit": wing_emit * 1.15, "sec": 0.90, "spk": 1.35,
-			"crev": 0.35, "spec": 0.40, "wrap": 0.75,
+			"crev": 0.35, "spec": 0.2, "wrap": 0.75,
 		}),
 		"membrane": _make_toon_slot(Color(str(pal["membrane"])), c_wing2, sh_tint, spk_col, {
 			"rim": 0.45, "emit": wing_emit * 0.85, "sec": 0.92, "spk": 0.90,
-			"crev": 0.50, "spec": 0.25, "wrap": 0.50,
+			"crev": 0.50, "spec": 0.1, "wrap": 0.50,
 		}),
-		"bandage": _make_toon_slot(
-			Color(str(pal["bandage"])), Color("#d6ccc4"),
-			sh_tint.lerp(Color("#8c7c88"), 0.5), spk_col,
-			{"rim": 0.22, "sec": 0.4, "spk": 0.0, "crev": 0.65}
-		),
+		"bandage": _make_toon_slot(Color(str(pal["bandage"])), Color("#d6ccc4"), fur_tint, spk_col, {
+			"rim": 0.22, "sec": 0.4, "spk": 0.0, "crev": 0.65, "fuzz": 0.2, "soft": 0.1}),
 		"metal": _make_toon_slot(Color(str(pal["metal"])), Color("#eef4ff"), sh_tint, spk_col, {
 			"rim": 0.55, "emit": 0.06, "sec": 0.5, "spk": 0.3,
-			"crev": 0.50, "spec": 1.05, "wrap": 0.15,
+			"crev": 0.50, "spec": 1.05, "wrap": 0.15, "matte": 0.4,
 		}),
-		"crystal": _make_toon_slot(
-			Color(str(pal["crystal"])), Color("#ffffff"),
-			sh_tint.lerp(Color("#6cb8e6"), 0.5), spk_col,
-			{
-				"rim": 0.82, "emit": 0.38, "sec": 0.8, "spk": 1.10,
-				"crev": 0.25, "spec": 1.35, "wrap": 0.85,
-			}
-		),
+		"crystal": _make_toon_slot(Color(str(pal["crystal"])), Color("#ffffff"), ice_tint, spk_col, {
+			"rim": 0.82, "emit": 0.38, "sec": 0.8, "spk": 1.1, "crev": 0.25, "spec": 1.35,
+			"wrap": 0.85, "matte": 0.4,
+		}),
 		"pumpkin": _make_toon_slot(
 			Color(str(pal["pumpkin"])), Color("#ffe86b"), sh_tint, Color("#ffe86b"),
 			{"rim": 0.42, "emit": 0.12, "sec": 0.8, "spk": 1.15, "crev": 0.50, "spec": 0.35}
 		),
 		"claw": _make_toon_slot(Color(str(pal["claw"])), Color("#fff0f5"), sh_tint, spk_col, {
 			"rim": 0.62, "emit": 0.72, "sec": 0.7, "spk": 0.6,
-			"crev": 0.20, "spec": 0.95, "wrap": 0.70,
+			"crev": 0.20, "spec": 0.95, "wrap": 0.70, "matte": 0.5,
 		}),
 		"halo": _make_toon_slot(c_halo, Color("#ffffff"), sh_tint, spk_col, {
 			"rim": 0.65, "emit": 1.45, "sec": 0.8, "spk": 1.1,
@@ -809,7 +869,10 @@ func _apply_legend_materials(root: Node, p: Dictionary, pal: Dictionary) -> void
 	_mats.append(_screen_mat)
 
 	_no_vcol_cache.clear()
-	_assign_legend_mats_recursive(root, slot_mats)
+	if is_inside_tree():
+		_assign_legend_mats_recursive(root, slot_mats)
+	else:
+		_pending_slot_mats = slot_mats
 
 
 func _make_outline_mat(col: Color, width: float, dist_scale: float) -> ShaderMaterial:
@@ -841,6 +904,9 @@ func _make_toon_slot(
 	mat.set_shader_parameter("vcol_crevice_strength", float(opts.get("crev", 0.45)))
 	mat.set_shader_parameter("spec_strength", float(opts.get("spec", 0.0)))
 	mat.set_shader_parameter("rim_wrap", float(opts.get("wrap", 0.0)))
+	mat.set_shader_parameter("matte", float(opts.get("matte", 1.0)))
+	mat.set_shader_parameter("fuzz_strength", float(opts.get("fuzz", 0.0)))
+	mat.set_shader_parameter("cel_smoothness", float(opts.get("soft", 0.05)))
 	if bool(opts.get("outline", true)) and _inst_outline_mat != null:
 		mat.next_pass = _inst_outline_mat
 	_mats.append(mat)

@@ -6,8 +6,12 @@ extends SubViewportContainer
 
 const CAM_POS: Vector3 = Vector3(0.0, 1.05, 2.65)
 const CAM_TARGET: Vector3 = Vector3(0.0, 0.56, 0.0)
-const LEGEND_CAM_POS: Vector3 = Vector3(0.0, 1.12, 3.10)
-const LEGEND_CAM_TARGET: Vector3 = Vector3(0.0, 0.72, 0.0)
+# Premium legends: shown a bit smaller than life, camera fitted to the view's aspect so the whole
+# body (hover, ears, halo/crown) is visible; wide wings may be cropped in narrow cards.
+const LEGEND_SCALE: float = 0.86
+const LEGEND_CENTER_Y: float = 0.90
+const LEGEND_HALF_H: float = 0.98
+const LEGEND_HALF_W: float = 0.74
 const CAM_FOV: float = 34.0
 const LOOK_PLANE_Z: float = 1.2
 
@@ -39,7 +43,8 @@ func _ready() -> void:
 		resized.connect(_on_resized)
 	if not Settings.changed.is_connected(_on_settings_changed):
 		Settings.changed.connect(_on_settings_changed)
-	if not _data.is_empty():
+	# show_creature() before entering the tree already built the creature: do not build it twice.
+	if not _data.is_empty() and not is_instance_valid(_creature):
 		_apply_mode_and_creature()
 
 
@@ -265,9 +270,8 @@ func _apply_mode_and_creature() -> void:
 			_creature = rig
 	if want_3d and _creature is Tubby3D:
 		var is_leg: bool = _creature is Legend3D and want_legend
-		var sc_3d: float = _legend_scale() if is_leg else 1.0
-		(_creature as Tubby3D).setup(_data, sc_3d, _facing)
-		_frame_camera(is_leg and (_creature as Legend3D).is_premium())
+		(_creature as Tubby3D).setup(_data, LEGEND_SCALE if is_leg else 1.0, _facing)
+		_frame_camera()
 	elif not want_3d and _creature is TubbyRig:
 		var rig: TubbyRig = _creature
 		var dims: Vector2 = _effective_size()
@@ -284,21 +288,21 @@ func _apply_quality() -> void:
 		_env.glow_intensity = 0.42 * GraphicsQuality.glow_strength()
 
 
-func _legend_scale() -> float:
-	var dims: Vector2 = _effective_size()
-	var small: float = minf(dims.x, dims.y)
-	if small < 175.0:
-		return 0.68
-	if small < 240.0:
-		return 0.74
-	return 0.80
-
-
-func _frame_camera(for_legend: bool) -> void:
+func _frame_camera() -> void:
 	if _camera == null:
 		return
-	var pos: Vector3 = LEGEND_CAM_POS if for_legend else CAM_POS
-	var tgt: Vector3 = LEGEND_CAM_TARGET if for_legend else CAM_TARGET
+	var pos: Vector3 = CAM_POS
+	var tgt: Vector3 = CAM_TARGET
+	if is_instance_valid(_creature) and _creature is Legend3D and (_creature as Legend3D).is_premium():
+		var dims: Vector2 = _effective_size()
+		var aspect: float = maxf(dims.x / maxf(dims.y, 1.0), 0.2)
+		var tan_half: float = tan(deg_to_rad(CAM_FOV) * 0.5)
+		var dist: float = maxf(
+			LEGEND_HALF_H * LEGEND_SCALE / tan_half,
+			LEGEND_HALF_W * LEGEND_SCALE / (tan_half * aspect)
+		) * 1.04
+		tgt = Vector3(0.0, LEGEND_CENTER_Y * LEGEND_SCALE, 0.0)
+		pos = tgt + Vector3(0.0, dist * 0.10, dist)
 	_camera.transform = Transform3D(Basis.looking_at(tgt - pos, Vector3.UP), pos)
 
 
@@ -311,12 +315,9 @@ func _effective_size() -> Vector2:
 
 
 func _on_resized() -> void:
-	if _using_3d and is_instance_valid(_creature) and _creature is Legend3D:
-		var leg: Legend3D = _creature as Legend3D
-		if leg.is_premium():
-			var sc_3d: float = _legend_scale()
-			leg.scale = Vector3.ONE * sc_3d
-			return
+	if _using_3d:
+		_frame_camera()
+		return
 	if not _using_3d and is_instance_valid(_creature) and _creature is TubbyRig:
 		var rig: TubbyRig = _creature
 		var dims: Vector2 = _effective_size()

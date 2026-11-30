@@ -1,0 +1,125 @@
+﻿func _build_shader_board() -> Array[ShaderMaterial]:
+	var face_mats: Array[ShaderMaterial] = []
+	var sh_face: Shader = load("res://shaders/tubby_face.gdshader") as Shader
+	var sh_hair: Shader = load("res://shaders/hair_toon.gdshader") as Shader
+	var sh_toon: Shader = load("res://shaders/toon.gdshader") as Shader
+	var sh_out: Shader = load("res://shaders/outline.gdshader") as Shader
+	var vcol_sphere: ArrayMesh = _make_vcol_sphere(0.32, 24, 16)
+	var face_quad := QuadMesh.new()
+	face_quad.size = Vector2(0.68, 0.68)
+
+	var spacing: float = 0.92
+	var x0: float = -spacing * 2.0
+	for i in LEGEND_KEYS.size():
+		var key: String = LEGEND_KEYS[i]
+		var slug: String = str(Legend3D.SLUGS[key])
+		var pal: Dictionary = Legend3D.PALETTES[slug]
+		var x: float = x0 + spacing * float(i)
+		var out_mat := ShaderMaterial.new()
+		out_mat.shader = sh_out
+		out_mat.set_shader_parameter("outline_color", Color(str(pal["outline"])))
+		out_mat.set_shader_parameter("outline_width", 0.008)
+		out_mat.set_shader_parameter("distance_scale", 0.5)
+
+		# Top row: legend face shader with all bespoke options
+		var fmat := ShaderMaterial.new()
+		fmat.shader = sh_face
+		fmat.set_shader_parameter("skin_color", Color(str(pal["skin"])))
+		fmat.set_shader_parameter("eye_color", Color(str(pal["eye"])))
+		fmat.set_shader_parameter("outline_color", Color(str(pal["outline"])))
+		fmat.set_shader_parameter("starry", 1.0)
+		fmat.set_shader_parameter("lashes", float(pal["lashes"]))
+		fmat.set_shader_parameter("star_pupil", float(pal["star_pupil"]))
+		fmat.set_shader_parameter("black_sclera", float(pal["black_sclera"]))
+		fmat.set_shader_parameter("fangs", float(pal["fangs"]))
+		fmat.set_shader_parameter("third_eye", float(pal["third_eye"]))
+		face_mats.append(fmat)
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = face_quad
+		fmi.material_override = fmat
+		fmi.position = Vector3(x, 1.50, 0.0)
+		world.add_child(fmi)
+
+		# Middle row: hair_toon angel-ring + ombre + sparkle + outline
+		var hmat := ShaderMaterial.new()
+		hmat.shader = sh_hair
+		hmat.set_shader_parameter("albedo_color", Color(str(pal["hair"])))
+		hmat.set_shader_parameter("secondary_color", Color(str(pal["hair2"])))
+		hmat.set_shader_parameter("shadow_tint", Color(str(pal["shadow_tint"])))
+		hmat.set_shader_parameter("ring_color", Color(str(pal["ring"])))
+		hmat.set_shader_parameter("ring_strength", 0.88)
+		hmat.set_shader_parameter("use_vcol_mask", 1.0)
+		hmat.set_shader_parameter("vcol_secondary_strength", 0.95)
+		hmat.set_shader_parameter("vcol_sparkle_strength", 0.85)
+		hmat.set_shader_parameter("sparkle_color", Color(str(pal["sparkle"])))
+		hmat.set_shader_parameter("vcol_crevice_strength", 0.55)
+		hmat.next_pass = out_mat
+		var hmi := MeshInstance3D.new()
+		hmi.mesh = vcol_sphere
+		hmi.material_override = hmat
+		hmi.position = Vector3(x, 0.88, 0.0)
+		world.add_child(hmi)
+
+		# Bottom row: toon Col masks (wing gradient + star sparkle + crevice + specular)
+		var tmat := ShaderMaterial.new()
+		tmat.shader = sh_toon
+		tmat.set_shader_parameter("albedo_color", Color(str(pal["wing"])))
+		tmat.set_shader_parameter("secondary_color", Color(str(pal["wing2"])))
+		tmat.set_shader_parameter("shadow_tint", Color(str(pal["shadow_tint"])))
+		tmat.set_shader_parameter("use_vcol_mask", 1.0)
+		tmat.set_shader_parameter("vcol_secondary_strength", 0.95)
+		tmat.set_shader_parameter("vcol_sparkle_strength", 1.25)
+		tmat.set_shader_parameter("sparkle_color", Color(str(pal["sparkle"])))
+		tmat.set_shader_parameter("vcol_crevice_strength", 0.60)
+		tmat.set_shader_parameter("spec_strength", 0.85)
+		tmat.set_shader_parameter("emission_strength", float(pal["wing_emit"]))
+		tmat.next_pass = out_mat
+		var tmi := MeshInstance3D.new()
+		tmi.mesh = vcol_sphere
+		tmi.material_override = tmat
+		tmi.position = Vector3(x, 0.34, 0.0)
+		world.add_child(tmi)
+	return face_mats
+
+
+func _make_vcol_sphere(radius: float, segs: int, rings: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rings:
+		var v0: float = float(r) / float(rings)
+		var v1: float = float(r + 1) / float(rings)
+		var phi0: float = v0 * PI
+		var phi1: float = v1 * PI
+		for s in segs:
+			var u0: float = float(s) / float(segs)
+			var u1: float = float(s + 1) / float(segs)
+			var th0: float = u0 * TAU
+			var th1: float = u1 * TAU
+			var p00: Vector3 = _sph_pt(radius, phi0, th0)
+			var p10: Vector3 = _sph_pt(radius, phi1, th0)
+			var p11: Vector3 = _sph_pt(radius, phi1, th1)
+			var p01: Vector3 = _sph_pt(radius, phi0, th1)
+			_emit_vcol_tri(st, p00, p10, p11, radius)
+			_emit_vcol_tri(st, p00, p11, p01, radius)
+	return st.commit()
+
+
+func _sph_pt(rad: float, phi: float, th: float) -> Vector3:
+	return Vector3(rad * sin(phi) * cos(th), rad * cos(phi), rad * sin(phi) * sin(th))
+
+
+func _emit_vcol_tri(
+	st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, rad: float
+) -> void:
+	for pt: Vector3 in [a, b, c]:
+		var n: Vector3 = pt.normalized()
+		# R = bottom-to-top ombre, G = star sparkle spots, B = equatorial crevice band
+		var r_mask: float = clampf((rad - pt.y) / (2.0 * rad), 0.0, 1.0)
+		var spk: float = (
+			1.0 if sin(pt.x * 55.0) * sin(pt.y * 55.0) * cos(pt.z * 55.0) > 0.72 else 0.0
+		)
+		var crev: float = clampf(1.0 - absf(n.y) * 5.0, 0.0, 1.0) * 0.45
+		st.set_normal(n)
+		st.set_color(Color(r_mask, spk, crev, 1.0))
+		st.add_vertex(pt)
+

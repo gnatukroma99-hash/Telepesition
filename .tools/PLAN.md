@@ -84,6 +84,44 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   (+3.5k lines: rules/test_ults, cutscene/choreo/cutin/stage_post, vfx_ults + ult shaders, legend_springs +
   hair_toon, arena/main edits) is committed on branch wip/3d3-agents (main stays at the green base). R made no
   files (Blender base not started). Local checkout stays on wip/3d3-agents.
+- LEGEND MODELS (user: «для примера для саб агентов сделай 1 моделку»): R never produced files and was stopped;
+  the ORCHESTRATOR built tools/blender/legend_base.py (+ build_legend_base.py -> legend_base.glb, 5.2k tris) and
+  the reference tools/blender/legends/build_astral_winky.py -> astral_winky.glb (20.2k tris, 70 bones), commit
+  ed6cb97 on wip/3d3-agents. Lessons: Godot culls back faces -> MeshBuilder.finish recalculates normals (face/
+  screen facing -Y); compare _vs_art.png renders. Sculptors (Neon): L-inferno ses_dd372a530ffeHd649IamLGbYHL,
+  L-solar ses_dd372745cffe9h9jDNFmVr0DeJ, L-cave ses_dd372439affeLTtkqKLCrcbtbF, L-cryo
+  ses_dd37216aaffe63S41aVTPFRqjA. G asked to fix "Parameter material is null" with real glbs, shot framing,
+  glossy fur, springs on real chains.
+- Neon quota ran out again (all 5 "Forbidden"); user chose «Агенты на Opus high» (claude-agent/opus#high):
+  L-inferno ses_dd36ae90fffeJhk6uFOvz0Y64K, L-solar ses_dd36abe5effeNH9pe0tNlOfDgB, L-cave
+  ses_dd36a9216ffeaIM0t7Kxitpujj, L-cryo ses_dd36a667cffe4F0SH8HKLXSL4w (Neon drafts of build_<slug>.py exist,
+  unverified), G continues in its session on Opus.
+- Wip branch commits so far: c57d357 (A), 993c620 (G), 2646cb8 (U), fe002b2 + ac9e891 (C), 9f193e2 (V), ed6cb97,
+  + the PAUSE commit below.
+- PAUSED AGAIN (user: Claude quota ~90 %): all 5 wrapped up with RESULT: PARTIAL; everything committed as WIP.
+  - inferno_po: 19,914 tris / 75 bones, check.ps1 import 0 errors (1 warning unread), 3 art rounds. TODO: fuller
+    hair tips + tail flame licks (thin spikes now), more visible high collar + cape, check reds in Godot.
+  - solar_po: 19,950 / 58, 2 rounds, check.ps1 not run, latest previews unseen. TODO: bangs, side curls look
+    like tentacles, torso too yellow vs the art; no tri headroom.
+  - cave_dipsy: 21,600 tris (OVER 20k) / 58, check.ps1 not run. TODO: cut ~1.7k tris (claws, chain, hat band +
+    spots, cape grid), bat-like wing lobes with a bigger black area, thicker hair locks + horns, wider cape and
+    stance in all clips, 2 more art rounds.
+  - cryo_walten: 19,040 / 64, previews STALE (last run had no --renders), check.ps1 not run, 2 rounds. TODO:
+    re-render, rounder ears, bigger shoulder crystals, hair poking through the cape front edges.
+  - G: fixed the null-material error (Godot 4.3 GLES3: surface-override materials on a skinned mesh set before
+    it enters the tree, then freed -> Legend3D assigns materials on NOTIFICATION_ENTER_TREE, CreatureView builds
+    once), model_path() skips mesh-less glbs, toon `matte` + `fuzz_strength` (default 0), softer legend fur,
+    hair keeps only the angel ring, halo/rune_ring/crown/drops/pumpkin spin/hover about their own centre
+    (pumpkin chain on a spring), CreatureView fits the card (legends 0.86). Import/60 frames/70 tests/shot_legends
+    0 errors; legend_3d.gd 998 lines (split before adding more). NOT INSTALLED: the new shot_legends scene (3x2
+    grid, back view, 2nd pose set, runtime checks) saved as .tools/wip/shot_legends_{head,board}_part.gd.txt;
+    it still needs the old _verify_springs_and_quality/_clear_world/shot functions before replacing
+    .tools/smoke/shot_legends.gd. Full check (-Frames 300 -Smoke -Lint) not run.
+  - legend_base.py bugs to fix (orchestrator): build_screen glass is a flat fan (fur pokes through; use rings);
+    render_previews/set_pose ignore author_clips overrides; ears get no fur_mask; membrane preview 2nd colour
+    must be wing2 (not wing); deleting verts mid-build shifts the vertex ranges used for skinning later parts.
+  - Resume: same session ids (Opus high or Neon after reset), then the orchestrator integration steps
+    (tests/test_legend3d.gd, smoke_7_ults, shot_ults, full check, merge, zip, report).
 - RESUMED (user «продолжай»): check of wip/3d3-agents: ult_cutin.gd:61 Color.distance_to parse error broke the
   stage/arena/main chain (C), arena 1120 + main 1008 lines (A), vfx_ults 1082 + vfx_assets 1001 lines (V),
   trial 4 = 34 % (U), lint in legend_3d/choreo (G/C); smoke_9 ULTS fixture needs a refresh after U's tuning.

@@ -27,6 +27,9 @@ uniform float vcol_crevice_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float spec_strength : hint_range(0.0, 2.0) = 0.0;
 uniform float spec_size : hint_range(0.01, 0.5) = 0.065;
 uniform float rim_wrap : hint_range(0.0, 1.0) = 0.0;
+// matte > 0 removes environment reflections (plush fur / cloth); fuzz = soft velvet edge sheen
+uniform float matte : hint_range(0.0, 1.0) = 0.0;
+uniform float fuzz_strength : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 local_pos;
 varying vec3 vcol_mask;
@@ -110,6 +113,9 @@ void fragment() {
 	base = mix(base, tint_color.rgb, tint_amount);
 	base = mix(base, flash_color.rgb, flash_amount);
 	ALBEDO = mix(base, dissolve_color.rgb, edge_glow * 0.75);
+	if (matte > 0.001) {
+		SPECULAR = 0.5 * (1.0 - matte);
+	}
 	float g = clamp(glow_boost, 0.0, 1.0);
 	vec3 glow_emit = mix(base, vec3(1.0, 0.96, 0.84), 0.25) * (g * 0.34);
 	EMISSION = base * (0.14 + emission_strength)
@@ -136,6 +142,11 @@ void light() {
 	float rim_lit = mix(0.25 + 0.75 * lit, 1.0, rim_wrap);
 	float rim = pow(1.0 - ndv, rim_power) * (rim_strength + g * 0.45) * rim_lit;
 	SPECULAR_LIGHT += rim_color.rgb * rim * lc * 0.55;
+	if (fuzz_strength > 0.001) {
+		// Plush velvet sheen: a broad soft edge brightening in the fur's own colour
+		float fz = pow(1.0 - ndv, 1.7) * fuzz_strength * (0.3 + 0.7 * lit);
+		DIFFUSE_LIGHT += mix(ALBEDO, vec3(1.0), 0.25) * lc * fz * 0.5;
+	}
 	if (spec_strength > 0.001) {
 		vec3 half_v = normalize(LIGHT + VIEW);
 		float ndh = max(dot(NORMAL, half_v), 0.0);

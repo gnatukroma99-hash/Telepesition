@@ -103,7 +103,8 @@ func setup(skeleton: Skeleton3D) -> void:
 	for i in bcount:
 		var bname: String = _skel.get_bone_name(i)
 		var k: int = _classify_bone(bname)
-		if k < 0:
+		# A companion's end bone carries a node-animated accessory: only its chain swings.
+		if k < 0 or (k == ChainKind.COMPANION and first_child[i] < 0):
 			continue
 		var depth: int = _bone_depth(i)
 		candidates.append([depth, i, k, bname])
@@ -448,10 +449,7 @@ static func _classify_bone(bname: String) -> int:
 		or lo.begins_with("tassel")
 	):
 		return ChainKind.RIBBON
-	if (
-		lo.begins_with("comp") or lo.begins_with("pumpkin")
-		or lo.begins_with("drop") or lo.begins_with("custard")
-	):
+	if lo.begins_with("comp") or lo.begins_with("pumpkin"):
 		return ChainKind.COMPANION
 	# Catch-all for any extra numbered chain bone added by bespoke legend models
 	for pref: String in CORE_PREFIXES:

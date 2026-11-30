@@ -111,6 +111,8 @@ void fragment() {
 	base = mix(base, tint_color.rgb, tint_amount);
 	base = mix(base, flash_color.rgb, flash_amount);
 	ALBEDO = mix(base, dissolve_color.rgb, edge_glow * 0.75);
+	// No environment reflection: the only gloss on hair is the stylised angel ring.
+	SPECULAR = 0.0;
 
 	float g = clamp(glow_boost, 0.0, 1.0);
 	vec3 glow_emit = mix(base, vec3(1.0, 0.96, 0.88), 0.25) * (g * 0.36);
