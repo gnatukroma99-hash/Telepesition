@@ -548,7 +548,9 @@ static func _fx_supernova(vfx: BattleVFX3D, to_pos: Vector3, tr: float, col: Col
 			Vector4(180.0, 0.22, 0.0, 0.0), F_ALPHA
 		)
 		var lpos: Vector3 = to_pos + Vector3(0.0, 0.4, 0.0)
-		vfx.fx.spawn_mesh("light", lpos, lpos, Vector3.ONE, Vector3.ONE, gold, gold, Vector3(0.38, 4.2, 0.0))
+		vfx.fx.spawn_mesh(
+			"light", lpos, lpos, Vector3.ONE, Vector3.ONE, gold, gold, Vector3(0.38, 4.2, 0.0)
+		)
 	)
 
 

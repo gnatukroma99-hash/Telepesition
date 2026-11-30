@@ -93,9 +93,9 @@ func _capture_ult(sup_key: String, ult_id: String, hits: int) -> void:
 	_add_pad(POS_TGT)
 	await wait(0.12)
 
-	# 1) Charge: close dramatic framing on caster
+	# 1) Charge: front 3/4 HSR-style hero close-up on caster
 	cam.look_at_from_position(
-		POS_ATK + Vector3(0.45, 1.15, 3.25), POS_ATK + Vector3(0.05, 0.72, 0.0)
+		POS_ATK + Vector3(2.65, 1.02, 1.55), POS_ATK + Vector3(0.0, 0.72, 0.0)
 	)
 	vfx.ult_effect(ult_id, "charge", atk, tgt, 1.25)
 	await wait(0.55)
@@ -168,14 +168,14 @@ func _setup_env(cam_pos: Vector3, look: Vector3, fov: float) -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("#1e2642")
+	env.environment.background_color = Color("#0b1024")
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color("#9fb2e8")
-	env.environment.ambient_light_energy = 0.65
+	env.environment.ambient_light_color = Color("#88a0dc")
+	env.environment.ambient_light_energy = 0.62
 	env.environment.glow_enabled = true
-	env.environment.glow_intensity = 0.72
-	env.environment.glow_bloom = 0.24
-	env.environment.glow_hdr_threshold = 0.92
+	env.environment.glow_intensity = 0.55
+	env.environment.glow_bloom = 0.14
+	env.environment.glow_hdr_threshold = 1.08
 	world.add_child(env)
 
 	var sun := DirectionalLight3D.new()
