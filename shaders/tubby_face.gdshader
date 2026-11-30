@@ -240,11 +240,14 @@ vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col, inout float
 		if (star_pupil > 0.5) {
 			// Solar / Cryo luminous 4-point anime star inside the iris
 			vec2 sp = (p - g_off - vec2(0.0, 0.012 * open_y)) * vec2(1.0, 1.0 / max(open_y, 0.12));
-			float sr = sd_star4(sp, 0.064);
+			float sr = sd_star4(sp, 0.068);
 			float s_body = smoothstep(1.02, 0.72, sr);
 			float s_core = smoothstep(0.62, 0.32, sr);
 			c_eye = mix(c_eye, mix(eye_color.rgb, vec3(1.0, 0.98, 0.88), 0.65), s_body * 0.95);
 			c_eye = mix(c_eye, vec3(1.0), s_core);
+			local_glow = max(inner_mask * 0.48, s_body * 1.05);
+		} else {
+			local_glow = inner_mask * 0.52;
 		}
 
 		float hi1_r = mix(0.036, 0.043, starry);
@@ -262,7 +265,6 @@ vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col, inout float
 			c_eye = mix(c_eye, vec3(1.0, 0.98, 0.85), smoothstep(0.036, 0.016, star_d) * 0.88);
 		}
 		eye_px = mix(eye_px, c_eye, inner_mask);
-		local_glow = inner_mask * 0.85;
 	}
 
 	glow_mask = max(glow_mask, local_glow * inner_mask * outer_mask);
@@ -276,29 +278,29 @@ vec3 draw_third_eye(vec2 uv, vec3 col, inout float glow_mask) {
 	vec2 ps = vec2(p.x, p.y / open_y);
 	// Almond eye SDF from two intersecting circles
 	float d_almond = max(
-		length(ps - vec2(0.0, 0.046)) - 0.090,
-		length(ps - vec2(0.0, -0.046)) - 0.090
+		length(ps - vec2(0.0, 0.046)) - 0.092,
+		length(ps - vec2(0.0, -0.046)) - 0.092
 	);
-	float outer_m = smoothstep(0.014 + aa, 0.014 - aa, d_almond);
+	float outer_m = smoothstep(0.015 + aa, 0.015 - aa, d_almond);
 	float inner_m = smoothstep(aa, -aa, d_almond);
 
 	vec3 t_col = outline_color.rgb;
-	vec3 inner_c = mix(eye_color.rgb * 0.62, mix(eye_color.rgb, vec3(1.0), 0.55), 0.55);
-	float iris_d = length(ps / vec2(0.036, 0.036));
-	inner_c = mix(inner_c, mix(eye_color.rgb, vec3(1.0), 0.78), smoothstep(1.05, 0.65, iris_d));
-	float pup_d = length(ps / vec2(0.015, 0.020));
+	vec3 inner_c = mix(eye_color.rgb * 0.48, eye_color.rgb, 0.65);
+	float iris_d = length(ps / vec2(0.038, 0.038));
+	inner_c = mix(inner_c, mix(eye_color.rgb, vec3(1.0), 0.55), smoothstep(1.05, 0.62, iris_d));
+	float pup_d = length(ps / vec2(0.016, 0.024));
 	inner_c = mix(inner_c, outline_color.rgb, smoothstep(1.05, 0.65, pup_d));
-	float hi_d = length((ps - vec2(-0.012, -0.012)) / vec2(0.011, 0.011));
+	float hi_d = length((ps - vec2(-0.014, -0.012)) / vec2(0.012, 0.012));
 	inner_c = mix(inner_c, vec3(1.0), smoothstep(1.05, 0.55, hi_d));
 	t_col = mix(t_col, inner_c, inner_m);
 	col = mix(col, t_col, outer_m);
 
 	// Delicate vertical accent dots above and below the third eye
-	float dot_top = smoothstep(0.015, 0.008, length(p - vec2(0.0, -0.068)));
-	float dot_bot = smoothstep(0.013, 0.007, length(p - vec2(0.0, 0.068)));
+	float dot_top = smoothstep(0.015, 0.008, length(p - vec2(0.0, -0.070)));
+	float dot_bot = smoothstep(0.013, 0.007, length(p - vec2(0.0, 0.070)));
 	col = mix(col, eye_color.rgb, max(dot_top, dot_bot) * 0.92);
 
-	glow_mask = max(glow_mask, inner_m * 0.95);
+	glow_mask = max(glow_mask, inner_m * 0.72);
 	return col;
 }
 
@@ -364,14 +366,14 @@ void fragment() {
 		col = mix(col, outline_color.rgb, smoothstep(0.015 + aa, 0.015 - aa, d_w) * mask_x);
 	} else if (fangs > 0.5) {
 		// Mischievous anime fang smirk (Inferno-Po / Cave-Dipsy)
-		vec2 sp = mp - vec2(0.0, -0.032);
-		float d_s = sd_arc_lower(sp, 0.082, 0.068);
-		float f1 = sd_triangle(mp, vec2(-0.056, 0.020), vec2(-0.028, 0.032), vec2(-0.046, 0.064));
-		float f2 = sd_triangle(mp, vec2(0.028, 0.032), vec2(0.056, 0.020), vec2(0.046, 0.064));
+		vec2 sp = mp - vec2(0.0, -0.036);
+		float d_s = sd_arc_lower(sp, 0.088, 0.076);
+		float f1 = sd_triangle(mp, vec2(-0.062, 0.022), vec2(-0.028, 0.034), vec2(-0.048, 0.072));
+		float f2 = sd_triangle(mp, vec2(0.028, 0.034), vec2(0.062, 0.022), vec2(0.048, 0.072));
 		float fang_d = min(f1, f2);
-		col = mix(col, outline_color.rgb, smoothstep(0.010 + aa, 0.008 - aa, fang_d));
-		col = mix(col, vec3(1.0, 0.98, 0.99), smoothstep(0.003, -0.003, fang_d));
-		col = mix(col, outline_color.rgb, smoothstep(0.015 + aa, 0.015 - aa, d_s));
+		col = mix(col, outline_color.rgb, smoothstep(0.008 + aa, 0.004 - aa, fang_d));
+		col = mix(col, vec3(1.0, 0.99, 1.0), smoothstep(0.004, -0.003, fang_d));
+		col = mix(col, outline_color.rgb, smoothstep(0.014 + aa, 0.014 - aa, d_s));
 	} else {
 		// Cute gentle smile arc
 		float d_s = sd_arc_lower(mp - vec2(0.0, -0.025), 0.060, 0.050);
@@ -379,13 +381,14 @@ void fragment() {
 	}
 
 	float eg = clamp(eye_glow, 0.0, 2.0) * eye_glow_mask;
-	col = mix(col, mix(eye_color.rgb, vec3(1.0), 0.55), clamp(eg * 0.45, 0.0, 0.85));
+	vec3 glow_tint = mix(eye_color.rgb, vec3(1.0), clamp(eye_glow_mask - 0.65, 0.0, 0.55));
+	col = mix(col, glow_tint, clamp(eg * 0.35, 0.0, 0.65));
 	col = mix(col, tint_color.rgb, tint_amount);
 	col = mix(col, flash_color.rgb, flash_amount);
 	ALBEDO = mix(col, dissolve_color.rgb, edge_glow * 0.75);
 	float g = clamp(glow_boost, 0.0, 1.0);
 	vec3 glow_emit = mix(col, vec3(1.0, 0.96, 0.88), 0.20) * (g * 0.24);
-	vec3 eye_emit = mix(eye_color.rgb, vec3(1.0), 0.35) * (eg * 2.1);
+	vec3 eye_emit = glow_tint * (eg * 1.65);
 	EMISSION = col * 0.16
 		+ eye_emit
 		+ glow_emit

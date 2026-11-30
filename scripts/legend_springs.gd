@@ -63,6 +63,7 @@ var _phase: PackedFloat32Array = PackedFloat32Array()
 
 var _tip_world: PackedVector3Array = PackedVector3Array()
 var _tip_vel: PackedVector3Array = PackedVector3Array()
+var _rest_rot: Array[Quaternion] = []
 var _cached_delta: Array[Quaternion] = []
 
 var _initialized: bool = false
@@ -154,6 +155,7 @@ func setup(skeleton: Skeleton3D) -> void:
 		_phase[j] = float(bi) * 0.73 + float(chain_step) * 0.55
 		_tip_world[j] = Vector3.ZERO
 		_tip_vel[j] = Vector3.ZERO
+		_rest_rot[j] = _skel.get_bone_rest(bi).basis.get_rotation_quaternion().normalized()
 		_cached_delta[j] = Quaternion.IDENTITY
 
 
@@ -182,6 +184,7 @@ func clear() -> void:
 	_phase = PackedFloat32Array()
 	_tip_world = PackedVector3Array()
 	_tip_vel = PackedVector3Array()
+	_rest_rot.clear()
 	_cached_delta.clear()
 
 
@@ -195,6 +198,15 @@ func reset() -> void:
 	for j in _count:
 		_tip_vel[j] = Vector3.ZERO
 		_cached_delta[j] = Quaternion.IDENTITY
+
+
+## Must be called right before AnimationPlayer.advance() so un-keyed spring bones never
+## accumulate last frame's procedural rotation while keyed bones (e.g. wing flaps) still override.
+func restore_rest_poses() -> void:
+	if _count <= 0 or _skel == null:
+		return
+	for j in _count:
+		_skel.set_bone_pose_rotation(_bone_idx[j], _rest_rot[j])
 
 
 func step(
@@ -401,6 +413,7 @@ func _alloc_arrays(n: int) -> void:
 	_phase.resize(n)
 	_tip_world.resize(n)
 	_tip_vel.resize(n)
+	_rest_rot.resize(n)
 	_cached_delta.resize(n)
 
 

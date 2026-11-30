@@ -70,14 +70,14 @@ const PALETTES: Dictionary = {
 		"lashes": 1.0, "star_pupil": 0.0, "black_sclera": 1.0, "fangs": 1.0, "third_eye": 0.0,
 	},
 	"cryo_walten": {
-		"fur": "#f4f9ff", "fur2": "#66e8ff", "hair": "#f0f8ff", "hair2": "#8ae8ff",
+		"fur": "#e8f4ff", "fur2": "#5ce2ff", "hair": "#d8efff", "hair2": "#74dfff",
 		"skin": "#ffefe8", "pad": "#75dcf5", "eye": "#22dcff",
 		"dark": "#263b5e", "gold": "#f2cc59", "accent": "#8cf2ff", "glow": "#78f5ff",
-		"cape": "#f2f7ff", "cape2": "#c4e8fa", "wing": "#60f0ff", "wing2": "#c78cff",
-		"membrane": "#8ceeff", "bandage": "#f5fbff", "metal": "#c2e4f8",
-		"crystal": "#80f4ff", "pumpkin": "#ff9c42", "claw": "#6ef0ff", "halo": "#7ef6ff",
-		"shadow_tint": "#6979a8", "outline": "#1c284a", "ring": "#ffffff", "sparkle": "#e0fcff",
-		"wing_emit": 0.38, "fur_sparkle": 0.80, "hover_amp": 0.065, "hover_base": 0.09,
+		"cape": "#eaf4ff", "cape2": "#b4e0f8", "wing": "#56e8ff", "wing2": "#c48aff",
+		"membrane": "#8ceeff", "bandage": "#f0f8ff", "metal": "#b8dff5",
+		"crystal": "#72efff", "pumpkin": "#ff9c42", "claw": "#6ef0ff", "halo": "#7ef6ff",
+		"shadow_tint": "#5c72ab", "outline": "#1c284a", "ring": "#ffffff", "sparkle": "#d8fbff",
+		"wing_emit": 0.34, "fur_sparkle": 0.75, "hover_amp": 0.065, "hover_base": 0.09,
 		"lashes": 1.0, "star_pupil": 1.0, "black_sclera": 0.0, "fangs": 0.0, "third_eye": 1.0,
 	},
 }
@@ -104,6 +104,8 @@ var _bi_neck: int = -1
 var _bi_head: int = -1
 var _bi_screen: int = -1
 var _bi_fx_head: int = -1
+var _rest_neck_rot: Quaternion = Quaternion.IDENTITY
+var _rest_head_rot_q: Quaternion = Quaternion.IDENTITY
 
 var _current_clip: String = "idle"
 var _one_shot: bool = false
@@ -270,9 +272,11 @@ func play_clip(clip: String, blend: float = 0.12, clip_speed: float = 1.0) -> fl
 	_clip_elapsed = 0.0
 	_clip_dur = raw_len / spd
 
+	var same_anim: bool = _anim_player.current_animation == String(anim_name)
 	_anim_player.play(anim_name, maxf(0.0, blend), spd)
-	if blend <= 0.001:
+	if blend <= 0.001 or (same_anim and not is_idle_clip):
 		_anim_player.seek(0.0, true)
+	_restore_procedural_rest_poses()
 	_anim_player.advance(0.0)
 
 	# Punchy spring impulses matching anime anticipation/impact
@@ -324,22 +328,24 @@ func bone_position(bone: String) -> Vector3:
 func anchor_position(kind: String = "head") -> Vector3:
 	if not _is_premium or _skeleton == null or not _skeleton.is_inside_tree():
 		return super.anchor_position(kind)
+	var xf: Transform3D = _skeleton.global_transform
+	var out: Vector3 = global_position + Vector3(0.0, 1.18 * _rig_scale, 0.0)
 	if kind == "feet":
-		if _bi_root >= 0:
-			return _skeleton.global_transform * _skeleton.get_bone_global_pose(_bi_root).origin
-		return global_position
-	if kind == "body":
-		if _bi_screen >= 0:
-			return _skeleton.global_transform * _skeleton.get_bone_global_pose(_bi_screen).origin
-		if _bi_chest >= 0:
-			return _skeleton.global_transform * _skeleton.get_bone_global_pose(_bi_chest).origin
-		return global_position + Vector3(0.0, 0.56 * _rig_scale, 0.0)
-	if _bi_fx_head >= 0:
-		return _skeleton.global_transform * _skeleton.get_bone_global_pose(_bi_fx_head).origin
-	if _bi_head >= 0:
-		var hp: Vector3 = _skeleton.global_transform * _skeleton.get_bone_global_pose(_bi_head).origin
-		return hp + Vector3(0.0, 0.24 * _rig_scale, 0.0)
-	return global_position + Vector3(0.0, 1.18 * _rig_scale, 0.0)
+		out = (
+			xf * _skeleton.get_bone_global_pose(_bi_root).origin
+			if _bi_root >= 0 else global_position
+		)
+	elif kind == "body":
+		var body_bi: int = _bi_screen if _bi_screen >= 0 else _bi_chest
+		out = (
+			xf * _skeleton.get_bone_global_pose(body_bi).origin
+			if body_bi >= 0 else global_position + Vector3(0.0, 0.56 * _rig_scale, 0.0)
+		)
+	elif _bi_fx_head >= 0:
+		out = xf * _skeleton.get_bone_global_pose(_bi_fx_head).origin
+	elif _bi_head >= 0:
+		out = xf * _skeleton.get_bone_global_pose(_bi_head).origin + Vector3(0.0, 0.24 * _rig_scale, 0.0)
+	return out
 
 
 func look_at_point(world_pos: Vector3) -> void:
@@ -436,15 +442,19 @@ func _process(delta: float) -> void:
 	_t += dt
 	_update_blink(dt)
 
-	# 1) Advance AnimationPlayer deterministically before procedural layers.
+	# 1) Restore procedural bones to rest, then advance AnimationPlayer deterministically.
+	_restore_procedural_rest_poses()
 	if _anim_player != null:
 		if _hold_at_end:
 			var rem: float = (
 				_anim_player.current_animation_length
 				- _anim_player.current_animation_position
 			)
+			var play_spd: float = maxf(absf(_anim_player.get_playing_speed()), 0.05)
 			if rem > 0.005:
-				_anim_player.advance(minf(dt, rem))
+				_anim_player.advance(minf(dt, rem / play_spd))
+			else:
+				_anim_player.advance(0.0)
 		else:
 			_anim_player.advance(dt)
 			if _one_shot:
@@ -538,6 +548,16 @@ func _compute_world_wind() -> Vector3:
 	return _wind * 7.5
 
 
+func _restore_procedural_rest_poses() -> void:
+	if _skeleton != null:
+		if _bi_neck >= 0:
+			_skeleton.set_bone_pose_rotation(_bi_neck, _rest_neck_rot)
+		if _bi_head >= 0:
+			_skeleton.set_bone_pose_rotation(_bi_head, _rest_head_rot_q)
+	if _springs != null:
+		_springs.restore_rest_poses()
+
+
 func _apply_head_look() -> void:
 	if _is_ko or _skeleton == null:
 		return
@@ -593,6 +613,14 @@ func _cache_legend_bones() -> void:
 	_bi_head = int(_bone_idx_cache.get("head", -1))
 	_bi_screen = int(_bone_idx_cache.get("screen", -1))
 	_bi_fx_head = int(_bone_idx_cache.get("fx_head", -1))
+	_rest_neck_rot = (
+		_skeleton.get_bone_rest(_bi_neck).basis.get_rotation_quaternion().normalized()
+		if _bi_neck >= 0 else Quaternion.IDENTITY
+	)
+	_rest_head_rot_q = (
+		_skeleton.get_bone_rest(_bi_head).basis.get_rotation_quaternion().normalized()
+		if _bi_head >= 0 else Quaternion.IDENTITY
+	)
 
 
 func _setup_animations() -> void:
@@ -602,7 +630,10 @@ func _setup_animations() -> void:
 	_anim_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	var raw_list: PackedStringArray = _anim_player.get_animation_list()
 	for raw: String in raw_list:
-		var tail: String = raw.get_slice("/", raw.get_slice_count("/") - 1).to_lower()
+		var tail: String = raw.get_slice("/", raw.get_slice_count("/") - 1)
+		if tail.contains("|"):
+			tail = tail.get_slice("|", tail.get_slice_count("|") - 1)
+		tail = tail.to_lower().strip_edges()
 		for clip: String in CLIPS:
 			if tail == clip and not _clip_map.has(clip):
 				_clip_map[clip] = StringName(raw)

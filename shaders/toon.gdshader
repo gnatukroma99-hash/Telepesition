@@ -25,7 +25,7 @@ uniform float vcol_sparkle_strength : hint_range(0.0, 3.0) = 0.0;
 uniform vec4 sparkle_color : source_color = vec4(1.0, 0.96, 0.88, 1.0);
 uniform float vcol_crevice_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float spec_strength : hint_range(0.0, 2.0) = 0.0;
-uniform float spec_size : hint_range(0.01, 0.5) = 0.14;
+uniform float spec_size : hint_range(0.01, 0.5) = 0.065;
 uniform float rim_wrap : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 local_pos;

@@ -14,10 +14,10 @@ uniform float cel_threshold : hint_range(-0.5, 0.5) = 0.06;
 uniform float cel_smoothness : hint_range(0.001, 0.2) = 0.055;
 
 uniform vec4 ring_color : source_color = vec4(1.0, 0.97, 1.0, 1.0);
-uniform float ring_strength : hint_range(0.0, 2.0) = 0.78;
-uniform float ring_width : hint_range(0.02, 0.45) = 0.14;
-uniform float ring_shift : hint_range(-0.6, 0.6) = 0.18;
-uniform float strand_freq : hint_range(4.0, 48.0) = 22.0;
+uniform float ring_strength : hint_range(0.0, 2.0) = 0.74;
+uniform float ring_width : hint_range(0.02, 0.45) = 0.105;
+uniform float ring_shift : hint_range(-0.6, 0.6) = 0.16;
+uniform float strand_freq : hint_range(4.0, 48.0) = 16.0;
 
 uniform vec4 rim_color : source_color = vec4(0.95, 0.94, 1.0, 1.0);
 uniform float rim_power : hint_range(1.0, 8.0) = 3.0;
@@ -142,20 +142,23 @@ void light() {
 	vec3 half_v = normalize(LIGHT + VIEW);
 	float tdoth = dot(flow, half_v);
 
-	// Serrated anime strand jaggedness along the halo band
+	// Organic multi-frequency anime hair-clump notches along the angel-ring halo
 	float ang = atan(local_pos.x, local_pos.z);
-	float serrate = sin(ang * strand_freq) * 0.055 + sin(ang * strand_freq * 2.1 + 1.3) * 0.025;
+	float serrate = sin(ang * strand_freq) * 0.038
+		+ sin(ang * (strand_freq * 1.85) + 2.1) * 0.022
+		+ cos(ang * (strand_freq * 0.45) - 0.9) * 0.028;
 	float band_d = abs(tdoth - (ring_shift + serrate));
-	float ring_primary = smoothstep(ring_width, ring_width * 0.35, band_d);
-	// Secondary delicate lower sheen ribbon
-	float band2_d = abs(tdoth - (ring_shift - 0.14 + serrate * 0.6));
-	float ring_secondary = smoothstep(ring_width * 0.75, ring_width * 0.25, band2_d) * 0.35;
+	float ring_primary = smoothstep(ring_width, ring_width * 0.30, band_d);
+	// Crisp narrow core inside the primary halo + delicate lower sheen ribbon
+	float ring_core = smoothstep(ring_width * 0.45, ring_width * 0.12, band_d) * 0.42;
+	float band2_d = abs(tdoth - (ring_shift - 0.15 + serrate * 0.55));
+	float ring_secondary = smoothstep(ring_width * 0.72, ring_width * 0.22, band2_d) * 0.30;
 	// Fade ring slightly on back/under surfaces and crevices
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float ring_mask = (ring_primary + ring_secondary) * (0.28 + 0.72 * lit)
-		* smoothstep(0.08, 0.35, ndv) * (1.0 - crevice * 0.6);
-	vec3 hi_col = mix(ring_color.rgb, ALBEDO * 1.45, 0.25);
-	SPECULAR_LIGHT += hi_col * ring_mask * ring_strength * lc * 0.72;
+	float ring_mask = (ring_primary + ring_core + ring_secondary) * (0.28 + 0.72 * lit)
+		* smoothstep(0.10, 0.38, ndv) * (1.0 - crevice * 0.6);
+	vec3 hi_col = mix(ring_color.rgb, ALBEDO * 1.35, 0.22);
+	SPECULAR_LIGHT += hi_col * ring_mask * ring_strength * lc * 0.65;
 
 	// Silky anime rim light
 	float g = clamp(glow_boost, 0.0, 1.0);
