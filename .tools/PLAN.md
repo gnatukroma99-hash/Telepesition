@@ -67,6 +67,13 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   ults right after the player's ult); smoke_1 exit warning = pending await on a SceneTreeTimer at quit; Cave-
   Dipsy reads dark in Godot (by the art); 2D damage numbers vs moving 3D camera, white number on white flash,
   reserves near the camera as large as active fighters (stage 4).
+- 2 IN PROGRESS (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
+  .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
+  its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.
+  Phase 1 (Neon xhigh): W-A split main.gd -> shell + screens ses_dd23f708cffewPLO7C05ro0S2K; S theme/tokens/fonts
+  ses_dd23f20d9ffeUC3MbdE3chMCr8; I icons + IconChip/RarityStars ses_dd23ed2eeffeSZ2OC1aYvlZtEG.
+  Phase 2 after «PHASE A DONE»: W-B (same W session: top/nav bars, transitions, settings panel, UiFx, UiWindow,
+  day/night theme, smoke_8_ui + shot_ui), H (home) and L (lab/arena/legends + battle UI) = new sessions.
 - Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
   (APK: first build after stage 3, rebuild after each later stage).
 
