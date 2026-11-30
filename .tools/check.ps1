@@ -11,6 +11,7 @@ param(
     [string[]]$Scenes = @(),
     [switch]$Lint,
     [switch]$Shots,
+    [string]$ShotFilter = 'shot_*',
     [switch]$Tests,
     [int]$TimeoutSec = 240,
     [string]$Godot = 'C:\Users\HomePC\Documents\Godot_v4.3-stable_win64_console.exe',
@@ -86,7 +87,7 @@ if ($Shots) {
     # Windowed (real rendering) runs of shot_*.tscn; they save PNGs into .tools/shots via "--shots=<dir>".
     $shotDir = Join-Path $PSScriptRoot 'shots'
     New-Item -ItemType Directory -Force $shotDir | Out-Null
-    Get-ChildItem (Join-Path $tmp '__smoke') -Filter 'shot_*.tscn' | Sort-Object Name | ForEach-Object {
+    Get-ChildItem (Join-Path $tmp '__smoke') -Filter "$ShotFilter.tscn" | Sort-Object Name | ForEach-Object {
         Invoke-Godot $_.BaseName @('--path', $tmp, '--windowed', "res://__smoke/$($_.Name)", '--', "--shots=$shotDir")
     }
 }
