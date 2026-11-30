@@ -58,7 +58,10 @@ func play(
 	_legend_name = str(sup.get("name", "ВЫСШАЯ ЛЕГЕНДА")).to_upper()
 	_col_main = Color(str(ult.get("col", sup.get("fur", "#7c5cff"))))
 	_col_accent = Color(str(sup.get("eye", sup.get("fur2", "#00e5ff"))))
-	if _col_accent.distance_to(_col_main) < 0.25:
+	var cdiff := Vector3(
+		_col_accent.r - _col_main.r, _col_accent.g - _col_main.g, _col_accent.b - _col_main.b
+	)
+	if cdiff.length() < 0.25:
 		_col_accent = _col_main.lerp(Color.WHITE, 0.55)
 	_focus_y = float(FACE_FOCUS_Y.get(legend_key, 0.32))
 	_art_tex = _load_art(str(sup.get("art", "")))
@@ -108,9 +111,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), bg_col)
 
 	# 2. Wide diagonal hero ribbon spanning full stage width
-	var band_h: float = size.y * 0.66
+	var band_h: float = size.y * 0.72
 	var cy: float = size.y * 0.50
-	var slant: float = size.y * 0.16 * dir_s
+	var slant: float = size.y * 0.09 * dir_s
 	var slide_x: float = (1.0 - enter_t) * (-dir_s * size.x * 0.42) + exit_t * (dir_s * size.x * 0.35)
 
 	var ribbon_pts := PackedVector2Array([
@@ -121,8 +124,8 @@ func _draw() -> void:
 	])
 	var r_dark: Color = _col_main.darkened(0.58)
 	var r_mid: Color = _col_main.darkened(0.28)
-	r_dark.a = 0.90 * vis
-	r_mid.a = 0.86 * vis
+	r_dark.a = 0.92 * vis
+	r_mid.a = 0.88 * vis
 	draw_polygon(
 		ribbon_pts,
 		PackedColorArray([r_dark, r_mid, r_dark, r_mid])
@@ -131,20 +134,24 @@ func _draw() -> void:
 	# 3. Animated high-speed streaks across the ribbon
 	_draw_streaks(vis, dir_s, u)
 
-	# 4. Slanted art portrait window (HSR / Persona diagonal slash cut-in)
-	var panel_w: float = size.x * 0.46
-	var panel_h: float = size.y * 0.78
-	var x_left: float = (size.x * 0.04 if _side == "pl" else size.x * 0.50) + slide_x
+	# 4. Slanted art portrait window cleanly framed inside the top & bottom slash rails
+	var panel_w: float = size.x * 0.42
+	var x_left: float = (size.x * 0.035 if _side == "pl" else size.x * 0.545) + slide_x
 	var x_right: float = x_left + panel_w
-	var top_y: float = cy - panel_h * 0.5
-	var bot_y: float = cy + panel_h * 0.5
-	var shear: float = size.y * 0.22 * dir_s
+	var shear: float = size.y * 0.16 * dir_s
+	var top_l: float = _rail_y(ribbon_pts[0], ribbon_pts[1], x_left + shear) + 4.0
+	var top_r: float = _rail_y(ribbon_pts[0], ribbon_pts[1], x_right + shear) + 4.0
+	var bot_r: float = _rail_y(ribbon_pts[3], ribbon_pts[2], x_right - shear) - 4.0
+	var bot_l: float = _rail_y(ribbon_pts[3], ribbon_pts[2], x_left - shear) - 4.0
+	var top_y: float = minf(top_l, top_r)
+	var bot_y: float = maxf(bot_l, bot_r)
+	var panel_h: float = maxf(64.0, bot_y - top_y)
 
 	var art_pts := PackedVector2Array([
-		Vector2(x_left + shear, top_y),
-		Vector2(x_right + shear, top_y),
-		Vector2(x_right - shear, bot_y),
-		Vector2(x_left - shear, bot_y),
+		Vector2(x_left + shear, top_l),
+		Vector2(x_right + shear, top_r),
+		Vector2(x_right - shear, bot_r),
+		Vector2(x_left - shear, bot_l),
 	])
 
 	# Drop shadow behind the slanted art slash
@@ -235,7 +242,9 @@ func _draw_streaks(vis: float, dir_s: float, u: float) -> void:
 		draw_line(Vector2(x0, y), Vector2(x1, y + slope_y), c, thick, true)
 
 
-func _draw_slash_rails(ribbon: PackedVector2Array, vis: float, enter_t: float, dir_s: float) -> void:
+func _draw_slash_rails(
+	ribbon: PackedVector2Array, vis: float, enter_t: float, dir_s: float
+) -> void:
 	var c_glow: Color = _col_accent
 	c_glow.a = 0.88 * vis
 	var c_core := Color(1.0, 0.99, 0.92, 0.96 * vis)
@@ -281,26 +290,27 @@ func _draw_sparks(vis: float, u: float) -> void:
 
 
 func _draw_title_accent(vis: float, enter_t: float, dir_s: float) -> void:
-	var tx: float = size.x * 0.54 if _side == "pl" else size.x * 0.05
-	var tw: float = size.x * 0.41 * enter_t
-	var bar_y: float = size.y * 0.55
-	var c1: Color = _col_accent
-	c1.a = 0.92 * vis
+	var tx: float = size.x * 0.57 if _side == "pl" else size.x * 0.04
+	var full_w: float = size.x * 0.38
+	var tw: float = full_w * enter_t
+	var bar_y: float = size.y * 0.385
+	var c1: Color = _col_accent.lerp(Color.WHITE, 0.25)
+	c1.a = 0.95 * vis
 	var c2: Color = _col_main
 	c2.a = 0.0
-	var x0: float = tx if _side == "pl" else tx + size.x * 0.41 - tw
+	var x0: float = tx if _side == "pl" else tx + full_w - tw
 	var x1: float = x0 + tw
 	var bar_pts := PackedVector2Array([
-		Vector2(x0, bar_y - 2.5),
-		Vector2(x1, bar_y - 2.5),
-		Vector2(x1 - 8.0 * dir_s, bar_y + 2.5),
-		Vector2(x0 - 8.0 * dir_s, bar_y + 2.5),
+		Vector2(x0, bar_y - 2.0),
+		Vector2(x1, bar_y - 2.0),
+		Vector2(x1 - 7.0 * dir_s, bar_y + 2.0),
+		Vector2(x0 - 7.0 * dir_s, bar_y + 2.0),
 	])
 	draw_polygon(bar_pts, PackedColorArray([c1, c2, c2, c1]))
 
-	# Small diamond crest beside subtitle
-	var cx: float = x0 + 8.0 if _side == "pl" else x1 - 8.0
-	var cy: float = size.y * 0.34
+	# Crisp diamond crest to the left (pl) or right (en) of the subtitle
+	var cx: float = x0 - 16.0 if _side == "pl" else x1 + 16.0
+	var cy: float = size.y * 0.335
 	var cr: float = 8.0 * enter_t
 	var crest := PackedVector2Array([
 		Vector2(cx, cy - cr), Vector2(cx + cr, cy),
@@ -309,10 +319,15 @@ func _draw_title_accent(vis: float, enter_t: float, dir_s: float) -> void:
 	draw_colored_polygon(crest, Color(1.0, 0.96, 0.78, 0.95 * vis))
 
 
+static func _rail_y(a: Vector2, b: Vector2, x: float) -> float:
+	var t: float = clampf((x - a.x) / maxf(b.x - a.x, 1.0), 0.0, 1.0)
+	return lerpf(a.y, b.y, t)
+
+
 func _build_labels() -> void:
 	_title_box = VBoxContainer.new()
 	_title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_box.add_theme_constant_override("separation", 6)
+	_title_box.add_theme_constant_override("separation", 18)
 	add_child(_title_box)
 
 	_sub_lbl = Label.new()
@@ -379,11 +394,11 @@ func _layout_labels(u: float) -> void:
 	var exit_t: float = _ease_in_cubic(clampf((u - 0.84) / 0.16, 0.0, 1.0))
 	var vis: float = enter_t * (1.0 - exit_t)
 	var dir_s: float = 1.0 if _side == "pl" else -1.0
-	var box_w: float = maxf(260.0, size.x * 0.42)
-	var base_x: float = size.x * 0.54 if _side == "pl" else size.x * 0.04
+	var box_w: float = maxf(260.0, size.x * 0.39)
+	var base_x: float = size.x * 0.57 if _side == "pl" else size.x * 0.04
 	var slide: float = (1.0 - enter_t) * (dir_s * 120.0) + exit_t * (-dir_s * 90.0)
-	_title_box.position = Vector2(base_x + slide, size.y * 0.30)
-	_title_box.size = Vector2(box_w, size.y * 0.42)
+	_title_box.position = Vector2(base_x + slide, size.y * 0.305)
+	_title_box.size = Vector2(box_w, size.y * 0.46)
 	_title_box.modulate.a = vis
 
 

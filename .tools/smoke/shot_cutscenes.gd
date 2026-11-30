@@ -1,0 +1,155 @@
+extends "res://__smoke/smoke_base.gd"
+## Stage 3D-3 cutscene & graphics-mode review (real GL Compatibility renderer):
+## Captures overview on low/medium/high/ultra, legend entrance, legend normal attack,
+## and all 5 Supreme Legend ultimates across charge / cut-in / release / impact / finale.
+
+const ULT_SPECS: Array = [
+	{"key": "8_9_4", "opp": "2_6_4", "cutin_at": 1.50, "cutin_dur": 1.10},
+	{"key": "0_8_4", "opp": "4_7_4", "cutin_at": 1.40, "cutin_dur": 1.00},
+	{"key": "0_3_4", "opp": "8_9_4", "cutin_at": 1.55, "cutin_dur": 1.10},
+	{"key": "2_6_4", "opp": "0_3_4", "cutin_at": 1.35, "cutin_dur": 1.00},
+	{"key": "4_7_4", "opp": "0_8_4", "cutin_at": 1.60, "cutin_dur": 1.15},
+]
+
+var out_dir: String = ""
+var stage: BattleStage3D = null
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="):
+			out_dir = a.substr(8)
+	Settings.set_graphics_3d(true)
+	Settings.set_quality("high")
+	GameData.night_mode = false
+	await frames(2)
+
+	var bg := ColorRect.new()
+	bg.color = Color("#0c081a")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	stage = BattleStage3D.new()
+	stage.position = Vector2(20.0, 120.0)
+	stage.size = Vector2(1240.0, 480.0)
+	add_child(stage)
+	await frames(2)
+
+	# 1. Overview across all 4 graphics modes
+	var pl_team: Array = [
+		GameData.make_supreme_demo("8_9_4"),
+		GameData.make_supreme_demo("0_3_4"),
+		GameData.make_founder_instance(GameData.FOUNDERS[1]),
+	]
+	var en_team: Array = [
+		GameData.make_supreme_demo("2_6_4"),
+		GameData.make_supreme_demo("0_8_4"),
+		GameData.make_founder_instance(GameData.FOUNDERS[4]),
+	]
+	stage.setup_battle(pl_team, en_team, 0, 0)
+	await wait(2.2)
+	for q: String in ["low", "medium", "high", "ultra"]:
+		Settings.set_quality(q)
+		await wait(0.35)
+		await shot("cut_quality_" + q)
+	Settings.set_quality("high")
+	await wait(0.25)
+
+	# 2. Legend entrance
+	stage.setup_battle(
+		[GameData.make_supreme_demo("0_3_4"), GameData.make_founder_instance(GameData.FOUNDERS[0])],
+		[GameData.make_supreme_demo("2_6_4"), GameData.make_founder_instance(GameData.FOUNDERS[3])],
+		0, 0
+	)
+	await wait(0.50)
+	await shot("cut_entrance")
+	await wait(1.7)
+
+	# 3. Legend normal attack mini-cinematic
+	var star_sk: Dictionary = _find_skill("star_hit")
+	var atk_imp: float = stage.play_attack("pl", star_sk, "hit", true, true)
+	await _wait_scaled(0.32)
+	await shot("cut_legend_atk_closeup")
+	await _wait_scaled(maxf(0.05, atk_imp - 0.30))
+	await shot("cut_legend_atk_impact")
+	await _wait_scaled(stage.impact_recover_time() + 0.45)
+
+	# 4. All 5 bespoke ultimate cutscenes
+	for sp: Dictionary in ULT_SPECS:
+		await _capture_ult(sp)
+
+	Settings.set_quality("high")
+	await frames(2)
+	finish()
+
+
+func _capture_ult(sp: Dictionary) -> void:
+	var key: String = str(sp["key"])
+	var opp: String = str(sp["opp"])
+	var ult: Dictionary = GameData.ULTS[key]
+	var uid: String = str(ult["id"])
+	var hits: int = int(ult["hits"])
+
+	stage.setup_battle(
+		[
+			GameData.make_supreme_demo(key),
+			GameData.make_founder_instance(GameData.FOUNDERS[0]),
+			GameData.make_founder_instance(GameData.FOUNDERS[2]),
+		],
+		[
+			GameData.make_supreme_demo(opp),
+			GameData.make_founder_instance(GameData.FOUNDERS[5]),
+			GameData.make_founder_instance(GameData.FOUNDERS[7]),
+		],
+		0, 0
+	)
+	await wait(0.25)
+
+	var r: Dictionary = stage.play_ult("pl", ult, hits)
+	var times: Array = r.get("hit_times", [])
+	var last_hit: float = float(times[times.size() - 1]) if not times.is_empty() else 3.8
+	var cutin_at: float = float(sp["cutin_at"])
+	var cutin_dur: float = float(sp["cutin_dur"])
+
+	var t_charge: float = 0.85
+	var t_cutin: float = cutin_at + cutin_dur * 0.45
+	var t_release: float = cutin_at + cutin_dur + 0.45
+	var t_impact: float = last_hit + 0.04
+	var t_finale: float = last_hit + 0.72
+
+	var cursor: float = 0.0
+	var marks: Array = [
+		[t_charge, "charge"],
+		[t_cutin, "cutin"],
+		[t_release, "release"],
+		[t_impact, "impact"],
+		[t_finale, "finale"],
+	]
+	for m: Array in marks:
+		var target_t: float = float(m[0])
+		var phase_name: String = str(m[1])
+		var step: float = maxf(0.02, target_t - cursor)
+		await _wait_scaled(step)
+		cursor = target_t
+		await shot("cut_%s_%s" % [uid, phase_name])
+
+	stage.skip_cutscene()
+	await wait(0.25)
+
+
+func _wait_scaled(sec: float) -> void:
+	await get_tree().create_timer(sec).timeout
+
+
+func _find_skill(sk_id: String) -> Dictionary:
+	for s: Dictionary in GameData.SKILLS:
+		if str(s["id"]) == sk_id:
+			return s
+	return GameData.SKILLS[0]
+
+
+func shot(shot_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img: Image = get_viewport().get_texture().get_image()
+	img.save_png(out_dir.path_join(shot_name + ".png"))
+	print("SMOKE pass: shot ", shot_name)

@@ -122,14 +122,14 @@ func play_swap(side: String, idx: int) -> float:
 		cam.play_shot(
 			[
 				{
-					"pos": slot_p + Vector3(sgn * 0.72, 0.82, 2.55),
-					"look": slot_p + Vector3(0.0, 0.72, 0.0),
-					"fov": 30.0, "roll": -0.04 * sgn, "ease": "out", "dur": 0.34 / spd,
+					"pos": slot_p + Vector3(sgn * 1.45, 0.80, 2.35),
+					"look": slot_p + Vector3(0.0, 0.80, 0.0),
+					"fov": 32.0, "roll": -0.04 * sgn, "ease": "out", "dur": 0.34 / spd,
 				},
 				{
-					"pos": slot_p + Vector3(sgn * 0.95, 0.96, 2.85),
-					"look": slot_p + Vector3(0.0, 0.75, 0.0),
-					"fov": 32.0, "roll": 0.0, "ease": "linear", "dur": 0.42 / spd,
+					"pos": slot_p + Vector3(sgn * 1.72, 0.96, 2.65),
+					"look": slot_p + Vector3(0.0, 0.82, 0.0),
+					"fov": 34.0, "roll": 0.0, "ease": "linear", "dur": 0.42 / spd,
 				},
 			],
 			"swap"
@@ -169,16 +169,19 @@ func play_simple(kind: String, side: String, arg: Variant = null) -> float:
 	var f: Tubby3D = _stage.active_fighter(side)
 	var h: Node3D = _stage.active_holder(side)
 	var vfx: BattleVFX3D = _stage.vfx_3d()
+	var dur: float = 0.25 / spd
 	match kind:
 		"heal":
 			var from_skill: bool = bool(arg)
 			if f != null:
 				if from_skill and h != null:
-					_hop_holder(h, f, _stage.slot_pos(side, _stage.active_index(side)), 0.18, 0.36 / spd)
+					_hop_holder(
+						h, f, _stage.slot_pos(side, _stage.active_index(side)), 0.18, 0.36 / spd
+					)
 				if vfx != null:
 					vfx.heal(f.anchor_position("body"))
 				_pulse_glow(f, 0.78, 0.45 / spd)
-			return (0.55 if from_skill else 0.28) / spd
+			dur = (0.55 if from_skill else 0.28) / spd
 		"drain":
 			var src: Tubby3D = _stage.active_fighter(_stage.other_side(side))
 			var travel: float = 0.35 / spd
@@ -187,7 +190,7 @@ func play_simple(kind: String, side: String, arg: Variant = null) -> float:
 				var tw: Tween = _track()
 				tw.tween_interval(travel * 0.65)
 				tw.tween_callback(_pulse_glow.bind(f, 0.65, 0.32 / spd))
-			return 0.35 / spd
+			dur = 0.35 / spd
 		"thorns":
 			if f != null:
 				play_legend_clip(f, "hit", 0.08, spd)
@@ -195,13 +198,15 @@ func play_simple(kind: String, side: String, arg: Variant = null) -> float:
 					vfx.impact(f.anchor_position("body"), 6, 0)
 				_recoil_holder(side, 0.10, 0.22 / spd)
 				_stage.add_trauma(0.18)
-			return 0.28 / spd
+			dur = 0.28 / spd
 		"skip":
 			var reason: String = str(arg)
 			if f != null:
 				f.set_expression("hurt", 0.45 / spd)
 				if vfx != null:
-					vfx.status_burst(f.anchor_position("head" if reason == "stun" else "body"), reason)
+					vfx.status_burst(
+						f.anchor_position("head" if reason == "stun" else "body"), reason
+					)
 			if h != null:
 				var bp: Vector3 = _stage.slot_pos(side, _stage.active_index(side))
 				var amp: float = 0.05 if reason == "freeze" else 0.08
@@ -210,7 +215,7 @@ func play_simple(kind: String, side: String, arg: Variant = null) -> float:
 				tw.tween_property(h, "position", bp - Vector3(amp, 0.0, 0.0), 0.08 / spd)
 				tw.tween_property(h, "position", bp + Vector3(amp * 0.5, 0.0, 0.0), 0.08 / spd)
 				tw.tween_property(h, "position", bp, 0.10 / spd)
-			return 0.45 / spd
+			dur = 0.45 / spd
 		"dot":
 			if f != null:
 				play_legend_clip(f, "hit", 0.08, spd)
@@ -218,25 +223,27 @@ func play_simple(kind: String, side: String, arg: Variant = null) -> float:
 					vfx.status_burst(f.anchor_position("body"), str(arg))
 				_recoil_holder(side, 0.08, 0.22 / spd)
 				_stage.add_trauma(0.15)
-			return 0.30 / spd
+			dur = 0.30 / spd
 		"regen":
 			if f != null:
 				if vfx != null:
 					vfx.heal(f.anchor_position("body"))
 				_pulse_glow(f, 0.50, 0.30 / spd)
-			return 0.25 / spd
+			dur = 0.25 / spd
 		"revive":
 			if h != null:
 				h.visible = true
 			if f != null:
 				f.reset_dissolve()
 				if h != null:
-					_hop_holder(h, f, _stage.slot_pos(side, _stage.active_index(side)), 0.22, 0.40 / spd)
+					_hop_holder(
+						h, f, _stage.slot_pos(side, _stage.active_index(side)), 0.22, 0.40 / spd
+					)
 				if vfx != null:
 					vfx.revive(f.anchor_position("body"))
 				_pulse_glow(f, 0.95, 0.55 / spd)
 				_stage.add_trauma(0.22)
-			return 0.45 / spd
+			dur = 0.45 / spd
 		"break":
 			if f != null:
 				if vfx != null:
@@ -247,13 +254,13 @@ func play_simple(kind: String, side: String, arg: Variant = null) -> float:
 				var tw: Tween = _track()
 				tw.tween_property(h, "scale", bsc * Vector3(1.10, 0.86, 1.10), 0.10 / spd)
 				tw.tween_property(h, "scale", bsc, 0.16 / spd).set_trans(Tween.TRANS_BACK)
-			return 0.30 / spd
+			dur = 0.30 / spd
 		"status":
 			if f != null:
 				if vfx != null:
 					vfx.status_burst(f.anchor_position("body"), str(arg))
 				f.set_expression("hurt", 0.35 / spd)
-			return 0.28 / spd
+			dur = 0.28 / spd
 		"mega":
 			var col: Color = arg as Color if arg is Color else Color("#f59e0b")
 			if f != null:
@@ -263,8 +270,8 @@ func play_simple(kind: String, side: String, arg: Variant = null) -> float:
 				_pulse_glow(f, 0.90, 0.45 / spd)
 				_stage.add_trauma(0.26)
 				_stage.flash_vignette(col, 0.24, 0.38 / spd)
-			return 0.50 / spd
-	return 0.25 / spd
+			dur = 0.50 / spd
+	return dur
 
 
 func play_ko(side: String) -> float:
@@ -342,19 +349,19 @@ func _play_legend_attack(
 	if elem >= 0:
 		col = col.lerp(BattleWorld3D.element_color(elem), 0.55)
 
-	# 1) Dramatic low-angle close-up + aura + wind + eye glow
+	# 1) Dramatic low-angle 3/4-front close-up + aura + wind + eye glow
 	var cam: BattleCamera3D = _stage.camera_3d()
 	cam.play_shot(
 		[
 			{
-				"pos": home + Vector3(sgn * 0.45, 0.62, 2.25),
-				"look": home + Vector3(0.0, 0.78, 0.0),
-				"fov": 29.0, "roll": -0.055 * sgn, "ease": "out", "dur": 0.24 / spd,
+				"pos": home + Vector3(sgn * 1.52, 0.66, 2.15),
+				"look": home + Vector3(0.0, 0.84, 0.0),
+				"fov": 33.0, "roll": -0.05 * sgn, "ease": "out", "dur": 0.24 / spd,
 			},
 			{
-				"pos": home + Vector3(sgn * 0.72, 0.78, 2.55),
-				"look": home + Vector3(0.0, 0.76, 0.0),
-				"fov": 30.5, "roll": -0.03 * sgn, "ease": "linear", "dur": 0.24 / spd,
+				"pos": home + Vector3(sgn * 1.78, 0.80, 2.38),
+				"look": home + Vector3(0.0, 0.86, 0.0),
+				"fov": 31.5, "roll": -0.025 * sgn, "ease": "linear", "dur": 0.24 / spd,
 			},
 		],
 		"attack_" + actor
@@ -438,7 +445,7 @@ func _play_legend_attack(
 
 func _on_legend_impact(
 	actor: String, target: String, elem: int, outcome: String,
-	crit: bool, big: bool, flat_dir: Vector3
+	crit: bool, _big: bool, flat_dir: Vector3
 ) -> void:
 	_on_impact(actor, target, elem, outcome, crit, true, flat_dir)
 	if outcome == "hit" and _stage.is_inside_tree():

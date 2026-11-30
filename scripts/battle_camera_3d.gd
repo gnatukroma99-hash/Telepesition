@@ -119,20 +119,20 @@ func play_legend_intro(hero_pos: Vector3, side: String, speed: float = 1.0) -> f
 	var d2: float = 0.52 / spd
 	var d3: float = 0.68 / spd
 	var sgn: float = 1.0 if side == "pl" else -1.0
-	var close_look: Vector3 = hero_pos + Vector3(0.0, 0.72, 0.0)
-	var close_a: Vector3 = hero_pos + Vector3(sgn * 0.55, 0.52, 2.35)
-	var close_b: Vector3 = hero_pos + Vector3(sgn * 0.95, 0.92, 2.75)
+	var close_look: Vector3 = hero_pos + Vector3(0.0, 0.78, 0.0)
+	var close_a: Vector3 = hero_pos + Vector3(sgn * 1.48, 0.68, 2.25)
+	var close_b: Vector3 = hero_pos + Vector3(sgn * 1.85, 0.96, 2.55)
 	var keys: Array = [
 		{
-			"pos": close_a, "look": close_look, "fov": 28.0,
-			"roll": -0.05 * sgn, "dur": 0.0,
+			"pos": close_a, "look": close_look, "fov": 32.0,
+			"roll": -0.045 * sgn, "dur": 0.0,
 		},
 		{
-			"pos": close_b, "look": close_look + Vector3(0.0, 0.05, 0.0), "fov": 30.0,
+			"pos": close_b, "look": close_look + Vector3(0.0, 0.06, 0.0), "fov": 33.0,
 			"roll": -0.02 * sgn, "ease": "out", "dur": d1,
 		},
 		{
-			"pos": close_b + Vector3(sgn * 0.25, 0.18, 0.45), "look": close_look, "fov": 32.0,
+			"pos": close_b + Vector3(sgn * 0.25, 0.18, 0.45), "look": close_look, "fov": 34.5,
 			"roll": 0.0, "ease": "linear", "dur": d2,
 		},
 		{

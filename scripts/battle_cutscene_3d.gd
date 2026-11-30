@@ -155,9 +155,8 @@ func step(delta: float) -> void:
 			_layout_letterbox()
 		return
 
-	var dt_scaled: float = minf(delta, 0.05)
 	var dt_real: float = minf(delta / maxf(Engine.time_scale, 0.05), 0.05)
-	_elapsed += dt_scaled
+	_elapsed += delta
 	_fire_due_events()
 	_step_fx(dt_real)
 	_step_caster_lift(dt_real)
@@ -252,9 +251,6 @@ func _ev_charge(dur: float, prof: Dictionary) -> void:
 		BattleChoreo3D.set_legend_eye_glow(caster, 1.0)
 		BattleChoreo3D.set_legend_wind(caster, float(prof["wind_charge"]), Vector3.BACK)
 		caster.set_glow(0.88)
-	if vfx != null and caster != null:
-		vfx.legend_aura(caster, _col, dur + 1.2 / _spd)
-		vfx.ult_effect(_ult_id, "charge", caster, target, dur)
 	if float(prof["charge_trauma"]) > 0.0:
 		_stage.add_trauma(float(prof["charge_trauma"]))
 
@@ -262,20 +258,25 @@ func _ev_charge(dur: float, prof: Dictionary) -> void:
 	var hero: Vector3 = _caster_base_pos
 	var roll: float = float(prof["charge_roll"]) * sgn
 	var low_y: float = float(prof["charge_cam_y"])
+	var look_y: float = 0.92 + _caster_lift_tgt * 0.85
 	var keys: Array = [
 		{
-			"pos": hero + Vector3(sgn * 0.42, low_y, 2.38),
-			"look": hero + Vector3(0.0, 0.72 + _caster_lift_tgt * 0.4, 0.0),
-			"fov": 30.0, "roll": roll, "ease": "out", "unscaled": true, "dur": 0.38 / _spd,
+			"pos": hero + Vector3(sgn * 1.55, low_y + 0.14, 2.28),
+			"look": hero + Vector3(0.0, look_y, 0.0),
+			"fov": 34.0, "roll": roll, "ease": "out", "unscaled": true, "dur": 0.38 / _spd,
 		},
 		{
-			"pos": hero + Vector3(sgn * 0.78, low_y + 0.22, 2.08),
-			"look": hero + Vector3(0.0, 0.80 + _caster_lift_tgt * 0.7, 0.0),
-			"fov": float(prof["charge_fov"]), "roll": roll * 0.65,
+			"pos": hero + Vector3(sgn * 1.88, low_y + 0.32, 2.12),
+			"look": hero + Vector3(0.0, look_y + 0.08, 0.0),
+			"fov": float(prof["charge_fov"]) + 5.0, "roll": roll * 0.65,
 			"ease": "cubic", "unscaled": true, "dur": maxf(0.3, dur - 0.38 / _spd),
 		},
 	]
 	cam.play_shot(keys, "ult")
+
+	if vfx != null and caster != null:
+		vfx.legend_aura(caster, _col, dur + 1.2 / _spd)
+		vfx.ult_effect(_ult_id, "charge", caster, target, dur)
 
 
 func _ev_cutin(dur: float, ult: Dictionary, prof: Dictionary) -> void:
@@ -307,8 +308,6 @@ func _ev_release(dur: float, prof: Dictionary) -> void:
 		BattleChoreo3D.set_legend_eye_glow(caster, 1.0)
 		BattleChoreo3D.set_legend_wind(caster, float(prof["wind_release"]), Vector3.BACK)
 		caster.set_glow(1.0)
-	if vfx != null and caster != null:
-		vfx.ult_effect(_ult_id, "release", caster, target, dur)
 	_stage.add_trauma(0.30)
 
 	var sgn: float = 1.0 if _side == "pl" else -1.0
@@ -331,6 +330,9 @@ func _ev_release(dur: float, prof: Dictionary) -> void:
 	]
 	cam.play_shot(keys, "ult")
 
+	if vfx != null and caster != null:
+		vfx.ult_effect(_ult_id, "release", caster, target, dur)
+
 
 func _ev_hit(idx: int, total: int, prof: Dictionary) -> void:
 	var is_final: bool = idx >= total - 1
@@ -347,9 +349,6 @@ func _ev_hit(idx: int, total: int, prof: Dictionary) -> void:
 	var uv_pt: Vector2 = _stage.stage_uv_for(impact_pt)
 	_stage.set_post_param("focal_point", uv_pt)
 
-	if vfx != null:
-		vfx.ult_effect(_ult_id, "hit", caster, target, 0.65 / _spd)
-		vfx.impact(impact_pt, _elem, 2)
 	if target != null:
 		BattleChoreo3D.play_legend_clip(target, "hit", 0.05, _spd)
 	if t_h != null:
@@ -368,12 +367,12 @@ func _ev_hit(idx: int, total: int, prof: Dictionary) -> void:
 	_stage.set_post_param(
 		"flash_color", Color.WHITE if is_final else _col.lerp(Color.WHITE, 0.62)
 	)
-	_flash_cur = 0.88 if is_final else 0.44
-	_blur_cur = 0.96 if is_final else 0.55
-	_chrom_cur = 0.95 if is_final else 0.48
+	_flash_cur = 0.56 if is_final else 0.36
+	_blur_cur = 0.98 if is_final else 0.58
+	_chrom_cur = 0.96 if is_final else 0.52
 	_shock_active = true
-	_shock_t = 0.001
-	_shock_strength = 1.0 if is_final else 0.62
+	_shock_t = 0.05
+	_shock_strength = 1.0 if is_final else 0.65
 	_stage.add_trauma(0.92 if is_final else (0.52 + float(idx) * 0.12))
 
 	# Alternating punchy camera angles per hit; final hit gets bullet-time 0.3x slow-mo
@@ -383,7 +382,7 @@ func _ev_hit(idx: int, total: int, prof: Dictionary) -> void:
 		[{
 			"pos": foe + cam_off,
 			"look": foe + Vector3(0.0, 0.60, 0.0),
-			"fov": 27.5 if is_final else 32.0,
+			"fov": 28.5 if is_final else 32.0,
 			"roll": (0.06 if is_final else 0.08 * alt),
 			"ease": "expo_out", "unscaled": true, "dur": 0.14 / _spd,
 		}],
@@ -392,14 +391,16 @@ func _ev_hit(idx: int, total: int, prof: Dictionary) -> void:
 	if is_final:
 		_start_slowmo(0.30, 0.38 / _spd)
 
+	if vfx != null:
+		vfx.impact(impact_pt, _elem, 2)
+		vfx.ult_effect(_ult_id, "hit", caster, target, 0.65 / _spd)
+
 
 func _ev_finale(dur: float, _prof: Dictionary) -> void:
 	_restore_slowmo()
 	var caster: Tubby3D = _stage.active_fighter(_side)
 	var target: Tubby3D = _stage.active_fighter(_target)
 	var vfx: BattleVFX3D = _stage.vfx_3d()
-	if vfx != null and caster != null:
-		vfx.ult_effect(_ult_id, "finale", caster, target, dur)
 
 	_caster_lift_tgt = 0.0
 	_dim_tgt = 0.0
@@ -429,6 +430,9 @@ func _ev_finale(dur: float, _prof: Dictionary) -> void:
 		],
 		"ult", "overview"
 	)
+
+	if vfx != null and caster != null:
+		vfx.ult_effect(_ult_id, "finale", caster, target, dur)
 
 
 func _finish_cutscene() -> void:
@@ -470,12 +474,12 @@ func _step_fx(dt_real: float) -> void:
 	_dim_cur = move_toward(_dim_cur, _dim_tgt, dt_real * 2.8)
 	_desat_cur = move_toward(_desat_cur, _desat_tgt, dt_real * 2.6)
 	_mood_cur = move_toward(_mood_cur, _mood_tgt, dt_real * 2.4)
-	_flash_cur = move_toward(_flash_cur, 0.0, dt_real * 3.1)
-	_blur_cur = move_toward(_blur_cur, 0.0, dt_real * 2.4)
-	_chrom_cur = move_toward(_chrom_cur, 0.0, dt_real * 2.2)
+	_flash_cur = move_toward(_flash_cur, 0.0, dt_real * 2.5)
+	_blur_cur = move_toward(_blur_cur, 0.0, dt_real * 1.65)
+	_chrom_cur = move_toward(_chrom_cur, 0.0, dt_real * 1.55)
 
 	if _shock_active:
-		_shock_t += dt_real * 2.35
+		_shock_t += dt_real * 1.85
 		if _shock_t >= 1.0:
 			_shock_active = false
 			_shock_t = 0.0

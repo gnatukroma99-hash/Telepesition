@@ -108,26 +108,26 @@ func build() -> void:
 func apply_quality() -> void:
 	if not _built:
 		return
-	# 1. Environment glow (bloom on emissive runes, crystals, VFX, legend eyes)
+	# 1. Environment glow (bloom on emissive runes, crystals, VFX, legend eyes — not stone/grass)
 	var glow_on: bool = GraphicsQuality.glow()
 	var gs: float = GraphicsQuality.glow_strength()
 	_env.glow_enabled = glow_on
 	if glow_on:
 		_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-		_env.glow_hdr_threshold = 0.96 if gs <= 1.05 else 0.86
-		_env.glow_hdr_scale = 1.6
-		_env.glow_intensity = 0.45 * gs
-		_env.glow_strength = 0.88 if gs <= 1.05 else 1.05
-		_env.glow_bloom = 0.10 if gs <= 1.05 else 0.20
-		_env.set_glow_level(0, 0.35)
-		_env.set_glow_level(1, 0.65)
-		_env.set_glow_level(2, 0.45)
-		_env.set_glow_level(3, 0.20)
+		_env.glow_hdr_threshold = 1.18 if gs <= 1.05 else 1.06
+		_env.glow_hdr_scale = 1.45
+		_env.glow_intensity = 0.34 * gs
+		_env.glow_strength = 0.80 if gs <= 1.05 else 0.95
+		_env.glow_bloom = 0.04 if gs <= 1.05 else 0.09
+		_env.set_glow_level(0, 0.30)
+		_env.set_glow_level(1, 0.58)
+		_env.set_glow_level(2, 0.38)
+		_env.set_glow_level(3, 0.16)
 		_env.set_glow_level(4, 0.0)
 	_env.adjustment_enabled = GraphicsQuality.rank() >= 3
 	if _env.adjustment_enabled:
-		_env.adjustment_saturation = 1.06
-		_env.adjustment_contrast = 1.03
+		_env.adjustment_saturation = 1.05
+		_env.adjustment_contrast = 1.02
 
 	# 2. Sun shadows (high = 2048, ultra = 4096 soft; low/medium = off -> blobs)
 	var sh_on: bool = GraphicsQuality.shadows()
@@ -135,10 +135,10 @@ func apply_quality() -> void:
 	if sh_on:
 		RenderingServer.directional_shadow_atlas_set_size(GraphicsQuality.shadow_size(), true)
 		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		_sun.directional_shadow_max_distance = 18.0
-		_sun.shadow_bias = 0.025
-		_sun.shadow_normal_bias = 0.75
-		_sun.shadow_blur = 2.2 if GraphicsQuality.rank() >= 3 else 1.4
+		_sun.directional_shadow_max_distance = 16.0
+		_sun.shadow_bias = 0.015
+		_sun.shadow_normal_bias = 0.35
+		_sun.shadow_blur = 2.1 if GraphicsQuality.rank() >= 3 else 1.3
 	var cast_mode: GeometryInstance3D.ShadowCastingSetting = (
 		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if sh_on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -463,7 +463,7 @@ func _apply_atmosphere(_snap: bool) -> void:
 	var base_hor: Color = Color(0.76, 0.92, 1.0).lerp(Color(0.38, 0.22, 0.56), n)
 	var hor_tint: Color = base_hor.lerp(_en_elem_cur, lerpf(0.28, 0.34, n))
 	hor_tint = hor_tint.lerp(_ult_col.darkened(0.55), _ult_mood * 0.78)
-	var shadow_col: Color = Color(0.44, 0.58, 0.76).lerp(Color(0.24, 0.22, 0.48), n)
+	var shadow_col: Color = Color(0.34, 0.48, 0.68).lerp(Color(0.20, 0.18, 0.44), n)
 	var rim_col: Color = Color(1.0, 0.98, 0.90).lerp(Color(0.68, 0.78, 1.0), n)
 	rim_col = rim_col.lerp(_ult_col.lerp(Color.WHITE, 0.4), _ult_mood * 0.65)
 
@@ -481,11 +481,11 @@ func _apply_atmosphere(_snap: bool) -> void:
 
 	if _grass_mat != null:
 		_grass_mat.set_shader_parameter(
-			"albedo_color", Color("#64df4c").lerp(Color("#246052"), n)
+			"albedo_color", Color("#50cc42").lerp(Color("#1f564a"), n)
 		)
 	if _flower_mat != null:
 		_flower_mat.set_shader_parameter(
-			"albedo_color", Color("#ffffff").lerp(Color("#a89cd0"), n)
+			"albedo_color", Color("#f2ecf8").lerp(Color("#8c80b8"), n)
 		)
 
 	# Clouds stay soft milky white in day and dreamy twilight lavender at night
@@ -518,19 +518,19 @@ func _apply_atmosphere(_snap: bool) -> void:
 func _update_emissive_pulse() -> void:
 	var pulse: float = 0.5 + 0.5 * sin(_time * 2.4)
 	var n: float = _night_mix
-	var glow_mul: float = 1.0 + GraphicsQuality.glow_strength() * 0.25 + _ult_mood * 0.45
-	var rune_e: float = (lerpf(0.78, 1.12, n) + pulse * 0.18) * glow_mul
-	var crys_e: float = (lerpf(0.68, 1.04, n) + (1.0 - pulse) * 0.20) * glow_mul
+	var glow_mul: float = 1.0 + GraphicsQuality.glow_strength() * 0.36 + _ult_mood * 0.48
+	var rune_e: float = (lerpf(0.84, 1.18, n) + pulse * 0.18) * glow_mul
+	var crys_e: float = (lerpf(0.76, 1.10, n) + (1.0 - pulse) * 0.20) * glow_mul
 	_mat_rune_pl.set_shader_parameter("emission_strength", rune_e)
 	_mat_rune_en.set_shader_parameter("emission_strength", rune_e)
 	_mat_crystal_en.set_shader_parameter("emission_strength", crys_e)
 
 
 func _build_world_extras() -> void:
-	_grass_mat = _make_env_mat(Color("#64df4c"), 0.20, 0.26)
-	_grass_mat.set_shader_parameter("wind_strength", 0.055)
-	_grass_mat.set_shader_parameter("wind_speed", 2.3)
-	_grass_mat.set_shader_parameter("instance_color_mix", 0.85)
+	_grass_mat = _make_env_mat(Color("#50cc42"), 0.15, 0.18)
+	_grass_mat.set_shader_parameter("wind_strength", 0.048)
+	_grass_mat.set_shader_parameter("wind_speed", 2.2)
+	_grass_mat.set_shader_parameter("instance_color_mix", 0.78)
 	_grass_mat.set_shader_parameter("cel_smoothness", 0.10)
 
 	var g_mm := MultiMesh.new()
@@ -541,7 +541,7 @@ func _build_world_extras() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 33071
 	var grass_cols: Array[Color] = [
-		Color("#7cf054"), Color("#56d444"), Color("#94f266"), Color("#42be46"),
+		Color("#68da4c"), Color("#4bc83e"), Color("#7de258"), Color("#3eb440"),
 	]
 	for i in GRASS_MAX_COUNT:
 		var ang: float = float(i) * 2.399963 + rng.randf_range(-0.18, 0.18)
@@ -553,9 +553,9 @@ func _build_world_extras() -> void:
 		if pz > 3.8 and absf(px) < 2.8:
 			pz = -absf(pz) - 1.5
 		var py: float = maxf(0.0, (rad - 4.6) * 0.025)
-		var sc: float = rng.randf_range(0.75, 1.38)
+		var sc: float = rng.randf_range(0.72, 1.20)
 		var b: Basis = Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(
-			Vector3(sc, sc * rng.randf_range(0.85, 1.35), sc)
+			Vector3(sc, sc * rng.randf_range(0.75, 1.15), sc)
 		)
 		g_mm.set_instance_transform(i, Transform3D(b, Vector3(px, py, pz)))
 		g_mm.set_instance_color(i, grass_cols[i % grass_cols.size()])
@@ -567,11 +567,11 @@ func _build_world_extras() -> void:
 	_grass_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_grass_mmi)
 
-	_flower_mat = _make_env_mat(Color("#ffffff"), 0.24, 0.34)
-	_flower_mat.set_shader_parameter("wind_strength", 0.04)
+	_flower_mat = _make_env_mat(Color("#f2ecf8"), 0.14, 0.22)
+	_flower_mat.set_shader_parameter("wind_strength", 0.035)
 	_flower_mat.set_shader_parameter("wind_speed", 1.9)
-	_flower_mat.set_shader_parameter("instance_color_mix", 0.92)
-	_flower_mat.set_shader_parameter("emission_strength", 0.08)
+	_flower_mat.set_shader_parameter("instance_color_mix", 0.95)
+	_flower_mat.set_shader_parameter("emission_strength", 0.0)
 
 	var f_mm := MultiMesh.new()
 	f_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -579,8 +579,8 @@ func _build_world_extras() -> void:
 	f_mm.mesh = _flower_mesh
 	f_mm.instance_count = FLOWER_ULTRA_COUNT
 	var flower_cols: Array[Color] = [
-		Color("#ff8ec8"), Color("#ffe066"), Color("#a89cff"),
-		Color("#7ee8ff"), Color("#ffa876"), Color("#fff2fa"),
+		Color("#ff6cb8"), Color("#ffc83d"), Color("#8e7eff"),
+		Color("#48d4ff"), Color("#ff8854"), Color("#ff82aa"),
 	]
 	for j in FLOWER_ULTRA_COUNT:
 		var fang: float = float(j) * 2.399963 + 0.7 + rng.randf_range(-0.22, 0.22)
