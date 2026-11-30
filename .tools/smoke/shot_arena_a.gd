@@ -40,7 +40,7 @@ func _ready() -> void:
 		arena.en_bar.value < en_hp0 and arena.pl_bar.value == pl_hp0,
 		"mid-turn 3D: enemy bar dropped (%.0f->%.0f), player bar still full (%.0f)" % [
 			en_hp0, arena.en_bar.value, arena.pl_bar.value
-		],
+		]
 	)
 	await _shot("arena_a_3d_mid_turn_pl_hit")
 	await _wait_idle(arena)
@@ -61,7 +61,7 @@ func _ready() -> void:
 			arena.pl_bar.value == pl_hp1 and arena.en_bar.value == mid_en,
 			"mid-turn 3D->2D keeps display HP (pl %.0f, en %.0f)" % [
 				arena.pl_bar.value, arena.en_bar.value
-			],
+			]
 		)
 		await _shot("arena_a_2d_mid_turn_switched")
 		await _wait_idle(arena)

@@ -7,6 +7,7 @@ var sky_rect: ColorRect
 var fx: FXManager
 var custard_lbl: Label
 var gfx_btn: Button
+var quality_btn: GraphicsSelector
 var theme_btn: Button
 var content_box: Control
 var current_tab: String = "home"
@@ -86,6 +87,9 @@ func _build_root_layout() -> void:
 	gfx_btn.pressed.connect(_toggle_graphics)
 	th.add_child(gfx_btn)
 
+	quality_btn = GraphicsSelector.new()
+	th.add_child(quality_btn)
+
 	theme_btn = Button.new()
 	theme_btn.custom_minimum_size = Vector2(74, 42)
 	theme_btn.pressed.connect(_toggle_night)
@@ -146,6 +150,8 @@ func _apply_sky() -> void:
 func _update_gfx_btn() -> void:
 	if gfx_btn:
 		gfx_btn.text = "3D" if Settings.graphics_3d else "2D"
+	if is_instance_valid(quality_btn):
+		quality_btn.sync_from_settings()
 
 func _toggle_graphics() -> void:
 	Settings.set_graphics_3d(not Settings.graphics_3d)
@@ -207,13 +213,7 @@ func _render_home() -> void:
 	stage_holder.custom_minimum_size = Vector2(260, 260)
 	hbox.add_child(stage_holder)
 	if show_art_mode and p.get("art", "") != "":
-		var tr := TextureRect.new()
-		tr.texture = load(p["art"])
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-		tr.material = holo_mat
-		stage_holder.add_child(tr)
+		_add_art_rect(stage_holder, str(p["art"]))
 	else:
 		hero_view = _add_creature_view(stage_holder, Vector2(260, 260), p, 1.0)
 
@@ -242,12 +242,8 @@ func _render_home() -> void:
 	var xp_bar := ProgressBar.new()
 	xp_bar.custom_minimum_size = Vector2(0, 14)
 	xp_bar.show_percentage = false
-	if lvl >= GameData.MAX_LVL:
-		xp_bar.max_value = 1.0
-		xp_bar.value = 1.0
-	else:
-		xp_bar.max_value = float(maxi(1, need))
-		xp_bar.value = clampf(float(xp), 0.0, xp_bar.max_value)
+	xp_bar.max_value = 1.0 if lvl >= GameData.MAX_LVL else float(maxi(1, need))
+	xp_bar.value = 1.0 if lvl >= GameData.MAX_LVL else clampf(float(xp), 0.0, xp_bar.max_value)
 	_style_xp_bar(xp_bar)
 	info.add_child(xp_bar)
 
@@ -461,26 +457,16 @@ func _confirm_release(p: Dictionary) -> void:
 	dlg.popup_centered()
 
 func _style_xp_bar(bar: ProgressBar) -> void:
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.07, 0.04, 0.14, 0.9)
-	bg.set_corner_radius_all(6)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("#38bdf8")
-	fill.set_corner_radius_all(6)
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", _make_box(Color(0.07, 0.04, 0.14, 0.9), 6))
+	bar.add_theme_stylebox_override("fill", _make_box(Color("#38bdf8"), 6))
 
 func _make_inner_panel() -> PanelContainer:
 	var pc := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.05, 0.16, 0.85)
-	sb.border_color = Color(0.35, 0.25, 0.55, 0.7)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(14)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
+	var sb: StyleBoxFlat = _make_box(
+		Color(0.08, 0.05, 0.16, 0.85), 14, Color(0.35, 0.25, 0.55, 0.7), 2
+	)
+	sb.content_margin_left = 10; sb.content_margin_right = 10
+	sb.content_margin_top = 8; sb.content_margin_bottom = 8
 	pc.add_theme_stylebox_override("panel", sb)
 	return pc
 
@@ -748,45 +734,30 @@ func _show_battle_result(won: bool) -> void:
 	vb.add_child(hdr)
 
 	if is_prac:
-		var pl := Label.new()
-		pl.text = "Тренировочный бой — без наград и опыта."
-		vb.add_child(pl)
+		vb.add_child(_make_lbl("Тренировочный бой — без наград и опыта."))
 	else:
 		var got_c: int = int(res.get("custard", 0))
 		var got_xp: int = int(res.get("xp", 0))
-		var rew_lbl := Label.new()
-		rew_lbl.text = "Награда: +%d пузи-крема · Опыт каждому бойцу: +%d" % [got_c, got_xp]
-		rew_lbl.add_theme_color_override("font_color", Color("#ffd23f"))
-		rew_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		vb.add_child(rew_lbl)
-
+		vb.add_child(_make_lbl(
+			"Награда: +%d пузи-крема · Опыт каждому бойцу: +%d" % [got_c, got_xp],
+			0, Color("#ffd23f"), true
+		))
 		var t_idx: int = int(res.get("trial_index", -1))
 		if t_idx >= 0:
-			var t_lbl := Label.new()
-			if bool(res.get("trial_passed", false)):
-				if bool(res.get("first_clear", false)):
-					t_lbl.text = "Испытание %d пройдено впервые!" % (t_idx + 1)
-				else:
-					t_lbl.text = "Испытание %d пройдено!" % (t_idx + 1)
-				t_lbl.add_theme_color_override("font_color", Color("#4ade80"))
-			else:
-				t_lbl.text = "Испытание %d не пройдено." % (t_idx + 1)
-				t_lbl.add_theme_color_override("font_color", Color("#fca5a5"))
-			vb.add_child(t_lbl)
-
+			var passed: bool = bool(res.get("trial_passed", false))
+			var t_txt: String = (
+				("Испытание %d пройдено впервые!" if bool(res.get("first_clear", false))
+				else "Испытание %d пройдено!") if passed else "Испытание %d не пройдено."
+			) % (t_idx + 1)
+			vb.add_child(_make_lbl(t_txt, 0, Color("#4ade80") if passed else Color("#fca5a5")))
 		var lvl_ups: Array = res.get("level_ups", [])
 		if not lvl_ups.is_empty():
 			var lu_parts: PackedStringArray = PackedStringArray()
 			for lu_v in lvl_ups:
 				var lu: Dictionary = lu_v
 				var cu: Dictionary = GameData.get_by_uid(int(lu["uid"]))
-				var cname: String = str(cu.get("name", "Персонаж"))
-				lu_parts.append("%s: ур. %d!" % [cname, int(lu["to"])])
-			var lu_lbl := Label.new()
-			lu_lbl.text = "Повышение уровня: " + ", ".join(lu_parts)
-			lu_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lu_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
-			vb.add_child(lu_lbl)
+				lu_parts.append("%s: ур. %d!" % [str(cu.get("name", "Персонаж")), int(lu["to"])])
+			vb.add_child(_make_lbl("Повышение уровня: " + ", ".join(lu_parts), 0, Color("#7dd3fc"), true))
 
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 10)
@@ -835,13 +806,7 @@ func _render_supremes() -> void:
 		holder.custom_minimum_size = Vector2(220, 220)
 		row.add_child(holder)
 		if show_art_mode:
-			var tr := TextureRect.new()
-			tr.texture = load(demo["art"])
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-			tr.material = holo_mat
-			holder.add_child(tr)
+			_add_art_rect(holder, str(demo["art"]))
 		else:
 			_add_creature_view(holder, Vector2(220, 220), demo, 1.0)
 
@@ -850,17 +815,16 @@ func _render_supremes() -> void:
 		inf.add_theme_constant_override("separation", 6)
 		row.add_child(inf)
 
-		var nm := Label.new()
-		nm.text = "👑 %s  [Высш. лега]" % demo["name"]
-		nm.add_theme_font_size_override("font_size", 20)
-		inf.add_child(nm)
-
-		var rec := Label.new()
-		rec.text = "Рецепт: " + demo["recipe"]
-		rec.add_theme_color_override("font_color", Color("#ffd23f"))
-		inf.add_child(rec)
-
+		inf.add_child(_make_lbl("👑 %s  [Высш. лега]" % demo["name"], 20))
+		inf.add_child(_make_lbl("Рецепт: " + demo["recipe"], 0, Color("#ffd23f")))
 		inf.add_child(_build_passives_label(demo))
+
+		var ult_cfg: Dictionary = GameData.ULTS.get(key, {})
+		if not ult_cfg.is_empty():
+			var ucol: Color = Color(str(ult_cfg.get("col", "#f472b6"))).lightened(0.28)
+			inf.add_child(_make_lbl(
+				"Ульта: %s — %s" % [str(ult_cfg["n"]), str(ult_cfg["d"])], 15, ucol, true
+			))
 
 		var test_b := _make_btn("⚔️ Тест-бой за %s!" % demo["name"], Vector2(0, 48))
 		var sup_k: String = key
@@ -900,28 +864,20 @@ func _build_trials_ladder() -> PanelContainer:
 		info.add_theme_constant_override("separation", 2)
 		hrow.add_child(info)
 
-		var t_nm := Label.new()
-		t_nm.text = "Испытание %d: %s" % [i + 1, leg_name]
-		t_nm.add_theme_font_size_override("font_size", 18)
-		info.add_child(t_nm)
-
-		var req := Label.new()
-		req.text = "Рекомендуемый уровень: %d · Награда: %d пузи-крема" % [t_lvl, t_rew]
-		req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		req.add_theme_color_override("font_color", Color("#ffd23f"))
-		info.add_child(req)
-
-		var st_lbl := Label.new()
-		if is_done:
-			st_lbl.text = "Статус: Пройдено"
-			st_lbl.add_theme_color_override("font_color", Color("#4ade80"))
-		elif is_open:
-			st_lbl.text = "Статус: Доступно"
-			st_lbl.add_theme_color_override("font_color", Color("#38bdf8"))
-		else:
-			st_lbl.text = "Статус: Закрыто — пройди предыдущее"
-			st_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
-		info.add_child(st_lbl)
+		info.add_child(_make_lbl("Испытание %d: %s" % [i + 1, leg_name], 18))
+		info.add_child(_make_lbl(
+			"Рекомендуемый уровень: %d · Награда: %d пузи-крема" % [t_lvl, t_rew],
+			0, Color("#ffd23f"), true
+		))
+		var st_txt: String = (
+			"Статус: Пройдено" if is_done else (
+				"Статус: Доступно" if is_open else "Статус: Закрыто — пройди предыдущее"
+			)
+		)
+		var st_col: Color = Color("#4ade80") if is_done else (
+			Color("#38bdf8") if is_open else Color("#94a3b8")
+		)
+		info.add_child(_make_lbl(st_txt, 0, st_col))
 
 		var start_b := Button.new()
 		start_b.text = "Начать испытание"
@@ -966,6 +922,19 @@ func _build_passives_label(p: Dictionary) -> Label:
 	lbl.add_theme_font_size_override("font_size", 14)
 	return lbl
 
+func _make_lbl(
+	txt: String, sz: int = 0, col: Color = Color.TRANSPARENT, wrap: bool = false
+) -> Label:
+	var lbl := Label.new()
+	lbl.text = txt
+	if sz > 0:
+		lbl.add_theme_font_size_override("font_size", sz)
+	if col.a > 0.0:
+		lbl.add_theme_color_override("font_color", col)
+	if wrap:
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return lbl
+
 func _make_btn(txt: String, min_size: Vector2, expand: bool = false) -> Button:
 	var b := Button.new()
 	b.text = txt
@@ -984,13 +953,29 @@ func _add_creature_view(
 	cv.show_creature(p, facing)
 	return cv
 
+func _add_art_rect(holder: Control, art_path: String) -> void:
+	var tr := TextureRect.new()
+	tr.texture = load(art_path)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.material = holo_mat
+	holder.add_child(tr)
+
+func _make_box(
+	bg: Color, radius: int, border: Color = Color.TRANSPARENT, bw: int = 0
+) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(radius)
+	if bw > 0:
+		sb.border_color = border
+		sb.set_border_width_all(bw)
+	return sb
+
 func _make_card_panel(border_col: Color) -> PanelContainer:
 	var pc := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.12, 0.08, 0.22, 0.88)
-	sb.border_color = border_col
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(20)
+	var sb: StyleBoxFlat = _make_box(Color(0.12, 0.08, 0.22, 0.88), 20, border_col, 3)
 	sb.content_margin_left = 16; sb.content_margin_right = 16
 	sb.content_margin_top = 14; sb.content_margin_bottom = 14
 	pc.add_theme_stylebox_override("panel", sb)

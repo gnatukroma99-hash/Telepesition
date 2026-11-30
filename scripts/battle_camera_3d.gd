@@ -17,10 +17,12 @@ var _shot_name: String = "overview"
 var _cur_pos: Vector3 = OVERVIEW_POS
 var _cur_look: Vector3 = OVERVIEW_LOOK
 var _cur_fov: float = OVERVIEW_FOV
+var _cur_roll: float = 0.0
 
 var _from_pos: Vector3 = OVERVIEW_POS
 var _from_look: Vector3 = OVERVIEW_LOOK
 var _from_fov: float = OVERVIEW_FOV
+var _from_roll: float = 0.0
 var _keys: Array = []
 var _key_idx: int = 0
 var _key_elapsed: float = 0.0
@@ -55,13 +57,15 @@ func snap_to(pos: Vector3, look: Vector3, p_fov: float, shot_name: String = "ove
 	_cur_pos = pos
 	_cur_look = look
 	_cur_fov = p_fov
+	_cur_roll = 0.0
 	_from_pos = pos
 	_from_look = look
 	_from_fov = p_fov
+	_from_roll = 0.0
 	_apply_camera_transform()
 
 
-## Plays a sequence of keyframes: each entry is {pos, look, fov, dur}.
+## Plays a sequence of keyframes: each entry is {pos, look, fov, dur, roll?, ease?, unscaled?}.
 ## Reused by 3D-3 ult cutscenes as well as all standard battle shots.
 func play_shot(keys: Array, shot_name: String = "", finish_shot: String = "") -> void:
 	_orbit_active = false
@@ -77,6 +81,7 @@ func play_shot(keys: Array, shot_name: String = "", finish_shot: String = "") ->
 	_from_pos = _cur_pos
 	_from_look = _cur_look
 	_from_fov = _cur_fov
+	_from_roll = _cur_roll
 	_playing = true
 	# Handle zero-duration initial snap keyframe immediately
 	var first_dur: float = float((_keys[0] as Dictionary).get("dur", 0.0))
@@ -85,9 +90,11 @@ func play_shot(keys: Array, shot_name: String = "", finish_shot: String = "") ->
 		_cur_pos = k0.get("pos", _cur_pos)
 		_cur_look = k0.get("look", _cur_look)
 		_cur_fov = float(k0.get("fov", _cur_fov))
+		_cur_roll = float(k0.get("roll", 0.0))
 		_from_pos = _cur_pos
 		_from_look = _cur_look
 		_from_fov = _cur_fov
+		_from_roll = _cur_roll
 		_key_idx = 1
 		if _key_idx >= _keys.size():
 			_playing = false
@@ -98,9 +105,152 @@ func play_shot(keys: Array, shot_name: String = "", finish_shot: String = "") ->
 
 func play_overview(dur: float = 0.45) -> void:
 	play_shot(
-		[{"pos": OVERVIEW_POS, "look": OVERVIEW_LOOK, "fov": OVERVIEW_FOV, "dur": maxf(0.0, dur)}],
+		[{
+			"pos": OVERVIEW_POS, "look": OVERVIEW_LOOK, "fov": OVERVIEW_FOV,
+			"roll": 0.0, "dur": maxf(0.0, dur),
+		}],
 		"overview"
 	)
+
+
+func play_legend_intro(
+	hero_pos: Vector3, side: String, speed: float = 1.0, fighter: Tubby3D = null
+) -> float:
+	var spd: float = maxf(speed, 0.1)
+	var d1: float = 0.62 / spd
+	var d2: float = 0.52 / spd
+	var d3: float = 0.68 / spd
+	var sgn: float = 1.0 if side == "pl" else -1.0
+	var close_a: Vector3
+	var close_b: Vector3
+	var close_look: Vector3
+	var fov_a: float = 34.0
+	if fighter != null and fighter.is_inside_tree():
+		var f_a: Dictionary = hero_front_shot(fighter, {
+			"fov": 34.0, "letterbox": false, "yaw_bias": 0.34,
+			"pitch_drop": 0.24, "full_body": false, "dist_scale": 1.02,
+		})
+		var f_b: Dictionary = hero_front_shot(fighter, {
+			"fov": 35.5, "letterbox": false, "yaw_bias": 0.44,
+			"pitch_drop": 0.14, "full_body": false, "dist_scale": 1.12,
+		})
+		close_a = f_a["pos"]
+		close_b = f_b["pos"]
+		close_look = f_a["look"]
+		fov_a = float(f_a["fov"])
+	else:
+		close_look = hero_pos + Vector3(0.0, 0.95, 0.0)
+		close_a = hero_pos + Vector3(sgn * 1.85, 0.85, 2.75)
+		close_b = hero_pos + Vector3(sgn * 2.25, 1.10, 3.05)
+	var keys: Array = [
+		{
+			"pos": close_a, "look": close_look, "fov": fov_a,
+			"roll": -0.04 * sgn, "dur": 0.0,
+		},
+		{
+			"pos": close_b, "look": close_look + Vector3(0.0, 0.04, 0.0), "fov": fov_a + 1.5,
+			"roll": -0.015 * sgn, "ease": "out", "dur": d1,
+		},
+		{
+			"pos": close_b.lerp(OVERVIEW_POS, 0.18), "look": close_look, "fov": fov_a + 2.5,
+			"roll": 0.0, "ease": "linear", "dur": d2,
+		},
+		{
+			"pos": OVERVIEW_POS, "look": OVERVIEW_LOOK, "fov": OVERVIEW_FOV,
+			"roll": 0.0, "ease": "cubic", "dur": d3,
+		},
+	]
+	play_shot(keys, "intro", "overview")
+	return d1 + d2 + d3
+
+
+## Computes world-space framing metrics for a fighter using Legend3D.local_bounds() and head bone.
+static func hero_frame_info(fighter: Tubby3D) -> Dictionary:
+	var xf: Transform3D = fighter.global_transform
+	var fwd := Vector3(xf.basis.z.x, 0.0, xf.basis.z.z)
+	fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.BACK
+	var right: Vector3 = Vector3.UP.cross(fwd).normalized()
+	var front_side: Vector3 = right if right.z >= 0.0 else -right
+	var lb: AABB = (
+		(fighter as Legend3D).local_bounds() if fighter is Legend3D
+		else AABB(Vector3(-0.45, 0.0, -0.35), Vector3(0.90, 1.15, 0.70))
+	)
+	var sc_v: Vector3 = xf.basis.get_scale()
+	var sc: float = maxf(0.1, (sc_v.x + sc_v.y + sc_v.z) / 3.0)
+	var min_y: float = xf.origin.y + lb.position.y * sc
+	var max_y: float = xf.origin.y + lb.end.y * sc
+	var height: float = maxf(0.95, max_y - min_y)
+	var half_w: float = maxf(absf(lb.position.x), absf(lb.end.x)) * sc
+	var front_z: float = maxf(0.35, lb.end.z * sc)
+	var head_p: Vector3 = (
+		(fighter as Legend3D).bone_position("head") if fighter is Legend3D
+		else fighter.anchor_position("head")
+	)
+	var chest_p: Vector3 = (
+		(fighter as Legend3D).bone_position("chest") if fighter is Legend3D
+		else fighter.anchor_position("body")
+	)
+	return {
+		"origin": xf.origin, "fwd": fwd, "front_side": front_side,
+		"min_y": min_y, "max_y": max_y, "height": height,
+		"half_w": half_w, "front_z": front_z,
+		"head": head_p, "chest": chest_p,
+	}
+
+
+## Computes an unobstructed 3/4-front hero camera {pos, look, fov} with guaranteed bounds clearance.
+static func hero_front_shot(fighter: Tubby3D, opts: Dictionary = {}) -> Dictionary:
+	var info: Dictionary = hero_frame_info(fighter)
+	var fwd: Vector3 = info["fwd"]
+	var front_side: Vector3 = info["front_side"]
+	var origin: Vector3 = info["origin"]
+	var min_y: float = float(info["min_y"])
+	var max_y: float = float(info["max_y"])
+	var height: float = float(info["height"])
+	var half_w: float = float(info["half_w"])
+	var front_z: float = float(info["front_z"])
+	var head_p: Vector3 = info["head"]
+	var chest_p: Vector3 = info["chest"]
+
+	var fov_v: float = float(opts.get("fov", 36.0))
+	var lift: float = float(opts.get("lift", 0.0))
+	var letterbox: bool = bool(opts.get("letterbox", true))
+	var full_body: bool = bool(opts.get("full_body", false))
+	var yaw_bias: float = float(opts.get("yaw_bias", 0.36))
+	var pitch_drop: float = float(opts.get("pitch_drop", 0.28))
+	var dist_scale: float = float(opts.get("dist_scale", 1.0))
+
+	var top_y: float = max_y + lift + 0.14
+	var bot_y: float = min_y + lift - 0.06
+	var look_y: float
+	var need_half_h: float
+	if full_body:
+		look_y = lerpf(bot_y, top_y, 0.50)
+		need_half_h = maxf((top_y - bot_y) * 0.54, 0.72)
+	else:
+		var upper_mid: float = lerpf(chest_p.y + lift, top_y, 0.44)
+		look_y = maxf(head_p.y + lift * 0.80 - height * 0.06, upper_mid)
+		need_half_h = maxf(top_y - look_y + 0.08, height * 0.44)
+
+	var tan_half: float = tan(deg_to_rad(fov_v * 0.5))
+	var usable_v: float = 0.74 if letterbox else 0.84
+	var dist_v: float = need_half_h / maxf(tan_half * usable_v, 0.05)
+	var dist_h: float = (half_w * 1.18) / maxf(tan_half * 2.45 * 0.82, 0.1)
+	var dist_clear: float = front_z + maxf(1.85, half_w * 1.15)
+	var dist: float = maxf(dist_v, maxf(dist_h, dist_clear)) * dist_scale
+
+	var cam_dir: Vector3 = (fwd + front_side * yaw_bias).normalized()
+	var anchor_xz := Vector3(
+		lerpf(origin.x, head_p.x, 0.45),
+		0.0,
+		lerpf(origin.z, head_p.z, 0.45)
+	)
+	var cam_y: float = maxf(0.58, look_y - pitch_drop)
+	return {
+		"pos": anchor_xz + cam_dir * dist + Vector3(0.0, cam_y, 0.0),
+		"look": anchor_xz + Vector3(0.0, look_y, 0.0),
+		"fov": fov_v,
+	}
 
 
 func play_intro(speed: float = 1.0) -> float:
@@ -250,19 +400,25 @@ func _process(delta: float) -> void:
 	if _playing and _key_idx < _keys.size():
 		var k: Dictionary = _keys[_key_idx]
 		var dur: float = maxf(float(k.get("dur", 0.0)), 0.0001)
-		_key_elapsed += dt
+		var step_dt: float = dt
+		if bool(k.get("unscaled", false)):
+			step_dt = minf(delta / maxf(Engine.time_scale, 0.05), 0.05)
+		_key_elapsed += step_dt
 		var u: float = clampf(_key_elapsed / dur, 0.0, 1.0)
-		var e: float = _cubic_in_out(u)
+		var e: float = _eval_ease(u, str(k.get("ease", "cubic")))
 		var tgt_pos: Vector3 = k.get("pos", _from_pos)
 		var tgt_look: Vector3 = k.get("look", _from_look)
 		var tgt_fov: float = float(k.get("fov", _from_fov))
+		var tgt_roll: float = float(k.get("roll", 0.0))
 		_cur_pos = _from_pos.lerp(tgt_pos, e)
 		_cur_look = _from_look.lerp(tgt_look, e)
 		_cur_fov = lerpf(_from_fov, tgt_fov, e)
+		_cur_roll = lerpf(_from_roll, tgt_roll, e)
 		if u >= 1.0:
 			_from_pos = tgt_pos
 			_from_look = tgt_look
 			_from_fov = tgt_fov
+			_from_roll = tgt_roll
 			_key_idx += 1
 			_key_elapsed = 0.0
 			if _key_idx >= _keys.size():
@@ -278,6 +434,7 @@ func _process(delta: float) -> void:
 			cos(_orbit_angle) * _orbit_radius
 		)
 		_cur_look = _orbit_center
+		_cur_roll = lerpf(_cur_roll, 0.0, minf(1.0, dt * 6.0))
 
 	_apply_camera_transform()
 
@@ -286,6 +443,8 @@ func _apply_camera_transform() -> void:
 	var drift_w: float = 1.0 if _shot_name == "overview" else 0.30
 	if _shot_name == "intro":
 		drift_w = 0.15
+	elif _shot_name.begins_with("ult"):
+		drift_w = 0.06
 	var drift_pos: Vector3 = Vector3(
 		sin(_t * 0.72) * 0.045 + cos(_t * 0.41) * 0.020,
 		sin(_t * 1.15) * 0.024,
@@ -303,6 +462,8 @@ func _apply_camera_transform() -> void:
 	if dir.length_squared() < 0.0001:
 		dir = Vector3(0.0, 0.0, -1.0)
 	var basis: Basis = Basis.looking_at(dir, Vector3.UP)
+	if absf(_cur_roll) > 0.0005:
+		basis = basis * Basis(Vector3.BACK, _cur_roll)
 
 	# Trauma-squared camera shake
 	if _trauma > 0.001:
@@ -318,6 +479,22 @@ func _apply_camera_transform() -> void:
 
 	fov = _cur_fov
 	transform = Transform3D(basis, pos)
+
+
+static func _eval_ease(t: float, kind: String) -> float:
+	match kind:
+		"linear":
+			return t
+		"out":
+			var inv: float = 1.0 - t
+			return 1.0 - inv * inv * inv
+		"in":
+			return t * t * t
+		"expo_out":
+			return 1.0 if t >= 1.0 else 1.0 - pow(2.0, -10.0 * t)
+		"snap":
+			return 1.0
+	return _cubic_in_out(t)
 
 
 static func _cubic_in_out(t: float) -> float:

@@ -20,6 +20,11 @@ const SH_PART_ADD: Shader = preload("res://shaders/vfx_particle_add.gdshader")
 const SH_PART_ALPHA: Shader = preload("res://shaders/vfx_particle_alpha.gdshader")
 const SH_BEAM: Shader = preload("res://shaders/vfx_beam.gdshader")
 const SH_SHELL: Shader = preload("res://shaders/vfx_shell.gdshader")
+const SH_ULT_ECLIPSE: Shader = preload("res://shaders/vfx_ult_eclipse.gdshader")
+const SH_ULT_CLOCK: Shader = preload("res://shaders/vfx_ult_clock.gdshader")
+const SH_ULT_AURORA: Shader = preload("res://shaders/vfx_ult_aurora.gdshader")
+const SH_ULT_SIGIL: Shader = preload("res://shaders/vfx_ult_sigil.gdshader")
+const SH_ULT_SURFACE: Shader = preload("res://shaders/vfx_ult_surface.gdshader")
 
 static var _tex_cache: Dictionary = {}
 static var _mesh_cache: Dictionary = {}
@@ -29,11 +34,13 @@ static func ensure_cached() -> void:
 	if _tex_cache.is_empty():
 		for kind: String in [
 			"circle", "star", "spark", "leaf", "shard", "ring", "smoke", "arrow", "zigzag",
+			"bat", "drop", "snowflake", "glitch_bar", "heart",
 		]:
 			_tex_cache[kind] = _build_tex(kind)
 	if _mesh_cache.is_empty():
 		_mesh_cache["quad"] = _build_quad_mesh()
 		_mesh_cache["ring"] = _build_ring_mesh(0.66, 1.0, 32)
+		_mesh_cache["ring_wide"] = _build_ring_mesh(0.52, 1.0, 36)
 		_mesh_cache["beam"] = _build_beam_mesh()
 		_mesh_cache["bolt"] = _build_bolt_mesh()
 		_mesh_cache["arc"] = _build_arc_mesh()
@@ -46,6 +53,7 @@ static func ensure_cached() -> void:
 		_mesh_cache["pillar"] = _build_pillar_mesh()
 		_mesh_cache["cone"] = _build_cone_mesh()
 		_mesh_cache["star3d"] = _build_star3d_mesh()
+		VfxUltMeshes.populate(_mesh_cache)
 
 
 static func get_tex(kind: String) -> ImageTexture:
@@ -96,6 +104,33 @@ static func make_mesh_slot(parent: Node3D, is_beam: bool) -> Dictionary:
 		"node": mi, "mat": mat, "busy": false, "t": 0.0, "dur": 0.3,
 		"p0": Vector3.ZERO, "p1": Vector3.ZERO, "s0": Vector3.ONE, "s1": Vector3.ONE,
 		"spin": Vector3.ZERO, "arc_h": 0.0, "base_alpha": 1.0, "wipe": false,
+	}
+
+
+static func make_ult_slot(parent: Node3D) -> Dictionary:
+	var mi := MeshInstance3D.new()
+	mi.mesh = get_mesh("disc")
+	var mats: Dictionary = {}
+	var shaders: Dictionary = {
+		"eclipse": SH_ULT_ECLIPSE,
+		"clock": SH_ULT_CLOCK,
+		"aurora": SH_ULT_AURORA,
+		"sigil": SH_ULT_SIGIL,
+		"surface": SH_ULT_SURFACE,
+	}
+	for k: String in shaders:
+		var m := ShaderMaterial.new()
+		m.shader = shaders[k]
+		mats[k] = m
+	mi.material_override = mats["sigil"]
+	mi.visible = false
+	parent.add_child(mi)
+	return {
+		"node": mi, "mats": mats, "mat": mats["sigil"], "busy": false, "t": 0.0, "dur": 0.6,
+		"p0": Vector3.ZERO, "p1": Vector3.ZERO, "s0": Vector3.ONE, "s1": Vector3.ONE,
+		"spin": Vector3.ZERO, "arc_h": 0.0, "base_alpha": 1.0,
+		"track_node": null, "track_off": Vector3.ZERO, "shatter_anim": false,
+		"orbit_rad": 0.0, "orbit_spd": 0.0, "orbit_ang": 0.0,
 	}
 
 
@@ -348,6 +383,46 @@ static func _sample_tex_alpha(kind: String, x: float, y: float) -> float:
 			var zx: float = x - (0.28 if y < -0.15 else (-0.28 if y < 0.25 else 0.22))
 			var my: float = 1.0 - smoothstep_f(0.75, 0.95, absf(y))
 			return clampf((1.0 - absf(zx + y * 0.45) * 5.2) * my * 2.2, 0.0, 1.0)
+		"bat":
+			var ax: float = absf(x)
+			var b_body: float = 1.0 - Vector2(ax * 3.8, (y - 0.05) * 2.4).length()
+			var ear: float = 1.0 - Vector2((ax - 0.14) * 6.5, (y + 0.32) * 4.5).length()
+			var wing_top: float = -0.32 + (ax - 0.48) * (ax - 0.48) * 1.4
+			var wing_bot: float = 0.24 - absf(sin(ax * 7.5)) * 0.18 + ax * 0.12
+			var wing: float = (
+				(1.0 - smoothstep_f(0.82, 0.96, ax))
+				* smoothstep_f(wing_top - 0.08, wing_top + 0.06, y)
+				* (1.0 - smoothstep_f(wing_bot - 0.06, wing_bot + 0.08, y))
+			)
+			return clampf(maxf(maxf(b_body * 1.8, ear * 1.6), wing * 1.4), 0.0, 1.0)
+		"drop":
+			var dy: float = y - 0.12
+			var w: float = 0.48 * clampf(0.65 + y * 0.55, 0.12, 0.85)
+			var dd: float = sqrt((x / w) * (x / w) + dy * dy * 1.45)
+			return clampf((1.0 - dd) * 2.6, 0.0, 1.0)
+		"snowflake":
+			var ang: float = atan2(y, x)
+			var spk6: float = pow(absf(cos(ang * 3.0)), 14.0)
+			var arm: float = spk6 * (1.0 - smoothstep_f(0.78, 0.96, r))
+			var br: float = (
+				clampf(1.0 - absf(r - 0.52) * 7.5, 0.0, 1.0)
+				* pow(absf(cos(ang * 6.0)), 6.0)
+			)
+			var hex: float = (1.0 - smoothstep_f(0.18, 0.28, r)) * (0.75 + 0.25 * absf(cos(ang * 3.0)))
+			return clampf(maxf(maxf(arm * 1.6, br * 1.4), hex) * 1.45, 0.0, 1.0)
+		"glitch_bar":
+			var b_main: float = (1.0 - smoothstep_f(0.72, 0.88, absf(x))) * (
+				1.0 - smoothstep_f(0.16, 0.26, absf(y))
+			)
+			var b_off: float = (1.0 - smoothstep_f(0.45, 0.58, absf(x - 0.24))) * (
+				1.0 - smoothstep_f(0.10, 0.18, absf(y + 0.34))
+			)
+			return clampf(maxf(b_main, b_off * 0.85), 0.0, 1.0)
+		"heart":
+			var hx: float = absf(x) * 1.18
+			var hy: float = -y * 1.18 + 0.12
+			var q: float = hx * hx + (hy - sqrt(hx) * 0.58) * (hy - sqrt(hx) * 0.58)
+			return clampf((0.52 - q) * 4.5, 0.0, 1.0)
 	return clampf(1.0 - r, 0.0, 1.0)
 
 

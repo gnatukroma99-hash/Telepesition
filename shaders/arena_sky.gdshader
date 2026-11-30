@@ -5,6 +5,8 @@ uniform vec4 element_tint : source_color = vec4(0.42, 0.25, 0.90, 1.0);
 uniform float element_strength : hint_range(0.0, 0.6) = 0.34;
 uniform vec3 sun_dir = vec3(-0.16, 0.145, -0.975);
 uniform vec3 moon_dir = vec3(0.24, 0.105, -0.965);
+uniform float ult_darken : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 ult_color : source_color = vec4(0.18, 0.08, 0.38, 1.0);
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -99,6 +101,15 @@ void sky() {
 		float moon_halo = pow(max(dot(d, mdir), 0.0), 48.0) * 0.42;
 		col += vec3(1.0, 0.97, 0.84) * crescent * 1.25 * night_mix;
 		col += vec3(0.72, 0.80, 1.0) * moon_halo * night_mix;
+	}
+
+	if (ult_darken > 0.001) {
+		float az_u = atan(d.x, -d.z);
+		float band = exp(-abs(d.y - 0.08) * 6.0);
+		float streaks = 0.5 + 0.5 * sin(az_u * 14.0 + TIME * 2.4);
+		vec3 ult_bg = mix(ult_color.rgb * 0.22, ult_color.rgb * 0.85, band);
+		ult_bg += ult_color.rgb * streaks * band * 0.28;
+		col = mix(col, ult_bg, clamp(ult_darken, 0.0, 0.92));
 	}
 
 	COLOR = col;

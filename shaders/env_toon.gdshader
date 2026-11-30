@@ -15,11 +15,25 @@ uniform vec4 horizon_color : source_color = vec4(0.76, 0.90, 1.0, 1.0);
 uniform float fog_start : hint_range(0.0, 100.0) = 16.0;
 uniform float fog_end : hint_range(1.0, 160.0) = 62.0;
 uniform float fog_max : hint_range(0.0, 1.0) = 0.62;
+uniform float wind_strength : hint_range(0.0, 0.4) = 0.0;
+uniform float wind_speed : hint_range(0.2, 6.0) = 2.2;
+uniform float instance_color_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying float v_fog;
+varying vec3 v_inst_col;
 
 void vertex() {
-	vec3 view_pos = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_inst_col = COLOR.rgb;
+	vec3 pos = VERTEX;
+	if (wind_strength > 0.0001) {
+		vec3 wpos = (MODEL_MATRIX * vec4(pos, 1.0)).xyz;
+		float h_w = clamp(pos.y * 2.2, 0.0, 1.0);
+		float phase = wpos.x * 0.75 + wpos.z * 0.62 + TIME * wind_speed;
+		pos.x += sin(phase) * wind_strength * h_w;
+		pos.z += cos(phase * 0.83) * wind_strength * 0.55 * h_w;
+		VERTEX = pos;
+	}
+	vec3 view_pos = (MODELVIEW_MATRIX * vec4(pos, 1.0)).xyz;
 	float dist = length(view_pos);
 	float t = clamp((dist - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);
 	v_fog = t * t * (3.0 - 2.0 * t) * fog_max;
@@ -27,7 +41,7 @@ void vertex() {
 
 void fragment() {
 	float keep = 1.0 - v_fog;
-	vec3 base = albedo_color.rgb;
+	vec3 base = mix(albedo_color.rgb, albedo_color.rgb * v_inst_col, instance_color_mix);
 	ALBEDO = base * keep;
 	EMISSION = (base * ambient_boost + emission_color.rgb * emission_strength) * keep
 		+ horizon_color.rgb * v_fog;
