@@ -84,8 +84,11 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   (+3.5k lines: rules/test_ults, cutscene/choreo/cutin/stage_post, vfx_ults + ult shaders, legend_springs +
   hair_toon, arena/main edits) is committed on branch wip/3d3-agents (main stays at the green base). R made no
   files (Blender base not started). Local checkout stays on wip/3d3-agents.
-- PAUSED: user warned the Neon quota is at ~10 %; all 6 agents were told to wrap up (files compiling, short
-  report). On resume: read their reports / `git status` + `git diff`, run check.ps1 -Tests -Lint -Smoke, commit
+- RESUMED (user «продолжай»): check of wip/3d3-agents: ult_cutin.gd:61 Color.distance_to parse error broke the
+  stage/arena/main chain (C), arena 1120 + main 1008 lines (A), vfx_ults 1082 + vfx_assets 1001 lines (V),
+  trial 4 = 34 % (U), lint in legend_3d/choreo (G/C); smoke_9 ULTS fixture needs a refresh after U's tuning.
+  All 6 agents resumed in their sessions with these fixes + the rest of their tasks.
+- PAUSED earlier: user warned the Neon quota is at ~10 %; all 6 agents were told to wrap up. On resume: read their reports / `git status` + `git diff`, run check.ps1 -Tests -Lint -Smoke, commit
   what is green (WIP commits per area), then continue each agent via its session id (or new sessions with this
   contract if the ids expired). If Neon is still limited, ask the user before switching to Opus high.
 

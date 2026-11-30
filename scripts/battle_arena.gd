@@ -38,8 +38,7 @@ var moves_box: GridContainer
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _bg_2d: ColorRect
-var _en_energy_row: HBoxContainer
-var _en_energy_lbl: Label
+var _en_energy_gauge: EnergyGauge
 var _skip_lbl: Label
 var _is_3d: bool = true
 var _visuals_built: bool = false
@@ -119,7 +118,7 @@ func start_battle(
 	_refresh_moves()
 
 func _make_unit(u: Dictionary, practice: bool) -> Dictionary:
-	var f: Dictionary = BattleRules.make_fighter(u)
+	var f: Dictionary = BattleRules.make_fighter(u, practice)
 	if practice and not (f.get("ult", {}) as Dictionary).is_empty():
 		f["energy"] = BattleRules.ENERGY_MAX
 	return f
@@ -136,9 +135,8 @@ func _build_ui() -> void:
 	var en_plate: Dictionary = _add_hp_plate(true, Color("#f43f5e"))
 	en_hp_lbl = en_plate["label"]
 	en_bar = en_plate["bar"]
-	_en_energy_row = en_plate["energy_row"]
-	_en_energy_lbl = en_plate["energy_lbl"]
-	en_energy_bar = en_plate["energy_bar"]
+	_en_energy_gauge = en_plate["energy_gauge"]
+	en_energy_bar = _en_energy_gauge.bar
 	var pl_plate: Dictionary = _add_hp_plate(false, Color("#22c55e"))
 	pl_hp_lbl = pl_plate["label"]
 	pl_bar = pl_plate["bar"]
@@ -146,13 +144,14 @@ func _build_ui() -> void:
 	_skip_lbl = _make_lbl(
 		"Нажми на сцену или Пробел, чтобы пропустить", 14, Color(0.95, 0.92, 1.0, 0.92)
 	)
-	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_skip_lbl.add_theme_color_override("font_outline_color", Color("#120822"))
 	_skip_lbl.add_theme_constant_override("outline_size", 4)
-	_skip_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_skip_lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_skip_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_skip_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_skip_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_skip_lbl.offset_bottom = -12.0
+	_skip_lbl.offset_right = -18.0
+	_skip_lbl.offset_bottom = -14.0
 	_skip_lbl.visible = false
 	stage.add_child(_skip_lbl)
 
@@ -236,18 +235,9 @@ func _add_hp_plate(is_enemy: bool, fill_col: Color) -> Dictionary:
 
 	var res: Dictionary = {"label": lbl, "bar": bar}
 	if is_enemy:
-		var erow := HBoxContainer.new()
-		erow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		erow.add_theme_constant_override("separation", 8)
-		erow.visible = false
-		vb.add_child(erow)
-		var elbl: Label = _make_lbl("", 12, Color("#c4b5fd"))
-		erow.add_child(elbl)
-		var ebar: ProgressBar = _make_bar(Vector2(140.0, 8.0), 4, Color("#f59e0b"))
-		ebar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ebar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		erow.add_child(ebar)
-		res["energy_row"] = erow; res["energy_lbl"] = elbl; res["energy_bar"] = ebar
+		var eg := EnergyGauge.new()
+		vb.add_child(eg)
+		res["energy_gauge"] = eg
 	return res
 
 func _update_stage_height() -> void:
@@ -424,23 +414,8 @@ func _update_plate(lbl: Label, bar: ProgressBar, side: String, f: Dictionary) ->
 	bar.value = hp_val
 
 func _update_enemy_energy(en: Dictionary) -> void:
-	if not is_instance_valid(_en_energy_row):
-		return
-	var ult: Dictionary = en.get("ult", {})
-	_en_energy_row.visible = not ult.is_empty()
-	if ult.is_empty():
-		return
-	var cur: int = _shown_energy("en")
-	var mx: int = BattleRules.ENERGY_MAX
-	var is_ready: bool = cur >= mx
-	en_energy_bar.max_value = float(mx)
-	en_energy_bar.value = float(cur)
-	var col: Color = Color("#ffd23f") if is_ready else Color(str(ult.get("col", "#a855f7")))
-	en_energy_bar.add_theme_stylebox_override("fill", _flat_box(col, 4))
-	_en_energy_lbl.text = "Ульта готова!" if is_ready else "Ульта: %d%%" % int(round(100.0 * cur / mx))
-	_en_energy_lbl.add_theme_color_override(
-		"font_color", Color("#ffd23f") if is_ready else Color("#c4b5fd")
-	)
+	if is_instance_valid(_en_energy_gauge):
+		_en_energy_gauge.update_energy(_shown_energy("en"), BattleRules.ENERGY_MAX, en.get("ult", {}))
 
 func _update_ult_button(pl: Dictionary) -> void:
 	if not is_instance_valid(ult_btn):
@@ -759,7 +734,9 @@ func _ult_dict_for(actor: String, ult_ev: Dictionary) -> Dictionary:
 			return v
 	return {}
 
-func _apply_ult_hit_display(hit_ev: Dictionary, ult_col: Color, hit_idx: int) -> void:
+func _apply_ult_hit_display(
+	hit_ev: Dictionary, ult_col: Color, hit_idx: int, is_last: bool
+) -> void:
 	var target: String = str(hit_ev.get("target", "en"))
 	var idmg: int = int(hit_ev["dmg"])
 	var crit: bool = bool(hit_ev.get("crit", false))
@@ -771,7 +748,8 @@ func _apply_ult_hit_display(hit_ev: Dictionary, ult_col: Color, hit_idx: int) ->
 	)
 	log_lbl.text = str(hit_ev.get("text", log_lbl.text))
 	_add_disp_hp(target, -idmg)
-	_add_disp_energy(target, BattleRules.ENERGY_PER_HIT_TAKEN)
+	if is_last and _shown_hp(target) > 0:
+		_add_disp_energy(target, BattleRules.ENERGY_PER_HIT_TAKEN)
 	_pop(target, txt, col, true, off)
 	_refresh_stage()
 
@@ -790,7 +768,7 @@ func _present_ult_3d(actor: String, ult: Dictionary, ult_col: Color, ult_hits: A
 		if not _cutscene_skipped and wait_dt > 0.0 and not await _wait_skippable(wait_dt):
 			return false
 		prev_t = maxf(prev_t, hit_t)
-		_apply_ult_hit_display(ult_hits[hi] as Dictionary, ult_col, hi)
+		_apply_ult_hit_display(ult_hits[hi] as Dictionary, ult_col, hi, hi == ult_hits.size() - 1)
 	var tail: float = maxf(0.0, end_t - prev_t)
 	if not _cutscene_skipped and tail > 0.0:
 		return await _wait_skippable(tail)
@@ -813,7 +791,7 @@ func _present_ult_2d(
 			fx.shake(stage, 14.0)
 		if is_instance_valid(target_rig):
 			target_rig.play_hit()
-		_apply_ult_hit_display(ult_hits[hi] as Dictionary, ult_col, hi)
+		_apply_ult_hit_display(ult_hits[hi] as Dictionary, ult_col, hi, hi == ult_hits.size() - 1)
 		if not _cutscene_skipped and hi + 1 < ult_hits.size():
 			if not await _wait_skippable(0.28):
 				return false
@@ -870,7 +848,8 @@ func _present_heal(ev: Dictionary, after_hit: bool) -> bool:
 	var is_skill_heal: bool = not after_hit and str(ev.get("who", "a")) == "a"
 	var amt: int = int(ev["amount"])
 	if _using_3d():
-		return await _pop_wait(side, amt, "+%d" % amt, Color("#7dffcf"), stage_3d.play_heal(side, is_skill_heal))
+		var d: float = stage_3d.play_heal(side, is_skill_heal)
+		return await _pop_wait(side, amt, "+%d" % amt, Color("#7dffcf"), d)
 	if is_skill_heal:
 		var actor_rig: TubbyRig = _rig_for_side(str(ev.get("actor", "pl")))
 		if is_instance_valid(actor_rig):
@@ -989,132 +968,3 @@ func _finish_battle(won: bool) -> void:
 	else:
 		log_lbl.text = "Поражение… +%d пузи-крема · +%d опыта.%s" % [rw, xp_g, lvl_txt]
 	battle_finished.emit(won, rw)
-
-
-class UltButton extends Button:
-	const RING_SEGS: int = 48
-	const PORTRAIT_R: float = 34.0
-	const RING_R: float = 39.5
-	const CENTER_Y: float = 47.0
-
-	var ratio: float = 0.0
-	var ready_state: bool = false
-	var accent_col: Color = Color("#f59e0b")
-	var portrait_tex: Texture2D = null
-
-	var _art_path: String = ""
-	var _pulse_t: float = 0.0
-	var _name_lbl: Label = null
-	var _badge_lbl: Label = null
-	var _card_sb: StyleBoxFlat = null
-	var _pill_sb: StyleBoxFlat = null
-
-	func _ready() -> void:
-		custom_minimum_size = Vector2(160.0, 122.0)
-		size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		focus_mode = Control.FOCUS_NONE
-		var empty := StyleBoxEmpty.new()
-		for st: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-			add_theme_stylebox_override(st, empty)
-		for ck: String in [
-			"font_color", "font_hover_color", "font_pressed_color",
-			"font_disabled_color", "font_focus_color"
-		]:
-			add_theme_color_override(ck, Color(0.0, 0.0, 0.0, 0.0))
-		_card_sb = StyleBoxFlat.new()
-		_card_sb.set_corner_radius_all(16); _card_sb.set_border_width_all(2)
-		_pill_sb = StyleBoxFlat.new()
-		_pill_sb.set_corner_radius_all(8); _pill_sb.set_border_width_all(1)
-		_badge_lbl = _mk_lbl(11, Control.PRESET_TOP_WIDE, 73.0, 91.0)
-		_name_lbl = _mk_lbl(12, Control.PRESET_BOTTOM_WIDE, -31.0, -2.0)
-		_name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_name_lbl.offset_left = 6.0; _name_lbl.offset_right = -6.0
-		_name_lbl.add_theme_constant_override("line_spacing", -2)
-
-	func _mk_lbl(sz: int, preset: Control.LayoutPreset, top: float, bot: float) -> Label:
-		var l := Label.new()
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.set_anchors_preset(preset)
-		l.offset_top = top; l.offset_bottom = bot
-		l.add_theme_font_size_override("font_size", sz)
-		l.add_theme_color_override("font_outline_color", Color("#120822"))
-		l.add_theme_constant_override("outline_size", 3)
-		add_child(l)
-		return l
-
-	func _process(delta: float) -> void:
-		if visible and ready_state and not disabled:
-			_pulse_t += delta
-			queue_redraw()
-
-	func update_state(
-		art_path: String, ult_name: String, p_ratio: float, is_ready: bool, col: Color
-	) -> void:
-		ratio = clampf(p_ratio, 0.0, 1.0)
-		ready_state = is_ready
-		accent_col = col
-		text = ult_name
-		if art_path != _art_path:
-			_art_path = art_path
-			portrait_tex = (
-				load(art_path) if (art_path != "" and ResourceLoader.exists(art_path)) else null
-			)
-		if _name_lbl != null:
-			_name_lbl.text = ult_name
-			_name_lbl.add_theme_color_override(
-				"font_color", Color("#ffe57f") if ready_state else Color("#cbd5e1")
-			)
-		if _badge_lbl != null:
-			_badge_lbl.text = "Q" if ready_state else "%d%%" % int(round(ratio * 100.0))
-			_badge_lbl.add_theme_color_override(
-				"font_color", Color("#ffd23f") if ready_state else Color("#e2e8f0")
-			)
-		queue_redraw()
-
-	func _draw() -> void:
-		var pulse: float = (0.5 + 0.5 * sin(_pulse_t * 5.0)) if (ready_state and not disabled) else 0.0
-		var hov: float = 0.08 if (is_hovered() and not disabled) else 0.0
-		_card_sb.bg_color = Color(0.11 + hov, 0.07 + hov, 0.21 + hov, 0.90)
-		_card_sb.border_color = (
-			accent_col.lerp(Color("#ffd23f"), 0.35 + pulse * 0.35)
-			if ready_state else Color(0.42, 0.32, 0.65, 0.60)
-		)
-		draw_style_box(_card_sb, Rect2(Vector2.ZERO, size))
-		var c := Vector2(size.x * 0.5, CENTER_Y)
-		if ready_state and not disabled:
-			var g1 := Color(accent_col.r, accent_col.g, accent_col.b, 0.22 + pulse * 0.28)
-			var g2 := Color(1.0, 0.9, 0.45, 0.4 + pulse * 0.4)
-			draw_arc(c, RING_R + 4.0 + pulse * 3.0, 0.0, TAU, RING_SEGS, g1, 5.5, true)
-			draw_arc(c, RING_R + 2.0, 0.0, TAU, RING_SEGS, g2, 2.0, true)
-		draw_circle(c, PORTRAIT_R + 1.0, Color(0.07, 0.04, 0.14, 1.0))
-		if portrait_tex != null:
-			var pts := PackedVector2Array(); var uvs := PackedVector2Array()
-			pts.resize(RING_SEGS); uvs.resize(RING_SEGS)
-			for i in RING_SEGS:
-				var a: float = TAU * float(i) / float(RING_SEGS)
-				var ca: float = cos(a); var sa: float = sin(a)
-				pts[i] = c + Vector2(ca, sa) * PORTRAIT_R
-				uvs[i] = Vector2(0.5 + ca * 0.33, 0.34 + sa * 0.33)
-			var tint: Color = Color.WHITE if ready_state else Color(0.62, 0.58, 0.72, 1.0)
-			draw_polygon(pts, PackedColorArray([tint]), uvs, portrait_tex)
-		else:
-			draw_circle(c, PORTRAIT_R, accent_col.darkened(0.45))
-		draw_arc(c, PORTRAIT_R, 0.0, TAU, RING_SEGS, Color(0.14, 0.09, 0.26, 0.95), 2.5, true)
-		draw_arc(c, RING_R, 0.0, TAU, RING_SEGS, Color(0.08, 0.05, 0.16, 0.92), 6.0, true)
-		if ratio > 0.005:
-			var end_a: float = -PI * 0.5 + TAU * ratio
-			var segs: int = maxi(8, int(float(RING_SEGS) * ratio))
-			var col: Color = accent_col.lerp(Color("#ffd23f"), 0.35) if ready_state else accent_col
-			draw_arc(c, RING_R, -PI * 0.5, end_a, segs, col, 5.5, true)
-			draw_arc(c, RING_R, -PI * 0.5, end_a, segs, col.lightened(0.45), 2.0, true)
-			draw_circle(c + Vector2(cos(end_a), sin(end_a)) * RING_R, 3.2, Color.WHITE)
-		if ready_state and not disabled:
-			for k in 4:
-				var sa: float = _pulse_t * 1.4 + float(k) * PI * 0.5
-				var sp: Vector2 = c + Vector2(cos(sa), sin(sa)) * (RING_R + 2.5)
-				draw_circle(sp, 2.4 + pulse * 1.1, Color(1.0, 0.95, 0.75, 0.85))
-		_pill_sb.bg_color = Color(0.12, 0.07, 0.24, 0.96)
-		_pill_sb.border_color = Color("#ffd23f") if ready_state else Color(0.5, 0.4, 0.75, 0.8)
-		draw_style_box(_pill_sb, Rect2(c.x - 22.0, 74.0, 44.0, 17.0))

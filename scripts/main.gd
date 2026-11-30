@@ -7,7 +7,7 @@ var sky_rect: ColorRect
 var fx: FXManager
 var custard_lbl: Label
 var gfx_btn: Button
-var quality_btn: OptionButton
+var quality_btn: GraphicsSelector
 var theme_btn: Button
 var content_box: Control
 var current_tab: String = "home"
@@ -87,11 +87,7 @@ func _build_root_layout() -> void:
 	gfx_btn.pressed.connect(_toggle_graphics)
 	th.add_child(gfx_btn)
 
-	quality_btn = OptionButton.new()
-	quality_btn.custom_minimum_size = Vector2(184, 42)
-	for q: String in Settings.QUALITY_LEVELS:
-		quality_btn.add_item("Графика: " + GraphicsQuality.display_name(q))
-	quality_btn.item_selected.connect(_on_quality_selected)
+	quality_btn = GraphicsSelector.new()
 	th.add_child(quality_btn)
 
 	theme_btn = Button.new()
@@ -154,20 +150,8 @@ func _apply_sky() -> void:
 func _update_gfx_btn() -> void:
 	if gfx_btn:
 		gfx_btn.text = "3D" if Settings.graphics_3d else "2D"
-	_update_quality_btn()
-
-func _update_quality_btn() -> void:
-	if not is_instance_valid(quality_btn):
-		return
-	var idx: int = Settings.QUALITY_LEVELS.find(Settings.quality)
-	if idx >= 0 and quality_btn.selected != idx:
-		quality_btn.select(idx)
-	quality_btn.visible = Settings.graphics_3d
-	quality_btn.disabled = not Settings.graphics_3d
-
-func _on_quality_selected(idx: int) -> void:
-	if idx >= 0 and idx < Settings.QUALITY_LEVELS.size():
-		Settings.set_quality(Settings.QUALITY_LEVELS[idx])
+	if is_instance_valid(quality_btn):
+		quality_btn.sync_from_settings()
 
 func _toggle_graphics() -> void:
 	Settings.set_graphics_3d(not Settings.graphics_3d)
@@ -179,8 +163,6 @@ func _toggle_graphics() -> void:
 func _on_settings_changed(key: String) -> void:
 	if key == "graphics_3d":
 		_update_gfx_btn()
-	elif key == "quality":
-		_update_quality_btn()
 
 func _toggle_night() -> void:
 	GameData.night_mode = not GameData.night_mode
@@ -882,28 +864,20 @@ func _build_trials_ladder() -> PanelContainer:
 		info.add_theme_constant_override("separation", 2)
 		hrow.add_child(info)
 
-		var t_nm := Label.new()
-		t_nm.text = "Испытание %d: %s" % [i + 1, leg_name]
-		t_nm.add_theme_font_size_override("font_size", 18)
-		info.add_child(t_nm)
-
-		var req := Label.new()
-		req.text = "Рекомендуемый уровень: %d · Награда: %d пузи-крема" % [t_lvl, t_rew]
-		req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		req.add_theme_color_override("font_color", Color("#ffd23f"))
-		info.add_child(req)
-
-		var st_lbl := Label.new()
-		if is_done:
-			st_lbl.text = "Статус: Пройдено"
-			st_lbl.add_theme_color_override("font_color", Color("#4ade80"))
-		elif is_open:
-			st_lbl.text = "Статус: Доступно"
-			st_lbl.add_theme_color_override("font_color", Color("#38bdf8"))
-		else:
-			st_lbl.text = "Статус: Закрыто — пройди предыдущее"
-			st_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
-		info.add_child(st_lbl)
+		info.add_child(_make_lbl("Испытание %d: %s" % [i + 1, leg_name], 18))
+		info.add_child(_make_lbl(
+			"Рекомендуемый уровень: %d · Награда: %d пузи-крема" % [t_lvl, t_rew],
+			0, Color("#ffd23f"), true
+		))
+		var st_txt: String = (
+			"Статус: Пройдено" if is_done else (
+				"Статус: Доступно" if is_open else "Статус: Закрыто — пройди предыдущее"
+			)
+		)
+		var st_col: Color = Color("#4ade80") if is_done else (
+			Color("#38bdf8") if is_open else Color("#94a3b8")
+		)
+		info.add_child(_make_lbl(st_txt, 0, st_col))
 
 		var start_b := Button.new()
 		start_b.text = "Начать испытание"
