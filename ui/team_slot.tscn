@@ -1,0 +1,150 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/team_slot.gd" id="1_slot"]
+[ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="2_stars"]
+
+[node name="TeamSlot" type="PanelContainer"]
+size_flags_horizontal = 3
+theme_type_variation = &"InnerPanel"
+script = ExtResource("1_slot")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OccupiedBox" type="VBoxContainer" parent="VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MiniCardBtn" type="Button" parent="VBox/OccupiedBox"]
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CardButtonR1"
+
+[node name="CardMargin" type="MarginContainer" parent="VBox/OccupiedBox/MiniCardBtn"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="Row" type="HBoxContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="SlotBadge" type="PanelContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"ChipPanel"
+
+[node name="NumLabel" type="Label" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/SlotBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"ChipLabel"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Info" type="VBoxContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="NameLabel" type="Label" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/Info"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"NameLabelR1"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="MetaRow" type="HBoxContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/Info"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="RarityStars" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/Info/MetaRow" instance=ExtResource("2_stars")]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="LvlLabel" type="Label" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/Info/MetaRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"DimLabel"
+
+[node name="ElBox" type="HBoxContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="El1Icon" type="TextureRect" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/ElBox"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="El2Icon" type="TextureRect" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/ElBox"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ControlsRow" type="HBoxContainer" parent="VBox/OccupiedBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PrevBtn" type="Button" parent="VBox/OccupiedBox/ControlsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Раньше"
+
+[node name="NextBtn" type="Button" parent="VBox/OccupiedBox/ControlsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Позже"
+
+[node name="RemoveBtn" type="Button" parent="VBox/OccupiedBox/ControlsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"GhostButton"
+text = "Убрать"
+
+[node name="EmptyBox" type="VBoxContainer" parent="VBox"]
+visible = false
+custom_minimum_size = Vector2(0, 130)
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 6
+
+[node name="EmptyIcon" type="TextureRect" parent="VBox/EmptyBox"]
+modulate = Color(1, 1, 1, 0.45)
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EmptyLabel" type="Label" parent="VBox/EmptyBox"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://screens/home.gd" id="1_home"]
+[ext_resource type="PackedScene" path="res://ui/hero_panel.tscn" id="2_hero"]
+[ext_resource type="PackedScene" path="res://ui/team_slot.tscn" id="3_slot"]
 
 [node name="HomeScreen" type="MarginContainer"]
 size_flags_horizontal = 3
@@ -9,4 +11,98 @@ script = ExtResource("1_home")
 [node name="Content" type="VBoxContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 16
+
+[node name="HeroPanel" parent="Content" instance=ExtResource("2_hero")]
+layout_mode = 2
+
+[node name="TeamCard" type="PanelContainer" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CardPanel"
+
+[node name="TeamVBox" type="VBoxContainer" parent="Content/TeamCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TeamHeader" type="HBoxContainer" parent="Content/TeamCard/TeamVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TeamIcon" type="TextureRect" parent="Content/TeamCard/TeamVBox/TeamHeader"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TeamTitle" type="Label" parent="Content/TeamCard/TeamVBox/TeamHeader"]
+layout_mode = 2
+theme_type_variation = &"SubtitleLabel"
+text = "Команда (0/3)"
+
+[node name="TeamHint" type="Label" parent="Content/TeamCard/TeamVBox/TeamHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_type_variation = &"DimLabel"
+text = "— порядок выхода в бой"
+
+[node name="TeamSlotsRow" type="HBoxContainer" parent="Content/TeamCard/TeamVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Slot0" parent="Content/TeamCard/TeamVBox/TeamSlotsRow" instance=ExtResource("3_slot")]
+layout_mode = 2
+
+[node name="Slot1" parent="Content/TeamCard/TeamVBox/TeamSlotsRow" instance=ExtResource("3_slot")]
+layout_mode = 2
+
+[node name="Slot2" parent="Content/TeamCard/TeamVBox/TeamSlotsRow" instance=ExtResource("3_slot")]
+layout_mode = 2
+
+[node name="RosterSection" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="RosterHeader" type="HBoxContainer" parent="Content/RosterSection"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RosterIcon" type="TextureRect" parent="Content/RosterSection/RosterHeader"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RosterTitle" type="Label" parent="Content/RosterSection/RosterHeader"]
+layout_mode = 2
+theme_type_variation = &"SubtitleLabel"
+text = "Коллекция"
+
+[node name="RosterCountChip" type="PanelContainer" parent="Content/RosterSection/RosterHeader"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"ChipPanel"
+
+[node name="RosterCountLabel" type="Label" parent="Content/RosterSection/RosterHeader/RosterCountChip"]
+layout_mode = 2
+theme_type_variation = &"ChipLabel"
+text = "0"
+
+[node name="RosterGrid" type="GridContainer" parent="Content/RosterSection"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 4
+
+[node name="ReleaseDialog" type="ConfirmationDialog" parent="."]
+title = "Отпустить персонажа"
+min_size = Vector2i(420, 170)
+ok_button_text = "Отпустить"
+dialog_autowrap = true
+cancel_button_text = "Оставить"

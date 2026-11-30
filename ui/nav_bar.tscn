@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/nav_bar.gd" id="1_nav_bar"]
+
+[node name="NavBar" type="PanelContainer"]
+theme_type_variation = &"NavBarPanel"
+script = ExtResource("1_nav_bar")
+
+[node name="Row" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8

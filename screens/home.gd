@@ -1,449 +1,413 @@
 extends ScreenBase
-## Супердом screen: hero showcase, team block, roster grid, release confirmation.
+## Супердом screen: persistent hero inspector, team deck slots, pooled roster grid.
+
+const CREATURE_CARD_SCENE: PackedScene = preload("res://ui/creature_card.tscn")
+const FOUR_COL_MIN_WIDTH: float = 1120.0
+
+const DIRTY_NONE: int = 0
+const DIRTY_CUSTARD: int = 1
+const DIRTY_TEAM: int = 2
+const DIRTY_HERO: int = 4
+const DIRTY_ROSTER: int = 8
+const DIRTY_ALL: int = DIRTY_CUSTARD | DIRTY_TEAM | DIRTY_HERO | DIRTY_ROSTER
 
 var hero_idx: int = 0
 var show_art_mode: bool = false
-var hero_view: CreatureView
 
-@onready var _content: VBoxContainer = $Content
+var hero_view: CreatureView:
+	get:
+		return _hero_panel.hero_view if is_instance_valid(_hero_panel) else null
+
+var _dirty_flags: int = DIRTY_ALL
+var _flush_queued: bool = false
+var _pending_release_uid: int = -1
+var _card_pool: Array[CreatureCard] = []
+var _team_slots: Array[TeamSlot] = []
+
+@onready var _hero_panel: HeroPanel = $Content/HeroPanel
+@onready var _team_icon: TextureRect = $Content/TeamCard/TeamVBox/TeamHeader/TeamIcon
+@onready var _team_title: Label = $Content/TeamCard/TeamVBox/TeamHeader/TeamTitle
+@onready var _team_hint: Label = $Content/TeamCard/TeamVBox/TeamHeader/TeamHint
+@onready var _roster_icon: TextureRect = $Content/RosterSection/RosterHeader/RosterIcon
+@onready var _roster_count_lbl: Label = (
+	$Content/RosterSection/RosterHeader/RosterCountChip/RosterCountLabel
+)
+@onready var _roster_grid: GridContainer = $Content/RosterSection/RosterGrid
+@onready var _release_dialog: ConfirmationDialog = $ReleaseDialog
 
 
 func _ready() -> void:
 	screen_id = "home"
-	if not GameData.custard_changed.is_connected(_on_custard_changed):
-		GameData.custard_changed.connect(_on_custard_changed)
-	if not GameData.roster_changed.is_connected(_on_data_changed):
-		GameData.roster_changed.connect(_on_data_changed)
-	if not GameData.team_changed.is_connected(_on_data_changed):
-		GameData.team_changed.connect(_on_data_changed)
-	if not GameData.progress_reset.is_connected(_on_progress_reset):
-		GameData.progress_reset.connect(_on_progress_reset)
+	_team_slots = [
+		$Content/TeamCard/TeamVBox/TeamSlotsRow/Slot0 as TeamSlot,
+		$Content/TeamCard/TeamVBox/TeamSlotsRow/Slot1 as TeamSlot,
+		$Content/TeamCard/TeamVBox/TeamSlotsRow/Slot2 as TeamSlot,
+	]
+	_team_icon.texture = UiIcons.get_icon("team")
+	_roster_icon.texture = UiIcons.get_icon("tab_home")
+	_hero_panel.set_holo_material(holo_mat)
+	_configure_release_dialog()
+	_connect_ui_signals()
+	_connect_data_signals()
+	_apply_compact_state()
+	_update_grid_columns()
 
 
 func _exit_tree() -> void:
-	if GameData.custard_changed.is_connected(_on_custard_changed):
-		GameData.custard_changed.disconnect(_on_custard_changed)
-	if GameData.roster_changed.is_connected(_on_data_changed):
-		GameData.roster_changed.disconnect(_on_data_changed)
-	if GameData.team_changed.is_connected(_on_data_changed):
-		GameData.team_changed.disconnect(_on_data_changed)
-	if GameData.progress_reset.is_connected(_on_progress_reset):
-		GameData.progress_reset.disconnect(_on_progress_reset)
+	_disconnect_data_signals()
+
+
+func setup_shell(fx_mgr: FXManager, holo: ShaderMaterial) -> void:
+	super.setup_shell(fx_mgr, holo)
+	if is_instance_valid(_hero_panel):
+		_hero_panel.set_holo_material(holo)
+
+
+func on_show() -> void:
+	_is_shown = true
+	_flush_queued = false
+	_update_grid_columns()
+	if _dirty or _dirty_flags != DIRTY_NONE:
+		_dirty = false
+		_apply_dirty_updates()
+
+
+func refresh() -> void:
+	_dirty_flags = DIRTY_ALL
+	_dirty = false
+	_apply_dirty_updates()
 
 
 func set_hero_idx(idx: int) -> void:
-	hero_idx = idx
-	request_refresh()
+	var cnt: int = GameData.roster.size()
+	var clamped: int = clampi(idx, 0, maxi(0, cnt - 1))
+	if hero_idx == clamped and (_dirty_flags & DIRTY_HERO) == 0:
+		return
+	hero_idx = clamped
+	_schedule_partial(DIRTY_HERO)
 
 
 func handle_browse(dir: int) -> bool:
 	var cnt: int = GameData.roster.size()
 	if cnt <= 1:
 		return false
-	hero_idx = (hero_idx + dir + cnt) % cnt
-	request_refresh()
+	set_hero_idx(posmod(hero_idx + dir, cnt))
 	return true
 
 
-func refresh() -> void:
-	_clear_content()
-	if GameData.roster.is_empty():
+func handle_back() -> bool:
+	if is_instance_valid(_release_dialog) and _release_dialog.visible:
+		_release_dialog.hide()
+		_pending_release_uid = -1
+		return true
+	return false
+
+
+func set_compact(on: bool) -> void:
+	if _compact == on:
 		return
+	_compact = on
+	if is_node_ready():
+		_apply_compact_state()
+
+
+func open_release_dialog(p: Dictionary) -> void:
+	var uid: int = int(p.get("uid", -1))
+	if not GameData.can_release(uid):
+		return
+	_pending_release_uid = uid
+	var refund: int = GameData.release_refund(p)
+	_release_dialog.title = "Отпустить персонажа"
+	_release_dialog.dialog_text = (
+		"%s уйдёт из Супердома. Вернётся %d пузи-крема." % [str(p["name"]), refund]
+	)
+	_release_dialog.ok_button_text = "Отпустить"
+	_release_dialog.cancel_button_text = "Оставить"
+	_release_dialog.popup_centered()
+
+
+func _configure_release_dialog() -> void:
+	var ok_btn: Button = _release_dialog.get_ok_button()
+	var cancel_btn: Button = _release_dialog.get_cancel_button()
+	ok_btn.theme_type_variation = &"DangerButton"
+	cancel_btn.theme_type_variation = &"GhostButton"
+	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
+	ok_btn.custom_minimum_size = Vector2(128.0, btn_h)
+	cancel_btn.custom_minimum_size = Vector2(128.0, btn_h)
+
+
+func _connect_ui_signals() -> void:
+	if not resized.is_connected(_update_grid_columns):
+		resized.connect(_update_grid_columns)
+	if not _hero_panel.browse_requested.is_connected(_on_hero_browse):
+		_hero_panel.browse_requested.connect(_on_hero_browse)
+	if not _hero_panel.mutate_requested.is_connected(_on_mutate_requested):
+		_hero_panel.mutate_requested.connect(_on_mutate_requested)
+	if not _hero_panel.art_mode_toggled.is_connected(_on_art_mode_toggled):
+		_hero_panel.art_mode_toggled.connect(_on_art_mode_toggled)
+	if not _hero_panel.team_action_requested.is_connected(_on_team_action_requested):
+		_hero_panel.team_action_requested.connect(_on_team_action_requested)
+	if not _hero_panel.release_requested.is_connected(_on_release_requested):
+		_hero_panel.release_requested.connect(_on_release_requested)
+	for slot in _team_slots:
+		if not slot.slot_selected.is_connected(_on_creature_selected):
+			slot.slot_selected.connect(_on_creature_selected)
+		if not slot.move_requested.is_connected(_on_team_move_requested):
+			slot.move_requested.connect(_on_team_move_requested)
+		if not slot.remove_requested.is_connected(_on_team_remove_requested):
+			slot.remove_requested.connect(_on_team_remove_requested)
+	if not _release_dialog.confirmed.is_connected(_on_release_confirmed):
+		_release_dialog.confirmed.connect(_on_release_confirmed)
+	if not _release_dialog.canceled.is_connected(_on_release_canceled):
+		_release_dialog.canceled.connect(_on_release_canceled)
+
+
+func _connect_data_signals() -> void:
+	if not GameData.custard_changed.is_connected(_on_custard_changed):
+		GameData.custard_changed.connect(_on_custard_changed)
+	if not GameData.team_changed.is_connected(_on_team_changed):
+		GameData.team_changed.connect(_on_team_changed)
+	if not GameData.roster_changed.is_connected(_on_roster_changed):
+		GameData.roster_changed.connect(_on_roster_changed)
+	if not GameData.progress_reset.is_connected(_on_progress_reset):
+		GameData.progress_reset.connect(_on_progress_reset)
+
+
+func _disconnect_data_signals() -> void:
+	if GameData.custard_changed.is_connected(_on_custard_changed):
+		GameData.custard_changed.disconnect(_on_custard_changed)
+	if GameData.team_changed.is_connected(_on_team_changed):
+		GameData.team_changed.disconnect(_on_team_changed)
+	if GameData.roster_changed.is_connected(_on_roster_changed):
+		GameData.roster_changed.disconnect(_on_roster_changed)
+	if GameData.progress_reset.is_connected(_on_progress_reset):
+		GameData.progress_reset.disconnect(_on_progress_reset)
+
+
+func _schedule_partial(flags: int) -> void:
+	_dirty_flags |= flags
+	mark_dirty()
+	if not _is_shown or not is_visible_in_tree():
+		return
+	if _flush_queued:
+		return
+	_flush_queued = true
+	call_deferred("_flush_partial")
+
+
+func _flush_partial() -> void:
+	if not _flush_queued:
+		return
+	_flush_queued = false
+	if not is_inside_tree():
+		return
+	if not _is_shown or not is_visible_in_tree():
+		mark_dirty()
+		return
+	_dirty = false
+	_apply_dirty_updates()
+
+
+func _apply_dirty_updates() -> void:
+	var flags: int = _dirty_flags
+	_dirty_flags = DIRTY_NONE
+	if flags == DIRTY_NONE:
+		return
+	if GameData.roster.is_empty():
+		_hero_panel.visible = false
+		_apply_team_update()
+		_apply_roster_update()
+		return
+	_hero_panel.visible = true
 	hero_idx = clampi(hero_idx, 0, GameData.roster.size() - 1)
+	if (flags & DIRTY_ROSTER) != 0:
+		_apply_roster_update()
+	if (flags & DIRTY_HERO) != 0:
+		_apply_hero_update()
+		_sync_card_selection()
+	if (flags & DIRTY_TEAM) != 0:
+		_apply_team_update()
+		if (flags & DIRTY_HERO) == 0:
+			_hero_panel.update_team_and_release(GameData.roster[hero_idx])
+		if (flags & DIRTY_ROSTER) == 0:
+			_sync_card_team_marks()
+	if (flags & DIRTY_CUSTARD) != 0 and (flags & DIRTY_HERO) == 0:
+		_hero_panel.update_custard(GameData.custard)
+
+
+func _apply_hero_update() -> void:
+	var total: int = GameData.roster.size()
+	if total == 0:
+		return
+	hero_idx = clampi(hero_idx, 0, total - 1)
 	var p: Dictionary = GameData.roster[hero_idx]
-	_content.add_child(_build_hero_card(p))
-	_content.add_child(_build_team_block())
-	_content.add_child(_build_roster_grid())
+	_hero_panel.bind(p, hero_idx, total, show_art_mode)
+
+
+func _apply_team_update() -> void:
+	var t_units: Array = GameData.team_units()
+	_team_title.text = "Команда (%d/%d)" % [t_units.size(), GameData.TEAM_SIZE]
+	for slot_i in range(_team_slots.size()):
+		if slot_i < t_units.size():
+			var tu: Dictionary = t_units[slot_i]
+			_team_slots[slot_i].bind(slot_i, tu, slot_i > 0, slot_i < t_units.size() - 1)
+		else:
+			_team_slots[slot_i].bind(slot_i, {}, false, false)
+
+
+func _apply_roster_update() -> void:
+	var total: int = GameData.roster.size()
+	_roster_count_lbl.text = str(total)
+	while _card_pool.size() < total:
+		var card: CreatureCard = CREATURE_CARD_SCENE.instantiate() as CreatureCard
+		card.set_compact(_compact)
+		card.card_pressed.connect(_on_creature_selected)
+		_roster_grid.add_child(card)
+		_card_pool.append(card)
+	var selected_uid: int = (
+		int(GameData.roster[hero_idx]["uid"]) if total > 0 and hero_idx < total else -1
+	)
+	for i in range(_card_pool.size()):
+		var card: CreatureCard = _card_pool[i]
+		if i < total:
+			var u: Dictionary = GameData.roster[i]
+			card.visible = true
+			card.bind(u)
+			card.set_selected(int(u["uid"]) == selected_uid)
+		else:
+			card.visible = false
+			card.uid = -1
+			card.set_selected(false)
+
+
+func _sync_card_selection() -> void:
+	var total: int = GameData.roster.size()
+	var selected_uid: int = (
+		int(GameData.roster[hero_idx]["uid"]) if total > 0 and hero_idx < total else -1
+	)
+	for i in range(mini(total, _card_pool.size())):
+		var card: CreatureCard = _card_pool[i]
+		card.set_selected(card.uid == selected_uid)
+
+
+func _sync_card_team_marks() -> void:
+	var total: int = GameData.roster.size()
+	for i in range(mini(total, _card_pool.size())):
+		var card: CreatureCard = _card_pool[i]
+		if card.visible and card.uid >= 0:
+			card.set_in_team(GameData.is_in_team(card.uid))
+
+
+func _apply_compact_state() -> void:
+	_hero_panel.set_compact(_compact)
+	_team_hint.visible = not _compact
+	for slot in _team_slots:
+		slot.set_compact(_compact)
+	for card in _card_pool:
+		card.set_compact(_compact)
+	_configure_release_dialog()
+	_update_grid_columns()
+
+
+func _update_grid_columns() -> void:
+	if not is_instance_valid(_roster_grid):
+		return
+	var cols: int = 2
+	if not _compact:
+		var w: float = size.x if size.x > 0.0 else get_viewport_rect().size.x
+		cols = 4 if w >= FOUR_COL_MIN_WIDTH else 3
+	if _roster_grid.columns != cols:
+		_roster_grid.columns = cols
 
 
 func _on_custard_changed(_value: int) -> void:
-	request_refresh()
+	_schedule_partial(DIRTY_CUSTARD)
 
 
-func _on_data_changed() -> void:
-	request_refresh()
+func _on_team_changed() -> void:
+	_schedule_partial(DIRTY_TEAM)
+
+
+func _on_roster_changed() -> void:
+	_schedule_partial(DIRTY_ROSTER | DIRTY_HERO | DIRTY_TEAM | DIRTY_CUSTARD)
 
 
 func _on_progress_reset() -> void:
 	hero_idx = 0
-	request_refresh()
+	show_art_mode = false
+	_pending_release_uid = -1
+	if is_instance_valid(_release_dialog) and _release_dialog.visible:
+		_release_dialog.hide()
+	if is_instance_valid(_hero_panel):
+		_hero_panel.reset_visual_cache()
+	_schedule_partial(DIRTY_ALL)
 
 
-func _clear_content() -> void:
-	hero_view = null
-	if _content == null:
-		return
-	for c in _content.get_children():
-		_content.remove_child(c)
-		c.queue_free()
+func _on_hero_browse(dir: int) -> void:
+	handle_browse(dir)
 
 
-func _build_hero_card(p: Dictionary) -> PanelContainer:
-	var p_uid: int = int(p["uid"])
-	var rar_cfg: Dictionary = GameData.RARITIES[int(p["rar"])]
-	var hero_card: PanelContainer = _make_card_panel(Color(str(rar_cfg["c"])))
-
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 18)
-	hero_card.add_child(hbox)
-
-	var stage_holder := Control.new()
-	stage_holder.custom_minimum_size = Vector2(260, 260)
-	hbox.add_child(stage_holder)
-	if show_art_mode and str(p.get("art", "")) != "":
-		_add_art_rect(stage_holder, str(p["art"]))
-	else:
-		hero_view = _add_creature_view(stage_holder, Vector2(260, 260), p, 1.0)
-
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 6)
-	hbox.add_child(info)
-
-	var nm := Label.new()
-	nm.text = "%s  [%s · Ур.%d]" % [str(p["name"]), str(rar_cfg["n"]), int(p["lvl"])]
-	nm.add_theme_font_size_override("font_size", 24)
-	info.add_child(nm)
-
-	var lvl: int = int(p.get("lvl", 1))
-	var xp: int = int(p.get("xp", 0))
-	var need: int = GameData.xp_to_next(lvl)
-	var xp_lbl := Label.new()
-	if lvl >= GameData.MAX_LVL:
-		xp_lbl.text = "Ур. %d · максимум" % lvl
-	else:
-		xp_lbl.text = "Ур. %d · опыт %d/%d" % [lvl, xp, need]
-	xp_lbl.add_theme_color_override("font_color", Color("#7dd3fc"))
-	info.add_child(xp_lbl)
-
-	var xp_bar := ProgressBar.new()
-	xp_bar.custom_minimum_size = Vector2(0, 14)
-	xp_bar.show_percentage = false
-	xp_bar.max_value = 1.0 if lvl >= GameData.MAX_LVL else float(maxi(1, need))
-	xp_bar.value = 1.0 if lvl >= GameData.MAX_LVL else clampf(float(xp), 0.0, xp_bar.max_value)
-	_style_xp_bar(xp_bar)
-	info.add_child(xp_bar)
-
-	var st: Array = GameData.calc_stats(p)
-	var sl := Label.new()
-	sl.text = "HP %d · Сила %d · Защ %d · Маг %d · Скор %d" % [
-		int(st[0]), int(st[1]), int(st[2]), int(st[3]), int(st[4])
-	]
-	sl.add_theme_color_override("font_color", Color("#ffd23f"))
-	info.add_child(sl)
-
-	var bio := Label.new()
-	bio.text = str(p.get("bio", ""))
-	bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(bio)
-
-	info.add_child(_build_passives_label(p))
-	info.add_child(_build_hero_actions(p, stage_holder))
-	info.add_child(_build_hero_team_release_actions(p, p_uid))
-	return hero_card
-
-
-func _build_hero_actions(p: Dictionary, stage_holder: Control) -> HBoxContainer:
-	var acts := HBoxContainer.new()
-	acts.add_theme_constant_override("separation", 8)
-
-	var prev_b: Button = _make_btn("◀", Vector2(54, 48))
-	prev_b.pressed.connect(func() -> void:
-		var cnt: int = GameData.roster.size()
-		hero_idx = (hero_idx - 1 + cnt) % cnt
-		request_refresh()
-	)
-	acts.add_child(prev_b)
-
-	var next_b: Button = _make_btn("▶", Vector2(54, 48))
-	next_b.pressed.connect(func() -> void:
-		hero_idx = (hero_idx + 1) % GameData.roster.size()
-		request_refresh()
-	)
-	acts.add_child(next_b)
-
-	var mut_b: Button = _make_btn("🧬 Мутировать (30)", Vector2(0, 48))
-	mut_b.pressed.connect(func() -> void:
-		var pos: Vector2 = stage_holder.global_position
-		var mn: String = GameData.mutate_existing(p)
-		if mn != "" and is_instance_valid(fx):
-			fx.burst(pos + Vector2(130, 130), Color("#a855f7"), 30, 240.0)
-			fx.pop_text(pos + Vector2(130, 80), "🧬 " + mn, Color("#a8ff60"), true)
-	)
-	acts.add_child(mut_b)
-
-	if str(p.get("art", "")) != "":
-		var art_b: Button = _make_btn("🎨 Модель / Арт", Vector2(0, 48))
-		art_b.pressed.connect(func() -> void:
-			show_art_mode = not show_art_mode
-			request_refresh()
-		)
-		acts.add_child(art_b)
-	return acts
-
-
-func _build_hero_team_release_actions(p: Dictionary, p_uid: int) -> HBoxContainer:
-	var acts2 := HBoxContainer.new()
-	acts2.add_theme_constant_override("separation", 8)
-
-	var in_team: bool = GameData.is_in_team(p_uid)
-	var team_b := Button.new()
-	team_b.custom_minimum_size = Vector2(0, 48)
-	if in_team:
-		team_b.text = "Убрать из команды"
-		team_b.pressed.connect(func() -> void: GameData.team_remove(p_uid))
-	elif GameData.team_units().size() >= GameData.TEAM_SIZE:
-		team_b.text = "Команда полная"
-		team_b.disabled = true
-	else:
-		team_b.text = "В команду"
-		team_b.pressed.connect(func() -> void: GameData.team_add(p_uid))
-	acts2.add_child(team_b)
-
-	var rel_b := Button.new()
-	rel_b.custom_minimum_size = Vector2(0, 48)
-	if GameData.can_release(p_uid):
-		var refund: int = GameData.release_refund(p)
-		rel_b.text = "Отпустить (+%d)" % refund
-		rel_b.pressed.connect(func() -> void: _confirm_release(p))
-	else:
-		rel_b.disabled = true
-		if in_team:
-			rel_b.text = "Отпустить (в команде)"
-			rel_b.tooltip_text = "Сначала убери персонажа из команды"
-		else:
-			rel_b.text = "Отпустить (последний)"
-			rel_b.tooltip_text = "Нельзя отпустить последнего персонажа"
-	acts2.add_child(rel_b)
-	return acts2
-
-
-func _build_roster_grid() -> GridContainer:
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+func _on_creature_selected(uid: int) -> void:
 	for i in range(GameData.roster.size()):
-		var u: Dictionary = GameData.roster[i]
-		var u_uid: int = int(u["uid"])
-		var rc: Dictionary = GameData.RARITIES[int(u["rar"])]
-		var muts: Array = u["muts"]
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 64)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var mut_tag: String = " 🧬×%d" % muts.size() if not muts.is_empty() else ""
-		var team_tag: String = " · в команде" if GameData.is_in_team(u_uid) else ""
-		b.text = "%s\n%s · Ур.%d%s%s" % [
-			str(u["name"]), str(rc["n"]), int(u["lvl"]), mut_tag, team_tag
-		]
-		var idx: int = i
-		b.pressed.connect(func() -> void:
-			hero_idx = idx
-			request_refresh()
-		)
-		grid.add_child(b)
-	return grid
+		if int(GameData.roster[i]["uid"]) == uid:
+			set_hero_idx(i)
+			return
 
 
-func _build_team_block() -> PanelContainer:
-	var t_units: Array = GameData.team_units()
-	var card: PanelContainer = _make_card_panel(Color("#38bdf8"))
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
-	card.add_child(vb)
-
-	var hdr := Label.new()
-	hdr.text = "Команда (%d/%d) — порядок выхода в бой" % [t_units.size(), GameData.TEAM_SIZE]
-	hdr.add_theme_font_size_override("font_size", 18)
-	hdr.add_theme_color_override("font_color", Color("#ffd23f"))
-	vb.add_child(hdr)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	vb.add_child(row)
-
-	for slot_i in range(GameData.TEAM_SIZE):
-		var slot_card: PanelContainer = _make_inner_panel()
-		slot_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(slot_card)
-
-		var svb := VBoxContainer.new()
-		svb.add_theme_constant_override("separation", 6)
-		slot_card.add_child(svb)
-
-		if slot_i < t_units.size():
-			var tu: Dictionary = t_units[slot_i]
-			var t_uid: int = int(tu["uid"])
-			var sel_b := Button.new()
-			sel_b.custom_minimum_size = Vector2(0, 48)
-			sel_b.text = "%d. %s · Ур. %d" % [slot_i + 1, str(tu["name"]), int(tu["lvl"])]
-			sel_b.pressed.connect(func() -> void:
-				for r_i in range(GameData.roster.size()):
-					if int(GameData.roster[r_i]["uid"]) == t_uid:
-						hero_idx = r_i
-						break
-				request_refresh()
-			)
-			svb.add_child(sel_b)
-
-			var ctrl := HBoxContainer.new()
-			ctrl.add_theme_constant_override("separation", 6)
-			svb.add_child(ctrl)
-
-			var prev_slot_b: Button = _make_btn("Раньше", Vector2(0, 48), true)
-			prev_slot_b.disabled = slot_i == 0
-			prev_slot_b.pressed.connect(func() -> void: GameData.team_move(t_uid, -1))
-			ctrl.add_child(prev_slot_b)
-
-			var next_slot_b: Button = _make_btn("Позже", Vector2(0, 48), true)
-			next_slot_b.disabled = slot_i >= t_units.size() - 1
-			next_slot_b.pressed.connect(func() -> void: GameData.team_move(t_uid, 1))
-			ctrl.add_child(next_slot_b)
-
-			var rem_b: Button = _make_btn("Убрать", Vector2(0, 48), true)
-			rem_b.pressed.connect(func() -> void: GameData.team_remove(t_uid))
-			ctrl.add_child(rem_b)
-		else:
-			var empty_lbl := Label.new()
-			empty_lbl.text = "%d. Пусто" % (slot_i + 1)
-			empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			empty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			empty_lbl.custom_minimum_size = Vector2(0, 102)
-			empty_lbl.add_theme_color_override("font_color", Color("#94a3b8"))
-			svb.add_child(empty_lbl)
-
-	return card
-
-
-func _confirm_release(p: Dictionary) -> void:
-	var uid: int = int(p["uid"])
-	if not GameData.can_release(uid):
+func _on_mutate_requested(uid: int) -> void:
+	var p: Dictionary = GameData.get_by_uid(uid)
+	if p.is_empty():
 		return
-	var refund: int = GameData.release_refund(p)
-	var dlg := ConfirmationDialog.new()
-	dlg.title = "Отпустить персонажа"
-	dlg.dialog_text = "%s уйдёт из Супердома. Вернётся %d пузи-крема." % [str(p["name"]), refund]
-	dlg.ok_button_text = "Отпустить"
-	dlg.cancel_button_text = "Оставить"
-	dlg.confirmed.connect(func() -> void:
-		var got: int = GameData.release(uid)
-		dlg.queue_free()
-		if got > 0:
-			hero_idx = clampi(hero_idx, 0, maxi(0, GameData.roster.size() - 1))
-			if is_instance_valid(fx):
-				fx.pop_text(get_viewport_rect().size * 0.5, "+%d пузи-крема" % got, Color("#ffd23f"))
-	)
-	dlg.canceled.connect(dlg.queue_free)
-	add_child(dlg)
-	dlg.popup_centered()
+	var center: Vector2 = _hero_panel.get_showcase_center()
+	var mn: String = GameData.mutate_existing(p)
+	if not mn.is_empty():
+		if is_instance_valid(hero_view):
+			hero_view.play("happy")
+		if is_instance_valid(fx):
+			fx.burst(center, Color("#a855f7"), 30, 240.0)
+			fx.pop_text(center + Vector2(0.0, -40.0), mn, Color("#a8ff60"), true)
 
 
-func _style_xp_bar(bar: ProgressBar) -> void:
-	bar.add_theme_stylebox_override("background", _make_box(Color(0.07, 0.04, 0.14, 0.9), 6))
-	bar.add_theme_stylebox_override("fill", _make_box(Color("#38bdf8"), 6))
+func _on_art_mode_toggled(on: bool) -> void:
+	if show_art_mode == on:
+		return
+	show_art_mode = on
+	_schedule_partial(DIRTY_HERO)
 
 
-func _build_passives_label(p: Dictionary) -> Label:
-	var ps: Dictionary = p.get("pass", {})
-	var lines: PackedStringArray = PackedStringArray()
-	var muts: Array = p.get("muts", [])
-	if not muts.is_empty():
-		var mns: PackedStringArray = PackedStringArray()
-		for mid in muts:
-			var md: Dictionary = GameData.get_mut(str(mid))
-			if not md.is_empty():
-				mns.append(str(md["n"]))
-		lines.append("🧬 Мутации: " + ", ".join(mns))
-	if str(ps.get("m", "")) != "":
-		var m: Dictionary = GameData.get_pass_mega(str(ps["m"]))
-		if not m.is_empty():
-			lines.append("👑 МЕГА: %s — %s (%s)" % [str(m["n"]), str(m["d"]), str(m["wk"])])
-	var u_list: Array = ps.get("u", [])
-	if not u_list.is_empty():
-		var uns: PackedStringArray = PackedStringArray()
-		for uid_s in u_list:
-			var u: Dictionary = GameData.get_pass_uniq(str(uid_s))
-			if not u.is_empty():
-				uns.append(str(u["n"]))
-		lines.append("⚡ Уникальные: " + ", ".join(uns))
-	var st_list: Array = ps.get("st", [])
-	if not st_list.is_empty():
-		var sns: PackedStringArray = PackedStringArray()
-		for sid in st_list:
-			var s: Dictionary = GameData.get_pass_stat(str(sid))
-			if not s.is_empty():
-				sns.append("%s (%s)" % [str(s["n"]), str(s["d"])])
-		lines.append("◆ Стат: " + ", ".join(sns))
-	if lines.is_empty():
-		lines.append("Обычная редкость — без пассивок.")
-	var lbl := Label.new()
-	lbl.text = "\n".join(lines)
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_font_size_override("font_size", 14)
-	return lbl
+func _on_team_action_requested(uid: int) -> void:
+	if GameData.is_in_team(uid):
+		GameData.team_remove(uid)
+	else:
+		GameData.team_add(uid)
 
 
-func _make_btn(txt: String, min_size: Vector2, expand: bool = false) -> Button:
-	var b := Button.new()
-	b.text = txt
-	b.custom_minimum_size = min_size
-	if expand:
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return b
+func _on_team_move_requested(uid: int, delta: int) -> void:
+	GameData.team_move(uid, delta)
 
 
-func _add_creature_view(
-	holder: Control, min_size: Vector2, p: Dictionary, facing: float
-) -> CreatureView:
-	var cv := CreatureView.new()
-	cv.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cv.custom_minimum_size = min_size
-	holder.add_child(cv)
-	cv.show_creature(p, facing)
-	return cv
+func _on_team_remove_requested(uid: int) -> void:
+	GameData.team_remove(uid)
 
 
-func _add_art_rect(holder: Control, art_path: String) -> void:
-	var tr := TextureRect.new()
-	tr.texture = load(art_path)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tr.material = holo_mat
-	holder.add_child(tr)
+func _on_release_requested(uid: int) -> void:
+	var p: Dictionary = GameData.get_by_uid(uid)
+	if not p.is_empty():
+		open_release_dialog(p)
 
 
-func _make_box(
-	bg: Color, radius: int, border: Color = Color.TRANSPARENT, bw: int = 0
-) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.set_corner_radius_all(radius)
-	if bw > 0:
-		sb.border_color = border
-		sb.set_border_width_all(bw)
-	return sb
+func _on_release_confirmed() -> void:
+	var uid: int = _pending_release_uid
+	_pending_release_uid = -1
+	_release_dialog.hide()
+	if uid < 0:
+		return
+	var got: int = GameData.release(uid)
+	if got > 0:
+		hero_idx = clampi(hero_idx, 0, maxi(0, GameData.roster.size() - 1))
+		if is_instance_valid(fx):
+			fx.pop_text(get_viewport_rect().size * 0.5, "+%d пузи-крема" % got, UiTokens.GOLD)
 
 
-func _make_card_panel(border_col: Color) -> PanelContainer:
-	var pc := PanelContainer.new()
-	var sb: StyleBoxFlat = _make_box(Color(0.12, 0.08, 0.22, 0.88), 20, border_col, 3)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 14
-	pc.add_theme_stylebox_override("panel", sb)
-	return pc
-
-
-func _make_inner_panel() -> PanelContainer:
-	var pc := PanelContainer.new()
-	var sb: StyleBoxFlat = _make_box(
-		Color(0.08, 0.05, 0.16, 0.85), 14, Color(0.35, 0.25, 0.55, 0.7), 2
-	)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	pc.add_theme_stylebox_override("panel", sb)
-	return pc
+func _on_release_canceled() -> void:
+	_pending_release_uid = -1

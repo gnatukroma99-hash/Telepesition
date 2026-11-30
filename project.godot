@@ -19,6 +19,9 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 
 GameData="*res://scripts/game_data.gd"
 Settings="*res://scripts/settings.gd"
+TweenFX="*res://addons/TweenFX/TweenFX.gd"
+UiFx="*res://ui/ui_fx.gd"
+UiWindow="*res://ui/ui_window.gd"
 
 [display]
 
@@ -27,6 +30,14 @@ window/size/viewport_height=820
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/TweenFX/plugin.cfg")
+
+[gui]
+
+timers/tooltip_delay_sec=0.4
 
 [input]
 

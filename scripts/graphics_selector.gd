@@ -1,10 +1,12 @@
 class_name GraphicsSelector
 extends OptionButton
-## Top-bar 3D graphics quality selector synced live with Settings.quality / Settings.graphics_3d.
+## 3D graphics quality selector synced live with Settings.quality / Settings.graphics_3d.
+
+var _compact: bool = false
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(184.0, 42.0)
+	_apply_min_size()
 	clear()
 	for q: String in Settings.QUALITY_LEVELS:
 		add_item("Графика: " + GraphicsQuality.display_name(q))
@@ -20,12 +22,22 @@ func _exit_tree() -> void:
 		Settings.changed.disconnect(_on_settings_changed)
 
 
+func set_compact(on: bool) -> void:
+	_compact = on
+	_apply_min_size()
+
+
 func sync_from_settings() -> void:
 	var idx: int = Settings.QUALITY_LEVELS.find(Settings.quality)
 	if idx >= 0 and selected != idx:
 		select(idx)
 	visible = Settings.graphics_3d
 	disabled = not Settings.graphics_3d
+
+
+func _apply_min_size() -> void:
+	var h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
+	custom_minimum_size = Vector2(204.0, h)
 
 
 func _on_item_selected(idx: int) -> void:

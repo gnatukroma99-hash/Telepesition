@@ -10,7 +10,11 @@ const MEGA_COLORS: Dictionary = {
 const STAGE_HEIGHT_RATIO: float = 0.52
 const STAGE_HEIGHT_MIN: float = 340.0
 const STAGE_HEIGHT_MAX: float = 520.0
+const STAGE_COMPACT_MIN: float = 180.0
+const STAGE_COMPACT_MAX: float = 270.0
+const STAGE_COMPACT_CHROME: float = 268.0
 const DEFAULT_WIN_HEIGHT: float = 820.0
+const FAST_FORWARD_MULT: float = 2.5
 
 var fx: FXManager
 var pl_team: Array = []
@@ -39,15 +43,23 @@ var moves_box: GridContainer
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _bg_2d: ColorRect
 var _en_energy_gauge: EnergyGauge
+var _pl_el_box: HBoxContainer
+var _en_el_box: HBoxContainer
+var _pl_st_icon: TextureRect
+var _en_st_icon: TextureRect
 var _skip_lbl: Label
 var _is_3d: bool = true
 var _visuals_built: bool = false
 var _presenting: bool = false
+var _compact: bool = false
+var _speed_applied: bool = false
+var _fast_forward: bool = false
 var _disp_hp: Dictionary = {}
 var _disp_energy: Dictionary = {}
 var _in_cutscene: bool = false
 var _cutscene_skipped: bool = false
 var _cutscene_seen_active: bool = false
+
 
 func _ready() -> void:
 	if not Settings.changed.is_connected(_on_settings_changed):
@@ -57,7 +69,21 @@ func _ready() -> void:
 		vp.size_changed.connect(_update_stage_height)
 	_update_stage_height()
 
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		if not is_visible_in_tree():
+			restore_battle_speed()
+	elif (
+		what == NOTIFICATION_EXIT_TREE
+		or what == NOTIFICATION_WM_CLOSE_REQUEST
+		or what == NOTIFICATION_PREDELETE
+	):
+		restore_battle_speed()
+
+
 func _exit_tree() -> void:
+	restore_battle_speed()
 	_end_cutscene_state()
 	_clear_disp_hp()
 	if Settings.changed.is_connected(_on_settings_changed):
@@ -66,32 +92,74 @@ func _exit_tree() -> void:
 	if vp != null and vp.size_changed.is_connected(_update_stage_height):
 		vp.size_changed.disconnect(_update_stage_height)
 
+
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	if _in_cutscene:
-		var skip_key: bool = (
-			event is InputEventKey and (event as InputEventKey).pressed
-			and not (event as InputEventKey).echo
-			and (event as InputEventKey).keycode == KEY_SPACE
-		)
-		if skip_key or _is_stage_tap(event):
+		if _is_fast_event(event) or _is_stage_tap(event):
 			_request_cutscene_skip()
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey:
-		var ke: InputEventKey = event
-		if ke.pressed and not ke.echo and ke.keycode == KEY_Q:
-			if not busy and not over and not pl_team.is_empty():
-				if BattleRules.ult_ready(pl_team[pi]):
-					_on_player_skill(BattleRules.ULT_ACTION)
-					get_viewport().set_input_as_handled()
+	if busy and not over:
+		if _is_fast_event(event) or _is_stage_tap(event):
+			_trigger_fast_forward()
+			get_viewport().set_input_as_handled()
+		return
+	if busy or over or pl_team.is_empty():
+		return
+	if _is_ult_event(event) and BattleRules.ult_ready(pl_team[pi]):
+		_on_player_skill(BattleRules.ULT_ACTION)
+		get_viewport().set_input_as_handled()
+		return
+	var pl: Dictionary = pl_team[pi]
+	var skills: Array = pl["skills"]
+	for i in range(mini(4, skills.size())):
+		if event.is_action_pressed("battle_skill_%d" % (i + 1)):
+			if int(pl["locked"]) != i:
+				_on_player_skill(i)
+				get_viewport().set_input_as_handled()
+			return
+
 
 func init_arena(p_fx: FXManager) -> void:
 	fx = p_fx
-	add_theme_constant_override("separation", 12)
+	add_theme_constant_override("separation", UiTokens.SP_1)
 	_build_ui()
 	_update_stage_height()
+
+
+func set_compact(on: bool) -> void:
+	if _compact == on:
+		return
+	_compact = on
+	if is_instance_valid(moves_box):
+		moves_box.columns = 4 if _compact else 2
+	if is_instance_valid(ult_btn):
+		ult_btn.set_compact(_compact)
+	if is_instance_valid(_en_energy_gauge):
+		_en_energy_gauge.set_compact(_compact)
+	var bar_sz := Vector2(190.0, 14.0) if _compact else Vector2(260.0, 18.0)
+	if is_instance_valid(pl_bar):
+		pl_bar.custom_minimum_size = bar_sz
+	if is_instance_valid(en_bar):
+		en_bar.custom_minimum_size = bar_sz
+	_update_stage_height()
+	_refresh_moves()
+
+
+func restore_battle_speed() -> void:
+	_fast_forward = false
+	if _speed_applied:
+		_speed_applied = false
+		Engine.time_scale = 1.0
+	if is_instance_valid(_skip_lbl) and not _in_cutscene:
+		_skip_lbl.visible = false
+
+
+func is_fast_forwarded() -> bool:
+	return _fast_forward
+
 
 func start_battle(
 	player_units: Array, enemy_units: Array, practice: bool = false, p_trial_index: int = -1
@@ -105,7 +173,12 @@ func start_battle(
 		pl_team.append(_make_unit(u, practice))
 	for u in enemy_units:
 		en_team.append(_make_unit(u, practice))
-	pi = 0; ei = 0; busy = false; over = false; is_practice = practice
+	pi = 0
+	ei = 0
+	busy = false
+	over = false
+	is_practice = practice
+	restore_battle_speed()
 	_end_cutscene_state()
 	_clear_disp_hp()
 	if pl_team.is_empty() or en_team.is_empty():
@@ -114,14 +187,50 @@ func start_battle(
 	BattleRules.apply_oath_locks(pl_team[pi], en_team[ei])
 	_sync_visuals_to_state()
 	_refresh_stage()
-	log_lbl.text = "Бой начался! Вперёд, %s!" % pl_team[pi]["p"]["name"]
+	log_lbl.text = "Бой начался! Вперёд, %s!" % str(pl_team[pi]["p"]["name"])
 	_refresh_moves()
+
+
+func _apply_battle_speed() -> void:
+	_speed_applied = true
+	var mult: float = FAST_FORWARD_MULT if _fast_forward else 1.0
+	Engine.time_scale = float(Settings.battle_speed) * mult
+
+
+func _trigger_fast_forward() -> void:
+	if not busy or over or _in_cutscene or _fast_forward:
+		return
+	_fast_forward = true
+	_apply_battle_speed()
+	if is_instance_valid(_skip_lbl):
+		_skip_lbl.text = "Ускорение ×2.5"
+		_skip_lbl.visible = true
+
+
+func _is_fast_event(event: InputEvent) -> bool:
+	if event.is_action_pressed("battle_fast"):
+		return true
+	if event is InputEventKey:
+		var ke: InputEventKey = event
+		return ke.pressed and not ke.echo and ke.keycode == KEY_SPACE
+	return false
+
+
+func _is_ult_event(event: InputEvent) -> bool:
+	if event.is_action_pressed("battle_ult"):
+		return true
+	if event is InputEventKey:
+		var ke: InputEventKey = event
+		return ke.pressed and not ke.echo and ke.keycode == KEY_Q
+	return false
+
 
 func _make_unit(u: Dictionary, practice: bool) -> Dictionary:
 	var f: Dictionary = BattleRules.make_fighter(u, practice)
 	if practice and not (f.get("ult", {}) as Dictionary).is_empty():
 		f["energy"] = BattleRules.ENERGY_MAX
 	return f
+
 
 func _build_ui() -> void:
 	stage = Control.new()
@@ -132,113 +241,126 @@ func _build_ui() -> void:
 	stage.gui_input.connect(_on_stage_gui_input)
 	add_child(stage)
 
-	var en_plate: Dictionary = _add_hp_plate(true, Color("#f43f5e"))
+	var en_plate: Dictionary = _add_hp_plate(true)
 	en_hp_lbl = en_plate["label"]
 	en_bar = en_plate["bar"]
+	_en_el_box = en_plate["el_box"]
+	_en_st_icon = en_plate["st_icon"]
 	_en_energy_gauge = en_plate["energy_gauge"]
 	en_energy_bar = _en_energy_gauge.bar
-	var pl_plate: Dictionary = _add_hp_plate(false, Color("#22c55e"))
+
+	var pl_plate: Dictionary = _add_hp_plate(false)
 	pl_hp_lbl = pl_plate["label"]
 	pl_bar = pl_plate["bar"]
+	_pl_el_box = pl_plate["el_box"]
+	_pl_st_icon = pl_plate["st_icon"]
 
-	_skip_lbl = _make_lbl(
-		"Нажми на сцену или Пробел, чтобы пропустить", 14, Color(0.95, 0.92, 1.0, 0.92)
-	)
+	_skip_lbl = Label.new()
+	_skip_lbl.theme_type_variation = &"OutlinedLabel"
+	_skip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skip_lbl.text = "Нажми на сцену или Пробел, чтобы пропустить"
 	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_skip_lbl.add_theme_color_override("font_outline_color", Color("#120822"))
-	_skip_lbl.add_theme_constant_override("outline_size", 4)
 	_skip_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_skip_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_skip_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_skip_lbl.offset_right = -18.0
-	_skip_lbl.offset_bottom = -14.0
+	_skip_lbl.offset_right = -16.0
+	_skip_lbl.offset_bottom = -12.0
 	_skip_lbl.visible = false
 	stage.add_child(_skip_lbl)
 
 	_rebuild_visuals(true)
 
-	log_lbl = _make_lbl("Нажми «Начать бой» или выбери Высш. легу для тест-боя!", 18)
+	var log_panel := PanelContainer.new()
+	log_panel.theme_type_variation = &"InnerPanel"
+	log_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(log_panel)
+
+	log_lbl = Label.new()
+	log_lbl.text = "Нажми «Начать бой» или выбери Высш. легу для тест-боя!"
 	log_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
 	log_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(log_lbl)
+	log_panel.add_child(log_lbl)
 
 	var actions_row := HBoxContainer.new()
-	actions_row.add_theme_constant_override("separation", 12)
+	actions_row.add_theme_constant_override("separation", UiTokens.SP_1)
 	add_child(actions_row)
 
 	moves_box = GridContainer.new()
-	moves_box.columns = 2
+	moves_box.columns = 4 if _compact else 2
 	moves_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	moves_box.add_theme_constant_override("h_separation", 10)
-	moves_box.add_theme_constant_override("v_separation", 10)
+	moves_box.add_theme_constant_override("h_separation", UiTokens.SP_1)
+	moves_box.add_theme_constant_override("v_separation", UiTokens.SP_1)
 	actions_row.add_child(moves_box)
 
 	ult_btn = UltButton.new()
 	ult_btn.visible = false
 	ult_btn.pressed.connect(_on_player_skill.bind(BattleRules.ULT_ACTION))
 	actions_row.add_child(ult_btn)
+	ult_btn.set_compact(_compact)
 
-func _make_lbl(txt: String, sz: int, col: Color = Color.TRANSPARENT) -> Label:
-	var lbl := Label.new()
-	lbl.text = txt
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.add_theme_font_size_override("font_size", sz)
-	if col.a > 0.0:
-		lbl.add_theme_color_override("font_color", col)
-	return lbl
 
-func _make_bar(min_sz: Vector2, rad: int, fill_col: Color) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.custom_minimum_size = min_sz
-	bar.show_percentage = false
-	bar.add_theme_stylebox_override("background", _flat_box(Color(0.06, 0.03, 0.13, 0.9), rad))
-	bar.add_theme_stylebox_override("fill", _flat_box(fill_col, rad))
-	return bar
-
-func _flat_box(bg: Color, radius: int, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.set_corner_radius_all(radius)
-	if border.a > 0.0:
-		sb.border_color = border
-		sb.set_border_width_all(2)
-	return sb
-
-func _add_hp_plate(is_enemy: bool, fill_col: Color) -> Dictionary:
+func _add_hp_plate(is_enemy: bool) -> Dictionary:
 	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"HudPanel"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb: StyleBoxFlat = _flat_box(Color(0.08, 0.05, 0.16, 0.74), 12, Color(0.55, 0.45, 0.85, 0.55))
-	sb.set_content_margin_all(10)
-	sb.content_margin_left = 12; sb.content_margin_right = 12
-	panel.add_theme_stylebox_override("panel", sb)
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT if is_enemy else Control.PRESET_BOTTOM_LEFT)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN if is_enemy else Control.GROW_DIRECTION_END
 	panel.grow_vertical = Control.GROW_DIRECTION_END if is_enemy else Control.GROW_DIRECTION_BEGIN
 	if is_enemy:
-		panel.offset_right = -18.0; panel.offset_top = 14.0
+		panel.offset_right = -16.0
+		panel.offset_top = 12.0
 	else:
-		panel.offset_left = 18.0; panel.offset_bottom = -14.0
+		panel.offset_left = 16.0
+		panel.offset_bottom = -12.0
 	stage.add_child(panel)
 
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_theme_constant_override("separation", 5)
+	vb.add_theme_constant_override("separation", 6)
 	panel.add_child(vb)
 
-	var lbl: Label = _make_lbl("", 18)
+	var hdr := HBoxContainer.new()
+	hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr.add_theme_constant_override("separation", 6)
+	hdr.alignment = BoxContainer.ALIGNMENT_END if is_enemy else BoxContainer.ALIGNMENT_BEGIN
+	vb.add_child(hdr)
+
+	var el_box := HBoxContainer.new()
+	el_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	el_box.add_theme_constant_override("separation", 3)
+	hdr.add_child(el_box)
+
+	var lbl := Label.new()
+	lbl.theme_type_variation = &"OutlinedLabel"
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if is_enemy:
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	vb.add_child(lbl)
-	var bar: ProgressBar = _make_bar(Vector2(280.0, 18.0), 6, fill_col)
+	hdr.add_child(lbl)
+
+	var st_icon := TextureRect.new()
+	st_icon.custom_minimum_size = Vector2(20.0, 20.0)
+	st_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	st_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	st_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	st_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_icon.visible = false
+	hdr.add_child(st_icon)
+
+	var bar := ProgressBar.new()
+	bar.theme_type_variation = &"HpBarEnemy" if is_enemy else &"HpBarPlayer"
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size = Vector2(190.0, 14.0) if _compact else Vector2(260.0, 18.0)
+	bar.show_percentage = false
 	vb.add_child(bar)
 
-	var res: Dictionary = {"label": lbl, "bar": bar}
+	var res: Dictionary = {"label": lbl, "bar": bar, "el_box": el_box, "st_icon": st_icon}
 	if is_enemy:
 		var eg := EnergyGauge.new()
+		eg.set_compact(_compact)
 		vb.add_child(eg)
 		res["energy_gauge"] = eg
 	return res
+
 
 func _update_stage_height() -> void:
 	if not is_instance_valid(stage):
@@ -247,13 +369,21 @@ func _update_stage_height() -> void:
 	var vp: Viewport = get_viewport()
 	if vp != null and vp.get_visible_rect().size.y > 0.0:
 		win_h = vp.get_visible_rect().size.y
-	var h: float = clampf(roundf(win_h * STAGE_HEIGHT_RATIO), STAGE_HEIGHT_MIN, STAGE_HEIGHT_MAX)
+	var h: float = 0.0
+	if _compact:
+		h = clampf(roundf(win_h - STAGE_COMPACT_CHROME), STAGE_COMPACT_MIN, STAGE_COMPACT_MAX)
+	else:
+		h = clampf(roundf(win_h * STAGE_HEIGHT_RATIO), STAGE_HEIGHT_MIN, STAGE_HEIGHT_MAX)
 	stage.custom_minimum_size = Vector2(0.0, h)
 	_layout_2d_rigs()
+
 
 func _on_settings_changed(key: String) -> void:
 	if key == "graphics_3d" and is_instance_valid(stage):
 		_rebuild_visuals(false)
+	elif key == "battle_speed" and busy and not over and not _in_cutscene:
+		_apply_battle_speed()
+
 
 func _rebuild_visuals(force: bool) -> void:
 	var want_3d: bool = Settings.graphics_3d
@@ -266,7 +396,10 @@ func _rebuild_visuals(force: bool) -> void:
 			if n.get_parent() == stage:
 				stage.remove_child(n)
 			n.queue_free()
-	stage_3d = null; _bg_2d = null; pl_rig = null; en_rig = null
+	stage_3d = null
+	_bg_2d = null
+	pl_rig = null
+	en_rig = null
 	_is_3d = want_3d
 	_visuals_built = true
 	if _is_3d:
@@ -278,16 +411,20 @@ func _rebuild_visuals(force: bool) -> void:
 	else:
 		_bg_2d = ColorRect.new()
 		_bg_2d.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_bg_2d.color = Color("#241442")
+		_bg_2d.color = UiTokens.col("surface", GameData.night_mode)
 		_bg_2d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stage.add_child(_bg_2d)
 		stage.move_child(_bg_2d, 0)
-		pl_rig = TubbyRig.new(); en_rig = TubbyRig.new()
-		stage.add_child(pl_rig); stage.add_child(en_rig)
-		stage.move_child(pl_rig, 1); stage.move_child(en_rig, 2)
+		pl_rig = TubbyRig.new()
+		en_rig = TubbyRig.new()
+		stage.add_child(pl_rig)
+		stage.add_child(en_rig)
+		stage.move_child(pl_rig, 1)
+		stage.move_child(en_rig, 2)
 		_layout_2d_rigs()
 	_sync_visuals_to_state()
 	_refresh_stage()
+
 
 func _layout_2d_rigs() -> void:
 	if not is_instance_valid(stage):
@@ -295,9 +432,12 @@ func _layout_2d_rigs() -> void:
 	var w: float = stage.size.x if stage.size.x > 100.0 else 960.0
 	var h: float = stage.size.y if stage.size.y > 100.0 else stage.custom_minimum_size.y
 	if is_instance_valid(pl_rig):
-		pl_rig.position = Vector2(clampf(w * 0.24, 180.0, 340.0), clampf(h * 0.56, 170.0, h - 155.0))
+		var py: float = clampf(h * 0.56, 120.0, maxf(120.0, h - 110.0))
+		pl_rig.position = Vector2(clampf(w * 0.24, 150.0, 340.0), py)
 	if is_instance_valid(en_rig):
-		en_rig.position = Vector2(clampf(w * 0.74, 520.0, w - 180.0), clampf(h * 0.44, 155.0, h - 130.0))
+		var ey: float = clampf(h * 0.44, 110.0, maxf(110.0, h - 100.0))
+		en_rig.position = Vector2(clampf(w * 0.74, 480.0, w - 150.0), ey)
+
 
 func _sync_visuals_to_state() -> void:
 	if pl_team.is_empty() or en_team.is_empty():
@@ -315,19 +455,24 @@ func _sync_visuals_to_state() -> void:
 	if is_instance_valid(en_rig) and _shown_hp("en") <= 0:
 		en_rig.set_expression("ko", 99.0)
 
+
 func _clear_disp_hp() -> void:
 	_presenting = false
 	_disp_hp.clear()
 	_disp_energy.clear()
+
 
 func _shown_hp(side: String) -> int:
 	if _presenting and _disp_hp.has(side):
 		return int(_disp_hp[side])
 	return int(_fighter_for_side(side)["hp"])
 
+
 func _add_disp_hp(side: String, delta: int) -> void:
 	if _presenting and _disp_hp.has(side):
-		_disp_hp[side] = clampi(int(_disp_hp[side]) + delta, 0, int(_fighter_for_side(side)["max"]))
+		var mx: int = int(_fighter_for_side(side)["max"])
+		_disp_hp[side] = clampi(int(_disp_hp[side]) + delta, 0, mx)
+
 
 func _shown_energy(side: String) -> int:
 	var f: Dictionary = _fighter_for_side(side)
@@ -337,24 +482,30 @@ func _shown_energy(side: String) -> int:
 		return int(_disp_energy[side])
 	return int(f.get("energy", 0))
 
+
 func _set_disp_energy(side: String, val: int) -> void:
 	if not _presenting or not _disp_energy.has(side):
 		return
 	var has_ult: bool = not (_fighter_for_side(side).get("ult", {}) as Dictionary).is_empty()
 	_disp_energy[side] = clampi(val, 0, BattleRules.ENERGY_MAX) if has_ult else 0
 
+
 func _add_disp_energy(side: String, delta: int) -> void:
 	if _presenting and _disp_energy.has(side):
 		_set_disp_energy(side, int(_disp_energy[side]) + delta)
 
+
 func _using_3d() -> bool:
 	return _is_3d and is_instance_valid(stage_3d)
+
 
 func _fighter_for_side(side: String) -> Dictionary:
 	return pl_team[pi] if side == "pl" else en_team[ei]
 
+
 func _rig_for_side(side: String) -> TubbyRig:
 	return pl_rig if side == "pl" else en_rig
+
 
 func _event_side(ev: Dictionary) -> String:
 	var actor: String = str(ev.get("actor", "pl"))
@@ -364,6 +515,7 @@ func _event_side(ev: Dictionary) -> String:
 		return actor if who == "self" else target
 	return actor if who == "a" else target
 
+
 func _anchor_pos(side: String, anchor: String = "head") -> Vector2:
 	if _using_3d():
 		return stage_3d.screen_point(side, anchor)
@@ -372,8 +524,10 @@ func _anchor_pos(side: String, anchor: String = "head") -> Vector2:
 		return rig.global_position
 	return stage.global_position + stage.size * 0.5 if is_instance_valid(stage) else Vector2.ZERO
 
+
 func _stage_recover_time() -> float:
 	return stage_3d.impact_recover_time() if _using_3d() else 0.15
+
 
 func _pop(
 	side: String, txt: String, col: Color = Color.WHITE, big: bool = false,
@@ -382,9 +536,11 @@ func _pop(
 	if is_instance_valid(fx):
 		fx.pop_text(_anchor_pos(side) + offset, txt, col, big)
 
+
 func _burst_2d(side: String, col: Color, amount: int, speed: float) -> void:
 	if not _using_3d() and is_instance_valid(fx):
 		fx.burst(_anchor_pos(side), col, amount, speed)
+
 
 func _format_status(f: Dictionary) -> String:
 	var st_id: String = str(f.get("status", ""))
@@ -393,6 +549,7 @@ func _format_status(f: Dictionary) -> String:
 	var st_name: String = str(GameData.STATUS_NAMES.get(st_id, st_id))
 	var turns: int = int(f.get("status_turns", 0))
 	return " · %s (%d)" % [st_name, turns] if turns > 0 else " · %s" % st_name
+
 
 func _apply_2d_rigs(force: bool = false) -> void:
 	if pl_team.is_empty() or en_team.is_empty():
@@ -406,16 +563,56 @@ func _apply_2d_rigs(force: bool = false) -> void:
 		en_rig.setup(en_p, 0.92, -1.0)
 		en_rig.set_expression("normal", 0.0)
 
-func _update_plate(lbl: Label, bar: ProgressBar, side: String, f: Dictionary) -> void:
-	var rar: String = GameData.RARITIES[int(f["p"]["rar"])]["n"]
+
+func _set_plate_elements(el_box: HBoxContainer, p: Dictionary) -> void:
+	if not is_instance_valid(el_box):
+		return
+	var e1: int = int(p.get("e1", 0))
+	var e2: int = int(p.get("e2", e1))
+	var want: Array[int] = [e1] if e2 == e1 else [e1, e2]
+	while el_box.get_child_count() > want.size():
+		var last: Node = el_box.get_child(el_box.get_child_count() - 1)
+		el_box.remove_child(last)
+		last.queue_free()
+	while el_box.get_child_count() < want.size():
+		var tr := TextureRect.new()
+		tr.custom_minimum_size = Vector2(20.0, 20.0)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		el_box.add_child(tr)
+	for i in range(want.size()):
+		var tr: TextureRect = el_box.get_child(i) as TextureRect
+		tr.texture = UiIcons.element(want[i])
+
+
+func _update_plate(
+	lbl: Label, bar: ProgressBar, el_box: HBoxContainer, st_icon: TextureRect,
+	side: String, f: Dictionary
+) -> void:
+	var p: Dictionary = f["p"]
+	var rar: String = str(GameData.RARITIES[int(p["rar"])]["n"])
 	var hp_val: int = _shown_hp(side)
-	lbl.text = "%s (%s) · %d/%d HP%s" % [f["p"]["name"], rar, hp_val, f["max"], _format_status(f)]
-	bar.max_value = f["max"]
-	bar.value = hp_val
+	lbl.text = "%s (%s) · %d/%d HP%s" % [
+		str(p["name"]), rar, hp_val, int(f["max"]), _format_status(f)
+	]
+	bar.max_value = float(f["max"])
+	bar.value = float(hp_val)
+	_set_plate_elements(el_box, p)
+	if is_instance_valid(st_icon):
+		var st_id: String = str(f.get("status", ""))
+		var tex: Texture2D = UiIcons.status(st_id) if st_id != "" else null
+		st_icon.texture = tex
+		st_icon.visible = tex != null
+
 
 func _update_enemy_energy(en: Dictionary) -> void:
 	if is_instance_valid(_en_energy_gauge):
-		_en_energy_gauge.update_energy(_shown_energy("en"), BattleRules.ENERGY_MAX, en.get("ult", {}))
+		_en_energy_gauge.update_energy(
+			_shown_energy("en"), BattleRules.ENERGY_MAX, en.get("ult", {})
+		)
+
 
 func _update_ult_button(pl: Dictionary) -> void:
 	if not is_instance_valid(ult_btn):
@@ -436,6 +633,7 @@ func _update_ult_button(pl: Dictionary) -> void:
 	ult_btn.tooltip_text = "%s\n%s\nЭнергия: %d/%d (клавиша Q)" % [ult_name, ult_desc, cur, mx]
 	ult_btn.update_state(art_path, ult_name, float(cur) / float(mx), is_ready, ult_col)
 
+
 func _refresh_stage() -> void:
 	if pl_team.is_empty() or en_team.is_empty():
 		return
@@ -446,34 +644,94 @@ func _refresh_stage() -> void:
 		stage_3d.set_status_visual("en", str(en.get("status", "")))
 	else:
 		_apply_2d_rigs()
-	_update_plate(pl_hp_lbl, pl_bar, "pl", pl)
-	_update_plate(en_hp_lbl, en_bar, "en", en)
+	_update_plate(pl_hp_lbl, pl_bar, _pl_el_box, _pl_st_icon, "pl", pl)
+	_update_plate(en_hp_lbl, en_bar, _en_el_box, _en_st_icon, "en", en)
 	_update_enemy_energy(en)
 	_update_ult_button(pl)
 
+
+func _skill_tooltip(sk: Dictionary, idx: int, locked: bool) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append(str(sk["n"]))
+	var el_i: int = int(sk.get("e", -1))
+	if el_i >= 0 and el_i < GameData.ELEMENTS.size():
+		parts.append("Стихия: " + str(GameData.ELEMENTS[el_i]["n"]))
+	if str(sk["k"]) == "s":
+		parts.append("Восстанавливает здоровье")
+	else:
+		parts.append("Сила: %d · Точность: %d%%" % [int(sk["pw"]), int(sk.get("acc", 100))])
+	if int(sk.get("pri", 0)) > 0:
+		parts.append("Приоритетный удар")
+	var st_id: String = str(sk.get("st", ""))
+	if st_id != "":
+		var st_n: String = str(GameData.STATUS_NAMES.get(st_id, st_id))
+		parts.append("Шанс недуга «%s»: %d%%" % [st_n, int(round(float(sk.get("ch", 0.0)) * 100.0))])
+	if float(sk.get("drain", 0.0)) > 0.0:
+		parts.append("Поглощает часть урона в HP")
+	if locked:
+		parts.append("Навык заблокирован на этот ход")
+	elif not _compact and not OS.has_feature("mobile"):
+		parts.append("Клавиша: %d" % (idx + 1))
+	return "\n".join(parts)
+
+
 func _refresh_moves() -> void:
+	if not is_instance_valid(moves_box):
+		return
 	for c in moves_box.get_children():
+		moves_box.remove_child(c)
 		c.queue_free()
 	if over or pl_team.is_empty():
 		if is_instance_valid(ult_btn):
 			ult_btn.visible = false
 		return
 	var pl: Dictionary = pl_team[pi]
-	for i in range(pl["skills"].size()):
-		var sk: Dictionary = pl["skills"][i]
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0.0, 56.0)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var show_keys: bool = not _compact and not OS.has_feature("mobile")
+	var skills: Array = pl["skills"]
+	for i in range(skills.size()):
+		var sk: Dictionary = skills[i]
+		var el_i: int = int(sk.get("e", -1))
 		var locked: bool = int(pl["locked"]) == i
+		var is_heal: bool = str(sk["k"]) == "s"
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(48.0, 58.0 if _compact else 56.0)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.expand_icon = true
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if el_i >= 0:
+			btn.theme_type_variation = StringName("SkillButton_" + UiTokens.element_id(el_i))
+		if locked:
+			btn.icon = UiIcons.get_icon("lock")
+		elif is_heal:
+			btn.icon = UiIcons.get_icon("heal")
+		elif el_i >= 0:
+			btn.icon = UiIcons.element(el_i)
+		else:
+			btn.icon = UiIcons.get_icon("swords")
 		btn.disabled = busy or locked
-		var kind_txt: String = "леч." if sk["k"] == "s" else "сила %d" % sk["pw"]
-		btn.text = ("🔒 " if locked else "") + "%s (%s)" % [sk["n"], kind_txt]
+		var kind_txt: String = "леч." if is_heal else "сила %d" % int(sk["pw"])
+		btn.text = "%s (%s)" % [str(sk["n"]), kind_txt]
+		btn.tooltip_text = _skill_tooltip(sk, i, locked)
 		btn.pressed.connect(_on_player_skill.bind(i))
+		if show_keys:
+			var badge := Label.new()
+			badge.theme_type_variation = &"BadgeLabel"
+			badge.text = str(i + 1)
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			badge.offset_right = -8.0
+			badge.offset_top = 4.0
+			btn.add_child(badge)
 		moves_box.add_child(btn)
 	_update_ult_button(pl)
 
+
 func _alive_in_tree() -> bool:
 	return is_inside_tree() and not is_queued_for_deletion()
+
 
 func _wait(sec: float) -> bool:
 	if not _alive_in_tree():
@@ -481,6 +739,7 @@ func _wait(sec: float) -> bool:
 	if sec > 0.0:
 		await get_tree().create_timer(sec).timeout
 	return _alive_in_tree()
+
 
 func _wait_skippable(sec: float) -> bool:
 	if not _alive_in_tree():
@@ -503,6 +762,7 @@ func _wait_skippable(sec: float) -> bool:
 		elapsed += get_process_delta_time()
 	return _alive_in_tree()
 
+
 func _is_stage_tap(event: InputEvent) -> bool:
 	if not is_instance_valid(stage):
 		return false
@@ -515,17 +775,23 @@ func _is_stage_tap(event: InputEvent) -> bool:
 		return st_ev.pressed and rect.has_point(st_ev.position)
 	return false
 
+
 func _on_stage_gui_input(event: InputEvent) -> void:
-	if not _in_cutscene:
-		return
 	var tapped: bool = (
 		(event is InputEventMouseButton and (event as InputEventMouseButton).pressed)
 		or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)
 	)
-	if tapped:
+	if not tapped:
+		return
+	if _in_cutscene:
 		_request_cutscene_skip()
 		if is_instance_valid(stage):
 			stage.accept_event()
+	elif busy and not over:
+		_trigger_fast_forward()
+		if is_instance_valid(stage):
+			stage.accept_event()
+
 
 func _request_cutscene_skip() -> void:
 	if not _in_cutscene or _cutscene_skipped:
@@ -534,17 +800,25 @@ func _request_cutscene_skip() -> void:
 	if _using_3d():
 		stage_3d.skip_cutscene()
 
+
 func _end_cutscene_state() -> void:
 	_in_cutscene = false
 	_cutscene_skipped = false
 	_cutscene_seen_active = false
 	if is_instance_valid(_skip_lbl):
-		_skip_lbl.visible = false
+		if _fast_forward and busy and not over:
+			_skip_lbl.text = "Ускорение ×2.5"
+			_skip_lbl.visible = true
+		else:
+			_skip_lbl.visible = false
+
 
 func _on_player_skill(idx: int) -> void:
 	if busy or over:
 		return
 	busy = true
+	_fast_forward = false
+	_apply_battle_speed()
 	_refresh_moves()
 	var pl: Dictionary = pl_team[pi]
 	var en: Dictionary = en_team[ei]
@@ -561,14 +835,19 @@ func _on_player_skill(idx: int) -> void:
 	_end_cutscene_state()
 	_clear_disp_hp()
 	if not events_ok:
+		restore_battle_speed()
 		return
 	_refresh_stage()
 	if not await _play_kos():
+		restore_battle_speed()
 		return
 	var f_res: Dictionary = BattleRules.check_faints(pl_team, en_team, pi, ei)
-	pi = int(f_res["pi"]); ei = int(f_res["ei"])
+	pi = int(f_res["pi"])
+	ei = int(f_res["ei"])
 	if not await _play_swaps(f_res["events"]):
+		restore_battle_speed()
 		return
+	restore_battle_speed()
 	if bool(f_res["over"]):
 		over = true
 		var won: bool = bool(f_res["won"])
@@ -580,9 +859,13 @@ func _on_player_skill(idx: int) -> void:
 	_refresh_stage()
 	_refresh_moves()
 
+
 func _play_events(events: Array, turn_skills: Dictionary) -> bool:
-	var last_actor: String = ""; var last_phase: String = ""
-	var did_hit: bool = false; var skipped: bool = false; var used_ult: bool = false
+	var last_actor: String = ""
+	var last_phase: String = ""
+	var did_hit: bool = false
+	var skipped: bool = false
+	var used_ult: bool = false
 	var i: int = 0
 	while i < events.size():
 		if not _alive_in_tree():
@@ -594,12 +877,16 @@ func _play_events(events: Array, turn_skills: Dictionary) -> bool:
 			if last_phase == "skill" and last_actor != "" and not skipped and not used_ult:
 				_add_disp_energy(last_actor, BattleRules.ENERGY_PER_ACTION)
 				_refresh_stage()
-			last_actor = actor; last_phase = phase
-			did_hit = false; skipped = false; used_ult = false
+			last_actor = actor
+			last_phase = phase
+			did_hit = false
+			skipped = false
+			used_ult = false
 		var ev_type: String = str(ev["type"])
 		if ev_type == "ult":
 			used_ult = true
-			var ult_hits: Array = []; var followups: Array = []
+			var ult_hits: Array = []
+			var followups: Array = []
 			var j: int = i + 1
 			while j < events.size():
 				var nev: Dictionary = events[j]
@@ -626,10 +913,13 @@ func _play_events(events: Array, turn_skills: Dictionary) -> bool:
 		_refresh_stage()
 	return _alive_in_tree()
 
+
 func _play_kos() -> bool:
 	for side: String in ["en", "pl"]:
 		if int(_fighter_for_side(side)["hp"]) > 0:
 			continue
+		if side == "pl":
+			Settings.vibrate(120)
 		if _using_3d():
 			if not await _wait(stage_3d.play_ko(side)):
 				return false
@@ -640,6 +930,7 @@ func _play_kos() -> bool:
 			if not await _wait(0.45):
 				return false
 	return _alive_in_tree()
+
 
 func _play_swaps(swap_events: Array) -> bool:
 	for sw_v in swap_events:
@@ -656,6 +947,7 @@ func _play_swaps(swap_events: Array) -> bool:
 			_refresh_stage()
 	return _alive_in_tree()
 
+
 func _play_victory(winner_side: String) -> void:
 	if _using_3d():
 		stage_3d.play_victory(winner_side)
@@ -664,26 +956,41 @@ func _play_victory(winner_side: String) -> void:
 		if is_instance_valid(rig):
 			rig.play_happy()
 
+
 func _present_event(ev: Dictionary, turn_skills: Dictionary, after_hit: bool) -> bool:
 	var ev_type: String = str(ev["type"])
 	var sk: Dictionary = turn_skills.get(str(ev.get("actor", "pl")), {})
 	log_lbl.text = str(ev.get("text", ""))
 	var ok: bool = true
 	match ev_type:
-		"hit": ok = await _present_hit(ev, sk)
-		"miss", "dodge": ok = await _present_avoid(ev, ev_type, sk)
-		"heal": ok = await _present_heal(ev, after_hit)
-		"mega": ok = await _present_mega(ev, sk)
-		"drain": ok = await _present_drain(ev)
-		"thorns": ok = await _present_thorns(ev)
-		"skip": ok = await _present_skip(ev)
-		"break": ok = await _present_break(ev)
-		"status": ok = await _present_status(ev)
-		"dot": ok = await _present_dot(ev)
-		"regen": ok = await _present_regen(ev)
-		"revive": ok = await _present_revive(ev)
-		_: ok = await _wait(0.2)
+		"hit":
+			ok = await _present_hit(ev, sk)
+		"miss", "dodge":
+			ok = await _present_avoid(ev, ev_type, sk)
+		"heal":
+			ok = await _present_heal(ev, after_hit)
+		"mega":
+			ok = await _present_mega(ev, sk)
+		"drain":
+			ok = await _present_drain(ev)
+		"thorns":
+			ok = await _present_thorns(ev)
+		"skip":
+			ok = await _present_skip(ev)
+		"break":
+			ok = await _present_break(ev)
+		"status":
+			ok = await _present_status(ev)
+		"dot":
+			ok = await _present_dot(ev)
+		"regen":
+			ok = await _present_regen(ev)
+		"revive":
+			ok = await _present_revive(ev)
+		_:
+			ok = await _wait(0.2)
 	return ok
+
 
 func _pop_wait(side: String, delta: int, txt: String, col: Color, dur: float) -> bool:
 	if delta != 0:
@@ -692,6 +999,7 @@ func _pop_wait(side: String, delta: int, txt: String, col: Color, dur: float) ->
 	_refresh_stage()
 	return await _wait(dur)
 
+
 func _present_hit(ev: Dictionary, sk: Dictionary) -> bool:
 	var actor: String = str(ev.get("actor", "pl"))
 	var target: String = str(ev.get("target", "en"))
@@ -699,7 +1007,7 @@ func _present_hit(ev: Dictionary, sk: Dictionary) -> bool:
 	var crit: bool = bool(ev.get("crit", false))
 	var big: bool = crit or float(ev.get("mult", 1.0)) > 1.2
 	var txt: String = ("-%d!" if crit else "-%d") % idmg
-	var col: Color = Color("#ffd23f") if big else Color.WHITE
+	var col: Color = UiTokens.GOLD if big else Color.WHITE
 	if _using_3d():
 		if not await _wait(stage_3d.play_attack(actor, sk, "hit", crit, big)):
 			return false
@@ -713,7 +1021,8 @@ func _present_hit(ev: Dictionary, sk: Dictionary) -> bool:
 	if is_instance_valid(actor_rig):
 		actor_rig.play_attack()
 	var sk_e: int = int(ev.get("skill_e", -1))
-	_burst_2d(target, Color("#ffd23f") if sk_e < 0 else Color(GameData.ELEMENTS[sk_e]["c"]), 24, 240.0)
+	var b_col: Color = UiTokens.GOLD if sk_e < 0 else UiTokens.element_color(sk_e)
+	_burst_2d(target, b_col, 24, 240.0)
 	if is_instance_valid(fx):
 		fx.shake(stage, 10.0)
 	if is_instance_valid(target_rig):
@@ -723,6 +1032,7 @@ func _present_hit(ev: Dictionary, sk: Dictionary) -> bool:
 	_pop(target, txt, col, big)
 	_refresh_stage()
 	return await _wait(0.55)
+
 
 func _ult_dict_for(actor: String, ult_ev: Dictionary) -> Dictionary:
 	var ult: Dictionary = _fighter_for_side(actor).get("ult", {})
@@ -734,14 +1044,16 @@ func _ult_dict_for(actor: String, ult_ev: Dictionary) -> Dictionary:
 			return v
 	return {}
 
+
 func _apply_ult_hit_display(
 	hit_ev: Dictionary, ult_col: Color, hit_idx: int, is_last: bool
 ) -> void:
+	Settings.vibrate(55)
 	var target: String = str(hit_ev.get("target", "en"))
 	var idmg: int = int(hit_ev["dmg"])
 	var crit: bool = bool(hit_ev.get("crit", false))
 	var txt: String = ("-%d!" if crit else "-%d") % idmg
-	var col: Color = Color("#ffd23f") if crit else ult_col.lerp(Color.WHITE, 0.35)
+	var col: Color = UiTokens.GOLD if crit else ult_col.lerp(Color.WHITE, 0.35)
 	var off: Vector2 = (
 		Vector2(float((hit_idx % 2) * 2 - 1) * 22.0, -float(hit_idx) * 18.0)
 		if hit_idx > 0 else Vector2.ZERO
@@ -753,6 +1065,7 @@ func _apply_ult_hit_display(
 	_pop(target, txt, col, true, off)
 	_refresh_stage()
 
+
 func _present_ult_3d(actor: String, ult: Dictionary, ult_col: Color, ult_hits: Array) -> bool:
 	var res: Dictionary = stage_3d.play_ult(actor, ult, maxi(1, ult_hits.size()))
 	var hit_times: Array = res.get("hit_times", [])
@@ -763,7 +1076,8 @@ func _present_ult_3d(actor: String, ult: Dictionary, ult_col: Color, ult_hits: A
 		if hi < hit_times.size():
 			hit_t = float(hit_times[hi])
 		elif not hit_times.is_empty():
-			hit_t = float(hit_times[hit_times.size() - 1]) + 0.15 * float(hi - hit_times.size() + 1)
+			var last_t: float = float(hit_times[hit_times.size() - 1])
+			hit_t = last_t + 0.15 * float(hi - hit_times.size() + 1)
 		var wait_dt: float = maxf(0.0, hit_t - prev_t)
 		if not _cutscene_skipped and wait_dt > 0.0 and not await _wait_skippable(wait_dt):
 			return false
@@ -774,11 +1088,12 @@ func _present_ult_3d(actor: String, ult: Dictionary, ult_col: Color, ult_hits: A
 		return await _wait_skippable(tail)
 	return _alive_in_tree()
 
+
 func _present_ult_2d(
 	actor: String, target: String, ult_name: String, ult_col: Color, ult_hits: Array
 ) -> bool:
 	if is_instance_valid(fx):
-		fx.show_mega_seal(ult_name, ult_col)
+		fx.show_mega_seal(ult_name, ult_col, "ult")
 	if not await _wait_skippable(0.55):
 		return false
 	var actor_rig: TubbyRig = _rig_for_side(actor)
@@ -799,6 +1114,7 @@ func _present_ult_2d(
 		return await _wait_skippable(0.45)
 	return _alive_in_tree()
 
+
 func _present_ult(
 	ult_ev: Dictionary, ult_hits: Array, followups: Array, turn_skills: Dictionary
 ) -> bool:
@@ -810,8 +1126,11 @@ func _present_ult(
 	log_lbl.text = str(ult_ev.get("text", ""))
 	_set_disp_energy(actor, 0)
 	_refresh_stage()
-	_in_cutscene = true; _cutscene_skipped = false; _cutscene_seen_active = false
+	_in_cutscene = true
+	_cutscene_skipped = false
+	_cutscene_seen_active = false
 	if is_instance_valid(_skip_lbl):
+		_skip_lbl.text = "Нажми на сцену или Пробел, чтобы пропустить"
 		_skip_lbl.visible = true
 	var ok: bool = (
 		await _present_ult_3d(actor, ult, ult_col, ult_hits) if _using_3d()
@@ -828,6 +1147,7 @@ func _present_ult(
 		_refresh_stage()
 	return _alive_in_tree()
 
+
 func _present_avoid(ev: Dictionary, ev_type: String, sk: Dictionary) -> bool:
 	var actor: String = str(ev.get("actor", "pl"))
 	var target: String = str(ev.get("target", "en"))
@@ -843,6 +1163,7 @@ func _present_avoid(ev: Dictionary, ev_type: String, sk: Dictionary) -> bool:
 	_pop(target, lbl_txt, Color("#cbd5e1"))
 	return await _wait(0.45)
 
+
 func _present_heal(ev: Dictionary, after_hit: bool) -> bool:
 	var side: String = _event_side(ev)
 	var is_skill_heal: bool = not after_hit and str(ev.get("who", "a")) == "a"
@@ -855,7 +1176,10 @@ func _present_heal(ev: Dictionary, after_hit: bool) -> bool:
 		if is_instance_valid(actor_rig):
 			actor_rig.play_attack()
 		_burst_2d(side, Color("#22c55e"), 18, 160.0)
-	return await _pop_wait(side, amt, "+%d" % amt, Color("#7dffcf"), 0.55 if is_skill_heal else 0.25)
+	return await _pop_wait(
+		side, amt, "+%d" % amt, Color("#7dffcf"), 0.55 if is_skill_heal else 0.25
+	)
+
 
 func _present_mega(ev: Dictionary, sk: Dictionary) -> bool:
 	var actor: String = str(ev.get("actor", "pl"))
@@ -863,7 +1187,7 @@ func _present_mega(ev: Dictionary, sk: Dictionary) -> bool:
 	var mid: String = str(ev.get("id", ""))
 	var col: Color = Color(str(MEGA_COLORS.get(mid, "#a855f7")))
 	if is_instance_valid(fx):
-		fx.show_mega_seal(str(ev["text"]), col)
+		fx.show_mega_seal(str(ev["text"]), col, "crown")
 	if mid == "m_eclipse" and _using_3d():
 		if not await _wait(stage_3d.play_attack(actor, sk, "absorb", false, false)):
 			return false
@@ -881,11 +1205,13 @@ func _present_mega(ev: Dictionary, sk: Dictionary) -> bool:
 		return await _wait(stage_3d.play_mega(actor if mid == "m_summon" else target, mid, col))
 	return await _wait(0.45)
 
+
 func _present_drain(ev: Dictionary) -> bool:
 	var actor: String = str(ev.get("actor", "pl"))
 	var amt: int = int(ev["amount"])
 	var d: float = stage_3d.play_drain(actor) if _using_3d() else 0.25
 	return await _pop_wait(actor, amt, "+%d" % amt, Color("#7dffcf"), d)
+
 
 func _present_thorns(ev: Dictionary) -> bool:
 	var actor: String = str(ev.get("actor", "pl"))
@@ -895,20 +1221,26 @@ func _present_thorns(ev: Dictionary) -> bool:
 	var d: float = stage_3d.play_thorns(actor) if _using_3d() else 0.25
 	return await _pop_wait(actor, -dmg, "-%d" % dmg, Color("#ff4f6d"), d)
 
+
 func _present_skip(ev: Dictionary) -> bool:
 	var side: String = _event_side(ev)
-	return await _wait(stage_3d.play_skip(side, str(ev.get("reason", ""))) if _using_3d() else 0.45)
+	var d: float = stage_3d.play_skip(side, str(ev.get("reason", ""))) if _using_3d() else 0.45
+	return await _wait(d)
+
 
 func _present_break(ev: Dictionary) -> bool:
 	var side: String = _event_side(ev)
-	_pop(side, "ЗАЩ↓", Color("#fb923c"))
+	_pop(side, "-ЗАЩ", Color("#fb923c"))
 	return await _wait(stage_3d.play_break(side) if _using_3d() else 0.25)
+
 
 func _present_status(ev: Dictionary) -> bool:
 	var side: String = _event_side(ev)
 	var st_id: String = str(ev.get("status", ""))
 	var d: float = stage_3d.play_status_applied(side, st_id) if _using_3d() else 0.25
-	return await _pop_wait(side, 0, str(GameData.STATUS_NAMES.get(st_id, st_id)), Color("#c084fc"), d)
+	var st_name: String = str(GameData.STATUS_NAMES.get(st_id, st_id))
+	return await _pop_wait(side, 0, st_name, Color("#c084fc"), d)
+
 
 func _dot_status_id(ev: Dictionary, side: String) -> String:
 	var st_id: String = str(ev.get("status", ""))
@@ -920,17 +1252,20 @@ func _dot_status_id(ev: Dictionary, side: String) -> String:
 	var curse_name: String = str(GameData.STATUS_NAMES.get("curse", "Проклятие"))
 	return "curse" if str(ev.get("text", "")).find(curse_name) != -1 else "burn"
 
+
 func _present_dot(ev: Dictionary) -> bool:
 	var side: String = _event_side(ev)
 	var dmg: int = int(ev["dmg"])
 	var d: float = stage_3d.play_dot(side, _dot_status_id(ev, side)) if _using_3d() else 0.25
 	return await _pop_wait(side, -dmg, "-%d ДОТ" % dmg, Color("#ff4f8b"), d)
 
+
 func _present_regen(ev: Dictionary) -> bool:
 	var side: String = _event_side(ev)
 	var amt: int = int(ev["amount"])
 	var d: float = stage_3d.play_regen(side) if _using_3d() else 0.2
 	return await _pop_wait(side, amt, "+%d" % amt, Color("#7dffcf"), d)
+
 
 func _present_revive(ev: Dictionary) -> bool:
 	var side: String = _event_side(ev)
@@ -939,14 +1274,16 @@ func _present_revive(ev: Dictionary) -> bool:
 	_refresh_stage()
 	return await _wait(stage_3d.play_revive(side) if _using_3d() else 0.3)
 
+
 func _finish_battle(won: bool) -> void:
+	restore_battle_speed()
 	if is_practice:
 		last_result = {}
 		log_lbl.text = (
 			"ПОБЕДА в тест-бое! (без награды)" if won else "Поражение в тест-бое (без награды)."
 		)
 		if won:
-			_burst_2d("pl", Color("#ffd23f"), 42, 320.0)
+			_burst_2d("pl", UiTokens.GOLD, 42, 320.0)
 		battle_finished.emit(won, 0)
 		return
 	var player_uids: Array = []
@@ -954,17 +1291,21 @@ func _finish_battle(won: bool) -> void:
 		var uid: int = int(f["p"].get("uid", 0))
 		if uid > 0:
 			player_uids.append(uid)
-	var enemy_levels: Array = en_team.map(func(f: Dictionary) -> int: return int(f["p"].get("lvl", 1)))
+	var enemy_levels: Array = en_team.map(
+		func(f: Dictionary) -> int: return int(f["p"].get("lvl", 1))
+	)
 	last_result = GameData.apply_battle_result(won, player_uids, enemy_levels, trial_index)
 	var rw: int = int(last_result.get("custard", 0))
 	var xp_g: int = int(last_result.get("xp", 0))
-	var lvl_txt: String = "" if last_result.get("level_ups", []).is_empty() else " Повышение уровня!"
+	var lvl_txt: String = "" if (last_result.get("level_ups", []) as Array).is_empty() else (
+		" Повышение уровня!"
+	)
 	if won:
 		var hdr: String = (
 			"ПОБЕДА В ИСПЫТАНИИ!" if bool(last_result.get("first_clear", false)) else "ПОБЕДА!"
 		)
 		log_lbl.text = "%s +%d пузи-крема · +%d опыта!%s" % [hdr, rw, xp_g, lvl_txt]
-		_burst_2d("pl", Color("#ffd23f"), 42, 320.0)
+		_burst_2d("pl", UiTokens.GOLD, 42, 320.0)
 	else:
 		log_lbl.text = "Поражение… +%d пузи-крема · +%d опыта.%s" % [rw, xp_g, lvl_txt]
 	battle_finished.emit(won, rw)

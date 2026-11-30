@@ -74,6 +74,13 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   ses_dd23f20d9ffeUC3MbdE3chMCr8; I icons + IconChip/RarityStars ses_dd23ed2eeffeSZ2OC1aYvlZtEG.
   Phase 2 after «PHASE A DONE»: W-B (same W session: top/nav bars, transitions, settings panel, UiFx, UiWindow,
   day/night theme, smoke_8_ui + shot_ui), H (home) and L (lab/arena/legends + battle UI) = new sessions.
+- Phase 1 DONE + committed fd43d9d (pushed wip/stage2-agents): S theme night/day (ThemeGen patched to extend
+  RefCounted so ui/theme_gen_run.gd regenerates headless), Nunito static TTFs, ui/skin; I 62 icons (PhotoCraft CLI
+  rasterised all 62 = second renderer check), star_empty hollow; W-A split, smoke_1 leak warning gone, 92 tests.
+  Review notes for later polish: day BadgeLabel looks fuzzy (outline on light chip); ProgressBar % text outline.
+- Phase 2 RUNNING: W-B ses_dd23f708cffewPLO7C05ro0S2K, H ses_dd2231943ffeEgRUAPPp5hH9A1 (shot_home),
+  L ses_dd222bb46ffeFDSnqHoSmTORpN (shot_l_screens). Then: full check + smoke_8_ui scans + review all PNGs,
+  commit, merge --no-ff, push, zip Downloads\tubbytopia_stage2.zip, report.
 - Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
   (APK: first build after stage 3, rebuild after each later stage).
 

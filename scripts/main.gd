@@ -1,17 +1,25 @@
 extends Control
-## Main shell for Телепузтопия: sky, top bar, persistent tab screens, bottom nav, FX overlay.
+## Main shell for Телепузтопия: sky, TopBar, persistent screens with transitions,
+## NavBar, SettingsPanel modal, FX overlay, and keyboard/back/compact routing.
 
+const TOP_BAR_SCENE: PackedScene = preload("res://ui/top_bar.tscn")
+const NAV_BAR_SCENE: PackedScene = preload("res://ui/nav_bar.tscn")
+const SETTINGS_PANEL_SCENE: PackedScene = preload("res://ui/settings_panel.tscn")
 const HOME_SCENE: PackedScene = preload("res://screens/home.tscn")
 const LAB_SCENE: PackedScene = preload("res://screens/lab.tscn")
 const ARENA_SCENE: PackedScene = preload("res://screens/arena.tscn")
 const LEGENDS_SCENE: PackedScene = preload("res://screens/legends.tscn")
 
+const TAB_ORDER: Array[String] = ["home", "lab", "arena", "supremes"]
+const SLIDE_PX: float = 48.0
+
 var sky_rect: ColorRect
 var fx: FXManager
+var top_bar: TopBar
+var nav_bar: NavBar
+var settings_panel: SettingsPanel
 var custard_lbl: Label
-var gfx_btn: Button
 var quality_btn: GraphicsSelector
-var theme_btn: Button
 var content_box: Control
 var current_tab: String = ""
 var holo_mat: ShaderMaterial
@@ -31,22 +39,30 @@ var hero_view: CreatureView:
 	get:
 		return _home_screen.hero_view if is_instance_valid(_home_screen) else null
 
+var _safe_pad: MarginContainer
 var _scroll: ScrollContainer
+var _content_pad: MarginContainer
 var _screens: Dictionary = {}
 var _home_screen: ScreenBase
 var _lab_screen: ScreenBase
 var _arena_screen: ScreenBase
 var _legends_screen: ScreenBase
+var _tab_history: Array[String] = []
+var _transition_tween: Tween
+var _transition_target: ScreenBase
 
 
 func _ready() -> void:
 	_setup_shaders()
 	_build_root_layout()
 	_connect_global_signals()
-	_show_tab("home")
+	_apply_safe_margins(UiWindow.safe_margins)
+	_apply_compact(UiWindow.compact)
+	_show_tab_internal("home", false, false)
 
 
 func _exit_tree() -> void:
+	_snap_transition()
 	if Settings.changed.is_connected(_on_settings_changed):
 		Settings.changed.disconnect(_on_settings_changed)
 	if GameData.custard_changed.is_connected(_on_custard_changed):
@@ -55,14 +71,41 @@ func _exit_tree() -> void:
 		GameData.night_mode_changed.disconnect(_on_night_mode_changed)
 	if GameData.progress_reset.is_connected(_on_progress_reset):
 		GameData.progress_reset.disconnect(_on_progress_reset)
+	if UiWindow.compact_changed.is_connected(_apply_compact):
+		UiWindow.compact_changed.disconnect(_apply_compact)
+	if UiWindow.safe_margins_changed.is_connected(_apply_safe_margins):
+		UiWindow.safe_margins_changed.disconnect(_apply_safe_margins)
 
 
 func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_back"):
+		if _handle_back():
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("browse_prev") or event.is_action_pressed("browse_next"):
+		if _handle_browse_input(event):
+			get_viewport().set_input_as_handled()
+		return
 	if current_tab == "home" and event is InputEventMouseMotion:
 		var hv: CreatureView = hero_view
 		if is_instance_valid(hv):
 			var mm: InputEventMouseMotion = event
 			hv.look_at_screen_point(mm.global_position)
+
+
+func get_screen(tab: String) -> ScreenBase:
+	if _screens.has(tab):
+		return _screens[tab] as ScreenBase
+	return null
+
+
+func is_transitioning() -> bool:
+	return _transition_tween != null and _transition_tween.is_valid()
+
+
+func open_settings() -> void:
+	if is_instance_valid(settings_panel):
+		settings_panel.open_panel()
 
 
 func _connect_global_signals() -> void:
@@ -74,6 +117,10 @@ func _connect_global_signals() -> void:
 		GameData.night_mode_changed.connect(_on_night_mode_changed)
 	if not GameData.progress_reset.is_connected(_on_progress_reset):
 		GameData.progress_reset.connect(_on_progress_reset)
+	if not UiWindow.compact_changed.is_connected(_apply_compact):
+		UiWindow.compact_changed.connect(_apply_compact)
+	if not UiWindow.safe_margins_changed.is_connected(_apply_safe_margins):
+		UiWindow.safe_margins_changed.connect(_apply_safe_margins)
 
 
 func _setup_shaders() -> void:
@@ -84,106 +131,84 @@ func _setup_shaders() -> void:
 
 func _build_root_layout() -> void:
 	sky_rect = ColorRect.new()
+	sky_rect.name = "SkyBackground"
 	sky_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/bg_sky.gdshader")
 	sky_rect.material = sky_mat
 	add_child(sky_rect)
 
+	_safe_pad = MarginContainer.new()
+	_safe_pad.name = "SafeArea"
+	_safe_pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_safe_pad)
+
 	var vbox := VBoxContainer.new()
-	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox.add_theme_constant_override("separation", 8)
-	add_child(vbox)
+	vbox.name = "ShellVBox"
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 0)
+	_safe_pad.add_child(vbox)
 
 	# Top Bar
-	var top := PanelContainer.new()
-	var tsb := StyleBoxFlat.new()
-	tsb.bg_color = Color("#5b21b6")
-	tsb.content_margin_left = 18
-	tsb.content_margin_right = 18
-	tsb.content_margin_top = 10
-	tsb.content_margin_bottom = 10
-	top.add_theme_stylebox_override("panel", tsb)
-	vbox.add_child(top)
-
-	var th := HBoxContainer.new()
-	th.add_theme_constant_override("separation", 12)
-	top.add_child(th)
-
-	var title := Label.new()
-	title.text = "✨ Телепузтопия"
-	title.add_theme_font_size_override("font_size", 22)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	th.add_child(title)
-
-	custard_lbl = Label.new()
-	custard_lbl.add_theme_font_size_override("font_size", 20)
-	custard_lbl.add_theme_color_override("font_color", Color("#ffd23f"))
-	th.add_child(custard_lbl)
-
-	gfx_btn = Button.new()
-	gfx_btn.custom_minimum_size = Vector2(60, 42)
-	gfx_btn.pressed.connect(_toggle_graphics)
-	th.add_child(gfx_btn)
-
-	quality_btn = GraphicsSelector.new()
-	th.add_child(quality_btn)
-
-	theme_btn = Button.new()
-	theme_btn.custom_minimum_size = Vector2(74, 42)
-	theme_btn.pressed.connect(_toggle_night)
-	th.add_child(theme_btn)
+	top_bar = TOP_BAR_SCENE.instantiate() as TopBar
+	top_bar.night_toggle_pressed.connect(_toggle_night)
+	top_bar.settings_pressed.connect(open_settings)
+	vbox.add_child(top_bar)
+	custard_lbl = top_bar.custard_lbl
 
 	# Main Scroll Content Area
 	_scroll = ScrollContainer.new()
+	_scroll.name = "ContentScroll"
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(_scroll)
 
-	var pad := MarginContainer.new()
-	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_left", 18)
-	pad.add_theme_constant_override("margin_right", 18)
-	pad.add_theme_constant_override("margin_top", 10)
-	pad.add_theme_constant_override("margin_bottom", 18)
-	_scroll.add_child(pad)
+	_content_pad = MarginContainer.new()
+	_content_pad.name = "ContentPad"
+	_content_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_pad.add_theme_constant_override("margin_left", UiTokens.SP_2)
+	_content_pad.add_theme_constant_override("margin_right", UiTokens.SP_2)
+	_content_pad.add_theme_constant_override("margin_top", UiTokens.SP_2)
+	_content_pad.add_theme_constant_override("margin_bottom", UiTokens.SP_2)
+	_scroll.add_child(_content_pad)
 
-	content_box = VBoxContainer.new()
+	content_box = Control.new()
+	content_box.name = "ContentStage"
 	content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content_box.add_theme_constant_override("separation", 14)
-	pad.add_child(content_box)
+	content_box.clip_contents = true
+	content_box.resized.connect(_sync_content_size)
+	_content_pad.add_child(content_box)
 
-	# Bottom Touch Navigation Bar
-	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 8)
-	vbox.add_child(nav)
-	var nav_items: Array = [
-		["home", "🏠 Супердом"], ["lab", "🧪 Лаборатория"],
-		["arena", "⚔️ Арена"], ["supremes", "👑 Высш. леги"],
-	]
-	for item: Array in nav_items:
-		var b: Button = _make_btn(str(item[1]), Vector2(0, 56), true)
-		b.add_theme_font_size_override("font_size", 18)
-		b.pressed.connect(_show_tab.bind(str(item[0])))
-		nav.add_child(b)
+	# Bottom Navigation Bar
+	nav_bar = NAV_BAR_SCENE.instantiate() as NavBar
+	nav_bar.tab_selected.connect(_show_tab)
+	vbox.add_child(nav_bar)
 
-	# Global VFX overlay
+	# Settings Modal Overlay
+	settings_panel = SETTINGS_PANEL_SCENE.instantiate() as SettingsPanel
+	settings_panel.progress_reset_confirmed.connect(_on_reset_confirmed)
+	add_child(settings_panel)
+	quality_btn = settings_panel.quality_btn
+
+	# Global VFX overlay (above everything)
 	fx = FXManager.new()
+	fx.name = "FXOverlay"
 	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fx)
 
 	_build_screens()
 	_apply_sky()
-	_update_gfx_btn()
 	_update_hud()
 
 
 func _build_screens() -> void:
-	_home_screen = HOME_SCENE.instantiate()
-	_lab_screen = LAB_SCENE.instantiate()
-	_arena_screen = ARENA_SCENE.instantiate()
-	_legends_screen = LEGENDS_SCENE.instantiate()
+	_home_screen = HOME_SCENE.instantiate() as ScreenBase
+	_lab_screen = LAB_SCENE.instantiate() as ScreenBase
+	_arena_screen = ARENA_SCENE.instantiate() as ScreenBase
+	_legends_screen = LEGENDS_SCENE.instantiate() as ScreenBase
 
 	_screens = {
 		"home": _home_screen,
@@ -198,11 +223,27 @@ func _build_screens() -> void:
 		scr.visible = false
 		scr.process_mode = Node.PROCESS_MODE_DISABLED
 		scr.navigate_requested.connect(_show_tab)
+		scr.minimum_size_changed.connect(_on_screen_min_size_changed.bind(str(tab_k)))
 		content_box.add_child(scr)
 
 	_lab_screen.creature_bred.connect(_on_creature_bred)
 	_legends_screen.trial_requested.connect(_start_trial)
 	_legends_screen.practice_requested.connect(_start_practice)
+
+
+func _on_screen_min_size_changed(tab_id: String) -> void:
+	if tab_id == current_tab:
+		_sync_content_size()
+
+
+func _sync_content_size() -> void:
+	if not is_instance_valid(content_box) or not _screens.has(current_tab):
+		return
+	var scr: ScreenBase = _screens[current_tab]
+	var w: float = content_box.size.x
+	var min_h: float = scr.get_combined_minimum_size().y
+	content_box.custom_minimum_size.y = min_h
+	scr.size = Vector2(w, min_h)
 
 
 func _on_creature_bred(uid: int) -> void:
@@ -216,38 +257,63 @@ func _on_creature_bred(uid: int) -> void:
 
 
 func _apply_sky() -> void:
+	var is_night: bool = GameData.night_mode
+	UiWindow.apply_theme(is_night)
+	var active_theme: Theme = UiWindow.get_theme_for_mode(is_night)
+	if active_theme != null:
+		theme = active_theme
 	if sky_rect and sky_rect.material is ShaderMaterial:
 		var m: ShaderMaterial = sky_rect.material
-		m.set_shader_parameter("night_mode", 1.0 if GameData.night_mode else 0.0)
-		m.set_shader_parameter(
-			"top_col", Color("#1b113d") if GameData.night_mode else Color("#5bc8ff")
-		)
-		m.set_shader_parameter(
-			"bot_col", Color("#442470") if GameData.night_mode else Color("#c2f0b8")
-		)
-	if theme_btn:
-		theme_btn.text = "🌙 Ночь" if GameData.night_mode else "☀️ День"
+		m.set_shader_parameter("night_mode", 1.0 if is_night else 0.0)
+		m.set_shader_parameter("top_col", UiTokens.col("sky_top", is_night))
+		m.set_shader_parameter("bot_col", UiTokens.col("sky_bottom", is_night))
+	if is_instance_valid(top_bar):
+		top_bar.set_night_mode(is_night)
 
 
-func _update_gfx_btn() -> void:
-	if gfx_btn:
-		gfx_btn.text = "3D" if Settings.graphics_3d else "2D"
-	if is_instance_valid(quality_btn):
-		quality_btn.sync_from_settings()
+func _apply_safe_margins(m: Vector4i) -> void:
+	if not is_instance_valid(_safe_pad):
+		return
+	_safe_pad.add_theme_constant_override("margin_left", m.x)
+	_safe_pad.add_theme_constant_override("margin_top", m.y)
+	_safe_pad.add_theme_constant_override("margin_right", m.z)
+	_safe_pad.add_theme_constant_override("margin_bottom", m.w)
+
+
+func _apply_compact(on: bool) -> void:
+	if is_instance_valid(top_bar):
+		top_bar.set_compact(on)
+	if is_instance_valid(nav_bar):
+		nav_bar.set_compact(on)
+	if is_instance_valid(settings_panel):
+		settings_panel.set_compact(on)
+	if is_instance_valid(_content_pad):
+		var pad_px: int = UiTokens.SP_1 if on else UiTokens.SP_2
+		_content_pad.add_theme_constant_override("margin_left", pad_px)
+		_content_pad.add_theme_constant_override("margin_right", pad_px)
+		_content_pad.add_theme_constant_override("margin_top", pad_px)
+		_content_pad.add_theme_constant_override("margin_bottom", pad_px)
+	for tab_k in _screens:
+		var scr: ScreenBase = _screens[tab_k]
+		if is_instance_valid(scr):
+			scr.set_compact(on)
+	call_deferred("_sync_content_size")
 
 
 func _toggle_graphics() -> void:
 	Settings.set_graphics_3d(not Settings.graphics_3d)
-	_update_gfx_btn()
+	if is_instance_valid(settings_panel):
+		settings_panel.sync_from_settings()
 
 
 func _on_settings_changed(key: String) -> void:
-	if key == "graphics_3d":
-		_update_gfx_btn()
+	if key == "graphics_3d" and is_instance_valid(settings_panel):
+		settings_panel.sync_from_settings()
 
 
-func _on_custard_changed(_value: int) -> void:
-	_update_hud()
+func _on_custard_changed(value: int) -> void:
+	if is_instance_valid(top_bar):
+		top_bar.set_custard(value, true)
 
 
 func _on_night_mode_changed(_is_night: bool) -> void:
@@ -259,6 +325,11 @@ func _on_progress_reset() -> void:
 	_apply_sky()
 
 
+func _on_reset_confirmed() -> void:
+	_tab_history.clear()
+	_show_tab_internal("home", false, false)
+
+
 func _toggle_night() -> void:
 	GameData.night_mode = not GameData.night_mode
 	GameData.save_game()
@@ -266,8 +337,8 @@ func _toggle_night() -> void:
 
 
 func _update_hud() -> void:
-	if is_instance_valid(custard_lbl):
-		custard_lbl.text = "🥤 %d пузи-крема" % GameData.custard
+	if is_instance_valid(top_bar):
+		top_bar.set_custard(GameData.custard, false)
 
 
 func _clear_content() -> void:
@@ -275,16 +346,64 @@ func _clear_content() -> void:
 		_arena_screen.clear_arena()
 
 
-func _activate_tab_node(tab: String) -> ScreenBase:
+func _snap_transition() -> void:
+	if _transition_tween != null and _transition_tween.is_valid():
+		_transition_tween.kill()
+	_transition_tween = null
+	if is_instance_valid(_transition_target):
+		_transition_target.position.x = 0.0
+		_transition_target.modulate.a = 1.0
+	_transition_target = null
+
+
+func _play_transition(scr: ScreenBase, prev_tab: String, next_tab: String) -> void:
+	_snap_transition()
+	if not is_instance_valid(scr) or prev_tab == "" or prev_tab == next_tab:
+		scr.position.x = 0.0
+		scr.modulate.a = 1.0
+		return
+	var prev_idx: int = TAB_ORDER.find(prev_tab)
+	var next_idx: int = TAB_ORDER.find(next_tab)
+	var dir: float = 1.0 if next_idx >= prev_idx else -1.0
+	scr.position.x = dir * SLIDE_PX
+	scr.modulate.a = 0.0
+	_transition_target = scr
+	_transition_tween = create_tween()
+	_transition_tween.set_parallel(true)
+	_transition_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_transition_tween.tween_property(scr, "position:x", 0.0, UiTokens.T_SCREEN)
+	_transition_tween.tween_property(scr, "modulate:a", 1.0, UiTokens.T_SCREEN)
+	_transition_tween.finished.connect(_on_transition_finished, CONNECT_ONE_SHOT)
+
+
+func _on_transition_finished() -> void:
+	_transition_tween = null
+	if is_instance_valid(_transition_target):
+		_transition_target.position.x = 0.0
+		_transition_target.modulate.a = 1.0
+	_transition_target = null
+
+
+func _activate_tab_node(tab: String, record_history: bool = true) -> ScreenBase:
+	_snap_transition()
 	var prev_tab: String = current_tab
 	if prev_tab != tab and _screens.has(prev_tab):
 		var prev_scr: ScreenBase = _screens[prev_tab]
 		prev_scr.on_hide()
 		prev_scr.visible = false
 		prev_scr.process_mode = Node.PROCESS_MODE_DISABLED
+		prev_scr.position.x = 0.0
+		prev_scr.modulate.a = 1.0
+		if record_history:
+			if tab == "home":
+				_tab_history.clear()
+			elif prev_tab != "":
+				_tab_history.append(prev_tab)
 	current_tab = tab
 	if is_instance_valid(_scroll):
 		_scroll.scroll_vertical = 0
+	if is_instance_valid(nav_bar):
+		nav_bar.set_active_tab(tab, prev_tab != "")
 	_update_hud()
 	if not _screens.has(tab):
 		return null
@@ -294,39 +413,87 @@ func _activate_tab_node(tab: String) -> ScreenBase:
 	return next_scr
 
 
-func _show_tab(tab: String) -> void:
-	var next_scr: ScreenBase = _activate_tab_node(tab)
+func _show_tab_internal(tab: String, record_history: bool, animate: bool) -> void:
+	var prev_tab: String = current_tab
+	var next_scr: ScreenBase = _activate_tab_node(tab, record_history)
 	if next_scr != null:
 		next_scr.on_show()
+		_sync_content_size()
+		call_deferred("_sync_content_size")
+		if animate:
+			_play_transition(next_scr, prev_tab, tab)
+
+
+func _show_tab(tab: String) -> void:
+	_show_tab_internal(tab, true, current_tab != "" and current_tab != tab)
 
 
 func _start_trial(trial_idx: int) -> void:
-	_activate_tab_node("arena")
+	var prev_tab: String = current_tab
+	_activate_tab_node("arena", true)
 	if is_instance_valid(_arena_screen):
 		_arena_screen.mark_shown()
 		_arena_screen.start_trial(trial_idx)
+		_sync_content_size()
+		call_deferred("_sync_content_size")
+		if prev_tab != "" and prev_tab != "arena":
+			_play_transition(_arena_screen, prev_tab, "arena")
 
 
 func _start_practice(sup_k: String) -> void:
-	_activate_tab_node("arena")
+	var prev_tab: String = current_tab
+	_activate_tab_node("arena", true)
 	if is_instance_valid(_arena_screen):
 		_arena_screen.mark_shown()
 		_arena_screen.start_practice(sup_k)
+		_sync_content_size()
+		call_deferred("_sync_content_size")
+		if prev_tab != "" and prev_tab != "arena":
+			_play_transition(_arena_screen, prev_tab, "arena")
 
 
 func _launch_arena_battle(
 	my_team: Array, enemies: Array, practice: bool = false, trial_idx: int = -1
 ) -> void:
-	_activate_tab_node("arena")
+	_activate_tab_node("arena", false)
 	if is_instance_valid(_arena_screen):
 		_arena_screen.mark_shown()
 		_arena_screen.launch_battle(my_team, enemies, practice, trial_idx)
+		_sync_content_size()
+		call_deferred("_sync_content_size")
 
 
-func _make_btn(txt: String, min_size: Vector2, expand: bool = false) -> Button:
-	var b := Button.new()
-	b.text = txt
-	b.custom_minimum_size = min_size
-	if expand:
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return b
+func _handle_back() -> bool:
+	if UiFx.hide_tooltip():
+		return true
+	if is_instance_valid(settings_panel) and settings_panel.handle_back():
+		return true
+	if _screens.has(current_tab):
+		var cur_scr: ScreenBase = _screens[current_tab]
+		if is_instance_valid(cur_scr) and cur_scr.handle_back():
+			return true
+	if current_tab != "home":
+		var target: String = "home"
+		while not _tab_history.is_empty():
+			var cand: String = _tab_history.pop_back()
+			if cand != current_tab and _screens.has(cand):
+				target = cand
+				break
+		_show_tab_internal(target, false, true)
+		return true
+	return false
+
+
+func _handle_browse_input(event: InputEvent) -> bool:
+	if is_instance_valid(settings_panel) and settings_panel.visible:
+		return false
+	var focus_owner: Control = get_viewport().gui_get_focus_owner()
+	if focus_owner is LineEdit or focus_owner is TextEdit:
+		return false
+	if not _screens.has(current_tab):
+		return false
+	var cur_scr: ScreenBase = _screens[current_tab]
+	if not is_instance_valid(cur_scr):
+		return false
+	var dir: int = -1 if event.is_action_pressed("browse_prev") else 1
+	return cur_scr.handle_browse(dir)

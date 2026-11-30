@@ -1,0 +1,265 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://ui/hero_panel.gd" id="1_hero"]
+[ext_resource type="Script" path="res://scripts/creature_view.gd" id="2_cview"]
+[ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="3_stars"]
+[ext_resource type="PackedScene" path="res://ui/icon_chip.tscn" id="4_chip"]
+
+[node name="HeroPanel" type="PanelContainer"]
+size_flags_horizontal = 3
+theme_type_variation = &"CardPanelR1"
+script = ExtResource("1_hero")
+
+[node name="MainRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="ShowcaseCol" type="VBoxContainer" parent="MainRow"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_constants/separation = 10
+
+[node name="ShowcasePanel" type="PanelContainer" parent="MainRow/ShowcaseCol"]
+custom_minimum_size = Vector2(296, 296)
+layout_mode = 2
+theme_type_variation = &"ShowcasePanel"
+
+[node name="StageArea" type="Control" parent="MainRow/ShowcaseCol/ShowcasePanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 0
+
+[node name="CreatureView" type="SubViewportContainer" parent="MainRow/ShowcaseCol/ShowcasePanel/StageArea"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch = true
+script = ExtResource("2_cview")
+
+[node name="ArtRect" type="TextureRect" parent="MainRow/ShowcaseCol/ShowcasePanel/StageArea"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="BrowseRow" type="HBoxContainer" parent="MainRow/ShowcaseCol"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="PrevBtn" type="Button" parent="MainRow/ShowcaseCol/BrowseRow"]
+custom_minimum_size = Vector2(52, 48)
+layout_mode = 2
+theme_type_variation = &"IconButton"
+icon_alignment = 1
+expand_icon = true
+
+[node name="IndexLabel" type="Label" parent="MainRow/ShowcaseCol/BrowseRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DimLabel"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NextBtn" type="Button" parent="MainRow/ShowcaseCol/BrowseRow"]
+custom_minimum_size = Vector2(52, 48)
+layout_mode = 2
+theme_type_variation = &"IconButton"
+icon_alignment = 1
+expand_icon = true
+
+[node name="DetailsCol" type="VBoxContainer" parent="MainRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="HeaderBox" type="VBoxContainer" parent="MainRow/DetailsCol"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameLabel" type="Label" parent="MainRow/DetailsCol/HeaderBox"]
+layout_mode = 2
+theme_type_variation = &"NameLabelR1"
+autowrap_mode = 3
+
+[node name="BadgesRow" type="HFlowContainer" parent="MainRow/DetailsCol/HeaderBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="RarityPlate" type="PanelContainer" parent="MainRow/DetailsCol/HeaderBox/BadgesRow"]
+layout_mode = 2
+theme_type_variation = &"RarityPlateR1"
+
+[node name="RarityRow" type="HBoxContainer" parent="MainRow/DetailsCol/HeaderBox/BadgesRow/RarityPlate"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="RarityIcon" type="TextureRect" parent="MainRow/DetailsCol/HeaderBox/BadgesRow/RarityPlate/RarityRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RarityStars" parent="MainRow/DetailsCol/HeaderBox/BadgesRow/RarityPlate/RarityRow" instance=ExtResource("3_stars")]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="RarityLabel" type="Label" parent="MainRow/DetailsCol/HeaderBox/BadgesRow/RarityPlate/RarityRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"ChipLabel"
+vertical_alignment = 1
+
+[node name="El1Chip" parent="MainRow/DetailsCol/HeaderBox/BadgesRow" instance=ExtResource("4_chip")]
+layout_mode = 2
+
+[node name="El2Chip" parent="MainRow/DetailsCol/HeaderBox/BadgesRow" instance=ExtResource("4_chip")]
+layout_mode = 2
+
+[node name="XpRow" type="HBoxContainer" parent="MainRow/DetailsCol"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="XpIcon" type="TextureRect" parent="MainRow/DetailsCol/XpRow"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="XpLabel" type="Label" parent="MainRow/DetailsCol/XpRow"]
+layout_mode = 2
+theme_type_variation = &"InfoLabel"
+vertical_alignment = 1
+
+[node name="XpBar" type="ProgressBar" parent="MainRow/DetailsCol/XpRow"]
+custom_minimum_size = Vector2(140, 18)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_type_variation = &"XpBar"
+show_percentage = false
+
+[node name="StatsRow" type="HFlowContainer" parent="MainRow/DetailsCol"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="Stat0" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
+layout_mode = 2
+
+[node name="Stat1" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
+layout_mode = 2
+
+[node name="Stat2" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
+layout_mode = 2
+
+[node name="Stat3" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
+layout_mode = 2
+
+[node name="Stat4" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
+layout_mode = 2
+
+[node name="BioLabel" type="Label" parent="MainRow/DetailsCol"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+autowrap_mode = 3
+
+[node name="MegaPlate" type="PanelContainer" parent="MainRow/DetailsCol"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="MegaRow" type="HBoxContainer" parent="MainRow/DetailsCol/MegaPlate"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="MegaIcon" type="TextureRect" parent="MainRow/DetailsCol/MegaPlate/MegaRow"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MegaTextCol" type="VBoxContainer" parent="MainRow/DetailsCol/MegaPlate/MegaRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="MegaNameLabel" type="Label" parent="MainRow/DetailsCol/MegaPlate/MegaRow/MegaTextCol"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"NameLabelR4"
+autowrap_mode = 3
+
+[node name="MegaDescLabel" type="Label" parent="MainRow/DetailsCol/MegaPlate/MegaRow/MegaTextCol"]
+layout_mode = 2
+mouse_filter = 2
+autowrap_mode = 3
+
+[node name="MegaWeakLabel" type="Label" parent="MainRow/DetailsCol/MegaPlate/MegaRow/MegaTextCol"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"WarningLabel"
+autowrap_mode = 3
+
+[node name="PassivesRow" type="HFlowContainer" parent="MainRow/DetailsCol"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="NoPassivesLabel" type="Label" parent="MainRow/DetailsCol"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Обычная редкость — без пассивок."
+
+[node name="ActionsRow" type="HFlowContainer" parent="MainRow/DetailsCol"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="MutateBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+expand_icon = true
+
+[node name="ArtToggleBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
+visible = false
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+toggle_mode = true
+text = "Модель / Арт"
+expand_icon = true
+
+[node name="TeamBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+expand_icon = true
+
+[node name="ReleaseBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+theme_type_variation = &"DangerButton"
+expand_icon = true
