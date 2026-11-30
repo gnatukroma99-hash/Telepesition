@@ -662,11 +662,11 @@ func _apply_cast_arms(idle_swing: float) -> void:
 
 
 func _apply_glow() -> void:
-	var total: float = clampf(_base_glow + _cast_glow, 0.0, 1.6)
+	var total: float = clampf(_base_glow + _cast_glow, 0.0, 1.0)
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("glow_boost", total)
 	if _screen_mat != null:
-		_screen_mat.set_shader_parameter("glow_boost", total + _cast_glow * 0.55)
+		_screen_mat.set_shader_parameter("glow_boost", clampf(total + _cast_glow * 0.25, 0.0, 1.0))
 
 
 func _set_dissolve(v: float) -> void:

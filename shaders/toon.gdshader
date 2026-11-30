@@ -89,8 +89,11 @@ void fragment() {
 	base = mix(base, tint_color.rgb, tint_amount);
 	base = mix(base, flash_color.rgb, flash_amount);
 	ALBEDO = mix(base, dissolve_color.rgb, edge_glow * 0.75);
-	EMISSION = base * (0.14 + emission_strength + glow_boost * 1.15)
-		+ flash_color.rgb * (flash_amount * 0.85 + glow_boost * 0.16)
+	float g = clamp(glow_boost, 0.0, 1.0);
+	vec3 glow_emit = mix(base, vec3(1.0, 0.96, 0.84), 0.25) * (g * 0.34);
+	EMISSION = base * (0.14 + emission_strength)
+		+ glow_emit
+		+ flash_color.rgb * flash_amount * 0.85
 		+ dissolve_color.rgb * edge_glow * 2.2;
 }
 
@@ -105,6 +108,7 @@ void light() {
 	vec3 shade = mix(shadow_tint.rgb, vec3(1.0), lit);
 	DIFFUSE_LIGHT += ALBEDO * shade * lc * 0.78;
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float rim = pow(1.0 - ndv, rim_power) * rim_strength * (0.25 + 0.75 * lit);
+	float g = clamp(glow_boost, 0.0, 1.0);
+	float rim = pow(1.0 - ndv, rim_power) * (rim_strength + g * 0.45) * (0.25 + 0.75 * lit);
 	SPECULAR_LIGHT += rim_color.rgb * rim * lc * 0.55;
 }

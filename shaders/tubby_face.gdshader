@@ -212,8 +212,11 @@ void fragment() {
 	col = mix(col, tint_color.rgb, tint_amount);
 	col = mix(col, flash_color.rgb, flash_amount);
 	ALBEDO = mix(col, dissolve_color.rgb, edge_glow * 0.75);
-	EMISSION = col * (0.16 + glow_boost * 0.95)
-		+ flash_color.rgb * (flash_amount * 0.85 + glow_boost * 0.14)
+	float g = clamp(glow_boost, 0.0, 1.0);
+	vec3 glow_emit = mix(col, vec3(1.0, 0.96, 0.88), 0.20) * (g * 0.24);
+	EMISSION = col * 0.16
+		+ glow_emit
+		+ flash_color.rgb * flash_amount * 0.85
 		+ dissolve_color.rgb * edge_glow * 2.2;
 }
 

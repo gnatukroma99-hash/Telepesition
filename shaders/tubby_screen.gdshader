@@ -139,7 +139,8 @@ void fragment() {
 
 	col = mix(col, tint_color.rgb, tint_amount);
 	col = mix(col, flash_color.rgb, flash_amount);
-	col += (col * 0.65 + accent_color.rgb * 0.45) * glow_boost;
+	float g = clamp(glow_boost, 0.0, 1.0);
+	col = mix(col, col * 1.18 + accent_color.rgb * 0.28, g * 0.65);
 	col = mix(col, dissolve_color.rgb * 1.6, edge_glow);
 	ALBEDO = col;
 }
