@@ -60,12 +60,35 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 
 ## Stage status
 - 0 DONE (777ea3c). 1 DONE (da849d0): loop, BattleRules, balance (start 64%, normal 57-80%, trials 46-68%).
-- 3D-1 DONE (07a6f84, zip Downloads\tubbytopia_stage3d1.zip). CHECKPOINT: user must approve the 3D look
-  (.tools/shots/3d_*.png, kit_*.png) before 3D-2. User's last message: save + push, will compact the session.
+- 3D-1 DONE (07a6f84, zip Downloads\tubbytopia_stage3d1.zip), style approved («продолжай»).
+- 3D-2 DONE (3D battle stage, see the 3D-2 section). Next: 3D-3 after the user's «дальше».
 - Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
   (APK: first build after stage 3, rebuild after each later stage).
 
-## 3D-2 plan (next, after approval)
+## 3D-2 DONE (contract .tools/stage3d2_contract.md), zip Downloads\tubbytopia_stage3d2.zip — CHECKPOINT:
+## report sent, waiting for «дальше» -> 3D-3 «Высшие легенды». History below.
+## 3D-2 history — user said «продолжай» (= 3D-1 style approved)
+- Agents (Neon xhigh): E ses_dd4b58355ffe9R6NAT1qEzlP5t (Blender arena_kit.glb), S ses_dd4adf225ffeSR71DeBLVy5HaR
+  (battle_stage_3d/camera/world + sky/env/vignette shaders), V ses_dd4ada3a3ffeeQ4fKCPmEceyRk (battle_vfx_3d +
+  Tubby3D play_cast/dissolve/idle pause/glow), A ses_dd4ad58c8ffeF3OBDbihnQpOZ2 (battle_arena.gd integration).
+- Orchestrator did: skeletons scripts/battle_stage_3d.gd + scripts/battle_vfx_3d.gd + Tubby3D additions,
+  main._toggle_graphics no longer restarts a running battle, tests/test_battle_stage3d.gd (6 tests),
+  .tools/smoke/smoke_6_battle3d (toggle mid-battle, plates, numbers), shot_battle3d (review frames),
+  check.ps1 -ShotFilter. Hit-stop must restore the SAVED time scale (shots run battles at x8).
+- Portrait baking moved to stage 3 (creature_card is its first consumer).
+- Commits: bca24da (arena kit), 59cdece (VFX + Tubby3D fixes), faa1afd (stage), a96b10d (arena + main).
+  Full check PASS (55 tests, smoke 1-6/9, 7 shot scenes, gdlint 0). Then V split battle_vfx_3d.gd into
+  battle_vfx_3d (721) / vfx_assets (668) / vfx_skills (566), no gdlint disable, and capped set_glow (warm, no
+  white-out); full check PASS again.
+- Measured (desktop, overview, 6 fighters): 210 draw calls, ~40k tris, MSAA 2x, SubViewport 1244x426.
+- For 3D-3: battle_stage_3d.gd is at 999 lines -> put ult cutscenes in a new file (e.g. battle_cutscene_3d.gd);
+  camera has play_shot(keys) keyframes; Tubby3D has play_cast/set_glow/dissolve; VFX modules split.
+- Carry-over to stage 4: 2D damage numbers stay fixed on screen while the 3D camera moves (should follow the
+  fighter's screen point); white number on the white hit flash is hard to read; HP bar smoothing/ghost bar.
+- Open question for the user: edge reserves (pl slot 2, en slot 2) stand closer to the camera and look as big
+  as the active fighters; SLOTS (battle_stage_3d.gd) + platform positions (build_arena_kit.py) change together.
+
+## 3D-2 plan (original)
 3D battle stage in a SubViewport inside the 2D arena UI: arena ground/platforms + sky backdrop tinted by the
 enemy element, HSR-like placement (player team left/front, enemies right/back; active fighter forward, reserves
 behind), camera rig with presets (overview, attack follow, hit punch-in, KO), replay BattleRules events with
