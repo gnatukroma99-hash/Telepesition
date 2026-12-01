@@ -515,6 +515,11 @@ func get_by_uid(uid: int) -> Dictionary:
 			return p
 	return {}
 
+## Name shown in the UI: the player's nickname if set, otherwise the creature's own name.
+func display_name(p: Dictionary) -> String:
+	var nick: String = str(p.get("nick", "")).strip_edges()
+	return nick if nick != "" else str(p.get("name", ""))
+
 func get_mut(id: String) -> Dictionary:
 	for m in MUTATIONS:
 		if m["id"] == id:
@@ -1186,6 +1191,7 @@ func _normalize_creature(p: Dictionary) -> Dictionary:
 
 	out["uid"] = int(out.get("uid", 0))
 	out["name"] = str(out.get("name", f_def["name"]))
+	out["nick"] = str(out.get("nick", "")).strip_edges()
 	out["e1"] = e1
 	out["e2"] = e2
 	out["tier"] = clampi(int(out.get("tier", 0)), 0, 4)
