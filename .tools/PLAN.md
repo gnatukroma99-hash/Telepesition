@@ -98,6 +98,35 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   p_pair/p_tier in closed form from (count lo, count hi, tier) or memoize per bucket pair instead of building
   _pair_dist/_tier_dist dictionaries ~2000 times, skip a-buckets with neither element, aim <= 10 ms idle; fix the
   max-returns lint. B's lint at cut-off: 16 problems (battle_arena.gd 1330 lines, hp_plate.gd definitions order, …).
+  RESUMED 15:05 (user «продолжай», Neon ping OK): D, P, B continue in the same sessions with the notes above.
+  D DONE (PHASE 1 DONE, 111 tests, recipe_parents ~3 ms, lint 0). P's Portraits API exists (finishing tests/shots).
+  Phase 2 launched early (~15:45) with the shared brief .tools/stage3_phase2_brief.md (hooks first): A arena/shell
+  ses_dce424b72ffeRBbq71PZBKYMjm, H home ses_dce422303ffe155BLx9tJW2Jeg, L lab+reveal ses_dce41f802ffeYFBSRY0OFZX2q6,
+  G legends ses_dce41d3dcffeuz426Mw018y3j7. After merge: remove the unused LegendsScreen.trial_requested signal.
+  P PHASE 1 DONE (115 tests; bake 3D ~11 ms, 2D ~0.6 ms; 50-pet home 1.8 ms mean after baking). Sent P a polish
+  round: 3D portrait edges aliased (supersample/MSAA, fringe-free alpha) + legend framing too wide (wings shrink the
+  face). check.ps1: -Scenes now takes a comma list (via -File it arrived as one string).
+  P polish done (supersample 2x + MSAA, head-torso legend framing; looks right) but bake cost rose (3D 18 ms, 2D 6.9
+  ms: GDScript per-byte un-premultiply loop). Speed fix (GPU post pass, blend_disabled shader) runs in a NEW session
+  P2 ses_dce31a885ffeEphEryX0JFcafu (started without sessionID by mistake, then given full context).
+  LESSON: follow-ups MUST pass sessionID (a review for B also went to a fresh session ses_dce2fb9c6ffe…, stopped
+  before it touched anything).
+  G DONE (legends grid: 0 CreatureViews, portraits/art, silhouettes + lock + progress chip; LegendDetail overlay with
+  one lazy CreatureView, recipe track, recipe/practice buttons; shot_legends 12 PNGs reviewed = premium, accepted).
+  G saw 4 `ERROR: Parameter "material" is null` (gles3 material_storage) in a windowed practice run -> asked B.
+  Relayed to A: trials_panel.gd:89 GameData.SUPREMES -> SUPREME_LEGENDS. B review sent: log line cut at 1280,
+  compact skill names ellipsized, enemy plate vs reserve heads at 1600/1800.
+  H home reviewed (accepted; polish sent: 2-line card names, «Команда заполнена»). L DONE (lab accepted: facing
+  parents, preview with pair %, RarityChanceBar, MutagenToggle, picker; reveal 2.5-3.5 s) -> polish sent: capsule
+  looked like a Poké Ball (make an on-brand egg/TV capsule), flat opaque rays (radial falloff + additive), and a
+  WARNING(leak) at exit of shot_reveal.
+  H DONE (smoke_8_ui A=0 H=0 L=0 G=0, 50 pets 6.89 ms, shot_home 50 portraits avg 5.3 ms; StatBars fixed scales
+  [380,340,340,360,360]; SortFilterBar compact popup; CreatureView rarity rim + 2D platform). A reviewed (prep, trials
+  panel, result with per-fighter XP: good) -> polish to send with A's report: duplicate «Победа» chip next to the
+  «Победа!» header, trial 5 name ellipsized in the trials panel.
+  A DONE (prep/trials/surrender/result, routing, smoke_1/4/8 + shot_arena_flow, 115 tests, lint 0) -> sent: smoke_1
+  exit WARNING(leak) is NEW (stage 2 had 0) find with --verbose; drop the duplicate «Победа» pill; wrap trial titles.
+  Relayed A's request to B: arena tab now opens the prep, battle smokes/shots must start battles programmatically.
 - 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.

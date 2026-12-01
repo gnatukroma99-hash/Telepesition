@@ -15,6 +15,11 @@ func _ready() -> void:
 	main = await spawn_main()
 	main._apply_sky()
 	main._show_tab("arena")
+	await frames(3)
+	if main.arena == null:
+		var arena_scr: Node = main.get_screen("arena")
+		if arena_scr != null and arena_scr.has_method("start_normal_battle"):
+			arena_scr.start_normal_battle()
 	await wait(0.5)
 	await shot("b3d_intro")
 	await wait(1.8)

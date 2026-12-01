@@ -5,7 +5,7 @@ extends Button
 ## against the active enemy, PC hotkey badge 1-4, and rich hover / long-press tooltip.
 
 const HEIGHT_NORMAL: float = 56.0
-const HEIGHT_COMPACT: float = 58.0
+const HEIGHT_COMPACT: float = 60.0
 
 var skill_index: int = 0
 var is_locked: bool = false
@@ -13,14 +13,16 @@ var eff_text: String = ""
 
 var _compact: bool = false
 
-@onready var _margin: MarginContainer = $Margin
-@onready var _top_row: HBoxContainer = $Margin/VBox/TopRow
 @onready var icon_rect: TextureRect = $Margin/VBox/TopRow/IconRect
 @onready var name_lbl: Label = $Margin/VBox/TopRow/NameLabel
 @onready var eff_tag: Label = $Margin/VBox/TopRow/EffTag
 @onready var key_badge: Label = $Margin/VBox/TopRow/KeyBadge
-@onready var _target_icon: TextureRect = $Margin/VBox/MetaRow/TargetIcon
 @onready var meta_lbl: Label = $Margin/VBox/MetaRow/MetaLabel
+@onready var _margin: MarginContainer = $Margin
+@onready var _vbox: VBoxContainer = $Margin/VBox
+@onready var _top_row: HBoxContainer = $Margin/VBox/TopRow
+@onready var _meta_row: HBoxContainer = $Margin/VBox/MetaRow
+@onready var _target_icon: TextureRect = $Margin/VBox/MetaRow/TargetIcon
 
 
 func _ready() -> void:
@@ -90,9 +92,29 @@ func _apply_compact() -> void:
 	_margin.add_theme_constant_override("margin_right", mx)
 	_margin.add_theme_constant_override("margin_top", my)
 	_margin.add_theme_constant_override("margin_bottom", my)
+	_vbox.add_theme_constant_override("separation", 2)
 	_top_row.add_theme_constant_override("separation", 4 if _compact else 6)
-	var ic_px: float = 20.0 if _compact else 24.0
+	var ic_px: float = 18.0 if _compact else 24.0
 	icon_rect.custom_minimum_size = Vector2(ic_px, ic_px)
+	# In compact mode move icon + eff_tag to the stats row so the full button width goes to the name
+	var target_row: HBoxContainer = _meta_row if _compact else _top_row
+	if icon_rect.get_parent() != target_row:
+		icon_rect.reparent(target_row, false)
+	target_row.move_child(icon_rect, 0)
+	if eff_tag.get_parent() != target_row:
+		eff_tag.reparent(target_row, false)
+	if _compact:
+		target_row.move_child(eff_tag, target_row.get_child_count() - 1)
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_lbl.clip_text = false
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		name_lbl.max_lines_visible = 2
+	else:
+		target_row.move_child(eff_tag, target_row.get_child_count() - 2)
+		name_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name_lbl.clip_text = true
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_lbl.max_lines_visible = 1
 
 
 func _apply_meta(sk: Dictionary, is_heal: bool, pw: int, acc_pct: int) -> void:
@@ -108,10 +130,13 @@ func _apply_meta(sk: Dictionary, is_heal: bool, pw: int, acc_pct: int) -> void:
 	var tgt_tex: Texture2D = UiIcons.get_icon("target")
 	_target_icon.texture = tgt_tex
 	_target_icon.visible = tgt_tex != null and not _compact
-	meta_lbl.text = (
-		"Сила %d · %d%%" % [pw, acc_pct] if _compact
-		else "Сила %d · Точн. %d%%" % [pw, acc_pct]
-	)
+	if _compact:
+		meta_lbl.text = (
+			"%d · %d%%" % [pw, acc_pct] if eff_tag.visible
+			else "Сила %d · %d%%" % [pw, acc_pct]
+		)
+	else:
+		meta_lbl.text = "Сила %d · Точн. %d%%" % [pw, acc_pct]
 
 
 func _apply_eff_tag(eff: float, hide_tag: bool) -> void:

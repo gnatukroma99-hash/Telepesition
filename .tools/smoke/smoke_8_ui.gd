@@ -1,8 +1,8 @@
 extends "res://__smoke/smoke_base.gd"
-## Stage 2 UI smoke (W-B): persistent screen instances, nav active state, transitions,
+## Stage 3 UI smoke (A): persistent screen instances, nav active state, transitions,
 ## settings persistence, 2-step reset confirm, F11 flag, Esc/arrow keys, compact mode,
-## full visible-tree scans (emoji, font size >= 16, button >= 48 / 56 compact, viewport bounds),
-## and 50-pet frame time.
+## Arena prep/trials/surrender/routing hooks, full visible-tree scans on all tabs and
+## §2.5 overlay entry points (night/day, normal/compact), and 50-pet frame time.
 
 var _emoji_re: RegEx
 
@@ -16,6 +16,7 @@ func _ready() -> void:
 	await _test_nav_and_compact(main)
 	await _test_keys_f11_esc_browse(main)
 	await _test_settings_and_reset(main)
+	await _test_stage3_hooks_and_arena_flow(main)
 	await _test_scans(main)
 	await _test_50_pets_perf(main)
 	UiWindow.clear_override()
@@ -30,7 +31,6 @@ func _test_persistent_screens_and_transitions(main) -> void:
 		if scr != null:
 			ids0[tab] = scr.get_instance_id()
 
-	# 20 rapid tab switches + data mutations
 	for i in 20:
 		var tab: String = TABS[i % TABS.size()]
 		main._show_tab(tab)
@@ -80,7 +80,6 @@ func _test_nav_and_compact(main) -> void:
 
 
 func _test_keys_f11_esc_browse(main) -> void:
-	# F11 toggles fullscreen setting
 	var fs0: bool = Settings.fullscreen
 	var f11 := InputEventAction.new()
 	f11.action = "toggle_fullscreen"
@@ -90,7 +89,6 @@ func _test_keys_f11_esc_browse(main) -> void:
 	UiWindow._input(f11)
 	check(Settings.fullscreen == fs0, "F11 restores Settings.fullscreen")
 
-	# Esc closes tooltip -> settings -> previous tab -> nothing on home
 	main._show_tab("home")
 	await frames(2)
 	main._show_tab("lab")
@@ -120,7 +118,6 @@ func _test_keys_f11_esc_browse(main) -> void:
 	main._input(esc)
 	check(main.current_tab == "home", "Esc on home does nothing")
 
-	# Arrow browse on home works even when a button holds focus
 	var idx0: int = main.hero_idx
 	var nav_home: Button = main.nav_bar.get_button("home")
 	nav_home.grab_focus()
@@ -162,7 +159,6 @@ func _test_settings_and_reset(main) -> void:
 	Settings.set_music(old_mus)
 	Settings.set_reduce_shake(old_shk)
 
-	# Reset progress with two confirmations
 	GameData.custard = 999
 	var reset_btns: Array[Button] = find_buttons(main.settings_panel, "Сбросить прогресс")
 	check(not reset_btns.is_empty(), "Reset progress button present in settings")
@@ -186,54 +182,260 @@ func _test_settings_and_reset(main) -> void:
 				check(not main.settings_panel.visible, "reset closes settings panel")
 
 
+func _test_stage3_hooks_and_arena_flow(main) -> void:
+	var home_scr: ScreenBase = main.get_screen("home")
+	var lab_scr: ScreenBase = main.get_screen("lab")
+	var arena_scr: ScreenBase = main.get_screen("arena")
+	var leg_scr: ScreenBase = main.get_screen("supremes")
+
+	# §2.4 & §2.5 hook presence checks (missing hook from another owner = failed check)
+	check(main.has_method("request_tab"), "hook: main.request_tab")
+	check(arena_scr.has_method("can_leave"), "hook: ScreenBase.can_leave")
+	check(arena_scr.has_method("show_prep"), "hook: ArenaScreen.show_prep")
+	check(arena_scr.has_method("open_trials"), "hook: ArenaScreen.open_trials")
+	check(arena_scr.has_method("ask_surrender"), "hook: ArenaScreen.ask_surrender")
+	check(home_scr.has_method("select_uid"), "hook: HomeScreen.select_uid")
+	check(home_scr.has_method("open_mutate_dialog"), "hook: HomeScreen.open_mutate_dialog")
+	check(home_scr.has_method("open_rename_dialog"), "hook: HomeScreen.open_rename_dialog")
+	check(
+		lab_scr.has_signal("view_creature_requested"),
+		"hook: LabScreen.view_creature_requested"
+	)
+	check(lab_scr.has_method("open_picker"), "hook: LabScreen.open_picker")
+	check(lab_scr.has_method("show_reveal"), "hook: LabScreen.show_reveal")
+	check(leg_scr.has_signal("recipe_requested"), "hook: LegendsScreen.recipe_requested")
+	check(leg_scr.has_method("open_detail"), "hook: LegendsScreen.open_detail")
+
+	# Prep enemies persist across tab switches until fought or team_changed
+	main._show_tab("arena")
+	await frames(3)
+	var en1: Array = arena_scr.prep_enemies.duplicate(false)
+	check(not en1.is_empty(), "arena prep generates enemies")
+	main.request_tab("home")
+	await wait(0.25)
+	check(main.current_tab == "home", "request_tab leaves arena prep freely")
+	main.request_tab("arena")
+	await wait(0.25)
+	var en2: Array = arena_scr.prep_enemies
+	var same_enemies: bool = en1.size() == en2.size()
+	for i in range(mini(en1.size(), en2.size())):
+		if en1[i] != en2[i]:
+			same_enemies = false
+	check(same_enemies, "prep enemies kept across tab switch until fought/team_changed")
+
+	# Surrender flow via NavBar/request_tab and Esc during active battle
+	arena_scr.start_normal_battle()
+	await frames(3)
+	check(main.arena != null and main.arena.is_active(), "active battle started for surrender check")
+	var c0: int = GameData.custard
+	var w0: int = GameData.wins
+	main.request_tab("home")
+	await frames(2)
+	var dlg: ConfirmationDialog = arena_scr.surrender_dialog
+	check(main.current_tab == "arena", "request_tab blocked while battle is active")
+	check(dlg.visible, "surrender dialog opens on request_tab during battle")
+	check(dlg.dialog_text.find("Сдаться?") != -1, "normal surrender wording shown")
+	check(arena_scr.handle_back(), "Esc closes open surrender dialog")
+	await frames(2)
+	check(not dlg.visible and main.arena != null and main.arena.is_active(), "cancel keeps battle")
+
+	var esc := InputEventAction.new()
+	esc.action = "ui_back"
+	esc.pressed = true
+	main._input(esc)
+	await frames(2)
+	check(dlg.visible, "Esc during active battle opens surrender dialog")
+	dlg.confirmed.emit()
+	await frames(3)
+	check(main.arena == null, "confirming Esc surrender ends battle and returns to prep")
+	check(GameData.custard == c0 and GameData.wins == w0, "surrender grants no rewards/wins")
+
+	# Practice surrender wording + navigating to target tab on confirm
+	main._start_practice("2_6_4")
+	await frames(3)
+	main.request_tab("home")
+	await frames(2)
+	check(dlg.visible and dlg.dialog_text.find("тренировки") != -1, "practice surrender wording")
+	dlg.confirmed.emit()
+	await wait(0.25)
+	check(main.current_tab == "home", "confirmed NavBar surrender navigates to requested tab")
+
+	# §2.4 routing: Lab view_creature_requested -> Home select_uid + home tab
+	if lab_scr.has_signal("view_creature_requested") and GameData.roster.size() >= 2:
+		main._show_tab("lab")
+		await wait(0.25)
+		var target_uid: int = int(GameData.roster[GameData.roster.size() - 1]["uid"])
+		lab_scr.emit_signal("view_creature_requested", target_uid)
+		await wait(0.25)
+		check(main.current_tab == "home", "view_creature_requested navigates to home")
+		if home_scr.has_method("get_selected_uid"):
+			check(
+				int(home_scr.call("get_selected_uid")) == target_uid,
+				"view_creature_requested selects target uid"
+			)
+
+	# §2.4 routing: Legends recipe_requested -> apply_recipe_to_lab + lab tab
+	if leg_scr.has_signal("recipe_requested"):
+		main._show_tab("supremes")
+		await wait(0.25)
+		leg_scr.emit_signal("recipe_requested", "2_6_4")
+		await wait(0.25)
+		check(main.current_tab == "lab", "recipe_requested navigates to lab")
+
+
+func _make_sample_result() -> Dictionary:
+	var fighters: Array = []
+	var team_u: Array = GameData.team_units()
+	for i in range(team_u.size()):
+		var p: Dictionary = team_u[i]
+		var lvl0: int = int(p.get("lvl", 1))
+		var xp0: int = int(p.get("xp", 0))
+		var lvl1: int = mini(GameData.MAX_LVL, lvl0 + (1 if i == 0 else 0))
+		fighters.append({
+			"uid": int(p["uid"]),
+			"name": GameData.display_name(p),
+			"xp_gain": 64,
+			"lvl_from": lvl0,
+			"xp_from": xp0,
+			"lvl_to": lvl1,
+			"xp_to": 14 if lvl1 > lvl0 else mini(xp0 + 18, maxi(1, GameData.xp_to_next(lvl0) - 1)),
+		})
+	return {
+		"won": true,
+		"custard": 120,
+		"xp": 64,
+		"level_ups": [],
+		"fighters": fighters,
+		"trial_index": 0,
+		"trial_passed": true,
+		"first_clear": true,
+	}
+
+
 func _test_scans(main) -> void:
 	var orig_night: bool = GameData.night_mode
-	var shell_issues: Array[String] = []
-	var h_issues: Array[String] = []
-	var l_issues: Array[String] = []
+	var buckets: Dictionary = {"A": [], "H": [], "L": [], "G": []}
+	var home_scr: ScreenBase = main.get_screen("home")
+	var lab_scr: ScreenBase = main.get_screen("lab")
+	var arena_scr: ScreenBase = main.get_screen("arena")
+	var leg_scr: ScreenBase = main.get_screen("supremes")
+
 	for mode_cfg: Array in [
 		[true, false, "night/normal"],
 		[false, false, "day/normal"],
 		[true, true, "night/compact"],
 		[false, true, "day/compact"],
 	]:
-		GameData.night_mode = bool(mode_cfg[0])
-		UiWindow.set_override(bool(mode_cfg[1]), 1.5 if bool(mode_cfg[1]) else 1.0)
+		var is_night: bool = bool(mode_cfg[0])
+		var is_compact: bool = bool(mode_cfg[1])
 		var tag: String = str(mode_cfg[2])
+		GameData.night_mode = is_night
+		UiWindow.set_override(is_compact, 1.5 if is_compact else 1.0)
 		await frames(3)
+
+		# All 4 base tabs (arena shows prep)
 		for tab: String in TABS:
 			main._show_tab(tab)
 			await wait(0.25)
 			await frames(2)
-			_scan_tree(
-				main, "%s/%s" % [tag, tab], bool(mode_cfg[1]), shell_issues, h_issues, l_issues
-			)
-		# Also scan with SettingsPanel open on home
+			_scan_tree(main, "%s/%s" % [tag, tab], is_compact, buckets)
+
+		# Shell SettingsPanel
 		main._show_tab("home")
 		await wait(0.25)
 		main.open_settings()
 		await frames(3)
-		_scan_tree(main, "%s/settings" % tag, bool(mode_cfg[1]), shell_issues, h_issues, l_issues)
+		_scan_tree(main, "%s/settings" % tag, is_compact, buckets)
 		main.settings_panel.close_panel()
 		await frames(2)
+
+		# Arena overlays & states: trials, surrender, result
+		main._show_tab("arena")
+		await wait(0.25)
+		arena_scr.open_trials()
+		await frames(3)
+		_scan_tree(main, "%s/arena_trials" % tag, is_compact, buckets)
+		check(arena_scr.handle_back(), "Esc closes TrialsPanel (%s)" % tag)
+		await frames(2)
+
+		arena_scr.ask_surrender("home")
+		await frames(3)
+		_scan_tree(main, "%s/arena_surrender" % tag, is_compact, buckets)
+		check(arena_scr.handle_back(), "Esc closes SurrenderDialog (%s)" % tag)
+		await frames(2)
+
+		var res_card: BattleResult = arena_scr.show_result_preview(
+			true, _make_sample_result(), false
+		)
+		res_card.finish_animations()
+		await frames(3)
+		_scan_tree(main, "%s/arena_result" % tag, is_compact, buckets)
+		arena_scr.show_prep()
+		await frames(2)
+
+		# §2.5 Home overlays (H)
+		main._show_tab("home")
+		await wait(0.25)
+		var sample_uid: int = int(GameData.roster[0]["uid"])
+		if home_scr.has_method("open_mutate_dialog"):
+			home_scr.call("open_mutate_dialog", sample_uid)
+			await frames(3)
+			_scan_tree(main, "%s/home_mutate" % tag, is_compact, buckets)
+			check(home_scr.handle_back(), "Esc closes home mutate dialog (%s)" % tag)
+			await frames(2)
+		if home_scr.has_method("open_rename_dialog"):
+			home_scr.call("open_rename_dialog", sample_uid)
+			await frames(3)
+			_scan_tree(main, "%s/home_rename" % tag, is_compact, buckets)
+			check(home_scr.handle_back(), "Esc closes home rename dialog (%s)" % tag)
+			await frames(2)
+
+		# §2.5 Lab overlays (L)
+		main._show_tab("lab")
+		await wait(0.25)
+		if lab_scr.has_method("open_picker"):
+			lab_scr.call("open_picker", 0)
+			await frames(3)
+			_scan_tree(main, "%s/lab_picker" % tag, is_compact, buckets)
+			check(lab_scr.handle_back(), "Esc closes lab picker (%s)" % tag)
+			await frames(2)
+		if lab_scr.has_method("show_reveal"):
+			lab_scr.call("show_reveal", GameData.roster[0], true)
+			await frames(3)
+			_scan_tree(main, "%s/lab_reveal" % tag, is_compact, buckets)
+			check(lab_scr.handle_back(), "Esc closes lab reveal (%s)" % tag)
+			await frames(2)
+
+		# §2.5 Legends overlay (G)
+		main._show_tab("supremes")
+		await wait(0.25)
+		if leg_scr.has_method("open_detail"):
+			leg_scr.call("open_detail", "2_6_4")
+			await frames(3)
+			_scan_tree(main, "%s/legends_detail" % tag, is_compact, buckets)
+			check(leg_scr.handle_back(), "Esc closes legends detail (%s)" % tag)
+			await frames(2)
 
 	GameData.night_mode = orig_night
 	UiWindow.set_override(false, 1.0)
 	await frames(2)
 
+	var a_issues: Array = buckets["A"]
+	var h_issues: Array = buckets["H"]
+	var l_issues: Array = buckets["L"]
+	var g_issues: Array = buckets["G"]
 	print(
-		"SMOKE info: scan issues by owner: W=%d, H=%d, L=%d"
-		% [shell_issues.size(), h_issues.size(), l_issues.size()]
+		"SMOKE info: scan issues by owner: A=%d, H=%d, L=%d, G=%d"
+		% [a_issues.size(), h_issues.size(), l_issues.size(), g_issues.size()]
 	)
-	for msg: String in shell_issues.slice(0, 30):
-		print("SMOKE info: [W] " + msg)
-	for msg: String in h_issues.slice(0, 30):
-		print("SMOKE info: [H] " + msg)
-	for msg: String in l_issues.slice(0, 30):
-		print("SMOKE info: [L] " + msg)
-	check(shell_issues.is_empty(), "shell (W) has 0 UI scan issues (%d)" % shell_issues.size())
+	for key: String in ["A", "H", "L", "G"]:
+		var arr: Array = buckets[key]
+		for msg in arr.slice(0, 30):
+			print("SMOKE info: [%s] %s" % [key, str(msg)])
+	check(a_issues.is_empty(), "shell + arena (A) has 0 UI scan issues (%d)" % a_issues.size())
 	check(h_issues.is_empty(), "home (H) has 0 UI scan issues (%d)" % h_issues.size())
-	check(l_issues.is_empty(), "lab/arena/legends (L) has 0 UI scan issues (%d)" % l_issues.size())
+	check(l_issues.is_empty(), "lab (L) has 0 UI scan issues (%d)" % l_issues.size())
+	check(g_issues.is_empty(), "legends (G) has 0 UI scan issues (%d)" % g_issues.size())
 
 
 func _owner_of(node: Node) -> String:
@@ -241,10 +443,14 @@ func _owner_of(node: Node) -> String:
 	while cur != null:
 		if cur.name == "HomeScreen":
 			return "H"
-		if cur.name in ["LabScreen", "ArenaScreen", "LegendsScreen"]:
+		if cur.name == "LabScreen":
 			return "L"
+		if cur.name == "LegendsScreen":
+			return "G"
+		if cur.name == "ArenaScreen":
+			return "A"
 		cur = cur.get_parent()
-	return "W"
+	return "A"
 
 
 func _inside_scroll(node: Node) -> bool:
@@ -260,22 +466,32 @@ func _scan_tree(
 	main: Control,
 	ctx: String,
 	is_compact: bool,
-	shell_issues: Array[String],
-	h_issues: Array[String],
-	l_issues: Array[String]
+	buckets: Dictionary
 ) -> void:
-	var vp_rect: Rect2 = main.get_viewport_rect()
+	var main_vp_rect: Rect2 = main.get_viewport_rect()
 	var min_btn: float = float(UiTokens.TOUCH_MIN_COMPACT if is_compact else UiTokens.TOUCH_MIN)
+	for win_n in find_all(main, "Window"):
+		var win: Window = win_n
+		if not win.visible:
+			continue
+		var w_owner: String = _owner_of(win)
+		var w_bucket: Array = buckets[w_owner]
+		var w_sz: Vector2 = Vector2(win.size)
+		if w_sz.x > main_vp_rect.size.x + 2.0 or w_sz.y > main_vp_rect.size.y + 2.0:
+			w_bucket.append(
+				"dialog %s larger than viewport (%.0fx%.0f vs %.0fx%.0f) in %s"
+				% [win.name, w_sz.x, w_sz.y, main_vp_rect.size.x, main_vp_rect.size.y, ctx]
+			)
+
 	var nodes: Array[Node] = find_all(main, "Control")
 	for n in nodes:
 		var c: Control = n
 		if not c.is_visible_in_tree():
 			continue
 		var owner_tag: String = _owner_of(c)
-		var bucket: Array[String] = (
-			shell_issues if owner_tag == "W" else (h_issues if owner_tag == "H" else l_issues)
-		)
+		var bucket: Array = buckets[owner_tag]
 		var path_s: String = "%s %s(%s)" % [ctx, c.name, c.get_class()]
+		var vp_rect: Rect2 = c.get_viewport_rect()
 
 		# 1) Emoji check in text + tooltip
 		var texts: PackedStringArray = []

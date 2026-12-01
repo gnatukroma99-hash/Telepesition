@@ -4,18 +4,15 @@ extends PanelContainer
 
 signal browse_requested(dir: int)
 signal mutate_requested(uid: int)
+signal rename_requested(uid: int)
 signal art_mode_toggled(show_art: bool)
 signal team_action_requested(uid: int)
 signal release_requested(uid: int)
 
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
-const SHOWCASE_NORMAL: Vector2 = Vector2(296.0, 296.0)
-const SHOWCASE_COMPACT: Vector2 = Vector2(216.0, 216.0)
+const SHOWCASE_NORMAL: Vector2 = Vector2(300.0, 320.0)
+const SHOWCASE_COMPACT: Vector2 = Vector2(220.0, 236.0)
 const SWIPE_MIN_PX: float = 64.0
-const STAT_SHORT: Array[String] = ["HP", "Сила", "Защ", "Маг", "Скор"]
-const STAT_FULL: Array[String] = [
-	"Здоровье (HP)", "Сила (физ. урон)", "Защита", "Магия", "Скорость (очерёдность хода)",
-]
 
 var hero_view: CreatureView:
 	get:
@@ -32,6 +29,9 @@ var _drag_active: bool = false
 var _drag_swiped: bool = false
 var _drag_start: Vector2 = Vector2.ZERO
 
+var _main_row: HBoxContainer
+var _showcase_col: VBoxContainer
+var _details_col: VBoxContainer
 var _showcase_panel: PanelContainer
 var _stage_area: Control
 var _creature_view: CreatureView
@@ -40,6 +40,7 @@ var _prev_btn: Button
 var _next_btn: Button
 var _index_lbl: Label
 var _name_lbl: Label
+var _rename_icon_btn: Button
 var _rarity_plate: PanelContainer
 var _rarity_icon: TextureRect
 var _rarity_stars: RarityStars
@@ -49,7 +50,7 @@ var _el2_chip: IconChip
 var _xp_icon: TextureRect
 var _xp_lbl: Label
 var _xp_bar: ProgressBar
-var _stat_chips: Array[IconChip] = []
+var _stat_bars: StatBars
 var _bio_lbl: Label
 var _mega_plate: PanelContainer
 var _mega_icon: TextureRect
@@ -59,9 +60,10 @@ var _mega_weak_lbl: Label
 var _passives_row: HFlowContainer
 var _no_passives_lbl: Label
 var _passive_pool: Array[IconChip] = []
-var _mutate_btn: Button
-var _art_btn: Button
 var _team_btn: Button
+var _mutate_btn: Button
+var _rename_btn: Button
+var _art_btn: Button
 var _release_btn: Button
 
 
@@ -78,18 +80,25 @@ func set_holo_material(mat: ShaderMaterial) -> void:
 func set_compact(on: bool) -> void:
 	_compact = on
 	_ensure_nodes()
+	_main_row.add_theme_constant_override("separation", 12 if on else 20)
+	_showcase_col.size_flags_stretch_ratio = 0.36 if on else 0.40
+	_details_col.size_flags_stretch_ratio = 0.64 if on else 0.60
 	_showcase_panel.custom_minimum_size = SHOWCASE_COMPACT if on else SHOWCASE_NORMAL
+	_stat_bars.set_compact(on)
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if on else UiTokens.TOUCH_MIN)
 	var nav_sz := Vector2(maxf(52.0, btn_h), btn_h)
 	_prev_btn.custom_minimum_size = nav_sz
 	_next_btn.custom_minimum_size = nav_sz
+	_rename_icon_btn.custom_minimum_size = Vector2(btn_h, btn_h)
 	var act_sz := Vector2(btn_h, btn_h)
-	_mutate_btn.custom_minimum_size = act_sz
-	_art_btn.custom_minimum_size = act_sz
 	_team_btn.custom_minimum_size = act_sz
+	_mutate_btn.custom_minimum_size = act_sz
+	_rename_btn.custom_minimum_size = act_sz
+	_rename_btn.visible = not on
+	_art_btn.custom_minimum_size = act_sz
 	_release_btn.custom_minimum_size = act_sz
 	if not _last_creature.is_empty():
-		_bind_stats(_last_creature)
+		_bind_bio(_last_creature)
 		_bind_passives(_last_creature)
 
 
@@ -106,15 +115,17 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 	_ensure_nodes()
 	if p.is_empty():
 		return
+	var prev_uid: int = _uid
 	_last_creature = p
 	_uid = int(p.get("uid", -1))
 	_show_art = show_art
 
 	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
 	var rar_cfg: Dictionary = GameData.RARITIES.get(rar, GameData.RARITIES[1])
+	var disp_name: String = GameData.display_name(p)
 	theme_type_variation = StringName("CardPanelR%d" % rar)
 	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
-	_name_lbl.text = str(p.get("name", ""))
+	_name_lbl.text = disp_name
 
 	_rarity_plate.theme_type_variation = StringName("RarityPlateR%d" % rar)
 	_rarity_icon.texture = UiIcons.rarity(rar)
@@ -129,7 +140,7 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 	_bind_showcase(p, show_art)
 	_bind_elements(p)
 	_bind_xp(p)
-	_bind_stats(p)
+	_stat_bars.bind(GameData.calc_stats(p), prev_uid >= 0 and prev_uid != _uid)
 	_bind_bio(p)
 	_bind_passives(p)
 	update_custard(GameData.custard)
@@ -159,7 +170,7 @@ func update_team_and_release(p: Dictionary) -> void:
 		_team_btn.disabled = false
 		_team_btn.tooltip_text = "Убрать персонажа из боевой команды"
 	elif GameData.team_units().size() >= GameData.TEAM_SIZE:
-		_team_btn.text = "Команда полная"
+		_team_btn.text = "Команда заполнена"
 		_team_btn.disabled = true
 		_team_btn.tooltip_text = "Сначала освободи место в команде"
 	else:
@@ -225,6 +236,7 @@ func _setup_element_chip(chip: IconChip, el: int) -> void:
 		StringName("ElementChip_" + eid) if not eid.is_empty() else &"ChipPanel"
 	)
 	chip.setup(UiIcons.element(el), el_name, "Стихия: " + el_name, var_name)
+	chip.set_clickable(true)
 
 
 func _bind_xp(p: Dictionary) -> void:
@@ -239,15 +251,6 @@ func _bind_xp(p: Dictionary) -> void:
 		_xp_lbl.text = "Ур. %d · опыт %d/%d" % [lvl, xp, need]
 		_xp_bar.max_value = float(maxi(1, need))
 		_xp_bar.value = clampf(float(xp), 0.0, _xp_bar.max_value)
-
-
-func _bind_stats(p: Dictionary) -> void:
-	var st: Array = GameData.calc_stats(p)
-	for i in range(mini(5, _stat_chips.size())):
-		var val: int = int(st[i])
-		var txt: String = str(val) if _compact else "%s %d" % [STAT_SHORT[i], val]
-		var tip: String = "%s: %d" % [STAT_FULL[i], val]
-		_stat_chips[i].setup(UiIcons.stat(i), txt, tip, &"ChipPanel")
 
 
 func _bind_bio(p: Dictionary) -> void:
@@ -269,9 +272,12 @@ func _bind_passives(p: Dictionary) -> void:
 			_mega_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
 			_mega_name_lbl.text = "МЕГА: " + str(m["n"])
 			_mega_desc_lbl.text = str(m["d"])
-			_mega_weak_lbl.text = str(m["wk"])
+			var wk_txt: String = str(m["wk"])
+			if not wk_txt.begins_with("Уязвимость"):
+				wk_txt = "Уязвимость: " + wk_txt
+			_mega_weak_lbl.text = wk_txt
 			_mega_desc_lbl.visible = not _compact
-			_mega_plate.tooltip_text = "%s\n%s\n%s" % [str(m["n"]), str(m["d"]), str(m["wk"])]
+			_mega_plate.tooltip_text = "%s\n%s\n%s" % [str(m["n"]), str(m["d"]), wk_txt]
 	if not has_mega:
 		_mega_plate.visible = false
 
@@ -316,6 +322,7 @@ func _collect_passive_chips(p: Dictionary, ps: Dictionary) -> Array:
 func _apply_passive_pool(items: Array) -> void:
 	while _passive_pool.size() < items.size():
 		var chip: IconChip = ICON_CHIP_SCENE.instantiate() as IconChip
+		chip.set_clickable(true)
 		_passives_row.add_child(chip)
 		_passive_pool.append(chip)
 	for i in range(_passive_pool.size()):
@@ -325,6 +332,7 @@ func _apply_passive_pool(items: Array) -> void:
 			var txt: String = "" if _compact else str(item["name"])
 			chip.visible = true
 			chip.setup(item["icon"] as Texture2D, txt, str(item["tip"]), &"ChipPanel")
+			chip.set_clickable(true)
 		else:
 			chip.visible = false
 
@@ -335,6 +343,9 @@ func _ensure_nodes() -> void:
 	_nodes_bound = true
 	var sc: String = "MainRow/ShowcaseCol"
 	var dc: String = "MainRow/DetailsCol"
+	_main_row = get_node("MainRow") as HBoxContainer
+	_showcase_col = get_node(sc) as VBoxContainer
+	_details_col = get_node(dc) as VBoxContainer
 	_showcase_panel = get_node(sc + "/ShowcasePanel") as PanelContainer
 	_stage_area = get_node(sc + "/ShowcasePanel/StageArea") as Control
 	_creature_view = get_node(sc + "/ShowcasePanel/StageArea/CreatureView") as CreatureView
@@ -344,7 +355,8 @@ func _ensure_nodes() -> void:
 	_index_lbl = get_node(sc + "/BrowseRow/IndexLabel") as Label
 
 	var rar_row: String = dc + "/HeaderBox/BadgesRow/RarityPlate/RarityRow"
-	_name_lbl = get_node(dc + "/HeaderBox/NameLabel") as Label
+	_name_lbl = get_node(dc + "/HeaderBox/NameRow/NameLabel") as Label
+	_rename_icon_btn = get_node(dc + "/HeaderBox/NameRow/RenameIconBtn") as Button
 	_rarity_plate = get_node(dc + "/HeaderBox/BadgesRow/RarityPlate") as PanelContainer
 	_rarity_icon = get_node(rar_row + "/RarityIcon") as TextureRect
 	_rarity_stars = get_node(rar_row + "/RarityStars") as RarityStars
@@ -355,10 +367,7 @@ func _ensure_nodes() -> void:
 	_xp_icon = get_node(dc + "/XpRow/XpIcon") as TextureRect
 	_xp_lbl = get_node(dc + "/XpRow/XpLabel") as Label
 	_xp_bar = get_node(dc + "/XpRow/XpBar") as ProgressBar
-
-	_stat_chips.clear()
-	for i in range(5):
-		_stat_chips.append(get_node(dc + "/StatsRow/Stat%d" % i) as IconChip)
+	_stat_bars = get_node(dc + "/StatsBox/StatBars") as StatBars
 
 	_bio_lbl = get_node(dc + "/BioLabel") as Label
 	_mega_plate = get_node(dc + "/MegaPlate") as PanelContainer
@@ -369,9 +378,10 @@ func _ensure_nodes() -> void:
 	_passives_row = get_node(dc + "/PassivesRow") as HFlowContainer
 	_no_passives_lbl = get_node(dc + "/NoPassivesLabel") as Label
 
-	_mutate_btn = get_node(dc + "/ActionsRow/MutateBtn") as Button
-	_art_btn = get_node(dc + "/ActionsRow/ArtToggleBtn") as Button
 	_team_btn = get_node(dc + "/ActionsRow/TeamBtn") as Button
+	_mutate_btn = get_node(dc + "/ActionsRow/MutateBtn") as Button
+	_rename_btn = get_node(dc + "/ActionsRow/RenameBtn") as Button
+	_art_btn = get_node(dc + "/ActionsRow/ArtToggleBtn") as Button
 	_release_btn = get_node(dc + "/ActionsRow/ReleaseBtn") as Button
 
 	_rarity_stars.set_star_size(18)
@@ -379,12 +389,17 @@ func _ensure_nodes() -> void:
 	_prev_btn.tooltip_text = "Предыдущий персонаж"
 	_next_btn.icon = UiIcons.get_icon("arrow_right")
 	_next_btn.tooltip_text = "Следующий персонаж"
+	_rename_icon_btn.icon = UiIcons.get_icon("rename")
+	_rename_icon_btn.tooltip_text = "Переименовать персонажа"
 	_xp_icon.texture = UiIcons.get_icon("xp")
 	_mega_icon.texture = UiIcons.get_icon("crown")
-	_mutate_btn.icon = UiIcons.get_icon("custard")
+	_mega_plate.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_team_btn.icon = UiIcons.get_icon("team")
+	_mutate_btn.icon = UiIcons.get_icon("dna")
+	_rename_btn.icon = UiIcons.get_icon("rename")
+	_rename_btn.tooltip_text = "Задать своё имя персонажу"
 	_art_btn.icon = UiIcons.get_icon("art")
 	_art_btn.tooltip_text = "Переключить показ объёмной модели и арта"
-	_team_btn.icon = UiIcons.get_icon("team")
 	_release_btn.icon = UiIcons.get_icon("release")
 
 
@@ -393,8 +408,12 @@ func _connect_signals() -> void:
 		_prev_btn.pressed.connect(_on_prev_pressed)
 	if not _next_btn.pressed.is_connected(_on_next_pressed):
 		_next_btn.pressed.connect(_on_next_pressed)
+	if not _rename_icon_btn.pressed.is_connected(_on_rename_pressed):
+		_rename_icon_btn.pressed.connect(_on_rename_pressed)
 	if not _mutate_btn.pressed.is_connected(_on_mutate_pressed):
 		_mutate_btn.pressed.connect(_on_mutate_pressed)
+	if not _rename_btn.pressed.is_connected(_on_rename_pressed):
+		_rename_btn.pressed.connect(_on_rename_pressed)
 	if not _art_btn.toggled.is_connected(_on_art_toggled):
 		_art_btn.toggled.connect(_on_art_toggled)
 	if not _team_btn.pressed.is_connected(_on_team_pressed):
@@ -403,6 +422,8 @@ func _connect_signals() -> void:
 		_release_btn.pressed.connect(_on_release_pressed)
 	if not _stage_area.gui_input.is_connected(_on_stage_gui_input):
 		_stage_area.gui_input.connect(_on_stage_gui_input)
+	if not _mega_plate.gui_input.is_connected(_on_mega_gui_input):
+		_mega_plate.gui_input.connect(_on_mega_gui_input)
 
 
 func _on_prev_pressed() -> void:
@@ -418,6 +439,11 @@ func _on_mutate_pressed() -> void:
 		mutate_requested.emit(_uid)
 
 
+func _on_rename_pressed() -> void:
+	if _uid >= 0:
+		rename_requested.emit(_uid)
+
+
 func _on_art_toggled(on: bool) -> void:
 	art_mode_toggled.emit(on)
 
@@ -430,6 +456,19 @@ func _on_team_pressed() -> void:
 func _on_release_pressed() -> void:
 	if _uid >= 0:
 		release_requested.emit(_uid)
+
+
+func _on_mega_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			UiFx.show_tooltip(_mega_plate)
+			_mega_plate.accept_event()
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.pressed and st.device != InputEvent.DEVICE_ID_EMULATION:
+			UiFx.show_tooltip(_mega_plate)
+			_mega_plate.accept_event()
 
 
 func _on_stage_gui_input(event: InputEvent) -> void:

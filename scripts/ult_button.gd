@@ -5,9 +5,9 @@ extends Button
 
 const RING_SEGS: int = 48
 const NORMAL_SIZE: Vector2 = Vector2(256.0, 116.0)
-const COMPACT_SIZE: Vector2 = Vector2(168.0, 58.0)
+const COMPACT_SIZE: Vector2 = Vector2(114.0, 60.0)
 const NORMAL_RING_BOX: Vector2 = Vector2(78.0, 78.0)
-const COMPACT_RING_BOX: Vector2 = Vector2(42.0, 42.0)
+const COMPACT_RING_BOX: Vector2 = Vector2(38.0, 38.0)
 
 static var _icon_cache: Dictionary = {}
 
@@ -139,7 +139,7 @@ func _apply_layout() -> void:
 
 
 func _refresh_labels() -> void:
-	_name_lbl.text = ult_title
+	_name_lbl.text = ("Ульта!" if ready_state else "Ульта") if _compact else ult_title
 	var pct: int = int(round(ratio * 100.0))
 	_status_lbl.text = "Ульта готова!" if ready_state else "Энергия: %d%%" % pct
 	_status_lbl.theme_type_variation = &"GoldLabel" if ready_state else &"DimLabel"

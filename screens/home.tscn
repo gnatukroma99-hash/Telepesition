@@ -1,8 +1,11 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://screens/home.gd" id="1_home"]
 [ext_resource type="PackedScene" path="res://ui/hero_panel.tscn" id="2_hero"]
 [ext_resource type="PackedScene" path="res://ui/team_slot.tscn" id="3_slot"]
+[ext_resource type="PackedScene" path="res://ui/sort_filter_bar.tscn" id="4_sfb"]
+[ext_resource type="PackedScene" path="res://ui/mutate_dialog.tscn" id="5_mut"]
+[ext_resource type="PackedScene" path="res://ui/rename_dialog.tscn" id="6_ren"]
 
 [node name="HomeScreen" type="MarginContainer"]
 size_flags_horizontal = 3
@@ -95,12 +98,45 @@ layout_mode = 2
 theme_type_variation = &"ChipLabel"
 text = "0"
 
+[node name="SortFilterBar" parent="Content/RosterSection" instance=ExtResource("4_sfb")]
+layout_mode = 2
+persist = true
+
+[node name="EmptyFilterBox" type="PanelContainer" parent="Content/RosterSection"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="EmptyFilterRow" type="HBoxContainer" parent="Content/RosterSection/EmptyFilterBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="EmptyFilterLabel" type="Label" parent="Content/RosterSection/EmptyFilterBox/EmptyFilterRow"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Нет персонажей выбранной стихии."
+vertical_alignment = 1
+
+[node name="ClearFilterBtn" type="Button" parent="Content/RosterSection/EmptyFilterBox/EmptyFilterRow"]
+custom_minimum_size = Vector2(140, 48)
+layout_mode = 2
+theme_type_variation = &"ChipButton"
+text = "Показать всех"
+
 [node name="RosterGrid" type="GridContainer" parent="Content/RosterSection"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 columns = 4
+
+[node name="ModalLayer" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="MutateDialog" parent="ModalLayer" instance=ExtResource("5_mut")]
+
+[node name="RenameDialog" parent="ModalLayer" instance=ExtResource("6_ren")]
 
 [node name="ReleaseDialog" type="ConfirmationDialog" parent="."]
 title = "Отпустить персонажа"

@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="2_stars"]
 
 [node name="CreatureCard" type="Button"]
-custom_minimum_size = Vector2(200, 132)
+custom_minimum_size = Vector2(220, 140)
 size_flags_horizontal = 3
 theme_type_variation = &"CardButtonR1"
 toggle_mode = true
@@ -18,112 +18,173 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
 
-[node name="VBox" type="VBoxContainer" parent="Margin"]
+[node name="RootVBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="TopRow" type="HBoxContainer" parent="Margin/VBox"]
+[node name="MainRow" type="HBoxContainer" parent="Margin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="PortraitFrame" type="PanelContainer" parent="Margin/RootVBox/MainRow"]
+custom_minimum_size = Vector2(84, 84)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"ShowcasePanel"
+
+[node name="Portrait" type="TextureRect" parent="Margin/RootVBox/MainRow/PortraitFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="InfoCol" type="VBoxContainer" parent="Margin/RootVBox/MainRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="TopRow" type="HBoxContainer" parent="Margin/RootVBox/MainRow/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="NameLabel" type="Label" parent="Margin/VBox/TopRow"]
+[node name="NameLabel" type="Label" parent="Margin/RootVBox/MainRow/InfoCol/TopRow"]
+custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_type_variation = &"NameLabelR1"
+vertical_alignment = 1
+autowrap_mode = 3
 clip_text = true
 text_overrun_behavior = 3
+max_lines_visible = 2
 
-[node name="MidRow" type="HBoxContainer" parent="Margin/VBox"]
+[node name="MidRow" type="HBoxContainer" parent="Margin/RootVBox/MainRow/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="RarityStars" parent="Margin/VBox/MidRow" instance=ExtResource("2_stars")]
+[node name="RarityStars" parent="Margin/RootVBox/MainRow/InfoCol/MidRow" instance=ExtResource("2_stars")]
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 
-[node name="Spacer" type="Control" parent="Margin/VBox/MidRow"]
+[node name="Spacer" type="Control" parent="Margin/RootVBox/MainRow/InfoCol/MidRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 
-[node name="LevelChip" type="PanelContainer" parent="Margin/VBox/MidRow"]
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_type_variation = &"ChipPanel"
-
-[node name="LevelLabel" type="Label" parent="Margin/VBox/MidRow/LevelChip"]
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"ChipLabel"
-vertical_alignment = 1
-
-[node name="BottomRow" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-
-[node name="ElementsBox" type="HBoxContainer" parent="Margin/VBox/BottomRow"]
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_override_constants/separation = 4
-
-[node name="El1Icon" type="TextureRect" parent="Margin/VBox/BottomRow/ElementsBox"]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="El2Icon" type="TextureRect" parent="Margin/VBox/BottomRow/ElementsBox"]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="Spacer" type="Control" parent="Margin/VBox/BottomRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-
-[node name="MutBox" type="HBoxContainer" parent="Margin/VBox/BottomRow"]
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-theme_override_constants/separation = 4
-
-[node name="MutIcon" type="TextureRect" parent="Margin/VBox/BottomRow/MutBox"]
-custom_minimum_size = Vector2(22, 22)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="MutCount" type="Label" parent="Margin/VBox/BottomRow/MutBox"]
+[node name="LevelLabel" type="Label" parent="Margin/RootVBox/MainRow/InfoCol/MidRow"]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"DimLabel"
 vertical_alignment = 1
 
-[node name="TeamIcon" type="TextureRect" parent="Margin/VBox/BottomRow"]
-custom_minimum_size = Vector2(24, 24)
+[node name="BottomRow" type="HBoxContainer" parent="Margin/RootVBox/MainRow/InfoCol"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="ElementsBox" type="HBoxContainer" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="El1Icon" type="TextureRect" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow/ElementsBox"]
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
+
+[node name="El2Icon" type="TextureRect" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow/ElementsBox"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Spacer" type="Control" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="MutBox" type="HBoxContainer" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="MutIcon" type="TextureRect" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow/MutBox"]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MutCount" type="Label" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow/MutBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"DimLabel"
+vertical_alignment = 1
+
+[node name="TeamBadge" type="HBoxContainer" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="TeamIcon" type="TextureRect" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow/TeamBadge"]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TeamNum" type="Label" parent="Margin/RootVBox/MainRow/InfoCol/BottomRow/TeamBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"BadgeLabel"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ReasonLabel" type="Label" parent="Margin/RootVBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"DimLabel"
+horizontal_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="SelectionFrame" type="Panel" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_type_variation = &"SelectionFrame"

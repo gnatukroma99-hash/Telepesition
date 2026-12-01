@@ -15,6 +15,20 @@ func _check_screens(main, want_3d: bool) -> void:
 	for tab in ["home", "lab", "supremes"]:
 		main._show_tab(tab)
 		await frames(4)
+		var opened_detail: bool = false
+		var scr: ScreenBase = main.get_screen(tab)
+		var can_open_detail: bool = (
+			tab == "supremes"
+			and _views(main).is_empty()
+			and scr != null
+			and scr.has_method("open_detail")
+		)
+		if can_open_detail:
+			var keys: Array = GameData.SUPREME_LEGENDS.keys()
+			if not keys.is_empty():
+				scr.call("open_detail", str(keys[0]))
+				opened_detail = true
+				await frames(4)
 		var views: Array[Node] = _views(main)
 		check(not views.is_empty(), "%s: creature view on %s" % [tag, tab])
 		var ok_kind: bool = true
@@ -31,6 +45,9 @@ func _check_screens(main, want_3d: bool) -> void:
 			var lz: float = (l as Node3D).global_transform.basis.z.x
 			var rz: float = (r as Node3D).global_transform.basis.z.x
 			check(signf(lz) != signf(rz), "lab parents turned towards each other")
+		if opened_detail and scr != null:
+			scr.handle_back()
+			await frames(2)
 
 
 func _toggle(main) -> void:

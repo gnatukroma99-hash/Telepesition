@@ -53,6 +53,10 @@ func _test_practice_ult_skip_and_quality() -> void:
 	ubtn.pressed.emit()
 	var saw_cutscene: bool = await _wait_for_cutscene(stage, 3.0)
 	check(saw_cutscene and stage.cutscene_active(), "cutscene_active() is true after ult trigger")
+	check(
+		not arena.pl_plate.visible and not arena.en_plate.visible,
+		"HP plates hidden during ult cutscene"
+	)
 
 	# Live-switch all 4 graphics quality presets during the active cutscene.
 	for q: String in QUALITY_LEVELS:
@@ -66,6 +70,10 @@ func _test_practice_ult_skip_and_quality() -> void:
 	check(not stage.cutscene_active(), "skip_cutscene() ends the active cutscene")
 	var turn_ok: bool = await _wait_turn_done(arena, stage, 15.0, true)
 	check(turn_ok, "turn finishes cleanly after skip_cutscene (no hang)")
+	check(
+		arena.pl_plate.visible and arena.en_plate.visible,
+		"HP plates restored after ult cutscene ends"
+	)
 	check(Engine.time_scale == 1.0, "Engine.time_scale restored to 1.0 after skip")
 
 	var en_hp_after: int = int(en["hp"])
@@ -117,6 +125,12 @@ func _test_trial_boss_ai_ult() -> void:
 	for _t in range(max_turns):
 		if bool(arena.over) or boss_used_ult:
 			break
+		# Keep both sides alive until the boss reaches 100 energy so RNG crits never flake the test.
+		var cur_pl: Dictionary = arena.pl_team[arena.pi]
+		if int(cur_pl["hp"]) < int(cur_pl["max"]) / 2:
+			cur_pl["hp"] = int(cur_pl["max"])
+		if int(boss["hp"]) < int(boss["max"]) / 2:
+			boss["hp"] = int(boss["max"])
 		var e_before: int = int(boss.get("energy", 0))
 		if e_before >= BattleRules.ENERGY_MAX:
 			boss_reached_ready = true

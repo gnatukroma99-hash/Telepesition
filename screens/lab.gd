@@ -1,12 +1,14 @@
 extends ScreenBase
-## Лаборатория screen: two parent showcases facing each other, mutagen CheckButton,
-## InnerPanel breeding preview (element pair IconChips, tiers, RarityPlate chips, recipe hint,
-## pity counter), PrimaryButton «Скрестить» with custard icon + missing-custard state.
-## Partial updates only via GameData signals (custard_changed touches only the breed button).
+## Лаборатория screen: two facing parent SlotButtons flanking the breeding preview panel
+## (element pair chips with %, tier + bump chance, RarityChanceBar, recipe hint, pity counter),
+## MutagenToggle card, big «Скрестить» PrimaryButton, CreaturePicker overlay, and RevealOverlay.
 
 signal creature_bred(uid: int)
+signal view_creature_requested(uid: int)
 
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
+const CREATURE_PICKER_SCENE: PackedScene = preload("res://ui/creature_picker.tscn")
+const REVEAL_OVERLAY_SCENE: PackedScene = preload("res://ui/reveal_overlay.tscn")
 const ROMAN: Array[String] = ["0", "I", "II", "III", "IV"]
 
 var use_mutagen: bool = true
@@ -18,81 +20,96 @@ var _view_a: CreatureView
 var _view_b: CreatureView
 var _shown_uid_a: int = -1
 var _shown_uid_b: int = -1
-var _rarity_plates: Array[PanelContainer] = []
-var _rarity_labels: Array[Label] = []
+var _overlay_layer: CanvasLayer
+var _picker: CreaturePicker
+var _reveal: RevealOverlay
 
 @onready var _main_vbox: VBoxContainer = $Card/MainVBox
 @onready var _header_icon: TextureRect = $Card/MainVBox/HeaderRow/HeaderIcon
 @onready var _sub_lbl: Label = $Card/MainVBox/HeaderRow/SubLabel
-@onready var _breed_icon: TextureRect = $Card/MainVBox/ParentsRow/BreedIcon
-@onready var _slot_a: PanelContainer = $Card/MainVBox/ParentsRow/SlotA
-@onready var _showcase_a: PanelContainer = $Card/MainVBox/ParentsRow/SlotA/VBox/Showcase
-@onready var _holder_a: Control = $Card/MainVBox/ParentsRow/SlotA/VBox/Showcase/Holder
-@onready var _name_a: Label = $Card/MainVBox/ParentsRow/SlotA/VBox/InfoRow/NameLabel
-@onready var _tier_a: Label = $Card/MainVBox/ParentsRow/SlotA/VBox/InfoRow/TierLabel
-@onready var _stars_a: RarityStars = $Card/MainVBox/ParentsRow/SlotA/VBox/InfoRow/Stars
-@onready var _els_a: HBoxContainer = $Card/MainVBox/ParentsRow/SlotA/VBox/InfoRow/Elements
-@onready var _swap_a: Button = $Card/MainVBox/ParentsRow/SlotA/VBox/SwapBtn
-@onready var _slot_b: PanelContainer = $Card/MainVBox/ParentsRow/SlotB
-@onready var _showcase_b: PanelContainer = $Card/MainVBox/ParentsRow/SlotB/VBox/Showcase
-@onready var _holder_b: Control = $Card/MainVBox/ParentsRow/SlotB/VBox/Showcase/Holder
-@onready var _name_b: Label = $Card/MainVBox/ParentsRow/SlotB/VBox/InfoRow/NameLabel
-@onready var _tier_b: Label = $Card/MainVBox/ParentsRow/SlotB/VBox/InfoRow/TierLabel
-@onready var _stars_b: RarityStars = $Card/MainVBox/ParentsRow/SlotB/VBox/InfoRow/Stars
-@onready var _els_b: HBoxContainer = $Card/MainVBox/ParentsRow/SlotB/VBox/InfoRow/Elements
-@onready var _swap_b: Button = $Card/MainVBox/ParentsRow/SlotB/VBox/SwapBtn
-@onready var _mutagen_chk: CheckButton = $Card/MainVBox/MutagenPanel/MutagenCheck
-@onready var _preview_panel: PanelContainer = $Card/MainVBox/PreviewPanel
-@onready var _tier_lbl: Label = $Card/MainVBox/PreviewPanel/PreviewVBox/TopRow/TierLabel
-@onready var _pairs_flow: HFlowContainer = $Card/MainVBox/PreviewPanel/PreviewVBox/PairsFlow
-@onready var _rarities_flow: HFlowContainer = $Card/MainVBox/PreviewPanel/PreviewVBox/RaritiesFlow
-@onready var _recipe_row: HBoxContainer = (
-	$Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/RecipeRow
+@onready var _stage_row: HBoxContainer = $Card/MainVBox/StageRow
+@onready var _slot_a: Button = $Card/MainVBox/StageRow/SlotA
+@onready var _showcase_a: PanelContainer = $Card/MainVBox/StageRow/SlotA/Margin/VBox/Showcase
+@onready var _holder_a: Control = $Card/MainVBox/StageRow/SlotA/Margin/VBox/Showcase/Holder
+@onready var _name_a: Label = $Card/MainVBox/StageRow/SlotA/Margin/VBox/NameLabel
+@onready var _stars_a: RarityStars = $Card/MainVBox/StageRow/SlotA/Margin/VBox/MetaRow/Stars
+@onready var _tier_a: Label = $Card/MainVBox/StageRow/SlotA/Margin/VBox/MetaRow/TierLabel
+@onready var _els_a: HBoxContainer = $Card/MainVBox/StageRow/SlotA/Margin/VBox/Elements
+@onready var _compact_connector: VBoxContainer = $Card/MainVBox/StageRow/CompactConnector
+@onready var _connector_icon: TextureRect = (
+	$Card/MainVBox/StageRow/CompactConnector/ConnectorIcon
+)
+@onready var _preview_panel: PanelContainer = $Card/MainVBox/StageRow/PreviewPanel
+@onready var _dna_icon: TextureRect = (
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/TopRow/DnaIcon
+)
+@onready var _tier_lbl: Label = (
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/TopRow/TierChip/TierLabel
+)
+@onready var _wild_lbl: Label = (
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/PairsHeaderRow/WildLabel
+)
+@onready var _pairs_flow: HFlowContainer = (
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/PairsFlow
+)
+@onready var _rarity_bar: RarityChanceBar = (
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/RarityChanceBar
+)
+@onready var _recipe_panel: PanelContainer = (
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/RecipePanel
 )
 @onready var _recipe_icon: TextureRect = (
-	$Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/RecipeRow/RecipeIcon
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/RecipePanel/RecipeRow/RecipeIcon
 )
 @onready var _recipe_lbl: Label = (
-	$Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/RecipeRow/RecipeLabel
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/RecipePanel/RecipeRow/RecipeLabel
 )
 @onready var _pity_icon: TextureRect = (
-	$Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/PityRow/PityIcon
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/PityRow/PityIcon
 )
 @onready var _pity_lbl: Label = (
-	$Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/PityRow/PityLabel
+	$Card/MainVBox/StageRow/PreviewPanel/PreviewVBox/PityRow/PityLabel
 )
+@onready var _slot_b: Button = $Card/MainVBox/StageRow/SlotB
+@onready var _showcase_b: PanelContainer = $Card/MainVBox/StageRow/SlotB/Margin/VBox/Showcase
+@onready var _holder_b: Control = $Card/MainVBox/StageRow/SlotB/Margin/VBox/Showcase/Holder
+@onready var _name_b: Label = $Card/MainVBox/StageRow/SlotB/Margin/VBox/NameLabel
+@onready var _stars_b: RarityStars = $Card/MainVBox/StageRow/SlotB/Margin/VBox/MetaRow/Stars
+@onready var _tier_b: Label = $Card/MainVBox/StageRow/SlotB/Margin/VBox/MetaRow/TierLabel
+@onready var _els_b: HBoxContainer = $Card/MainVBox/StageRow/SlotB/Margin/VBox/Elements
+@onready var _compact_preview_host: VBoxContainer = $Card/MainVBox/CompactPreviewHost
 @onready var _empty_warn: Label = $Card/MainVBox/EmptyWarn
-@onready var _breed_btn: Button = $Card/MainVBox/BreedBtn
+@onready var _action_row: HBoxContainer = $Card/MainVBox/ActionRow
+@onready var _mutagen_toggle: MutagenToggle = $Card/MainVBox/ActionRow/MutagenToggle
+@onready var _breed_btn: Button = $Card/MainVBox/ActionRow/BreedBtn
 
 
 func _ready() -> void:
 	screen_id = "lab"
 	_header_icon.texture = UiIcons.get_icon("tab_lab")
-	_breed_icon.texture = UiIcons.get_icon("breed")
+	_connector_icon.texture = UiIcons.get_icon("heart")
+	_dna_icon.texture = UiIcons.get_icon("dna")
 	_pity_icon.texture = UiIcons.rarity(4)
-	_swap_a.icon = UltButton.sized_icon(UiIcons.get_icon("arrow_right"), 22)
-	_swap_b.icon = UltButton.sized_icon(UiIcons.get_icon("arrow_right"), 22)
-	_mutagen_chk.icon = UltButton.sized_icon(UiIcons.get_icon("mutagen"), 26)
-	_mutagen_chk.button_pressed = use_mutagen
-	_mutagen_chk.tooltip_text = (
-		"78%% шанс мутации, повышенный шанс следующей ступени и высокой редкости (+%d пузи-крема)."
-		% GameData.MUTAGEN_COST
-	)
-	_breed_btn.icon = UltButton.sized_icon(UiIcons.get_icon("custard"), 26)
+	_breed_btn.icon = UltButton.sized_icon(UiIcons.get_icon("custard"), 28)
+	_mutagen_toggle.set_enabled(use_mutagen)
 
 	_view_a = _create_creature_view(_holder_a)
 	_view_b = _create_creature_view(_holder_b)
-	_build_rarity_plates()
+	_build_overlays()
 
-	_swap_a.pressed.connect(_on_swap_pressed.bind(0))
-	_swap_b.pressed.connect(_on_swap_pressed.bind(1))
-	_mutagen_chk.toggled.connect(_on_mutagen_toggled)
+	_slot_a.pressed.connect(open_picker.bind(0))
+	_slot_b.pressed.connect(open_picker.bind(1))
+	_mutagen_toggle.mutagen_toggled.connect(_on_mutagen_toggled)
 	_breed_btn.pressed.connect(_on_breed_pressed)
 
 	if not GameData.custard_changed.is_connected(_on_custard_changed):
 		GameData.custard_changed.connect(_on_custard_changed)
 	if not GameData.roster_changed.is_connected(_on_roster_changed):
 		GameData.roster_changed.connect(_on_roster_changed)
+	if not GameData.team_changed.is_connected(_on_team_changed):
+		GameData.team_changed.connect(_on_team_changed)
+	if not GameData.lab_pair_changed.is_connected(_on_lab_pair_changed):
+		GameData.lab_pair_changed.connect(_on_lab_pair_changed)
 	if not GameData.progress_reset.is_connected(_on_progress_reset):
 		GameData.progress_reset.connect(_on_progress_reset)
 
@@ -104,8 +121,34 @@ func _exit_tree() -> void:
 		GameData.custard_changed.disconnect(_on_custard_changed)
 	if GameData.roster_changed.is_connected(_on_roster_changed):
 		GameData.roster_changed.disconnect(_on_roster_changed)
+	if GameData.team_changed.is_connected(_on_team_changed):
+		GameData.team_changed.disconnect(_on_team_changed)
+	if GameData.lab_pair_changed.is_connected(_on_lab_pair_changed):
+		GameData.lab_pair_changed.disconnect(_on_lab_pair_changed)
 	if GameData.progress_reset.is_connected(_on_progress_reset):
 		GameData.progress_reset.disconnect(_on_progress_reset)
+
+
+func setup_shell(fx_mgr: FXManager, holo: ShaderMaterial) -> void:
+	super.setup_shell(fx_mgr, holo)
+	if is_instance_valid(_reveal):
+		_reveal.holo_mat = holo_mat
+
+
+func on_hide() -> void:
+	super.on_hide()
+	if is_instance_valid(_picker) and _picker.is_open():
+		_picker.close()
+	if is_instance_valid(_reveal) and _reveal.is_open():
+		_reveal.close()
+
+
+func handle_back() -> bool:
+	if is_instance_valid(_reveal) and _reveal.handle_back():
+		return true
+	if is_instance_valid(_picker) and _picker.handle_back():
+		return true
+	return false
 
 
 func set_compact(on: bool) -> void:
@@ -115,15 +158,53 @@ func set_compact(on: bool) -> void:
 	_apply_compact()
 
 
+func open_picker(slot: int) -> void:
+	if GameData.roster.size() < 2 or not is_instance_valid(_picker):
+		return
+	if _parent_a.is_empty() or _parent_b.is_empty():
+		_resolve_parents()
+	var s: int = clampi(slot, 0, 1)
+	var cur_uid: int = int(_parent_a.get("uid", -1)) if s == 0 else int(_parent_b.get("uid", -1))
+	var other_uid: int = int(_parent_b.get("uid", -1)) if s == 0 else int(_parent_a.get("uid", -1))
+	_picker.open(s, cur_uid, other_uid)
+
+
+func show_reveal(child: Dictionary, instant: bool = false) -> void:
+	if child.is_empty() or not is_instance_valid(_reveal):
+		return
+	if _parent_a.is_empty() or _parent_b.is_empty():
+		_resolve_parents()
+	_reveal.holo_mat = holo_mat
+	_reveal.show_reveal(child, _parent_a, _parent_b, _current_breed_cost(), instant)
+
+
+func get_reveal_overlay() -> RevealOverlay:
+	return _reveal
+
+
+func get_picker_overlay() -> CreaturePicker:
+	return _picker
+
+
+func set_mutagen(on: bool) -> void:
+	use_mutagen = on
+	if is_instance_valid(_mutagen_toggle):
+		_mutagen_toggle.set_enabled(on)
+	if _can_pair:
+		_update_preview()
+	_update_breed_button()
+
+
 func refresh() -> void:
 	if GameData.roster.is_empty():
 		_parent_a = {}
 		_parent_b = {}
 		_can_pair = false
 		_preview_panel.visible = false
+		_compact_preview_host.visible = false
 		_empty_warn.visible = true
-		_swap_a.disabled = true
-		_swap_b.disabled = true
+		_slot_a.disabled = true
+		_slot_b.disabled = true
 		_update_breed_button()
 		return
 
@@ -132,13 +213,35 @@ func refresh() -> void:
 	_update_slot(0, _parent_a)
 	_update_slot(1, _parent_b)
 	_preview_panel.visible = _can_pair
+	_compact_preview_host.visible = _compact and _can_pair
 	_empty_warn.visible = not _can_pair
 	if _can_pair:
 		_update_preview()
 	_update_breed_button()
 
 
+func _build_overlays() -> void:
+	_overlay_layer = CanvasLayer.new()
+	_overlay_layer.name = "LabOverlayLayer"
+	_overlay_layer.layer = 10
+	add_child(_overlay_layer)
+
+	_picker = CREATURE_PICKER_SCENE.instantiate() as CreaturePicker
+	_picker.creature_selected.connect(_on_picker_selected)
+	_overlay_layer.add_child(_picker)
+
+	_reveal = REVEAL_OVERLAY_SCENE.instantiate() as RevealOverlay
+	_reveal.holo_mat = holo_mat
+	_reveal.view_creature_requested.connect(_on_reveal_view_requested)
+	_reveal.breed_again_requested.connect(_on_reveal_breed_again)
+	_overlay_layer.add_child(_reveal)
+
+
 func _resolve_parents() -> void:
+	if GameData.roster.is_empty():
+		_parent_a = {}
+		_parent_b = {}
+		return
 	var a: Dictionary = GameData.get_by_uid(int(GameData.lab_pair[0]))
 	var b: Dictionary = GameData.get_by_uid(int(GameData.lab_pair[1]))
 	if a.is_empty():
@@ -158,56 +261,32 @@ func _resolve_parents() -> void:
 func _create_creature_view(holder: Control) -> CreatureView:
 	var cv := CreatureView.new()
 	cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(cv)
 	return cv
 
 
-func _build_rarity_plates() -> void:
-	_rarity_plates.clear()
-	_rarity_labels.clear()
-	for r_i: int in range(1, 6):
-		var plate := PanelContainer.new()
-		plate.theme_type_variation = StringName("RarityPlateR%d" % r_i)
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 6)
-		plate.add_child(hb)
-		var ic := TextureRect.new()
-		ic.texture = UiIcons.rarity(r_i)
-		ic.custom_minimum_size = Vector2(20.0, 20.0)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hb.add_child(ic)
-		var lbl := Label.new()
-		lbl.theme_type_variation = &"ChipLabel"
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hb.add_child(lbl)
-		_rarities_flow.add_child(plate)
-		_rarity_plates.append(plate)
-		_rarity_labels.append(lbl)
-
-
 func _update_slot(slot: int, par: Dictionary) -> void:
 	var is_a: bool = slot == 0
-	var card: PanelContainer = _slot_a if is_a else _slot_b
+	var slot_btn: Button = _slot_a if is_a else _slot_b
+	var showcase: PanelContainer = _showcase_a if is_a else _showcase_b
 	var name_lbl: Label = _name_a if is_a else _name_b
 	var tier_lbl: Label = _tier_a if is_a else _tier_b
 	var stars: RarityStars = _stars_a if is_a else _stars_b
 	var els_box: HBoxContainer = _els_a if is_a else _els_b
-	var swap_btn: Button = _swap_a if is_a else _swap_b
 	var view: CreatureView = _view_a if is_a else _view_b
 
 	var rar: int = clampi(int(par.get("rar", 1)), 1, 5)
-	var tier_i: int = clampi(int(par.get("tier", 1)), 1, 4)
-	card.theme_type_variation = StringName("CardPanelR%d" % rar)
+	var tier_i: int = clampi(int(par.get("tier", 1)), 0, 4)
+	showcase.theme_type_variation = StringName("CardPanelR%d" % rar)
 	name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
-	name_lbl.text = str(par.get("name", ""))
+	name_lbl.text = GameData.display_name(par)
 	tier_lbl.text = "Ступ. %s" % ROMAN[tier_i]
 	stars.set_rarity(rar)
+	stars.set_star_size(16 if _compact else 18)
 	_populate_element_chips(els_box, par)
-	swap_btn.disabled = GameData.roster.size() < 2
-	swap_btn.tooltip_text = "Выбрать другого родителя"
+	slot_btn.disabled = GameData.roster.size() < 2
+	slot_btn.tooltip_text = "Нажми, чтобы выбрать другого родителя"
 
 	var uid: int = int(par.get("uid", -1))
 	var shown_uid: int = _shown_uid_a if is_a else _shown_uid_b
@@ -232,6 +311,7 @@ func _populate_element_chips(box: HBoxContainer, par: Dictionary) -> void:
 		var chip: IconChip = ICON_CHIP_SCENE.instantiate() as IconChip
 		var eid: String = UiTokens.element_id(el_i)
 		var ename: String = str(GameData.ELEMENTS[el_i]["n"])
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.set_icon_size(18)
 		chip.setup(
 			UiIcons.element(el_i), ename, "Стихия: " + ename,
@@ -243,122 +323,159 @@ func _populate_element_chips(box: HBoxContainer, par: Dictionary) -> void:
 func _update_preview() -> void:
 	var prev: Dictionary = GameData.breed_preview(_parent_a, _parent_b, use_mutagen)
 
+	# Tier summary: «Ступень III (+28% IV)» or «Ступень IV»
 	var tiers: Dictionary = prev.get("tiers", {})
-	var tier_parts: PackedStringArray = PackedStringArray()
+	var tier_keys: Array[int] = []
 	for t_i: int in [1, 2, 3, 4]:
 		if tiers.has(t_i) and float(tiers[t_i]) > 0.0001:
-			tier_parts.append("%s: %.0f%%" % [ROMAN[t_i], float(tiers[t_i]) * 100.0])
-	_tier_lbl.text = "Ступень: " + ", ".join(tier_parts)
+			tier_keys.append(t_i)
+	if tier_keys.size() >= 2:
+		var base_t: int = tier_keys[0]
+		var next_t: int = tier_keys[1]
+		var bump_pct: float = float(tiers[next_t]) * 100.0
+		_tier_lbl.text = "Ступень %s (+%.0f%% %s)" % [ROMAN[base_t], bump_pct, ROMAN[next_t]]
+	elif tier_keys.size() == 1:
+		_tier_lbl.text = "Ступень %s" % ROMAN[tier_keys[0]]
+	else:
+		_tier_lbl.text = "Ступень I"
 
+	# Possible element pairs with exact % from pair_chances
 	for c in _pairs_flow.get_children():
 		_pairs_flow.remove_child(c)
 		c.queue_free()
-	var pairs_hdr := Label.new()
-	pairs_hdr.theme_type_variation = &"DimLabel"
-	pairs_hdr.text = "Стихии:"
-	pairs_hdr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_pairs_flow.add_child(pairs_hdr)
 
+	var pair_chances: Dictionary = prev.get("pair_chances", {})
 	var pairs: Array = prev.get("pairs", [])
-	for idx in range(pairs.size()):
-		var pair_arr: Array = pairs[idx]
-		var pair_box := HBoxContainer.new()
-		pair_box.add_theme_constant_override("separation", 4)
-		var e1: int = int(pair_arr[0])
-		var e2: int = int(pair_arr[1])
-		pair_box.add_child(_make_el_chip(e1))
-		if e2 != e1:
-			var plus := Label.new()
-			plus.theme_type_variation = &"DimLabel"
-			plus.text = "+"
-			plus.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			pair_box.add_child(plus)
-			pair_box.add_child(_make_el_chip(e2))
-		_pairs_flow.add_child(pair_box)
-		if idx + 1 < pairs.size():
-			var sep := Label.new()
-			sep.theme_type_variation = &"DimLabel"
-			sep.text = "·"
-			sep.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			_pairs_flow.add_child(sep)
+	var weighted: Array[Dictionary] = []
+	for pair_v in pairs:
+		var pa: Array = pair_v
+		var lo: int = int(pa[0])
+		var hi: int = int(pa[1])
+		var pk: String = "%d_%d" % [lo, hi]
+		weighted.append({"lo": lo, "hi": hi, "p": float(pair_chances.get(pk, 0.0))})
+	weighted.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		return float(x["p"]) > float(y["p"])
+	)
+
+	var compact_names: bool = weighted.size() > 2 or _compact
+	for item: Dictionary in weighted:
+		var lo: int = int(item["lo"])
+		var hi: int = int(item["hi"])
+		var pct: float = float(item["p"]) * 100.0
+		_pairs_flow.add_child(_make_pair_chip(lo, hi, pct, compact_names))
 
 	var wild_pct: float = float(prev.get("wild_chance", 0.0)) * 100.0
-	var wild_lbl := Label.new()
-	wild_lbl.theme_type_variation = &"DimLabel"
-	wild_lbl.text = "(случайная примесь: %.0f%%)" % wild_pct
-	wild_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_pairs_flow.add_child(wild_lbl)
+	_wild_lbl.text = "Примесь: %.0f%%" % wild_pct
 
+	# Rarity bar + legend
 	var rar_dict: Dictionary = prev.get("rarity", {})
-	for r_i: int in range(1, 6):
-		var r_name: String = str(GameData.RARITIES[r_i]["n"])
-		var pct: float = float(rar_dict.get(r_i, 0.0)) * 100.0
-		var plate: PanelContainer = _rarity_plates[r_i - 1]
-		var lbl: Label = _rarity_labels[r_i - 1]
-		lbl.text = "%s: %.1f%%" % [r_name, pct]
-		plate.visible = r_i < 5 or pct > 0.001
+	_rarity_bar.set_chances(rar_dict)
 
+	# Recipe hint
 	var hint: String = str(prev.get("recipe_hint", ""))
-	_recipe_row.visible = hint != ""
+	_recipe_panel.visible = hint != ""
 	if hint != "":
 		var sup_ch: float = float(prev.get("supreme_chance", 0.0))
-		_recipe_icon.texture = UiIcons.get_icon("crown" if sup_ch > 0.0 else "info")
+		_recipe_icon.texture = UiIcons.get_icon("crown" if sup_ch > 0.0 else "recipe")
 		_recipe_lbl.theme_type_variation = &"SuccessLabel" if sup_ch > 0.0 else &"WarningLabel"
 		_recipe_lbl.text = hint
 
+	# Pity counter
 	var pity_left: int = int(prev.get("pity_left", GameData.PITY_EVERY))
-	_pity_lbl.text = "До гарантированной Легендарной: %d" % pity_left
+	_pity_lbl.text = "Гарантия Легендарной через %d" % pity_left
 
 
-func _make_el_chip(el_i: int) -> IconChip:
-	var chip: IconChip = ICON_CHIP_SCENE.instantiate() as IconChip
-	var eid: String = UiTokens.element_id(el_i)
-	var ename: String = str(GameData.ELEMENTS[el_i]["n"])
-	chip.set_icon_size(18)
-	chip.setup(
-		UiIcons.element(el_i), ename, "Стихия: " + ename,
-		StringName("ElementChip_" + eid)
-	)
-	return chip
+func _make_pair_chip(lo: int, hi: int, pct: float, short_mode: bool) -> PanelContainer:
+	var n1: String = str(GameData.ELEMENTS[lo]["n"])
+	var n2: String = str(GameData.ELEMENTS[hi]["n"])
+	var pct_s: String = ("%.1f%%" % pct) if pct < 10.0 else ("%.0f%%" % pct)
+
+	var panel := PanelContainer.new()
+	if lo == hi:
+		panel.theme_type_variation = StringName("ElementChip_" + UiTokens.element_id(lo))
+		panel.tooltip_text = "Стихия %s: %.1f%%" % [n1, pct]
+	else:
+		panel.theme_type_variation = &"ChipPanel"
+		panel.tooltip_text = "Стихии %s + %s: %.1f%%" % [n1, n2, pct]
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 5)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(hb)
+
+	var ic1 := TextureRect.new()
+	ic1.texture = UiIcons.element(lo)
+	ic1.custom_minimum_size = Vector2(18.0, 18.0)
+	ic1.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic1.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic1.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(ic1)
+
+	if hi != lo:
+		var ic2 := TextureRect.new()
+		ic2.texture = UiIcons.element(hi)
+		ic2.custom_minimum_size = Vector2(18.0, 18.0)
+		ic2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(ic2)
+
+	var lbl := Label.new()
+	lbl.theme_type_variation = &"ChipLabel"
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if lo == hi:
+		lbl.text = "%s %s" % [n1, pct_s]
+	elif short_mode:
+		lbl.text = pct_s
+	else:
+		lbl.text = "%s+%s %s" % [n1, n2, pct_s]
+	hb.add_child(lbl)
+	return panel
+
+
+func _current_breed_cost() -> int:
+	return GameData.BREED_COST + (GameData.MUTAGEN_COST if use_mutagen else 0)
 
 
 func _update_breed_button() -> void:
-	var cost: int = GameData.BREED_COST + (GameData.MUTAGEN_COST if use_mutagen else 0)
+	var cost: int = _current_breed_cost()
 	var short: int = maxi(0, cost - GameData.custard)
 	if not _can_pair:
 		_breed_btn.disabled = true
-		_breed_btn.text = "Скрестить (%d пузи-крема)" % cost
+		_breed_btn.text = "Скрестить (%d)" % cost
+		_breed_btn.tooltip_text = "Нужно минимум два разных персонажа"
 	elif short > 0:
 		_breed_btn.disabled = true
-		_breed_btn.text = "Скрестить (%d · не хватает %d пузи-крема)" % [cost, short]
+		_breed_btn.text = "Скрестить · Не хватает %d" % short
+		_breed_btn.tooltip_text = (
+			"Стоимость %d пузи-крема · не хватает %d" % [cost, short]
+		)
 	else:
 		_breed_btn.disabled = false
-		_breed_btn.text = "Скрестить (%d пузи-крема)" % cost
+		_breed_btn.text = (
+			"Скрестить (%d)" % cost if _compact else "Скрестить (%d пузи-крема)" % cost
+		)
+		_breed_btn.tooltip_text = "Скрестить выбранную пару за %d пузи-крема" % cost
 
 
-func _on_swap_pressed(slot: int) -> void:
-	var par: Dictionary = _parent_a if slot == 0 else _parent_b
-	var cnt: int = GameData.roster.size()
-	if cnt < 2 or par.is_empty():
+func _do_breed() -> void:
+	if not _can_pair:
 		return
-	var par_uid: int = int(par["uid"])
-	var cur_i: int = 0
-	for r_i in range(cnt):
-		if int(GameData.roster[r_i]["uid"]) == par_uid:
-			cur_i = r_i
-			break
-	for step in range(1, cnt):
-		var cand: Dictionary = GameData.roster[(cur_i + step) % cnt]
-		if GameData.set_lab_slot(slot, int(cand["uid"])):
-			_resolve_parents()
-			_can_pair = (
-				GameData.roster.size() >= 2 and int(_parent_a["uid"]) != int(_parent_b["uid"])
-			)
-			_update_slot(slot, _parent_a if slot == 0 else _parent_b)
-			if _can_pair:
-				_update_preview()
-			_update_breed_button()
-			break
+	var child: Dictionary = GameData.breed(_parent_a, _parent_b, use_mutagen)
+	if child.is_empty():
+		_update_breed_button()
+		return
+	creature_bred.emit(int(child["uid"]))
+	_update_preview()
+	_update_breed_button()
+	show_reveal(child, false)
+
+
+func _on_picker_selected(slot: int, uid: int) -> void:
+	GameData.set_lab_slot(slot, uid)
 
 
 func _on_mutagen_toggled(v: bool) -> void:
@@ -366,33 +483,38 @@ func _on_mutagen_toggled(v: bool) -> void:
 	if _can_pair:
 		_update_preview()
 	_update_breed_button()
+	if is_instance_valid(_reveal) and _reveal.is_open():
+		_reveal.refresh_team_and_custard(_current_breed_cost())
 
 
 func _on_breed_pressed() -> void:
-	if not _can_pair:
-		return
-	var child: Dictionary = GameData.breed(_parent_a, _parent_b, use_mutagen)
-	if child.is_empty():
-		_update_breed_button()
-		return
-	if is_instance_valid(fx):
-		fx.burst(get_viewport_rect().size * 0.5, UiTokens.GOLD, 48, 320.0)
-		if bool(child.get("supreme", false)):
-			fx.show_mega_seal("ВЫСШАЯ ЛЕГА: " + str(child["name"]) + "!", Color("#ec4899"), "crown")
-		elif int(child["rar"]) == 4:
-			fx.show_mega_seal("ЛЕГЕНДАРКА: " + str(child["name"]) + "!", Color("#f59e0b"), "crown")
-		else:
-			fx.pop_text(
-				get_viewport_rect().size * 0.5,
-				"Родился: " + str(child["name"]), Color("#a8ff60"), true
-			)
-	creature_bred.emit(int(child["uid"]))
-	navigate_requested.emit("home")
+	_do_breed()
+
+
+func _on_reveal_view_requested(uid: int) -> void:
+	view_creature_requested.emit(uid)
+
+
+func _on_reveal_breed_again() -> void:
+	_do_breed()
 
 
 func _on_custard_changed(_value: int) -> void:
 	if is_inside_tree():
 		_update_breed_button()
+		if is_instance_valid(_reveal) and _reveal.is_open():
+			_reveal.refresh_team_and_custard(_current_breed_cost())
+
+
+func _on_team_changed() -> void:
+	if is_inside_tree() and is_instance_valid(_reveal) and _reveal.is_open():
+		_reveal.refresh_team_and_custard(_current_breed_cost())
+
+
+func _on_lab_pair_changed() -> void:
+	_shown_uid_a = -1
+	_shown_uid_b = -1
+	request_refresh()
 
 
 func _on_roster_changed() -> void:
@@ -402,6 +524,10 @@ func _on_roster_changed() -> void:
 
 
 func _on_progress_reset() -> void:
+	if is_instance_valid(_picker) and _picker.is_open():
+		_picker.close()
+	if is_instance_valid(_reveal) and _reveal.is_open():
+		_reveal.close()
 	_shown_uid_a = -1
 	_shown_uid_b = -1
 	request_refresh()
@@ -410,13 +536,41 @@ func _on_progress_reset() -> void:
 func _apply_compact() -> void:
 	if not is_node_ready():
 		return
-	_main_vbox.add_theme_constant_override("separation", 8 if _compact else 10)
+	_main_vbox.add_theme_constant_override("separation", 8 if _compact else 12)
+	_stage_row.add_theme_constant_override("separation", 10 if _compact else 14)
+	_action_row.add_theme_constant_override("separation", 10 if _compact else 14)
 	_sub_lbl.visible = not _compact
-	var sh_h: float = 110.0 if _compact else 122.0
+
+	# Reparent PreviewPanel: between parents on desktop, full-width below parents on compact
+	if _compact:
+		if _preview_panel.get_parent() != _compact_preview_host:
+			_preview_panel.reparent(_compact_preview_host, false)
+		_compact_connector.visible = true
+		_compact_preview_host.visible = _can_pair
+	else:
+		if _preview_panel.get_parent() != _stage_row:
+			_preview_panel.reparent(_stage_row, false)
+			_stage_row.move_child(_preview_panel, 2)
+		_compact_connector.visible = false
+		_compact_preview_host.visible = false
+
+	var sh_h: float = 138.0 if _compact else 224.0
+	var slot_h: float = 304.0 if _compact else 392.0
 	_showcase_a.custom_minimum_size = Vector2(0.0, sh_h)
 	_showcase_b.custom_minimum_size = Vector2(0.0, sh_h)
-	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
-	_swap_a.custom_minimum_size = Vector2(0.0, btn_h)
-	_swap_b.custom_minimum_size = Vector2(0.0, btn_h)
-	_mutagen_chk.custom_minimum_size = Vector2(0.0, btn_h)
-	_breed_btn.custom_minimum_size = Vector2(0.0, float(UiTokens.TOUCH_MIN_COMPACT))
+	_slot_a.custom_minimum_size = Vector2(180.0 if _compact else 220.0, slot_h)
+	_slot_b.custom_minimum_size = Vector2(180.0 if _compact else 220.0, slot_h)
+	_stars_a.set_star_size(16 if _compact else 18)
+	_stars_b.set_star_size(16 if _compact else 18)
+
+	_rarity_bar.set_compact(_compact)
+	_mutagen_toggle.set_compact(_compact)
+	var btn_h: float = 64.0 if _compact else 70.0
+	_breed_btn.custom_minimum_size = Vector2(200.0 if _compact else 240.0, btn_h)
+	if is_instance_valid(_picker):
+		_picker.set_compact(_compact)
+	if is_instance_valid(_reveal):
+		_reveal.set_compact(_compact)
+	if _can_pair:
+		_update_preview()
+	_update_breed_button()

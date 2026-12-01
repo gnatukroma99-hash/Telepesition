@@ -1,9 +1,9 @@
 class_name Platform2D
 extends Control
-## 2D battle stage backdrop and fighter ellipses with soft layered shadows.
-## Recomputes cleanly on stage resize and night/day theme toggles; zero per-frame allocation.
+## 2D battle stage elliptical platforms with soft layered shadows and element accents.
+## Transparent backdrop lets the animated sky shine through; zero per-frame allocation.
 
-const ELLIPSE_SEGS: int = 36
+const ELLIPSE_SEGS: int = 40
 
 var _pl_foot: Vector2 = Vector2(220.0, 260.0)
 var _en_foot: Vector2 = Vector2(720.0, 170.0)
@@ -14,8 +14,9 @@ var _en_el: int = -1
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resized.connect(queue_redraw)
 	if not GameData.night_mode_changed.is_connected(_on_night_changed):
 		GameData.night_mode_changed.connect(_on_night_changed)
 
@@ -56,61 +57,57 @@ func _draw() -> void:
 	if w <= 1.0 or h <= 1.0:
 		return
 	var night: bool = GameData.night_mode
-	var bg_top: Color = Color("#1c1138") if night else Color("#cde9ff")
-	var bg_bot: Color = Color("#2e1c57") if night else Color("#e6f6dd")
-	var floor_col: Color = Color("#241545") if night else Color("#d9edd4")
-	var horizon_col: Color = (
-		Color(0.56, 0.42, 0.86, 0.25) if night else Color(0.45, 0.36, 0.68, 0.18)
+	# Subtle translucent arena floor veil in the lower half to ground both fighters
+	var veil_top: Color = (
+		Color(0.09, 0.05, 0.22, 0.0) if night else Color(0.82, 0.94, 0.86, 0.0)
 	)
-	var horizon_y: float = h * 0.44
-
-	# Soft two-tone backdrop with subtle arena horizon
-	var top_pts := PackedVector2Array([
-		Vector2(0.0, 0.0), Vector2(w, 0.0), Vector2(w, horizon_y), Vector2(0.0, horizon_y),
-	])
-	var top_cols := PackedColorArray([bg_top, bg_top, bg_bot, bg_bot])
-	draw_polygon(top_pts, top_cols)
-
-	var bot_pts := PackedVector2Array([
+	var veil_bot: Color = (
+		Color(0.09, 0.05, 0.22, 0.36) if night else Color(0.76, 0.90, 0.80, 0.34)
+	)
+	var horizon_y: float = h * 0.42
+	var floor_pts := PackedVector2Array([
 		Vector2(0.0, horizon_y), Vector2(w, horizon_y), Vector2(w, h), Vector2(0.0, h),
 	])
-	var bot_cols := PackedColorArray([bg_bot, bg_bot, floor_col, floor_col])
-	draw_polygon(bot_pts, bot_cols)
-	draw_line(Vector2(0.0, horizon_y), Vector2(w, horizon_y), horizon_col, 2.0, true)
+	draw_polygon(floor_pts, PackedColorArray([veil_top, veil_top, veil_bot, veil_bot]))
 
-	# Enemy platform (upper-right, slightly smaller for depth)
-	_draw_platform(_en_foot, Vector2(76.0, 20.0) * _en_scale, _en_el, night)
+	# Enemy platform (upper-right, slightly smaller for perspective depth)
+	_draw_platform(_en_foot, Vector2(84.0, 22.0) * _en_scale, _en_el, night)
 	# Player platform (lower-left, foreground)
-	_draw_platform(_pl_foot, Vector2(92.0, 24.0) * _pl_scale, _pl_el, night)
+	_draw_platform(_pl_foot, Vector2(102.0, 26.0) * _pl_scale, _pl_el, night)
 
 
 func _draw_platform(center: Vector2, radii: Vector2, el: int, night: bool) -> void:
 	var accent: Color = (
 		UiTokens.element_color(el) if el >= 0 else UiTokens.col("border_strong", night)
 	)
-	# Layered soft outer shadow
-	var sh_base: Color = Color(0.04, 0.02, 0.10, 1.0) if night else Color(0.16, 0.10, 0.28, 1.0)
+	# Soft feathered outer drop shadow (3 concentric passes)
+	var sh_base: Color = Color(0.05, 0.02, 0.14, 1.0) if night else Color(0.14, 0.10, 0.28, 1.0)
 	_fill_ellipse(
-		center + Vector2(0.0, radii.y * 0.30), radii * Vector2(1.18, 1.24),
-		Color(sh_base.r, sh_base.g, sh_base.b, 0.12 if night else 0.08)
+		center + Vector2(0.0, radii.y * 0.34), radii * Vector2(1.24, 1.30),
+		Color(sh_base.r, sh_base.g, sh_base.b, 0.10 if night else 0.07)
 	)
 	_fill_ellipse(
-		center + Vector2(0.0, radii.y * 0.18), radii * Vector2(1.06, 1.08),
-		Color(sh_base.r, sh_base.g, sh_base.b, 0.26 if night else 0.16)
+		center + Vector2(0.0, radii.y * 0.24), radii * Vector2(1.14, 1.18),
+		Color(sh_base.r, sh_base.g, sh_base.b, 0.20 if night else 0.14)
 	)
-	# Outer rim
+	_fill_ellipse(
+		center + Vector2(0.0, radii.y * 0.14), radii * Vector2(1.04, 1.06),
+		Color(sh_base.r, sh_base.g, sh_base.b, 0.30 if night else 0.20)
+	)
+	# Outer beveled platform rim
 	var rim_col: Color = (
-		Color("#3a2869").lerp(accent, 0.35) if night else Color("#cbbce8").lerp(accent, 0.26)
+		Color("#3f2c73").lerp(accent, 0.38) if night else Color("#d2c4f0").lerp(accent, 0.30)
 	)
+	_fill_ellipse(center + Vector2(0.0, 3.0), radii, rim_col.darkened(0.22))
 	_fill_ellipse(center, radii, rim_col)
 	# Inner deck surface
 	var deck_col: Color = (
-		Color("#2a1b4f").lerp(accent, 0.16) if night else Color("#f4effc").lerp(accent, 0.10)
+		Color("#251748").lerp(accent, 0.20) if night else Color("#f8f5ff").lerp(accent, 0.12)
 	)
-	_fill_ellipse(center - Vector2(0.0, 2.0), radii * Vector2(0.90, 0.84), deck_col)
-	# Soft inner highlight ring
-	var hi_col: Color = Color(accent.r, accent.g, accent.b, 0.45 if night else 0.38)
-	_stroke_ellipse(center - Vector2(0.0, 2.0), radii * Vector2(0.90, 0.84), hi_col, 2.0)
+	_fill_ellipse(center - Vector2(0.0, 2.0), radii * Vector2(0.88, 0.82), deck_col)
+	# Glowing inner element ring
+	var ring_col: Color = Color(accent.r, accent.g, accent.b, 0.68 if night else 0.55)
+	_stroke_ellipse(center - Vector2(0.0, 2.0), radii * Vector2(0.88, 0.82), ring_col, 2.4)
 
 
 func _fill_ellipse(center: Vector2, radii: Vector2, col: Color) -> void:

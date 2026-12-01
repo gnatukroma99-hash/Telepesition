@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/sort_filter_bar.gd" id="1_sfb"]
+
+[node name="SortFilterBar" type="PanelContainer"]
+size_flags_horizontal = 3
+theme_type_variation = &"InnerPanel"
+script = ExtResource("1_sfb")

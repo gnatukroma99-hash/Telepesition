@@ -1,8 +1,9 @@
 extends ScreenBase
-## Супердом screen: persistent hero inspector, team deck slots, pooled roster grid.
+## Супердом screen: persistent hero inspector, team deck slots, sort/filter bar,
+## pooled roster grid, and mutate/rename/release dialogs.
 
 const CREATURE_CARD_SCENE: PackedScene = preload("res://ui/creature_card.tscn")
-const FOUR_COL_MIN_WIDTH: float = 1120.0
+const FOUR_COL_MIN_WIDTH: float = 1180.0
 const TEAM_THREE_COL_MIN_WIDTH: float = 980.0
 const TEAM_TWO_COL_MIN_WIDTH: float = 640.0
 
@@ -22,7 +23,9 @@ var hero_view: CreatureView:
 
 var _dirty_flags: int = DIRTY_ALL
 var _flush_queued: bool = false
+var _selected_uid: int = -1
 var _pending_release_uid: int = -1
+var _visible_roster: Array = []
 var _card_pool: Array[CreatureCard] = []
 var _team_slots: Array[TeamSlot] = []
 
@@ -35,7 +38,14 @@ var _team_slots: Array[TeamSlot] = []
 @onready var _roster_count_lbl: Label = (
 	$Content/RosterSection/RosterHeader/RosterCountChip/RosterCountLabel
 )
+@onready var _sort_bar: SortFilterBar = $Content/RosterSection/SortFilterBar
+@onready var _empty_filter_box: PanelContainer = $Content/RosterSection/EmptyFilterBox
+@onready var _clear_filter_btn: Button = (
+	$Content/RosterSection/EmptyFilterBox/EmptyFilterRow/ClearFilterBtn
+)
 @onready var _roster_grid: GridContainer = $Content/RosterSection/RosterGrid
+@onready var _mutate_dialog: MutateDialog = $ModalLayer/MutateDialog
+@onready var _rename_dialog: RenameDialog = $ModalLayer/RenameDialog
 @onready var _release_dialog: ConfirmationDialog = $ReleaseDialog
 
 
@@ -78,6 +88,11 @@ func on_show() -> void:
 		_apply_dirty_updates()
 
 
+func on_hide() -> void:
+	super.on_hide()
+	_close_all_overlays()
+
+
 func refresh() -> void:
 	_dirty_flags = DIRTY_ALL
 	_dirty = false
@@ -85,16 +100,63 @@ func refresh() -> void:
 
 
 func set_hero_idx(idx: int) -> void:
-	var cnt: int = GameData.roster.size()
-	var clamped: int = clampi(idx, 0, maxi(0, cnt - 1))
-	if hero_idx == clamped and (_dirty_flags & DIRTY_HERO) == 0:
+	if _visible_roster.is_empty() and not GameData.roster.is_empty():
+		_rebuild_visible_roster()
+	var cnt: int = _visible_roster.size()
+	if cnt == 0:
+		hero_idx = 0
+		return
+	var clamped: int = clampi(idx, 0, cnt - 1)
+	var next_uid: int = int(_visible_roster[clamped]["uid"])
+	if hero_idx == clamped and _selected_uid == next_uid and (_dirty_flags & DIRTY_HERO) == 0:
 		return
 	hero_idx = clamped
+	_selected_uid = next_uid
 	_schedule_partial(DIRTY_HERO)
 
 
+func select_uid(uid: int) -> void:
+	var target: Dictionary = GameData.get_by_uid(uid)
+	if target.is_empty():
+		return
+	if _visible_roster.is_empty() and not GameData.roster.is_empty():
+		_rebuild_visible_roster()
+	var vis_idx: int = _find_uid_in(_visible_roster, uid)
+	if vis_idx >= 0:
+		_selected_uid = uid
+		hero_idx = vis_idx
+		_schedule_partial(DIRTY_HERO)
+		return
+	# Creature is currently hidden by the active element filter: reset filter so it is visible.
+	_selected_uid = uid
+	if is_instance_valid(_sort_bar) and _sort_bar.get_el_filter() >= 0:
+		var sk: String = _sort_bar.get_sort_key()
+		_sort_bar.set_state(sk, -1)
+		if _sort_bar.persist:
+			Settings.set_value("home_filter", -1)
+	_schedule_partial(DIRTY_ROSTER | DIRTY_HERO)
+
+
+func open_mutate_dialog(uid: int) -> void:
+	var p: Dictionary = GameData.get_by_uid(uid)
+	if p.is_empty() or not is_instance_valid(_mutate_dialog):
+		return
+	_close_all_overlays()
+	_mutate_dialog.open_for(p)
+
+
+func open_rename_dialog(uid: int) -> void:
+	var p: Dictionary = GameData.get_by_uid(uid)
+	if p.is_empty() or not is_instance_valid(_rename_dialog):
+		return
+	_close_all_overlays()
+	_rename_dialog.open_for(p)
+
+
 func handle_browse(dir: int) -> bool:
-	var cnt: int = GameData.roster.size()
+	if _has_open_overlay():
+		return false
+	var cnt: int = _visible_roster.size()
 	if cnt <= 1:
 		return false
 	set_hero_idx(posmod(hero_idx + dir, cnt))
@@ -102,6 +164,12 @@ func handle_browse(dir: int) -> bool:
 
 
 func handle_back() -> bool:
+	if is_instance_valid(_rename_dialog) and _rename_dialog.handle_back():
+		return true
+	if is_instance_valid(_mutate_dialog) and _mutate_dialog.handle_back():
+		return true
+	if is_instance_valid(_sort_bar) and _sort_bar.handle_back():
+		return true
 	if is_instance_valid(_release_dialog) and _release_dialog.visible:
 		_release_dialog.hide()
 		_pending_release_uid = -1
@@ -121,15 +189,41 @@ func open_release_dialog(p: Dictionary) -> void:
 	var uid: int = int(p.get("uid", -1))
 	if not GameData.can_release(uid):
 		return
+	_close_all_overlays()
 	_pending_release_uid = uid
 	var refund: int = GameData.release_refund(p)
 	_release_dialog.title = "Отпустить персонажа"
 	_release_dialog.dialog_text = (
-		"%s уйдёт из Супердома. Вернётся %d пузи-крема." % [str(p["name"]), refund]
+		"%s уйдёт из Супердома. Вернётся %d пузи-крема."
+		% [GameData.display_name(p), refund]
 	)
 	_release_dialog.ok_button_text = "Отпустить"
 	_release_dialog.cancel_button_text = "Оставить"
 	_release_dialog.popup_centered()
+
+
+func _has_open_overlay() -> bool:
+	if is_instance_valid(_rename_dialog) and _rename_dialog.visible:
+		return true
+	if is_instance_valid(_mutate_dialog) and _mutate_dialog.visible:
+		return true
+	if is_instance_valid(_sort_bar) and _sort_bar.is_popup_open():
+		return true
+	if is_instance_valid(_release_dialog) and _release_dialog.visible:
+		return true
+	return false
+
+
+func _close_all_overlays() -> void:
+	if is_instance_valid(_rename_dialog) and _rename_dialog.visible:
+		_rename_dialog.close_dialog()
+	if is_instance_valid(_mutate_dialog) and _mutate_dialog.visible:
+		_mutate_dialog.close_dialog()
+	if is_instance_valid(_sort_bar) and _sort_bar.is_popup_open():
+		_sort_bar.close_popup()
+	if is_instance_valid(_release_dialog) and _release_dialog.visible:
+		_release_dialog.hide()
+		_pending_release_uid = -1
 
 
 func _configure_release_dialog() -> void:
@@ -152,12 +246,20 @@ func _connect_ui_signals() -> void:
 		_hero_panel.browse_requested.connect(_on_hero_browse)
 	if not _hero_panel.mutate_requested.is_connected(_on_mutate_requested):
 		_hero_panel.mutate_requested.connect(_on_mutate_requested)
+	if not _hero_panel.rename_requested.is_connected(_on_rename_requested):
+		_hero_panel.rename_requested.connect(_on_rename_requested)
 	if not _hero_panel.art_mode_toggled.is_connected(_on_art_mode_toggled):
 		_hero_panel.art_mode_toggled.connect(_on_art_mode_toggled)
 	if not _hero_panel.team_action_requested.is_connected(_on_team_action_requested):
 		_hero_panel.team_action_requested.connect(_on_team_action_requested)
 	if not _hero_panel.release_requested.is_connected(_on_release_requested):
 		_hero_panel.release_requested.connect(_on_release_requested)
+	if not _sort_bar.changed.is_connected(_on_sort_filter_changed):
+		_sort_bar.changed.connect(_on_sort_filter_changed)
+	if not _clear_filter_btn.pressed.is_connected(_on_clear_filter_pressed):
+		_clear_filter_btn.pressed.connect(_on_clear_filter_pressed)
+	if not _mutate_dialog.mutated.is_connected(_on_dialog_mutated):
+		_mutate_dialog.mutated.connect(_on_dialog_mutated)
 	for slot in _team_slots:
 		if not slot.slot_selected.is_connected(_on_creature_selected):
 			slot.slot_selected.connect(_on_creature_selected)
@@ -217,18 +319,63 @@ func _flush_partial() -> void:
 	_apply_dirty_updates()
 
 
+func _rebuild_visible_roster() -> void:
+	var sk: String = _sort_bar.get_sort_key() if is_instance_valid(_sort_bar) else "new"
+	var ef: int = _sort_bar.get_el_filter() if is_instance_valid(_sort_bar) else -1
+	_visible_roster = GameData.sorted_roster(sk, ef)
+	if _visible_roster.is_empty():
+		hero_idx = 0
+		if GameData.get_by_uid(_selected_uid).is_empty():
+			_selected_uid = int(GameData.roster[0]["uid"]) if not GameData.roster.is_empty() else -1
+		return
+	var found_idx: int = _find_uid_in(_visible_roster, _selected_uid)
+	if found_idx >= 0:
+		hero_idx = found_idx
+	else:
+		hero_idx = 0
+		_selected_uid = int(_visible_roster[0]["uid"])
+
+
+func _find_uid_in(arr: Array, uid: int) -> int:
+	if uid < 0:
+		return -1
+	for i in range(arr.size()):
+		if int(arr[i]["uid"]) == uid:
+			return i
+	return -1
+
+
+func _current_hero() -> Dictionary:
+	if not _visible_roster.is_empty():
+		hero_idx = clampi(hero_idx, 0, _visible_roster.size() - 1)
+		_selected_uid = int(_visible_roster[hero_idx]["uid"])
+		return _visible_roster[hero_idx]
+	if _selected_uid >= 0:
+		var found: Dictionary = GameData.get_by_uid(_selected_uid)
+		if not found.is_empty():
+			return found
+	if not GameData.roster.is_empty():
+		_selected_uid = int(GameData.roster[0]["uid"])
+		return GameData.roster[0]
+	return {}
+
+
 func _apply_dirty_updates() -> void:
 	var flags: int = _dirty_flags
 	_dirty_flags = DIRTY_NONE
 	if flags == DIRTY_NONE:
 		return
 	if GameData.roster.is_empty():
+		_visible_roster.clear()
+		_selected_uid = -1
+		hero_idx = 0
 		_hero_panel.visible = false
 		_apply_team_update()
 		_apply_roster_update()
 		return
 	_hero_panel.visible = true
-	hero_idx = clampi(hero_idx, 0, GameData.roster.size() - 1)
+	if (flags & DIRTY_ROSTER) != 0 or _visible_roster.is_empty():
+		_rebuild_visible_roster()
 	if (flags & DIRTY_ROSTER) != 0:
 		_apply_roster_update()
 	if (flags & DIRTY_HERO) != 0:
@@ -237,20 +384,24 @@ func _apply_dirty_updates() -> void:
 	if (flags & DIRTY_TEAM) != 0:
 		_apply_team_update()
 		if (flags & DIRTY_HERO) == 0:
-			_hero_panel.update_team_and_release(GameData.roster[hero_idx])
+			var cur_p: Dictionary = _current_hero()
+			if not cur_p.is_empty():
+				_hero_panel.update_team_and_release(cur_p)
 		if (flags & DIRTY_ROSTER) == 0:
 			_sync_card_team_marks()
 	if (flags & DIRTY_CUSTARD) != 0 and (flags & DIRTY_HERO) == 0:
 		_hero_panel.update_custard(GameData.custard)
+	if is_instance_valid(_mutate_dialog) and _mutate_dialog.visible:
+		_mutate_dialog.refresh_state()
 
 
 func _apply_hero_update() -> void:
-	var total: int = GameData.roster.size()
-	if total == 0:
+	var p: Dictionary = _current_hero()
+	if p.is_empty():
 		return
-	hero_idx = clampi(hero_idx, 0, total - 1)
-	var p: Dictionary = GameData.roster[hero_idx]
-	_hero_panel.bind(p, hero_idx, total, show_art_mode)
+	var total: int = _visible_roster.size() if not _visible_roster.is_empty() else 1
+	var idx: int = hero_idx if not _visible_roster.is_empty() else 0
+	_hero_panel.bind(p, idx, total, show_art_mode)
 
 
 func _apply_team_update() -> void:
@@ -265,24 +416,28 @@ func _apply_team_update() -> void:
 
 
 func _apply_roster_update() -> void:
-	var total: int = GameData.roster.size()
-	_roster_count_lbl.text = str(total)
-	while _card_pool.size() < total:
+	var visible_cnt: int = _visible_roster.size()
+	var total_cnt: int = GameData.roster.size()
+	var is_filtered: bool = is_instance_valid(_sort_bar) and _sort_bar.get_el_filter() >= 0
+	_roster_count_lbl.text = (
+		"%d / %d" % [visible_cnt, total_cnt] if is_filtered else str(total_cnt)
+	)
+	_empty_filter_box.visible = visible_cnt == 0 and total_cnt > 0
+	_roster_grid.visible = visible_cnt > 0
+
+	while _card_pool.size() < visible_cnt:
 		var card: CreatureCard = CREATURE_CARD_SCENE.instantiate() as CreatureCard
 		card.set_compact(_compact)
 		card.card_pressed.connect(_on_creature_selected)
 		_roster_grid.add_child(card)
 		_card_pool.append(card)
-	var selected_uid: int = (
-		int(GameData.roster[hero_idx]["uid"]) if total > 0 and hero_idx < total else -1
-	)
 	for i in range(_card_pool.size()):
 		var card: CreatureCard = _card_pool[i]
-		if i < total:
-			var u: Dictionary = GameData.roster[i]
+		if i < visible_cnt:
+			var u: Dictionary = _visible_roster[i]
 			card.visible = true
 			card.bind(u)
-			card.set_selected(int(u["uid"]) == selected_uid)
+			card.set_selected(int(u["uid"]) == _selected_uid)
 		else:
 			card.visible = false
 			card.uid = -1
@@ -290,30 +445,33 @@ func _apply_roster_update() -> void:
 
 
 func _sync_card_selection() -> void:
-	var total: int = GameData.roster.size()
-	var selected_uid: int = (
-		int(GameData.roster[hero_idx]["uid"]) if total > 0 and hero_idx < total else -1
-	)
-	for i in range(mini(total, _card_pool.size())):
+	var visible_cnt: int = _visible_roster.size()
+	for i in range(mini(visible_cnt, _card_pool.size())):
 		var card: CreatureCard = _card_pool[i]
-		card.set_selected(card.uid == selected_uid)
+		card.set_selected(card.uid == _selected_uid)
 
 
 func _sync_card_team_marks() -> void:
-	var total: int = GameData.roster.size()
-	for i in range(mini(total, _card_pool.size())):
+	var visible_cnt: int = _visible_roster.size()
+	for i in range(mini(visible_cnt, _card_pool.size())):
 		var card: CreatureCard = _card_pool[i]
 		if card.visible and card.uid >= 0:
-			card.set_in_team(GameData.is_in_team(card.uid))
+			var team_idx: int = GameData.team.find(card.uid)
+			card.set_in_team(team_idx >= 0, team_idx + 1 if team_idx >= 0 else 0)
 
 
 func _apply_compact_state() -> void:
 	_hero_panel.set_compact(_compact)
 	_team_hint.visible = not _compact
+	_sort_bar.set_compact(_compact)
+	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
+	_clear_filter_btn.custom_minimum_size = Vector2(148.0, btn_h)
 	for slot in _team_slots:
 		slot.set_compact(_compact)
 	for card in _card_pool:
 		card.set_compact(_compact)
+	_mutate_dialog.set_compact(_compact)
+	_rename_dialog.set_compact(_compact)
 	_configure_release_dialog()
 	_update_grid_columns()
 
@@ -352,13 +510,25 @@ func _on_roster_changed() -> void:
 
 func _on_progress_reset() -> void:
 	hero_idx = 0
+	_selected_uid = -1
 	show_art_mode = false
 	_pending_release_uid = -1
-	if is_instance_valid(_release_dialog) and _release_dialog.visible:
-		_release_dialog.hide()
+	_close_all_overlays()
 	if is_instance_valid(_hero_panel):
 		_hero_panel.reset_visual_cache()
 	_schedule_partial(DIRTY_ALL)
+
+
+func _on_sort_filter_changed(_sort_key: String, _el_filter: int) -> void:
+	_schedule_partial(DIRTY_ROSTER | DIRTY_HERO)
+
+
+func _on_clear_filter_pressed() -> void:
+	var sk: String = _sort_bar.get_sort_key()
+	_sort_bar.set_state(sk, -1)
+	if _sort_bar.persist:
+		Settings.set_value("home_filter", -1)
+	_schedule_partial(DIRTY_ROSTER | DIRTY_HERO)
 
 
 func _on_hero_browse(dir: int) -> void:
@@ -366,24 +536,25 @@ func _on_hero_browse(dir: int) -> void:
 
 
 func _on_creature_selected(uid: int) -> void:
-	for i in range(GameData.roster.size()):
-		if int(GameData.roster[i]["uid"]) == uid:
-			set_hero_idx(i)
-			return
+	select_uid(uid)
 
 
 func _on_mutate_requested(uid: int) -> void:
-	var p: Dictionary = GameData.get_by_uid(uid)
-	if p.is_empty():
-		return
-	var center: Vector2 = _hero_panel.get_showcase_center()
-	var mn: String = GameData.mutate_existing(p)
-	if not mn.is_empty():
+	open_mutate_dialog(uid)
+
+
+func _on_rename_requested(uid: int) -> void:
+	open_rename_dialog(uid)
+
+
+func _on_dialog_mutated(uid: int, new_name: String) -> void:
+	if uid == _selected_uid:
 		if is_instance_valid(hero_view):
 			hero_view.play("happy")
-		if is_instance_valid(fx):
+		if is_instance_valid(fx) and not new_name.is_empty():
+			var center: Vector2 = _hero_panel.get_showcase_center()
 			fx.burst(center, Color("#a855f7"), 30, 240.0)
-			fx.pop_text(center + Vector2(0.0, -40.0), mn, Color("#a8ff60"), true)
+			fx.pop_text(center + Vector2(0.0, -40.0), new_name, Color("#a8ff60"), true)
 
 
 func _on_art_mode_toggled(on: bool) -> void:
@@ -422,7 +593,6 @@ func _on_release_confirmed() -> void:
 		return
 	var got: int = GameData.release(uid)
 	if got > 0:
-		hero_idx = clampi(hero_idx, 0, maxi(0, GameData.roster.size() - 1))
 		if is_instance_valid(fx):
 			fx.pop_text(get_viewport_rect().size * 0.5, "+%d пузи-крема" % got, UiTokens.GOLD)
 

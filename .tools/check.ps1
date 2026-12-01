@@ -83,6 +83,9 @@ if ($Frames -gt 0) { Invoke-Godot 'run' @('--headless', '--path', $tmp, '--quit-
 # Windowed run with the real GL Compatibility renderer: the only way to see SHADER ERROR lines.
 if ($WinFrames -gt 0) { Invoke-Godot 'winrun' @('--path', $tmp, '--windowed', '--resolution', '1280x820', '--quit-after', "$WinFrames") }
 if ($Smoke) {
+    # Via -File a list arrives as one string "a.tscn,b.tscn": split it; ".tscn" is optional.
+    $Scenes = @($Scenes | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } |
+        ForEach-Object { if ($_ -like '*.tscn') { $_ } else { "$_.tscn" } })
     if ($Scenes.Count -eq 0) {
         $Scenes = Get-ChildItem (Join-Path $tmp '__smoke') -Filter 'smoke_*.tscn' | Sort-Object Name | ForEach-Object { $_.Name }
     }

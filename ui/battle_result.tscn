@@ -9,14 +9,14 @@ script = ExtResource("1_res")
 
 [node name="VBox" type="VBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
 [node name="HeaderRow" type="HBoxContainer" parent="VBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="HeaderIcon" type="TextureRect" parent="VBox/HeaderRow"]
-custom_minimum_size = Vector2(32, 32)
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -26,9 +26,16 @@ stretch_mode = 5
 [node name="HeaderLabel" type="Label" parent="VBox/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"SuccessLabel"
+theme_type_variation = &"TitleLabel"
 text = "Победа!"
 vertical_alignment = 1
+
+[node name="StatusBadge" type="Label" parent="VBox/HeaderRow"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"TagGoodLabel"
+text = "Победа"
 
 [node name="DetailsPanel" type="PanelContainer" parent="VBox"]
 layout_mode = 2
@@ -36,7 +43,7 @@ theme_type_variation = &"InnerPanel"
 
 [node name="DetailsVBox" type="VBoxContainer" parent="VBox/DetailsPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 10
 
 [node name="PracticeLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox"]
 visible = false
@@ -45,44 +52,23 @@ theme_type_variation = &"DimLabel"
 text = "Тренировочный бой — без наград и опыта."
 autowrap_mode = 3
 
-[node name="RewardsRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox"]
+[node name="RewardRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 10
 
-[node name="CustardBox" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="CustardIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow/CustardBox"]
-custom_minimum_size = Vector2(24, 24)
+[node name="CustardIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/RewardRow"]
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="CustardLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow/CustardBox"]
+[node name="CustardLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox/RewardRow"]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"GoldLabel"
 text = "+0 пузи-крема"
-vertical_alignment = 1
-
-[node name="XpBox" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="XpIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow/XpBox"]
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="XpLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow/XpBox"]
-layout_mode = 2
-theme_type_variation = &"InfoLabel"
-text = "+0 опыта каждому бойцу"
 vertical_alignment = 1
 
 [node name="TrialRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox"]
@@ -91,7 +77,7 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="TrialIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/TrialRow"]
-custom_minimum_size = Vector2(22, 22)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -104,24 +90,18 @@ size_flags_horizontal = 3
 theme_type_variation = &"SuccessLabel"
 autowrap_mode = 3
 
-[node name="LevelUpsRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox"]
-visible = false
+[node name="FightersSection" type="VBoxContainer" parent="VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="LevelUpsIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/LevelUpsRow"]
-custom_minimum_size = Vector2(22, 22)
+[node name="FightersTitle" type="Label" parent="VBox/FightersSection"]
 layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
+theme_type_variation = &"SubtitleLabel"
+text = "Опыт команды"
 
-[node name="LevelUpsLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox/LevelUpsRow"]
+[node name="FightersVBox" type="VBoxContainer" parent="VBox/FightersSection"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"InfoLabel"
-autowrap_mode = 3
+theme_override_constants/separation = 8
 
 [node name="ButtonsRow" type="HBoxContainer" parent="VBox"]
 layout_mode = 2

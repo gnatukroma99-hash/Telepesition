@@ -6,7 +6,7 @@ extends PanelContainer
 ## and optional enemy EnergyGauge.
 
 const WIDTH_NORMAL: float = 276.0
-const WIDTH_COMPACT: float = 216.0
+const WIDTH_COMPACT: float = 236.0
 const BAR_NORMAL: Vector2 = Vector2(120.0, 14.0)
 const BAR_COMPACT: Vector2 = Vector2(86.0, 12.0)
 const DOT_NORMAL: float = 14.0
@@ -23,16 +23,16 @@ var _reserve_dots: Array[Panel] = []
 var _move_tw: Tween = null
 var _target_pos: Vector2 = Vector2.ZERO
 
-@onready var _vbox: VBoxContainer = $VBox
-@onready var _el_box: HBoxContainer = $VBox/HeaderRow/ElementsBox
 @onready var name_lbl: Label = $VBox/HeaderRow/NameLabel
 @onready var level_lbl: Label = $VBox/HeaderRow/LevelLabel
 @onready var hp_bar: ProgressBar = $VBox/HpRow/HpBar
 @onready var hp_val_lbl: Label = $VBox/HpRow/HpValueLabel
-@onready var _reserve_box: HBoxContainer = $VBox/FooterRow/ReserveBox
 @onready var status_box: HBoxContainer = $VBox/FooterRow/StatusBox
 @onready var status_icon: TextureRect = $VBox/FooterRow/StatusBox/StatusIcon
 @onready var status_turns_lbl: Label = $VBox/FooterRow/StatusBox/StatusTurnsLabel
+@onready var _vbox: VBoxContainer = $VBox
+@onready var _el_box: HBoxContainer = $VBox/HeaderRow/ElementsBox
+@onready var _reserve_box: HBoxContainer = $VBox/FooterRow/ReserveBox
 
 
 func _ready() -> void:
@@ -84,6 +84,7 @@ func update_fighter(
 		energy_gauge.update_energy(
 			shown_energy, BattleRules.ENERGY_MAX, fighter.get("ult", {})
 		)
+	reset_size()
 
 
 func set_plate_position(pos: Vector2, animate: bool = false, slide_dx: float = 0.0) -> void:

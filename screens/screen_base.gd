@@ -39,6 +39,10 @@ func handle_back() -> bool:
 	return false
 
 
+func can_leave(_next_tab: String) -> bool:
+	return true
+
+
 func handle_browse(_dir: int) -> bool:
 	return false
 

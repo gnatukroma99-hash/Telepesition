@@ -1026,23 +1026,29 @@ func legend_progress(key: String) -> Dictionary:
 	}
 
 
+func _bucket_better(a: Dictionary, b: Dictionary) -> bool:
+	var la: int = int(a["lvl"])
+	var lb: int = int(b["lvl"])
+	if la != lb:
+		return la > lb
+	return int(a["uid"]) < int(b["uid"])
+
+
 func _is_better_recipe_candidate(cand: Array, best: Array) -> bool:
 	if best.is_empty():
 		return true
 	var eps: float = 0.000000001
-	var dj: float = float(cand[0]) - float(best[0])
-	if absf(dj) > eps:
-		return dj > 0.0
-	var dp: float = float(cand[1]) - float(best[1])
-	if absf(dp) > eps:
-		return dp > 0.0
-	if int(cand[2]) != int(best[2]):
-		return int(cand[2]) > int(best[2])
-	if int(cand[3]) != int(best[3]):
-		return int(cand[3]) > int(best[3])
-	if int(cand[4]) != int(best[4]):
-		return int(cand[4]) < int(best[4])
-	return int(cand[5]) < int(best[5])
+	for i in range(2):
+		var diff: float = float(cand[i]) - float(best[i])
+		if absf(diff) > eps:
+			return diff > 0.0
+	var signs: Array = [1, 1, -1, -1]
+	for i in range(4):
+		var a_v: int = int(cand[i + 2])
+		var b_v: int = int(best[i + 2])
+		if a_v != b_v:
+			return (a_v - b_v) * int(signs[i]) > 0
+	return false
 
 
 func recipe_parents(key: String, mutagen: bool = true) -> Array:
@@ -1065,43 +1071,65 @@ func recipe_parents(key: String, mutagen: bool = true) -> Array:
 		var pe2: int = int(p["e2"])
 		var c_lo: int = (1 if pe1 == e_lo else 0) + (1 if pe2 == e_lo else 0)
 		var c_hi: int = (1 if pe1 == e_hi else 0) + (1 if pe2 == e_hi else 0)
-		var bk: int = c_lo * 25 + c_hi * 5 + int(p["tier"])
+		var bk: int = (c_lo * 3 + c_hi) * 5 + int(p["tier"])
 		if not buckets.has(bk):
 			buckets[bk] = [p]
 		else:
 			var arr: Array = buckets[bk]
-			arr.append(p)
-			arr.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
-				if int(x["lvl"]) != int(y["lvl"]):
-					return int(x["lvl"]) > int(y["lvl"])
-				return int(x["uid"]) < int(y["uid"])
-			)
-			if arr.size() > 2:
-				arr.resize(2)
+			if arr.size() == 1:
+				if _bucket_better(p, arr[0]):
+					arr.insert(0, p)
+				else:
+					arr.append(p)
+			elif _bucket_better(p, arr[0]):
+				arr[1] = arr[0]
+				arr[0] = p
+			elif _bucket_better(p, arr[1]):
+				arr[1] = p
 	var bkeys: Array = buckets.keys()
+	var pair_cache: Dictionary = {}
+	var tier_cache: Dictionary = {}
 	var best: Array = []
-	for ka in bkeys:
+	for ka_v in bkeys:
+		var ka: int = int(ka_v)
+		var a_esig: int = int(ka / 5)
+		if a_esig == 0:
+			continue
+		var a_tier: int = ka % 5
 		var ba: Array = buckets[ka]
 		var rep_a: Dictionary = ba[0]
-		for kb in bkeys:
+		for kb_v in bkeys:
+			var kb: int = int(kb_v)
 			var bb: Array = buckets[kb]
 			if ka == kb and bb.size() < 2:
 				continue
+			var b_esig: int = int(kb / 5)
+			var b_tier: int = kb % 5
 			var rep_b: Dictionary = bb[1] if ka == kb else bb[0]
-			var p_pair: float = float(_pair_dist(rep_a, rep_b, mutagen).get(pair_key, 0.0))
-			var p_tier: float = float(_tier_dist(rep_a, rep_b, mutagen).get(need_tier, 0.0))
-			var joint: float = p_pair * p_tier
-			var tier_sum: int = int(rep_a["tier"]) + int(rep_b["tier"])
-			var a: Dictionary = ba[0]
-			var b: Dictionary = bb[1] if ka == kb else bb[0]
-			var lvl_sum: int = int(a["lvl"]) + int(b["lvl"])
-			var ua: int = int(a["uid"])
-			var ub: int = int(b["uid"])
+			var pk_c: int = a_esig * 9 + b_esig
+			var p_pair: float
+			if pair_cache.has(pk_c):
+				p_pair = float(pair_cache[pk_c])
+			else:
+				p_pair = float(_pair_dist(rep_a, rep_b, mutagen).get(pair_key, 0.0))
+				pair_cache[pk_c] = p_pair
+			var tk_c: int = a_tier * 5 + b_tier
+			var p_tier: float
+			if tier_cache.has(tk_c):
+				p_tier = float(tier_cache[tk_c])
+			else:
+				p_tier = float(_tier_dist(rep_a, rep_b, mutagen).get(need_tier, 0.0))
+				tier_cache[tk_c] = p_tier
+			var ua: int = int(rep_a["uid"])
+			var ub: int = int(rep_b["uid"])
 			if ka == kb and ub < ua:
 				var tmp: int = ua
 				ua = ub
 				ub = tmp
-			var cand: Array = [joint, p_pair, tier_sum, lvl_sum, ua, ub]
+			var cand: Array = [
+				p_pair * p_tier, p_pair, a_tier + b_tier,
+				int(rep_a["lvl"]) + int(rep_b["lvl"]), ua, ub,
+			]
 			if _is_better_recipe_candidate(cand, best):
 				best = cand
 	if best.is_empty():

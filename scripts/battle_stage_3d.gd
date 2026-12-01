@@ -296,12 +296,29 @@ func overview_project(world_pt: Vector3) -> Vector2:
 func overview_fighter_rect(side: String) -> Rect2:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return Rect2()
-	var idx: int = active_index(side)
+	return _overview_slot_rect(side, active_index(side))
+
+
+func overview_reserves_rect(side: String) -> Rect2:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return Rect2()
+	var act: int = active_index(side)
+	var list: Array = _units.get(side, [])
+	var combined := Rect2()
+	for i in range(act + 1, list.size()):
+		var r: Rect2 = _overview_slot_rect(side, i)
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			continue
+		combined = r if combined.size.x <= 0.0 else combined.merge(r)
+	return combined
+
+
+func _overview_slot_rect(side: String, idx: int) -> Rect2:
 	var base: Vector3 = slot_pos(side, idx)
 	var sc: float = slot_scale(side, idx)
-	var hw: float = 0.56 * sc
-	var hd: float = 0.45 * sc
-	var hh: float = (1.52 if is_legend_unit(side, idx) else 1.38) * sc
+	var hw: float = 0.54 * sc
+	var hd: float = 0.42 * sc
+	var hh: float = (1.40 if is_legend_unit(side, idx) else 1.22) * sc
 	var min_pt := Vector2(INF, INF)
 	var max_pt := Vector2(-INF, -INF)
 	for sx: float in [-hw, hw]:

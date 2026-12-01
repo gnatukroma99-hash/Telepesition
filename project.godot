@@ -22,6 +22,7 @@ Settings="*res://scripts/settings.gd"
 TweenFX="*res://addons/TweenFX/TweenFX.gd"
 UiFx="*res://ui/ui_fx.gd"
 UiWindow="*res://ui/ui_window.gd"
+Portraits="*res://ui/portrait_cache.gd"
 
 [display]
 
