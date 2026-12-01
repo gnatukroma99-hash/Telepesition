@@ -147,6 +147,16 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   the exit leak). Carry-over: ui/reveal_overlay.gd is at 998 lines -> split it before stage 4 polishes the reveal.
   A DONE: smoke_1 leak does not reproduce (3x --verbose 0 warnings; it was the reveal Tween leak L fixed), result
   status pill only for trials («Испытание N»), trial titles wrap. Waiting for B only, then the full check.
+  B DONE (battle_arena.gd 881 lines; ui/battle/{hp_plate,skill_button,battle_log,turn_indicator,platform_2d,
+  battle_hud_layout,battle_presenter}; smoke_6/7 0/0, 116 tests, lint 0; bui_* reviewed: full-width log, compact
+  names wrap, «Ульта!» compact). Snapshot fd2b629 pushed. 4 `material is null` gles3 errors remain on the legends
+  screen / LegendDetail (shot_legends, shot_arena_ult) -> G investigating (may edit portrait_cache.gd /
+  creature_view.gd since P and H are idle). Full check #1 running (scratchpad full_check_stage3_a.log).
+  G fixed it: LegendDetail called CreatureView.show_creature twice in one frame -> the 2nd Legend3D.setup()
+  _clear_kit() (tubby_3d.gd:597-599) queue_free'd the fresh skinned meshes while GLES3 still had their override
+  materials queued. Fix in ui/legend_detail.gd only (single bind point, _shown_model_key). Carry-over (stage 4/5):
+  make Tubby3D/Legend3D setup() safe against two calls in one frame (hide + free next frame), any fast rebind can hit it.
+  Full check #1 snapshot predates G's fix -> rerun shot_legends + shot_arena_ult myself after it.
 - 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.

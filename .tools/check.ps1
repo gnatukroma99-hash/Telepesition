@@ -98,7 +98,10 @@ if ($Shots) {
     # Windowed (real rendering) runs of shot_*.tscn; they save PNGs into .tools/shots via "--shots=<dir>".
     $shotDir = Join-Path $PSScriptRoot 'shots'
     New-Item -ItemType Directory -Force $shotDir | Out-Null
-    Get-ChildItem (Join-Path $tmp '__smoke') -Filter "$ShotFilter.tscn" | Sort-Object Name | ForEach-Object {
+    # -ShotFilter takes one wildcard or a comma list ("shot_legends,shot_ui").
+    $filters = @($ShotFilter -split ',' | ForEach-Object { $_.Trim() -replace '\.tscn$', '' } | Where-Object { $_ })
+    $filters | ForEach-Object { Get-ChildItem (Join-Path $tmp '__smoke') -Filter "$_.tscn" } |
+        Sort-Object Name -Unique | ForEach-Object {
         Invoke-Godot $_.BaseName @('--path', $tmp, '--windowed', "res://__smoke/$($_.Name)", '--', "--shots=$shotDir")
     }
 }

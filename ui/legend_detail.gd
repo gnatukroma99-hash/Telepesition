@@ -24,6 +24,7 @@ var _holo_mat: ShaderMaterial = null
 var _ult_base_col: Color = Color("#f472b6")
 var _has_ult: bool = false
 var _creature_view: CreatureView = null
+var _shown_model_key: String = ""
 var _status_chip: IconChip = null
 var _tier_panels: Array[PanelContainer] = []
 var _tier_labels: Array[Label] = []
@@ -237,12 +238,6 @@ func _bind_showcase(demo: Dictionary) -> void:
 	_art_rect.texture = tex
 	_art_rect.material = _holo_mat if _owned else null
 
-	if not _art_mode:
-		_ensure_creature_view()
-		_creature_view.show_creature(demo, 1.0)
-	elif is_instance_valid(_creature_view):
-		_creature_view.show_creature(demo, 1.0)
-
 
 func _ensure_creature_view() -> void:
 	if is_instance_valid(_creature_view):
@@ -257,9 +252,10 @@ func _ensure_creature_view() -> void:
 
 func _apply_showcase_mode() -> void:
 	_art_rect.visible = _art_mode
-	if not _art_mode:
+	if not _art_mode and visible and _sup_key != "":
 		_ensure_creature_view()
-		if _sup_key != "":
+		if _shown_model_key != _sup_key:
+			_shown_model_key = _sup_key
 			_creature_view.show_creature(GameData.make_supreme_demo(_sup_key), 1.0)
 	if is_instance_valid(_creature_view):
 		_creature_view.visible = visible and not _art_mode
