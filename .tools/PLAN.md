@@ -84,6 +84,20 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   ses_dce98ce1dffeyIujLyBhzbGc1e, B battle UI ses_dce9899f7ffepVSBep6JH91v49. Phase 2 after D+P «PHASE 1 DONE»:
   A (arena prep/result/surrender + main routing), H (home), L (lab + reveal), G (legends) = new sessions with
   the same preamble (read contract §1/§2/§3 <owner>, spec lines, tools, harness rules, report format).
+  PAUSED: all three ended "Forbidden" (Neon quota) ~13:50. Partial work committed 81a88c1 (pushed): D = every §2.1
+  function + tests/test_stage3_data.gd written (its own check: smoke 1-9 OK, tests/lint result unknown); P = theme
+  variations + 13 icons + IconChip.set_clickable done, Portraits NOT started (no ui/portrait_cache.gd); B = ui/battle/
+  components created but battle_arena.gd mid-split at 1330 lines (over the gdlint limit). Asked the user: wait for
+  Neon or switch to Opus high. RESUME recipe: ping Neon; send each session «you were cut off by quota; your partial
+  work is in the tree (git diff c4559d1 -- <your files>); continue your task from the same prompt, fix what you left
+  broken»; if sessions expired, new sessions with the same prompts + that note.
+  User chose «Ждать Neon» again. Orchestrator review of D's partial work (its own check log): smoke 1-9 OK, tests
+  110/111 — only test_recipe_parents_performance_200 failed (32 ms > 20 ms, machine loaded by 3 checks); gdlint:
+  game_data.gd _is_better_recipe_candidate max-returns. Logic reviewed OK (rename/sanitize, sorted_roster,
+  legend_progress, recipe_parents bucket method is exact, mutate lock/distinct reroll). Relay to D on resume: compute
+  p_pair/p_tier in closed form from (count lo, count hi, tier) or memoize per bucket pair instead of building
+  _pair_dist/_tier_dist dictionaries ~2000 times, skip a-buckets with neither element, aim <= 10 ms idle; fix the
+  max-returns lint. B's lint at cut-off: 16 problems (battle_arena.gd 1330 lines, hp_plate.gd definitions order, …).
 - 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.
