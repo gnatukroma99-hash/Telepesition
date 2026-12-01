@@ -48,10 +48,12 @@ size_flags_vertical = 4
 theme_type_variation = &"DimLabel"
 text = "— порядок выхода в бой"
 
-[node name="TeamSlotsRow" type="HBoxContainer" parent="Content/TeamCard/TeamVBox"]
+[node name="TeamSlotsRow" type="GridContainer" parent="Content/TeamCard/TeamVBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 12
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 3
 
 [node name="Slot0" parent="Content/TeamCard/TeamVBox/TeamSlotsRow" instance=ExtResource("3_slot")]
 layout_mode = 2

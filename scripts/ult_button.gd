@@ -1,64 +1,100 @@
 class_name UltButton
 extends Button
-## Supreme Legend ultimate button: themed CardButtonR5, round portrait crop,
-## radial energy gauge, ready pulse, hotkey/percent BadgeLabel.
+## Supreme Legend ultimate button: themed CardButtonR5 container with a dedicated
+## portrait/radial-gauge canvas and crisp wrapped title/status labels (zero overlap).
 
 const RING_SEGS: int = 48
-const NORMAL_SIZE: Vector2 = Vector2(236.0, 118.0)
-const COMPACT_SIZE: Vector2 = Vector2(192.0, 58.0)
-const NORMAL_ICON_PX: int = 76
-const COMPACT_ICON_PX: int = 34
-const NORMAL_PORTRAIT_R: float = 30.0
-const NORMAL_RING_R: float = 35.0
-const COMPACT_PORTRAIT_R: float = 15.0
-const COMPACT_RING_R: float = 19.0
-const CONTENT_MARGIN_LEFT: float = 12.0
+const NORMAL_SIZE: Vector2 = Vector2(268.0, 118.0)
+const COMPACT_SIZE: Vector2 = Vector2(188.0, 58.0)
+const NORMAL_RING_BOX: Vector2 = Vector2(78.0, 78.0)
+const COMPACT_RING_BOX: Vector2 = Vector2(42.0, 42.0)
+
+static var _icon_cache: Dictionary = {}
 
 var ratio: float = 0.0
 var ready_state: bool = false
 var accent_col: Color = Color("#f59e0b")
 var portrait_tex: Texture2D = null
+var ult_title: String = ""
 
 var _art_path: String = ""
 var _pulse_t: float = 0.0
 var _compact: bool = false
-var _badge_lbl: Label = null
-var _spacer_normal: ImageTexture = null
-var _spacer_compact: ImageTexture = null
+var _margin: MarginContainer
+var _row: HBoxContainer
+var _ring_ctrl: Control
+var _name_lbl: Label
+var _status_lbl: Label
+var _badge_lbl: Label
 
 
 func _ready() -> void:
 	theme_type_variation = &"CardButtonR5"
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	alignment = HORIZONTAL_ALIGNMENT_LEFT
-	icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	_spacer_normal = _make_spacer(NORMAL_ICON_PX)
-	_spacer_compact = _make_spacer(COMPACT_ICON_PX)
+	text = ""
+
+	_margin = MarginContainer.new()
+	_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_margin)
+
+	_row = HBoxContainer.new()
+	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_margin.add_child(_row)
+
+	_ring_ctrl = Control.new()
+	_ring_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring_ctrl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_ring_ctrl.draw.connect(_draw_ring)
+	_row.add_child(_ring_ctrl)
+
+	var text_vb := VBoxContainer.new()
+	text_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text_vb.add_theme_constant_override("separation", 2)
+	_row.add_child(text_vb)
+
+	_name_lbl = Label.new()
+	_name_lbl.theme_type_variation = &"ChipLabel"
+	_name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_vb.add_child(_name_lbl)
+
+	_status_lbl = Label.new()
+	_status_lbl.theme_type_variation = &"DimLabel"
+	_status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text_vb.add_child(_status_lbl)
 
 	_badge_lbl = Label.new()
 	_badge_lbl.theme_type_variation = &"BadgeLabel"
 	_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_badge_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_badge_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_badge_lbl.offset_right = -8.0
+	_badge_lbl.offset_top = 4.0
 	add_child(_badge_lbl)
 
 	_apply_layout()
+	_refresh_labels()
 
 
 func _process(delta: float) -> void:
 	if visible and ready_state and not disabled:
 		_pulse_t += delta
-		queue_redraw()
+		if is_instance_valid(_ring_ctrl):
+			_ring_ctrl.queue_redraw()
 
 
 func set_compact(on: bool) -> void:
 	if _compact == on:
 		return
 	_compact = on
-	_apply_layout()
-	_update_badge_text()
-	queue_redraw()
+	if is_node_ready():
+		_apply_layout()
+		_refresh_labels()
+		_ring_ctrl.queue_redraw()
 
 
 func update_state(
@@ -67,7 +103,7 @@ func update_state(
 	ratio = clampf(p_ratio, 0.0, 1.0)
 	ready_state = is_ready
 	accent_col = col
-	text = ult_name
+	ult_title = ult_name
 	if art_path != _art_path:
 		_art_path = art_path
 		portrait_tex = (
@@ -75,66 +111,61 @@ func update_state(
 			if (art_path != "" and ResourceLoader.exists(art_path))
 			else null
 		)
-	_update_badge_text()
-	queue_redraw()
+	if is_node_ready():
+		_refresh_labels()
+		_ring_ctrl.queue_redraw()
 
 
 func _apply_layout() -> void:
 	custom_minimum_size = COMPACT_SIZE if _compact else NORMAL_SIZE
-	icon = _spacer_compact if _compact else _spacer_normal
+	var mx: int = 8 if _compact else 12
+	var my: int = 6 if _compact else 10
+	_margin.add_theme_constant_override("margin_left", mx)
+	_margin.add_theme_constant_override("margin_right", mx)
+	_margin.add_theme_constant_override("margin_top", my)
+	_margin.add_theme_constant_override("margin_bottom", my)
+	_row.add_theme_constant_override("separation", 8 if _compact else 12)
+	_ring_ctrl.custom_minimum_size = COMPACT_RING_BOX if _compact else NORMAL_RING_BOX
 	if _compact:
-		autowrap_mode = TextServer.AUTOWRAP_OFF
-		clip_text = true
-		text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_name_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_name_lbl.clip_text = true
+		_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_status_lbl.visible = false
 	else:
-		autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		clip_text = false
-		text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	_layout_badge()
+		_name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_name_lbl.clip_text = false
+		_name_lbl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		_status_lbl.visible = true
 
 
-func _layout_badge() -> void:
-	if _badge_lbl == null:
-		return
-	var cx: float = _circle_center().x
-	if _compact:
-		_badge_lbl.position = Vector2(cx - 20.0, COMPACT_SIZE.y - 22.0)
-		_badge_lbl.size = Vector2(40.0, 20.0)
-	else:
-		_badge_lbl.position = Vector2(cx - 26.0, NORMAL_SIZE.y - 28.0)
-		_badge_lbl.size = Vector2(52.0, 22.0)
-
-
-func _update_badge_text() -> void:
-	if _badge_lbl == null:
-		return
+func _refresh_labels() -> void:
+	_name_lbl.text = ult_title
+	var pct: int = int(round(ratio * 100.0))
+	_status_lbl.text = "Ульта готова!" if ready_state else "Энергия: %d%%" % pct
+	_status_lbl.theme_type_variation = &"GoldLabel" if ready_state else &"DimLabel"
 	var show_key: bool = not _compact and not OS.has_feature("mobile")
 	if ready_state:
-		_badge_lbl.text = "Q" if show_key else "100%"
+		_badge_lbl.text = "Q" if show_key else ""
+		_badge_lbl.visible = show_key
 	else:
-		_badge_lbl.text = "%d%%" % int(round(ratio * 100.0))
+		_badge_lbl.text = "%d%%" % pct
+		_badge_lbl.visible = _compact
 
 
-func _circle_center() -> Vector2:
-	var icon_px: float = float(COMPACT_ICON_PX if _compact else NORMAL_ICON_PX)
-	var cx: float = CONTENT_MARGIN_LEFT + icon_px * 0.5
-	var cy: float = (size.y * 0.5) if _compact else (size.y * 0.5 - 5.0)
-	return Vector2(cx, cy)
-
-
-func _draw() -> void:
+func _draw_ring() -> void:
+	var sz: Vector2 = _ring_ctrl.size
+	var c: Vector2 = sz * 0.5
+	var pr: float = 14.0 if _compact else 27.0
+	var rr: float = 17.5 if _compact else 32.0
 	var pulse: float = (0.5 + 0.5 * sin(_pulse_t * 5.0)) if (ready_state and not disabled) else 0.0
-	var c: Vector2 = _circle_center()
-	var pr: float = COMPACT_PORTRAIT_R if _compact else NORMAL_PORTRAIT_R
-	var rr: float = COMPACT_RING_R if _compact else NORMAL_RING_R
 
 	if ready_state and not disabled:
 		var g1 := Color(accent_col.r, accent_col.g, accent_col.b, 0.24 + pulse * 0.28)
 		var g2 := Color(1.0, 0.9, 0.45, 0.45 + pulse * 0.4)
-		draw_arc(c, rr + 3.5 + pulse * 2.5, 0.0, TAU, RING_SEGS, g1, 4.5, true)
-		draw_arc(c, rr + 1.5, 0.0, TAU, RING_SEGS, g2, 2.0, true)
+		_ring_ctrl.draw_arc(c, rr + 2.5 + pulse * 1.8, 0.0, TAU, RING_SEGS, g1, 3.5, true)
+		_ring_ctrl.draw_arc(c, rr + 1.2, 0.0, TAU, RING_SEGS, g2, 1.6, true)
 
-	draw_circle(c, pr + 1.0, UiTokens.OUTLINE)
+	_ring_ctrl.draw_circle(c, pr + 1.0, UiTokens.OUTLINE)
 	if portrait_tex != null:
 		var pts := PackedVector2Array()
 		var uvs := PackedVector2Array()
@@ -147,29 +178,45 @@ func _draw() -> void:
 			pts[i] = c + Vector2(ca, sa) * pr
 			uvs[i] = Vector2(0.5 + ca * 0.33, 0.34 + sa * 0.33)
 		var tint: Color = Color.WHITE if ready_state else Color(0.62, 0.58, 0.72, 1.0)
-		draw_polygon(pts, PackedColorArray([tint]), uvs, portrait_tex)
+		_ring_ctrl.draw_polygon(pts, PackedColorArray([tint]), uvs, portrait_tex)
 	else:
-		draw_circle(c, pr, accent_col.darkened(0.45))
+		_ring_ctrl.draw_circle(c, pr, accent_col.darkened(0.45))
 
-	draw_arc(c, pr, 0.0, TAU, RING_SEGS, UiTokens.OUTLINE, 2.0, true)
-	draw_arc(c, rr, 0.0, TAU, RING_SEGS, Color(0.08, 0.05, 0.16, 0.85), 4.5 if _compact else 5.5, true)
+	_ring_ctrl.draw_arc(c, pr, 0.0, TAU, RING_SEGS, UiTokens.OUTLINE, 2.0, true)
+	_ring_ctrl.draw_arc(
+		c, rr, 0.0, TAU, RING_SEGS, Color(0.08, 0.05, 0.16, 0.85),
+		3.6 if _compact else 4.8, true
+	)
 	if ratio > 0.005:
 		var end_a: float = -PI * 0.5 + TAU * ratio
 		var segs: int = maxi(8, int(float(RING_SEGS) * ratio))
 		var col: Color = accent_col.lerp(UiTokens.GOLD, 0.35) if ready_state else accent_col
-		var w_arc: float = 4.0 if _compact else 5.0
-		draw_arc(c, rr, -PI * 0.5, end_a, segs, col, w_arc, true)
-		draw_arc(c, rr, -PI * 0.5, end_a, segs, col.lightened(0.45), 1.8, true)
-		draw_circle(c + Vector2(cos(end_a), sin(end_a)) * rr, 2.5 if _compact else 3.2, Color.WHITE)
+		var w_arc: float = 3.2 if _compact else 4.4
+		_ring_ctrl.draw_arc(c, rr, -PI * 0.5, end_a, segs, col, w_arc, true)
+		_ring_ctrl.draw_arc(c, rr, -PI * 0.5, end_a, segs, col.lightened(0.45), 1.5, true)
+		_ring_ctrl.draw_circle(
+			c + Vector2(cos(end_a), sin(end_a)) * rr, 2.0 if _compact else 2.8, Color.WHITE
+		)
 
 	if ready_state and not disabled and not _compact:
 		for k in 4:
 			var sa: float = _pulse_t * 1.4 + float(k) * PI * 0.5
-			var sp: Vector2 = c + Vector2(cos(sa), sin(sa)) * (rr + 2.5)
-			draw_circle(sp, 2.2 + pulse * 1.0, Color(1.0, 0.95, 0.75, 0.88))
+			var sp: Vector2 = c + Vector2(cos(sa), sin(sa)) * (rr + 2.2)
+			_ring_ctrl.draw_circle(sp, 2.0 + pulse * 0.8, Color(1.0, 0.95, 0.75, 0.88))
 
 
-func _make_spacer(px: int) -> ImageTexture:
-	var img: Image = Image.create(px, px, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.0, 0.0, 0.0, 0.0))
-	return ImageTexture.create_from_image(img)
+static func sized_icon(tex: Texture2D, px: int) -> Texture2D:
+	if tex == null:
+		return null
+	var k: String = "%d_%d" % [tex.get_rid().get_id(), px]
+	if _icon_cache.has(k):
+		return _icon_cache[k] as Texture2D
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		return tex
+	if img.is_compressed():
+		img.decompress()
+	img.resize(px, px, Image.INTERPOLATE_LANCZOS)
+	var out: Texture2D = ImageTexture.create_from_image(img)
+	_icon_cache[k] = out
+	return out

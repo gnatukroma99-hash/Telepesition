@@ -219,8 +219,11 @@ func _bind_elements(p: Dictionary) -> void:
 
 func _setup_element_chip(chip: IconChip, el: int) -> void:
 	var eid: String = UiTokens.element_id(el)
-	var el_name: String = str(GameData.ELEMENTS[el]["n"]) if el >= 0 and el < GameData.ELEMENTS.size() else ""
-	var var_name: StringName = StringName("ElementChip_" + eid) if not eid.is_empty() else &"ChipPanel"
+	var valid_el: bool = el >= 0 and el < GameData.ELEMENTS.size()
+	var el_name: String = str(GameData.ELEMENTS[el]["n"]) if valid_el else ""
+	var var_name: StringName = (
+		StringName("ElementChip_" + eid) if not eid.is_empty() else &"ChipPanel"
+	)
 	chip.setup(UiIcons.element(el), el_name, "Стихия: " + el_name, var_name)
 
 
@@ -340,11 +343,12 @@ func _ensure_nodes() -> void:
 	_next_btn = get_node(sc + "/BrowseRow/NextBtn") as Button
 	_index_lbl = get_node(sc + "/BrowseRow/IndexLabel") as Label
 
+	var rar_row: String = dc + "/HeaderBox/BadgesRow/RarityPlate/RarityRow"
 	_name_lbl = get_node(dc + "/HeaderBox/NameLabel") as Label
 	_rarity_plate = get_node(dc + "/HeaderBox/BadgesRow/RarityPlate") as PanelContainer
-	_rarity_icon = get_node(dc + "/HeaderBox/BadgesRow/RarityPlate/RarityRow/RarityIcon") as TextureRect
-	_rarity_stars = get_node(dc + "/HeaderBox/BadgesRow/RarityPlate/RarityRow/RarityStars") as RarityStars
-	_rarity_lbl = get_node(dc + "/HeaderBox/BadgesRow/RarityPlate/RarityRow/RarityLabel") as Label
+	_rarity_icon = get_node(rar_row + "/RarityIcon") as TextureRect
+	_rarity_stars = get_node(rar_row + "/RarityStars") as RarityStars
+	_rarity_lbl = get_node(rar_row + "/RarityLabel") as Label
 	_el1_chip = get_node(dc + "/HeaderBox/BadgesRow/El1Chip") as IconChip
 	_el2_chip = get_node(dc + "/HeaderBox/BadgesRow/El2Chip") as IconChip
 

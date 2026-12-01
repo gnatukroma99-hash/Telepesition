@@ -146,3 +146,32 @@ func test_night_and_day_differ() -> void:
 			dc.get_luminance() < nc.get_luminance(),
 			"%s day shade darker than night" % v
 		)
+
+
+func test_button_icon_max_width() -> void:
+	var text_buttons: Array[String] = [
+		"Button", "PrimaryButton", "DangerButton", "GhostButton", "SegmentButton",
+	]
+	for rar in range(1, 6):
+		text_buttons.append("CardButtonR%d" % rar)
+	for eid in ELEMENT_IDS:
+		text_buttons.append("SkillButton_%s" % eid)
+
+	for path in ["res://ui/theme.tres", "res://ui/theme_light.tres"]:
+		var th: Theme = load(path) as Theme
+		ok(th != null, "theme loads for icon_max_width: %s" % path)
+		if th == null:
+			continue
+		for tb in text_buttons:
+			eq(
+				th.get_constant("icon_max_width", tb), 24,
+				"%s %s icon_max_width == 24" % [path, tb]
+			)
+		eq(th.get_constant("icon_max_width", "NavButton"), 28, "%s NavButton == 28" % path)
+		eq(th.get_constant("icon_max_width", "IconButton"), 32, "%s IconButton == 32" % path)
+		eq(th.get_constant("icon_max_width", "CheckButton"), 0, "%s CheckButton == 0" % path)
+		eq(th.get_constant("icon_max_width", "CheckBox"), 0, "%s CheckBox == 0" % path)
+		var tog: Texture2D = th.get_icon("checked", "CheckButton")
+		ok(tog != null and tog.get_width() >= 50 and tog.get_height() >= 28, "%s toggle size" % path)
+		var chk: Texture2D = th.get_icon("checked", "CheckBox")
+		ok(chk != null and chk.get_width() >= 26 and chk.get_height() >= 26, "%s check size" % path)

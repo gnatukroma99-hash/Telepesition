@@ -179,6 +179,7 @@ func _define_base_button() -> void:
 		"font_outline_color": UiTokens.OUTLINE,
 		"outline_size": 0,
 		"h_separation": UiTokens.SP_1,
+		"icon_max_width": 24,
 		"normal": btn_normal,
 		"hover": btn_hover,
 		"pressed": btn_pressed,
@@ -257,8 +258,8 @@ func _define_base_progress_and_separators() -> void:
 	define_style("ProgressBar", {
 		"font": _f_bold,
 		"font_size": UiTokens.FS_BODY,
-		"font_color": Color.WHITE,
-		"font_outline_color": UiTokens.OUTLINE,
+		"font_color": Color.WHITE if _is_night else _c("text"),
+		"font_outline_color": UiTokens.OUTLINE if _is_night else Color("#fcfaff"),
 		"outline_size": 3,
 		"background": track,
 		"fill": fill_box,
@@ -302,6 +303,7 @@ func _define_base_toggles_and_menus() -> void:
 		"font_focus_color": _c("text"),
 		"font_disabled_color": dis_col,
 		"check_v_offset": 0,
+		"icon_max_width": 0,
 		"normal": toggle_normal,
 		"hover": toggle_hover,
 		"pressed": toggle_normal,
@@ -646,6 +648,7 @@ func _define_button_variations() -> void:
 		_disabled_bg(), UiTokens.R_S, _disabled_border(), 1, [10, 10]
 	)
 	define_variant_style("IconButton", "Button", inherit(_btn_base, {
+		"icon_max_width": 32,
 		"normal": icon_n,
 		"hover": icon_h,
 		"pressed": icon_p,
@@ -671,6 +674,7 @@ func _define_button_variations() -> void:
 	var nav_act_col: Color = acc.lightened(0.45) if _is_night else acc
 	define_variant_style("NavButton", "Button", inherit(_btn_base, {
 		"font": _f_bold,
+		"icon_max_width": 28,
 		"font_color": _c("text_dim"),
 		"font_hover_color": _c("text"),
 		"font_pressed_color": nav_act_col,
@@ -752,9 +756,9 @@ func _define_label_variations() -> void:
 	define_variant_style("BadgeLabel", "Label", {
 		"font": _f_bold,
 		"font_size": UiTokens.FS_BADGE,
-		"font_color": _c("on_accent"),
+		"font_color": _c("on_accent") if _is_night else _c("text"),
 		"font_outline_color": UiTokens.OUTLINE,
-		"outline_size": 3,
+		"outline_size": 3 if _is_night else 0,
 	})
 	define_variant_style("SuccessLabel", "Label", {
 		"font": _f_semi,

@@ -5,6 +5,8 @@ extends PanelContainer
 signal night_toggle_pressed
 signal settings_pressed
 
+var _compact: bool = false
+
 @onready var title_lbl: Label = $Row/TitleLabel
 @onready var custard_chip: PanelContainer = $Row/CustardChip
 @onready var custard_icon: TextureRect = $Row/CustardChip/ChipRow/CustardIcon
@@ -12,8 +14,6 @@ signal settings_pressed
 @onready var night_btn: Button = $Row/NightButton
 @onready var settings_btn: Button = $Row/SettingsButton
 @onready var _row: HBoxContainer = $Row
-
-var _compact: bool = false
 
 
 func _ready() -> void:

@@ -3,6 +3,8 @@ extends ScreenBase
 
 const CREATURE_CARD_SCENE: PackedScene = preload("res://ui/creature_card.tscn")
 const FOUR_COL_MIN_WIDTH: float = 1120.0
+const TEAM_THREE_COL_MIN_WIDTH: float = 980.0
+const TEAM_TWO_COL_MIN_WIDTH: float = 640.0
 
 const DIRTY_NONE: int = 0
 const DIRTY_CUSTARD: int = 1
@@ -28,6 +30,7 @@ var _team_slots: Array[TeamSlot] = []
 @onready var _team_icon: TextureRect = $Content/TeamCard/TeamVBox/TeamHeader/TeamIcon
 @onready var _team_title: Label = $Content/TeamCard/TeamVBox/TeamHeader/TeamTitle
 @onready var _team_hint: Label = $Content/TeamCard/TeamVBox/TeamHeader/TeamHint
+@onready var _team_slots_row: GridContainer = $Content/TeamCard/TeamVBox/TeamSlotsRow
 @onready var _roster_icon: TextureRect = $Content/RosterSection/RosterHeader/RosterIcon
 @onready var _roster_count_lbl: Label = (
 	$Content/RosterSection/RosterHeader/RosterCountChip/RosterCountLabel
@@ -55,6 +58,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_disconnect_data_signals()
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.size_changed.is_connected(_update_grid_columns):
+		vp.size_changed.disconnect(_update_grid_columns)
 
 
 func setup_shell(fx_mgr: FXManager, holo: ShaderMaterial) -> void:
@@ -139,6 +145,9 @@ func _configure_release_dialog() -> void:
 func _connect_ui_signals() -> void:
 	if not resized.is_connected(_update_grid_columns):
 		resized.connect(_update_grid_columns)
+	var vp: Viewport = get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_update_grid_columns):
+		vp.size_changed.connect(_update_grid_columns)
 	if not _hero_panel.browse_requested.is_connected(_on_hero_browse):
 		_hero_panel.browse_requested.connect(_on_hero_browse)
 	if not _hero_panel.mutate_requested.is_connected(_on_mutate_requested):
@@ -310,12 +319,21 @@ func _apply_compact_state() -> void:
 
 
 func _update_grid_columns() -> void:
+	var vp_w: float = get_viewport_rect().size.x
+	var avail_w: float = vp_w if vp_w > 0.0 else size.x
+	if is_instance_valid(_team_slots_row):
+		var team_cols: int = 3
+		if avail_w < TEAM_TWO_COL_MIN_WIDTH:
+			team_cols = 1
+		elif avail_w < TEAM_THREE_COL_MIN_WIDTH:
+			team_cols = 2
+		if _team_slots_row.columns != team_cols:
+			_team_slots_row.columns = team_cols
 	if not is_instance_valid(_roster_grid):
 		return
 	var cols: int = 2
 	if not _compact:
-		var w: float = size.x if size.x > 0.0 else get_viewport_rect().size.x
-		cols = 4 if w >= FOUR_COL_MIN_WIDTH else 3
+		cols = 4 if avail_w >= FOUR_COL_MIN_WIDTH else 3
 	if _roster_grid.columns != cols:
 		_roster_grid.columns = cols
 

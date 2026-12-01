@@ -186,10 +186,18 @@ func _build_ui() -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(_scroll)
 
+	var scroll_pad := MarginContainer.new()
+	scroll_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_pad.add_theme_constant_override("margin_left", 6)
+	scroll_pad.add_theme_constant_override("margin_right", 10)
+	scroll_pad.add_theme_constant_override("margin_top", 4)
+	scroll_pad.add_theme_constant_override("margin_bottom", 14)
+	_scroll.add_child(scroll_pad)
+
 	_rows_box = VBoxContainer.new()
 	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows_box.add_theme_constant_override("separation", 12)
-	_scroll.add_child(_rows_box)
+	scroll_pad.add_child(_rows_box)
 
 	_build_setting_rows()
 	_build_confirm_overlay(root_stack)
@@ -250,7 +258,8 @@ func _build_setting_rows() -> void:
 	# 8) Graphics quality (visible in 3D)
 	quality_btn = GraphicsSelector.new()
 	quality_btn.name = "GraphicsSelector"
-	_quality_row = _make_row("info", "Графика", quality_btn)
+	quality_btn.set_show_prefix(false)
+	_quality_row = _make_row("art", "Графика", quality_btn)
 	_rows_box.add_child(_quality_row)
 
 	_rows_box.add_child(HSeparator.new())
@@ -383,6 +392,7 @@ func _make_segment_btn(label: String) -> Button:
 func _make_check_btn() -> CheckButton:
 	var c := CheckButton.new()
 	c.text = ""
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return c
 
 
@@ -396,7 +406,7 @@ func _apply_compact() -> void:
 	_models_3d_btn.custom_minimum_size = Vector2(116.0, h)
 	_models_2d_btn.custom_minimum_size = Vector2(116.0, h)
 	for chk: CheckButton in [_sound_chk, _music_chk, _fullscreen_chk, _vibration_chk, _shake_chk]:
-		chk.custom_minimum_size = Vector2(56.0, h)
+		chk.custom_minimum_size = Vector2(68.0, h)
 	_reset_btn.custom_minimum_size = Vector2(0.0, h)
 	_confirm_cancel_btn.custom_minimum_size = Vector2(0.0, h)
 	_confirm_ok_btn.custom_minimum_size = Vector2(0.0, h)
@@ -418,6 +428,6 @@ func _update_scroll_height() -> void:
 	var vp_sz: Vector2 = vp.get_visible_rect().size
 	var max_card_w: float = minf(540.0, maxf(320.0, vp_sz.x - 32.0))
 	_card.custom_minimum_size = Vector2(max_card_w, 0.0)
-	var rows_h: float = _rows_box.get_combined_minimum_size().y + 8.0
+	var rows_h: float = _rows_box.get_combined_minimum_size().y + 22.0
 	var avail_h: float = maxf(120.0, vp_sz.y - 160.0)
 	_scroll.custom_minimum_size = Vector2(0.0, minf(rows_h, avail_h))

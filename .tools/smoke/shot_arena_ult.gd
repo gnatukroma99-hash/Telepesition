@@ -50,7 +50,7 @@ func _ready() -> void:
 		return
 	check(arena.ult_btn != null and arena.ult_btn.visible, "ult button visible for legend")
 	check(not arena.ult_btn.disabled and arena.ult_btn.ready_state, "practice ult starts ready")
-	check(arena.ult_btn.text == "Кошмарный Карнавал", "ult button text matches ult name")
+	check(arena.ult_btn.ult_title == "Кошмарный Карнавал", "ult button text matches ult name")
 	check(
 		arena.en_energy_bar != null and arena.en_energy_bar.is_visible_in_tree(),
 		"enemy legend energy gauge visible"

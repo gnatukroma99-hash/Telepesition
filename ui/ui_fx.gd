@@ -87,9 +87,26 @@ func show_tooltip(ctrl: Control) -> void:
 	if txt.is_empty():
 		return
 	_ensure_tooltip_overlay()
+	_tip_panel.theme = UiWindow.get_theme_for_mode(GameData.night_mode)
 	_tip_label.text = txt
+	var vp: Viewport = get_viewport()
+	var vp_w: float = vp.get_visible_rect().size.x if vp != null else 1280.0
+	var max_w: float = minf(360.0, maxf(180.0, vp_w - 32.0))
+	var max_text_w: float = maxf(120.0, max_w - 32.0)
+	var fnt: Font = _tip_label.get_theme_font("font")
+	var fsz: int = _tip_label.get_theme_font_size("font_size")
+	var measured_w: float = 0.0
+	if fnt != null:
+		measured_w = fnt.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+	if measured_w > max_text_w or txt.find("\n") != -1:
+		_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tip_label.custom_minimum_size = Vector2(max_text_w, 0.0)
+	else:
+		_tip_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_tip_label.custom_minimum_size = Vector2.ZERO
+	_tip_label.size = Vector2.ZERO
+	_tip_panel.size = Vector2.ZERO
 	_tip_panel.visible = true
-	_tip_panel.reset_size()
 	call_deferred("_position_tooltip", ctrl)
 
 
@@ -292,8 +309,8 @@ func _ensure_tooltip_overlay() -> void:
 	_tip_label = Label.new()
 	_tip_label.name = "Label"
 	_tip_label.theme_type_variation = &"TooltipLabel"
-	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tip_label.custom_minimum_size = Vector2(0.0, 0.0)
+	_tip_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_tip_label.custom_minimum_size = Vector2.ZERO
 	_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip_panel.add_child(_tip_label)
 
@@ -306,9 +323,6 @@ func _position_tooltip(ctrl: Control) -> void:
 		return
 	var vp_sz: Vector2 = vp.get_visible_rect().size
 	var max_w: float = minf(360.0, maxf(180.0, vp_sz.x - 32.0))
-	_tip_label.custom_minimum_size = Vector2(
-		minf(_tip_label.get_minimum_size().x, max_w), 0.0
-	)
 	_tip_panel.reset_size()
 	var tip_sz: Vector2 = _tip_panel.get_combined_minimum_size()
 	tip_sz.x = minf(tip_sz.x, max_w)

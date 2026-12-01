@@ -20,6 +20,8 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 - gdlint 4.5: C:\Users\HomePC\godot-tools\gdtoolkit-venv\Scripts\gdlint.exe (NEVER gdformat without consent).
 - Skills (reference for agents): C:\Users\HomePC\godot-tools\skills\{awesome-gamedev-agent-skills,godotprompter}.
 - PowerShell gotcha: .NET [IO.File] uses the process cwd, not Set-Location -> always absolute paths.
+- NEVER pipe check.ps1 (or Blender) into `Select-Object -First N`: it kills the harness mid-run and orphans a
+  Godot window (empty logs, no timeout). Long runs: `check.ps1 ... *> <scratch log>` in the background, then filter.
 
 ## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
 - Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
@@ -88,7 +90,9 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   L battle_arena/energy_gauge/fx_manager/ult_button edits (no lab/arena/legends screen edits yet). check -Smoke
   -Tests -Lint at b55ab79: import 0/0, smoke_1_main FAILS with repeated "Trying to assign an array of type Array
   to Array[int]" (owner unknown; rest of that run not read).
-  RESUME (user «продолжай»): ping Neon first; then send each of the 3 sessions: «you were cut off by quota; your
+  RESUMED (user «продолжай», Neon ping OK): W-B, H, L continue in the same sessions; L told to fix the smoke_1
+  error = battle_arena.gd:572 ternary of untyped literals assigned to Array[int].
+  RESUME recipe (if cut off again): ping Neon first; then send each of the 3 sessions: «you were cut off by quota; your
   partial work is in the tree (git diff fd43d9d -- <your files>); continue your task from the same prompt, fix
   what you left broken». If the sessions expired: new sessions with the same prompts + that note.
 - Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7

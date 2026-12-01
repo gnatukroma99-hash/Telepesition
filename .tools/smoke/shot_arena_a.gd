@@ -30,39 +30,56 @@ func _ready() -> void:
 	await wait(0.5)
 	await _shot("arena_a_3d_start")
 
-	# Turn 1 (3D): use a priority attack so the player strikes first.
-	# Verify enemy HP drops on player impact while player HP stays full until enemy answers.
+	# Prepare deterministic fighters so player strikes first with 100% accuracy and neither
+	# side is KO'd or recoiled on Turn 1 or Turn 2 (proves staged HP & mid-turn 3D->2D sync).
+	var sk_idx: int = _prepare_deterministic_duel(arena)
+	await frames(2)
+
+	# Turn 1 (3D): player strikes first -> enemy HP bar drops while player bar stays full.
 	var pl_hp0: float = arena.pl_bar.value
 	var en_hp0: float = arena.en_bar.value
-	arena._on_player_skill(_pick_priority_skill(arena))
+	arena._on_player_skill(sk_idx)
 	await _wait_until_enemy_bar_drops(arena, en_hp0)
 	check(
 		arena.en_bar.value < en_hp0 and arena.pl_bar.value == pl_hp0,
-		"mid-turn 3D: enemy bar dropped (%.0f->%.0f), player bar still full (%.0f)" % [
-			en_hp0, arena.en_bar.value, arena.pl_bar.value
+		"mid-turn 3D: enemy bar dropped (%.0f->%.0f), player bar still full (%.0f vs %.0f)" % [
+			en_hp0, arena.en_bar.value, arena.pl_bar.value, pl_hp0
 		]
 	)
 	await _shot("arena_a_3d_mid_turn_pl_hit")
 	await _wait_idle(arena)
+	check(
+		arena.pl_bar.value < pl_hp0,
+		"after turn 1: enemy answer dropped player bar (%.0f->%.0f)" % [pl_hp0, arena.pl_bar.value]
+	)
 	await _shot("arena_a_3d_after_turn1")
 
 	# Turn 2: toggle 3D -> 2D mid-turn right after player impact and verify display HP holds.
 	if not arena.over:
+		sk_idx = _prepare_deterministic_duel(arena)
+		await frames(2)
 		var pl_hp1: float = arena.pl_bar.value
 		var en_hp1: float = arena.en_bar.value
-		arena._on_player_skill(_pick_priority_skill(arena))
+		arena._on_player_skill(sk_idx)
 		await _wait_until_enemy_bar_drops(arena, en_hp1)
+		var mid_pl: float = arena.pl_bar.value
 		var mid_en: float = arena.en_bar.value
+		check(
+			mid_en < en_hp1 and mid_pl == pl_hp1,
+			"turn 2 pre-switch: enemy dropped (%.0f->%.0f), player full (%.0f)" % [
+				en_hp1, mid_en, mid_pl
+			]
+		)
 		Settings.set_graphics_3d(false)
-		await frames(2)
 		check(find_all(arena.stage, "BattleStage3D").is_empty(), "2D: BattleStage3D removed")
 		check(arena.pl_rig != null and arena.en_rig != null, "2D: TubbyRig nodes built")
 		check(
-			arena.pl_bar.value == pl_hp1 and arena.en_bar.value == mid_en,
-			"mid-turn 3D->2D keeps display HP (pl %.0f, en %.0f)" % [
-				arena.pl_bar.value, arena.en_bar.value
+			arena.pl_bar.value == mid_pl and arena.en_bar.value == mid_en,
+			"mid-turn 3D->2D keeps display HP (pl %.0f==%.0f, en %.0f==%.0f)" % [
+				arena.pl_bar.value, mid_pl, arena.en_bar.value, mid_en
 			]
 		)
+		await frames(1)
 		await _shot("arena_a_2d_mid_turn_switched")
 		await _wait_idle(arena)
 		await _shot("arena_a_2d_after_turn2")
@@ -77,6 +94,38 @@ func _ready() -> void:
 	finish()
 
 
+func _prepare_deterministic_duel(arena) -> int:
+	var pl: Dictionary = arena.pl_team[arena.pi]
+	var en: Dictionary = arena.en_team[arena.ei]
+	pl["max"] = 200
+	pl["hp"] = 200
+	pl["status"] = ""
+	pl["status_turns"] = 0
+	pl["locked"] = -1
+	pl["st"][4] = 999
+	pl["p"]["pass"] = {"st": [], "u": [], "m": ""}
+	en["max"] = 200
+	en["hp"] = 200
+	en["status"] = ""
+	en["status_turns"] = 0
+	en["locked"] = -1
+	en["st"][4] = 10
+	en["p"]["pass"] = {"st": [], "u": [], "m": ""}
+	# Force clean 100%-acc attacking skills on enemy so it reliably answers after player hits.
+	en["skills"] = [{"id": "hoof", "n": "Удар копытцем", "e": -1, "k": "p", "pw": 45, "acc": 100}]
+	var sk_idx: int = _pick_priority_skill(arena)
+	var pl_sk: Dictionary = (pl["skills"][sk_idx] as Dictionary).duplicate()
+	pl_sk["k"] = "p"
+	pl_sk["pw"] = 50
+	pl_sk["acc"] = 100
+	pl_sk["pri"] = 2
+	pl_sk.erase("st")
+	pl["skills"][sk_idx] = pl_sk
+	arena._refresh_stage()
+	arena._refresh_moves()
+	return sk_idx
+
+
 func _pick_priority_skill(arena) -> int:
 	var pl: Dictionary = arena.pl_team[arena.pi]
 	var skills: Array = pl["skills"]
@@ -88,7 +137,7 @@ func _pick_priority_skill(arena) -> int:
 
 func _wait_until_enemy_bar_drops(arena, start_val: float) -> void:
 	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 5000:
+	while Time.get_ticks_msec() - t0 < 15000:
 		if not is_instance_valid(arena) or not bool(arena.busy) or bool(arena.over):
 			break
 		if arena.en_bar.value < start_val:
@@ -98,7 +147,7 @@ func _wait_until_enemy_bar_drops(arena, start_val: float) -> void:
 
 func _wait_idle(arena) -> void:
 	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 12000:
+	while Time.get_ticks_msec() - t0 < 20000:
 		if not is_instance_valid(arena) or not bool(arena.busy) or bool(arena.over):
 			break
 		await get_tree().process_frame

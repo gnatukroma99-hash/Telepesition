@@ -189,7 +189,8 @@ func _test_settings_and_reset(main) -> void:
 func _test_scans(main) -> void:
 	var orig_night: bool = GameData.night_mode
 	var shell_issues: Array[String] = []
-	var screen_issues: Array[String] = []
+	var h_issues: Array[String] = []
+	var l_issues: Array[String] = []
 	for mode_cfg: Array in [
 		[true, false, "night/normal"],
 		[false, false, "day/normal"],
@@ -204,13 +205,15 @@ func _test_scans(main) -> void:
 			main._show_tab(tab)
 			await wait(0.25)
 			await frames(2)
-			_scan_tree(main, "%s/%s" % [tag, tab], bool(mode_cfg[1]), shell_issues, screen_issues)
+			_scan_tree(
+				main, "%s/%s" % [tag, tab], bool(mode_cfg[1]), shell_issues, h_issues, l_issues
+			)
 		# Also scan with SettingsPanel open on home
 		main._show_tab("home")
 		await wait(0.25)
 		main.open_settings()
 		await frames(3)
-		_scan_tree(main, "%s/settings" % tag, bool(mode_cfg[1]), shell_issues, screen_issues)
+		_scan_tree(main, "%s/settings" % tag, bool(mode_cfg[1]), shell_issues, h_issues, l_issues)
 		main.settings_panel.close_panel()
 		await frames(2)
 
@@ -218,17 +221,19 @@ func _test_scans(main) -> void:
 	UiWindow.set_override(false, 1.0)
 	await frames(2)
 
-	print("SMOKE info: scan shell(W) issues = %d" % shell_issues.size())
+	print(
+		"SMOKE info: scan issues by owner: W=%d, H=%d, L=%d"
+		% [shell_issues.size(), h_issues.size(), l_issues.size()]
+	)
 	for msg: String in shell_issues.slice(0, 30):
 		print("SMOKE info: [W] " + msg)
-	print("SMOKE info: scan screen(H/L) issues = %d" % screen_issues.size())
-	for msg: String in screen_issues.slice(0, 40):
-		print("SMOKE info: [H/L] " + msg)
+	for msg: String in h_issues.slice(0, 30):
+		print("SMOKE info: [H] " + msg)
+	for msg: String in l_issues.slice(0, 30):
+		print("SMOKE info: [L] " + msg)
 	check(shell_issues.is_empty(), "shell (W) has 0 UI scan issues (%d)" % shell_issues.size())
-	check(
-		screen_issues.is_empty(),
-		"screens (H/L) have 0 UI scan issues (%d)" % screen_issues.size()
-	)
+	check(h_issues.is_empty(), "home (H) has 0 UI scan issues (%d)" % h_issues.size())
+	check(l_issues.is_empty(), "lab/arena/legends (L) has 0 UI scan issues (%d)" % l_issues.size())
 
 
 func _owner_of(node: Node) -> String:
@@ -256,7 +261,8 @@ func _scan_tree(
 	ctx: String,
 	is_compact: bool,
 	shell_issues: Array[String],
-	screen_issues: Array[String]
+	h_issues: Array[String],
+	l_issues: Array[String]
 ) -> void:
 	var vp_rect: Rect2 = main.get_viewport_rect()
 	var min_btn: float = float(UiTokens.TOUCH_MIN_COMPACT if is_compact else UiTokens.TOUCH_MIN)
@@ -266,7 +272,9 @@ func _scan_tree(
 		if not c.is_visible_in_tree():
 			continue
 		var owner_tag: String = _owner_of(c)
-		var bucket: Array[String] = shell_issues if owner_tag == "W" else screen_issues
+		var bucket: Array[String] = (
+			shell_issues if owner_tag == "W" else (h_issues if owner_tag == "H" else l_issues)
+		)
 		var path_s: String = "%s %s(%s)" % [ctx, c.name, c.get_class()]
 
 		# 1) Emoji check in text + tooltip
