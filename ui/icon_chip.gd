@@ -6,10 +6,37 @@ const DEFAULT_ICON_SIZE: int = 24
 const MIN_CHIP_HEIGHT: int = 32
 
 var _icon_size: int = DEFAULT_ICON_SIZE
+var _clickable: bool = false
 
 
 func _ready() -> void:
 	_ensure_nodes()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not _clickable or tooltip_text.strip_edges().is_empty():
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			UiFx.show_tooltip(self)
+			accept_event()
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.pressed and st.device != InputEvent.DEVICE_ID_EMULATION:
+			UiFx.show_tooltip(self)
+			accept_event()
+
+
+func set_clickable(on: bool) -> void:
+	_clickable = on
+	mouse_default_cursor_shape = (
+		Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
+	)
+
+
+func is_clickable() -> bool:
+	return _clickable
 
 
 func setup(

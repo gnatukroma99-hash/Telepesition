@@ -28,6 +28,9 @@ const IDS: Array[String] = [
 	"fullscreen", "vibration", "shake", "speed", "reset",
 	"trophy", "swords", "heal", "mutagen", "breed",
 	"xp", "passive", "ult", "info", "warning",
+	"rename", "sort", "filter", "flag", "dna",
+	"capsule", "heart", "unlock", "eye", "retry",
+	"target", "recipe", "hourglass",
 ]
 
 static var _cache: Dictionary = {}

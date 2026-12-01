@@ -6,6 +6,8 @@ signal changed(key: String)
 const SECTION: String = "settings"
 const QUALITY_LEVELS: Array[String] = ["low", "medium", "high", "ultra"]
 const BATTLE_SPEEDS: Array[int] = [1, 2]
+const HOME_SORTS: Array[String] = ["rarity", "level", "new"]
+const HOME_FILTER_MAX: int = 9
 const REDUCE_SHAKE_SCALE: float = 0.35
 const DEFAULTS: Dictionary = {
 	"graphics_3d": true,
@@ -15,6 +17,8 @@ const DEFAULTS: Dictionary = {
 	"fullscreen": false,
 	"vibration": true,
 	"reduce_shake": false,
+	"home_sort": "new",
+	"home_filter": -1,
 }
 
 var settings_path: String = "user://settings.cfg"
@@ -27,6 +31,8 @@ var music: bool = true
 var fullscreen: bool = false
 var vibration: bool = true
 var reduce_shake: bool = false
+var home_sort: String = "new"
+var home_filter: int = -1
 
 var _cfg: ConfigFile = ConfigFile.new()
 
@@ -56,6 +62,10 @@ func load_settings() -> void:
 	fullscreen = bool(_cfg.get_value(SECTION, "fullscreen", DEFAULTS["fullscreen"]))
 	vibration = bool(_cfg.get_value(SECTION, "vibration", DEFAULTS["vibration"]))
 	reduce_shake = bool(_cfg.get_value(SECTION, "reduce_shake", DEFAULTS["reduce_shake"]))
+	var hs: String = str(_cfg.get_value(SECTION, "home_sort", DEFAULTS["home_sort"]))
+	home_sort = hs if hs in HOME_SORTS else str(DEFAULTS["home_sort"])
+	var hf: int = int(_cfg.get_value(SECTION, "home_filter", DEFAULTS["home_filter"]))
+	home_filter = hf if hf >= -1 and hf <= HOME_FILTER_MAX else int(DEFAULTS["home_filter"])
 	if is_inside_tree():
 		apply_audio()
 
@@ -69,6 +79,8 @@ func save_settings() -> void:
 	_cfg.set_value(SECTION, "fullscreen", fullscreen)
 	_cfg.set_value(SECTION, "vibration", vibration)
 	_cfg.set_value(SECTION, "reduce_shake", reduce_shake)
+	_cfg.set_value(SECTION, "home_sort", home_sort)
+	_cfg.set_value(SECTION, "home_filter", home_filter)
 	var err: Error = _cfg.save(settings_path)
 	if err != OK:
 		push_error("Settings: failed to save %s (err=%d)" % [settings_path, err])
@@ -94,6 +106,10 @@ func get_value(key: String, default_val: Variant = null) -> Variant:
 			out = vibration
 		"reduce_shake":
 			out = reduce_shake
+		"home_sort":
+			out = home_sort
+		"home_filter":
+			out = home_filter
 	return out
 
 
@@ -115,10 +131,30 @@ func set_value(key: String, value: Variant) -> void:
 			set_vibration(bool(value))
 		"reduce_shake":
 			set_reduce_shake(bool(value))
+		"home_sort":
+			_set_home_sort(str(value))
+		"home_filter":
+			_set_home_filter(int(value))
 		_:
 			_cfg.set_value(SECTION, key, value)
 			save_settings()
 			changed.emit(key)
+
+
+func _set_home_sort(sort_key: String) -> void:
+	if not sort_key in HOME_SORTS:
+		return
+	home_sort = sort_key
+	save_settings()
+	changed.emit("home_sort")
+
+
+func _set_home_filter(el_filter: int) -> void:
+	if el_filter < -1 or el_filter > HOME_FILTER_MAX:
+		return
+	home_filter = el_filter
+	save_settings()
+	changed.emit("home_filter")
 
 
 func set_graphics_3d(on: bool) -> void:

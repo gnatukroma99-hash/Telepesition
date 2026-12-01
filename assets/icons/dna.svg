@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Crisp 45-degree diagonal DNA double helix (rungs strictly inside strands) -->
+  <line x1="37" y1="13" x2="51" y2="27" stroke="#231338" stroke-width="7.5" stroke-linecap="round"/>
+  <line x1="37" y1="13" x2="51" y2="27" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="33" y1="21" x2="43" y2="31" stroke="#231338" stroke-width="7.5" stroke-linecap="round"/>
+  <line x1="33" y1="21" x2="43" y2="31" stroke="#f472b6" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="21" y1="33" x2="31" y2="43" stroke="#231338" stroke-width="7.5" stroke-linecap="round"/>
+  <line x1="21" y1="33" x2="31" y2="43" stroke="#f472b6" stroke-width="3.2" stroke-linecap="round"/>
+  <line x1="13" y1="37" x2="27" y2="51" stroke="#231338" stroke-width="7.5" stroke-linecap="round"/>
+  <line x1="13" y1="37" x2="27" y2="51" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Strand outlines -->
+  <path d="M39 9 C28 19, 36 45, 25 55" fill="none" stroke="#231338" stroke-width="10.5" stroke-linecap="round"/>
+  <path d="M55 25 C45 36, 19 28, 9 39" fill="none" stroke="#231338" stroke-width="10.5" stroke-linecap="round"/>
+  <!-- Strand fills -->
+  <path d="M39 9 C28 19, 36 45, 25 55" fill="none" stroke="#34d399" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M55 25 C45 36, 19 28, 9 39" fill="none" stroke="#38bdf8" stroke-width="5.2" stroke-linecap="round"/>
+  <!-- Highlights -->
+  <path d="M38 11 C34 15, 33 20, 32 25" fill="none" stroke="#a7f3d0" stroke-width="2" stroke-linecap="round"/>
+  <path d="M53 26 C49 30, 44 31, 39 32" fill="none" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/>
+</svg>

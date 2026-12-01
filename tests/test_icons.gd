@@ -16,6 +16,9 @@ const REQUIRED_IDS: Array[String] = [
 	"fullscreen", "vibration", "shake", "speed", "reset",
 	"trophy", "swords", "heal", "mutagen", "breed",
 	"xp", "passive", "ult", "info", "warning",
+	"rename", "sort", "filter", "flag", "dna",
+	"capsule", "heart", "unlock", "eye", "retry",
+	"target", "recipe", "hourglass",
 ]
 
 
@@ -118,6 +121,27 @@ func test_icon_chip_component() -> void:
 	eq(chip.theme_type_variation, &"ChipPanel", "IconChip defaults to ChipPanel")
 	eq(lbl_node.visible, false, "IconChip hides label when text empty")
 	ok(chip.custom_minimum_size.y >= 32.0, "icon-only IconChip is at least 32 px tall")
+
+	eq(chip.is_clickable(), false, "IconChip not clickable by default")
+	eq(chip.mouse_default_cursor_shape, Control.CURSOR_ARROW, "default cursor is arrow")
+	chip.set_clickable(true)
+	eq(chip.is_clickable(), true, "IconChip set_clickable(true)")
+	eq(
+		chip.mouse_default_cursor_shape,
+		Control.CURSOR_POINTING_HAND,
+		"clickable IconChip uses hand cursor",
+	)
+	UiFx.hide_tooltip()
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	chip._gui_input(ev)
+	eq(UiFx.is_tooltip_visible(), true, "clicking clickable IconChip shows tooltip")
+	UiFx.hide_tooltip()
+	chip.set_clickable(false)
+	eq(chip.mouse_default_cursor_shape, Control.CURSOR_ARROW, "non-clickable resets cursor")
+	chip._gui_input(ev)
+	eq(UiFx.is_tooltip_visible(), false, "non-clickable IconChip ignores click")
 	chip.queue_free()
 
 

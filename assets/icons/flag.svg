@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Waving pennant flag -->
+  <path d="M19 14 C28 10, 38 18, 52 13 L48 25 L54 36 C40 41, 29 33, 19 37 Z" fill="#f43f5e" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Highlight wave on flag -->
+  <path d="M23 19 C30 16.5, 38 21.5, 46 19.5 C42 23.5, 32 23.5, 23 24 Z" fill="#fda4af"/>
+  <!-- Flagpole -->
+  <rect x="13" y="13" width="7" height="43" rx="3.5" fill="#cbd5e1" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Gold finial knob -->
+  <circle cx="16.5" cy="11.5" r="5" fill="#fbbf24" stroke="#231338" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="15" cy="10" r="1.6" fill="#fef08a"/>
+</svg>

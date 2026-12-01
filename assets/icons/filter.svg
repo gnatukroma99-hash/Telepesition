@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Chunky rounded funnel for filter -->
+  <path d="M10 13 C10 10.5, 12 9, 14.5 9 L49.5 9 C52 9, 54 10.5, 54 13 L54 16 C54 17.8, 53.2 19.4, 51.8 20.6 L38 34 L38 51 C38 52.8, 36.8 54.4, 35 55 L29 57 C27 57.6, 26 56.2, 26 54.2 L26 34 L12.2 20.6 C10.8 19.4, 10 17.8, 10 16 Z" fill="#38bdf8" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Top rim highlight -->
+  <rect x="15" y="13" width="22" height="4" rx="2" fill="#bae6fd"/>
+  <!-- Left bevel highlight -->
+  <path d="M18 22 L29 33 L29 48 L26 48 L26 34 L15 23 Z" fill="#7dd3fc"/>
+  <!-- Re-stroke crisp outline -->
+  <path d="M10 13 C10 10.5, 12 9, 14.5 9 L49.5 9 C52 9, 54 10.5, 54 13 L54 16 C54 17.8, 53.2 19.4, 51.8 20.6 L38 34 L38 51 C38 52.8, 36.8 54.4, 35 55 L29 57 C27 57.6, 26 56.2, 26 54.2 L26 34 L12.2 20.6 C10.8 19.4, 10 17.8, 10 16 Z" fill="none" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

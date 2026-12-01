@@ -79,6 +79,11 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   the theme loads before fonts/SVGs are imported); ThemeGen patched to extend RefCounted (regenerate with
   `--headless --script res://ui/theme_gen_run.gd`); sound/music toggles mute buses Music/SFX (sounds = stage 6A);
   phone layout preview on PC: run with `-- --ui-compact --ui-scale=1.5`.
+- 3 IN PROGRESS (user «дальше»). Branch wip/stage3-agents, contract .tools/stage3_contract.md + GameData.display_name/
+  nick (c4559d1, 97 tests OK). Phase 1 (Neon xhigh): D data ses_dce990950ffeDEDvYMqkG5JaHY, P portraits/theme/icons
+  ses_dce98ce1dffeyIujLyBhzbGc1e, B battle UI ses_dce9899f7ffepVSBep6JH91v49. Phase 2 after D+P «PHASE 1 DONE»:
+  A (arena prep/result/surrender + main routing), H (home), L (lab + reveal), G (legends) = new sessions with
+  the same preamble (read contract §1/§2/§3 <owner>, spec lines, tools, harness rules, report format).
 - 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Chunky friendly eye -->
+  <path d="M7 32 C13 19, 22 14, 32 14 C42 14, 51 19, 57 32 C51 45, 42 50, 32 50 C22 50, 13 45, 7 32 Z" fill="#ffffff" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Soft upper eyelid shadow tint -->
+  <path d="M12 31 C17 22, 24 18, 32 18 C40 18, 47 22, 52 31 C47 26, 40 23, 32 23 C24 23, 17 26, 12 31 Z" fill="#e0f2fe"/>
+  <!-- Bright sky-blue iris -->
+  <circle cx="32" cy="32" r="12.5" fill="#38bdf8" stroke="#231338" stroke-width="3.6"/>
+  <!-- Lower iris glow -->
+  <path d="M23 36 C26 40, 38 40, 41 36 C37 42.5, 27 42.5, 23 36 Z" fill="#bae6fd"/>
+  <!-- Pupil -->
+  <circle cx="32" cy="32" r="6" fill="#231338"/>
+  <!-- Specular highlights -->
+  <circle cx="27.5" cy="27.5" r="3.2" fill="#ffffff"/>
+  <circle cx="36" cy="36" r="1.8" fill="#ffffff"/>
+  <!-- Re-stroke eye outline -->
+  <path d="M7 32 C13 19, 22 14, 32 14 C42 14, 51 19, 57 32 C51 45, 42 50, 32 50 C22 50, 13 45, 7 32 Z" fill="none" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

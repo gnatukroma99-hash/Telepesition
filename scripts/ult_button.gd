@@ -4,8 +4,8 @@ extends Button
 ## portrait/radial-gauge canvas and crisp wrapped title/status labels (zero overlap).
 
 const RING_SEGS: int = 48
-const NORMAL_SIZE: Vector2 = Vector2(268.0, 118.0)
-const COMPACT_SIZE: Vector2 = Vector2(188.0, 58.0)
+const NORMAL_SIZE: Vector2 = Vector2(256.0, 116.0)
+const COMPACT_SIZE: Vector2 = Vector2(168.0, 58.0)
 const NORMAL_RING_BOX: Vector2 = Vector2(78.0, 78.0)
 const COMPACT_RING_BOX: Vector2 = Vector2(42.0, 42.0)
 

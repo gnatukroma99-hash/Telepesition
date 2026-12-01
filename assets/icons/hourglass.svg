@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Hourglass glass body -->
+  <path d="M17 14 L47 14 L47 19 C47 26, 38 29.5, 36 32 C38 34.5, 47 38, 47 45 L47 50 L17 50 L17 45 C17 38, 26 34.5, 28 32 C26 29.5, 17 26, 17 19 Z" fill="#e0f2fe" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Upper sand -->
+  <path d="M21 20 L43 20 C42 25, 35 28.5, 32 30.5 C29 28.5, 22 25, 21 20 Z" fill="#fbbf24"/>
+  <!-- Falling sand stream & lower pile -->
+  <line x1="32" y1="31" x2="32" y2="43" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M20 48 C22 42, 27 39, 32 39 C37 39, 42 42, 44 48 Z" fill="#f59e0b"/>
+  <!-- Glass highlights -->
+  <line x1="22" y1="18" x2="25" y2="25" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="22" y1="45" x2="25" y2="39" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Re-stroke glass outline -->
+  <path d="M17 14 L47 14 L47 19 C47 26, 38 29.5, 36 32 C38 34.5, 47 38, 47 45 L47 50 L17 50 L17 45 C17 38, 26 34.5, 28 32 C26 29.5, 17 26, 17 19 Z" fill="none" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Top & bottom gold caps -->
+  <rect x="12" y="8" width="40" height="8" rx="4" fill="#fbbf24" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="17" y="10.4" width="16" height="2.4" rx="1.2" fill="#fef08a"/>
+  <rect x="12" y="48" width="40" height="8" rx="4" fill="#fbbf24" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="17" y="50.4" width="16" height="2.4" rx="1.2" fill="#fef08a"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Chunky Lab reveal capsule -->
+  <!-- Lower pearl half -->
+  <path d="M12 34 L52 34 C52 47, 43 56, 32 56 C21 56, 12 47, 12 34 Z" fill="#f1f5f9" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Subtle cool shade on bottom-right -->
+  <path d="M35 37 L49 37 C48 46, 41 53, 32 54 C37 50, 38 44, 35 37 Z" fill="#cbd5e1"/>
+  <!-- Upper violet-magenta dome -->
+  <path d="M12 34 C12 18, 21 8, 32 8 C43 8, 52 18, 52 34 Z" fill="#a855f7" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Glossy dome highlight -->
+  <path d="M18 28 C18 20, 23 14, 30 13.5 C26 17, 23 22, 22.5 28 Z" fill="#e9d5ff"/>
+  <circle cx="23" cy="29.5" r="2" fill="#ffffff"/>
+  <!-- Re-stroke outer capsule silhouette -->
+  <path d="M12 34 C12 18, 21 8, 32 8 C43 8, 52 18, 52 34 C52 47, 43 56, 32 56 C21 56, 12 47, 12 34 Z" fill="none" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Seam band -->
+  <line x1="12" y1="34" x2="52" y2="34" stroke="#231338" stroke-width="5" stroke-linecap="round"/>
+  <!-- Glowing gold latch button -->
+  <circle cx="32" cy="34" r="8" fill="#ffd23f" stroke="#231338" stroke-width="3.6"/>
+  <circle cx="30" cy="32" r="2.6" fill="#fff7c2"/>
+</svg>

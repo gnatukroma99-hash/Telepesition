@@ -129,6 +129,13 @@ func _disabled_text() -> Color:
 	return Color(t.r, t.g, t.b, 0.58)
 
 
+func _btn_text_cols(col: Color, dis: Color) -> Dictionary:
+	return {
+		"font_color": col, "font_hover_color": col, "font_pressed_color": col,
+		"font_hover_pressed_color": col, "font_focus_color": col, "font_disabled_color": dis,
+	}
+
+
 func _define_base_controls() -> void:
 	_define_base_button()
 	_define_base_label_and_richtext()
@@ -161,31 +168,16 @@ func _define_base_button() -> void:
 		_disabled_bg(), UiTokens.R_S, _disabled_border(), 1, [16, 10]
 	)
 	var dis_col: Color = _disabled_text()
-	_btn_base = {
-		"font": _f_semi,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": _c("text"),
-		"font_hover_color": _c("text"),
-		"font_pressed_color": _c("text"),
-		"font_hover_pressed_color": _c("text"),
-		"font_focus_color": _c("text"),
-		"font_disabled_color": dis_col,
-		"icon_normal_color": Color.WHITE,
-		"icon_hover_color": Color.WHITE,
-		"icon_pressed_color": Color.WHITE,
-		"icon_hover_pressed_color": Color.WHITE,
-		"icon_focus_color": Color.WHITE,
-		"icon_disabled_color": Color(1.0, 1.0, 1.0, 0.38),
-		"font_outline_color": UiTokens.OUTLINE,
-		"outline_size": 0,
-		"h_separation": UiTokens.SP_1,
-		"icon_max_width": 24,
-		"normal": btn_normal,
-		"hover": btn_hover,
-		"pressed": btn_pressed,
-		"disabled": btn_disabled,
-		"focus": _focus_ring,
-	}
+	_btn_base = inherit(_btn_text_cols(_c("text"), dis_col), {
+		"font": _f_semi, "font_size": UiTokens.FS_BODY,
+		"icon_normal_color": Color.WHITE, "icon_hover_color": Color.WHITE,
+		"icon_pressed_color": Color.WHITE, "icon_hover_pressed_color": Color.WHITE,
+		"icon_focus_color": Color.WHITE, "icon_disabled_color": Color(1.0, 1.0, 1.0, 0.38),
+		"font_outline_color": UiTokens.OUTLINE, "outline_size": 0,
+		"h_separation": UiTokens.SP_1, "icon_max_width": 24,
+		"normal": btn_normal, "hover": btn_hover, "pressed": btn_pressed,
+		"disabled": btn_disabled, "focus": _focus_ring,
+	})
 	define_style("Button", _btn_base)
 
 
@@ -293,24 +285,12 @@ func _define_base_toggles_and_menus() -> void:
 	})
 	var dis_col: Color = _disabled_text()
 
-	var toggle_common: Dictionary = {
-		"font": _f_semi,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": _c("text"),
-		"font_hover_color": _c("text"),
-		"font_pressed_color": _c("text"),
-		"font_hover_pressed_color": _c("text"),
-		"font_focus_color": _c("text"),
-		"font_disabled_color": dis_col,
-		"check_v_offset": 0,
-		"icon_max_width": 0,
-		"normal": toggle_normal,
-		"hover": toggle_hover,
-		"pressed": toggle_normal,
-		"hover_pressed": toggle_hover,
-		"disabled": toggle_dis,
-		"focus": _focus_ring,
-	}
+	var toggle_common: Dictionary = inherit(_btn_text_cols(_c("text"), dis_col), {
+		"font": _f_semi, "font_size": UiTokens.FS_BODY,
+		"check_v_offset": 0, "icon_max_width": 0,
+		"normal": toggle_normal, "hover": toggle_hover, "pressed": toggle_normal,
+		"hover_pressed": toggle_hover, "disabled": toggle_dis, "focus": _focus_ring,
+	})
 
 	define_style("CheckBox", inherit(toggle_common, {
 		"h_separation": 10,
@@ -536,6 +516,42 @@ func _define_panel_variations() -> void:
 	})
 	define_variant_style("SelectionFrame", "Panel", {"panel": sel_frame})
 
+	var tp_c: Color = Color("#22c55e") if _is_night else Color("#059669")
+	var tp_box: Dictionary = _flat(
+		surf.lerp(tp_c, 0.32 if _is_night else 0.16), UiTokens.R_L,
+		Color("#34d399") if _is_night else tp_c, 2, [16, 6],
+		10 if _is_night else 6, Vector2(0, 2), Color(tp_c.r, tp_c.g, tp_c.b, 0.42)
+	)
+	define_variant_style("TurnPlayerChip", "PanelContainer", {"panel": tp_box})
+
+	var te_c: Color = Color("#f43f5e") if _is_night else Color("#d91b42")
+	var te_box: Dictionary = _flat(
+		surf.lerp(te_c, 0.32 if _is_night else 0.15), UiTokens.R_L,
+		Color("#ff5c7c") if _is_night else te_c, 2, [16, 6],
+		10 if _is_night else 6, Vector2(0, 2), Color(te_c.r, te_c.g, te_c.b, 0.42)
+	)
+	define_variant_style("TurnEnemyChip", "PanelContainer", {"panel": te_box})
+
+	var dot_a: Color = Color("#34d399") if _is_night else Color("#10b981")
+	var dot_alive: Dictionary = _flat(
+		dot_a, 10, UiTokens.OUTLINE if _is_night else Color("#047857"), 2, [0],
+		4 if _is_night else 0, Vector2.ZERO, Color(dot_a.r, dot_a.g, dot_a.b, 0.45)
+	)
+	define_variant_style("ReserveDotAlive", "Panel", {"panel": dot_alive})
+
+	var dot_g: Color = UiTokens.GOLD if _is_night else Color("#f59e0b")
+	var dot_act: Dictionary = _flat(
+		dot_g, 10, Color("#fff7cc") if _is_night else Color("#92400e"), 2, [0],
+		8 if _is_night else 4, Vector2.ZERO, Color(dot_g.r, dot_g.g, dot_g.b, 0.65)
+	)
+	define_variant_style("ReserveDotActive", "Panel", {"panel": dot_act})
+
+	var dot_f_bg: Color = Color("#2a1e47") if _is_night else Color("#d4cbe6")
+	var dot_f_b: Color = Color("#57408f") if _is_night else Color("#9c8bc0")
+	define_variant_style("ReserveDotFainted", "Panel", {
+		"panel": _flat(dot_f_bg, 10, dot_f_b, 2, [0]),
+	})
+
 
 func _define_button_variations() -> void:
 	var dis_col: Color = _disabled_text()
@@ -561,18 +577,10 @@ func _define_button_variations() -> void:
 		"shadow_offset": Vector2(0, 1),
 	})
 	var on_acc: Color = _c("on_accent")
-	define_variant_style("PrimaryButton", "Button", inherit(_btn_base, {
+	var on_acc_cols: Dictionary = inherit(_btn_base, _btn_text_cols(on_acc, dis_col))
+	define_variant_style("PrimaryButton", "Button", inherit(on_acc_cols, {
 		"font": _f_bold,
-		"font_color": on_acc,
-		"font_hover_color": on_acc,
-		"font_pressed_color": on_acc,
-		"font_hover_pressed_color": on_acc,
-		"font_focus_color": on_acc,
-		"font_disabled_color": dis_col,
-		"normal": pri_n,
-		"hover": pri_h,
-		"pressed": pri_p,
-		"disabled": btn_dis,
+		"normal": pri_n, "hover": pri_h, "pressed": pri_p, "disabled": btn_dis,
 	}))
 
 	var dng_bg: Color = Color("#d91b42")
@@ -582,28 +590,15 @@ func _define_button_variations() -> void:
 	)
 	dng_n["border_width_bottom"] = 4
 	var dng_h: Dictionary = inherit(dng_n, {
-		"bg_color": Color("#f43f5e"),
-		"border_color": Color("#fda4af"),
-		"shadow_size": 14,
+		"bg_color": Color("#f43f5e"), "border_color": Color("#fda4af"), "shadow_size": 14,
 	})
 	var dng_p: Dictionary = inherit(dng_n, {
-		"bg_color": Color("#9f1239"),
-		"border_width_bottom": 2,
-		"shadow_size": 2,
-		"shadow_offset": Vector2(0, 1),
+		"bg_color": Color("#9f1239"), "border_width_bottom": 2,
+		"shadow_size": 2, "shadow_offset": Vector2(0, 1),
 	})
-	define_variant_style("DangerButton", "Button", inherit(_btn_base, {
+	define_variant_style("DangerButton", "Button", inherit(on_acc_cols, {
 		"font": _f_bold,
-		"font_color": on_acc,
-		"font_hover_color": on_acc,
-		"font_pressed_color": on_acc,
-		"font_hover_pressed_color": on_acc,
-		"font_focus_color": on_acc,
-		"font_disabled_color": dis_col,
-		"normal": dng_n,
-		"hover": dng_h,
-		"pressed": dng_p,
-		"disabled": btn_dis,
+		"normal": dng_n, "hover": dng_h, "pressed": dng_p, "disabled": btn_dis,
 	}))
 
 	var s2: Color = _c("surface_2")
@@ -702,92 +697,133 @@ func _define_button_variations() -> void:
 		_disabled_bg(), UiTokens.R_S, _disabled_border(), 1, [14, 10]
 	)
 	define_variant_style("SegmentButton", "Button", inherit(_btn_base, {
-		"font_color": _c("text_dim"),
-		"font_hover_color": _c("text"),
-		"font_pressed_color": on_acc,
-		"font_hover_pressed_color": on_acc,
-		"normal": seg_n,
-		"hover": seg_h,
-		"pressed": seg_p,
-		"hover_pressed": seg_p,
-		"disabled": seg_d,
+		"font_color": _c("text_dim"), "font_hover_color": _c("text"),
+		"font_pressed_color": on_acc, "font_hover_pressed_color": on_acc,
+		"normal": seg_n, "hover": seg_h, "pressed": seg_p,
+		"hover_pressed": seg_p, "disabled": seg_d,
+	}))
+
+	var card_foc: Dictionary = inherit(_focus_ring, {
+		"corner_": corner_radius(UiTokens.R_M + 2),
+		"expand_": expand_margins(3),
+	})
+	var tc_n: Dictionary = _flat(
+		_c("surface_2"), UiTokens.R_M, _c("border"), 2, [16, 12], 8, Vector2(0, 3)
+	)
+	tc_n["border_width_bottom"] = 3
+	var tc_h: Dictionary = inherit(tc_n, {
+		"bg_color": _c("surface_3"), "border_color": _c("border_strong"),
+		"shadow_size": 12, "shadow_offset": Vector2(0, 4),
+	})
+	var tc_p: Dictionary = _flat(
+		_c("surface_2").lerp(acc, 0.30 if _is_night else 0.16), UiTokens.R_M,
+		acc.lightened(0.32) if _is_night else acc, 3, [16, 12],
+		18, Vector2(0, 3), Color(acc.r, acc.g, acc.b, 0.62 if _is_night else 0.38)
+	)
+	tc_p["border_blend"] = true
+	var tc_d: Dictionary = _flat(_disabled_bg(), UiTokens.R_M, _disabled_border(), 1, [16, 12])
+	define_variant_style("ToggleCardButton", "Button", inherit(_btn_base, {
+		"normal": tc_n, "hover": tc_h, "pressed": tc_p,
+		"hover_pressed": tc_p, "disabled": tc_d, "focus": card_foc,
+	}))
+
+	var sl_bg: Color = Color("#160c30") if _is_night else _c("surface_2")
+	var sl_ring: Color = _c("focus") if _is_night else acc
+	var sl_n: Dictionary = _flat(
+		sl_bg, UiTokens.R_M, _c("border_strong"), 2, [12, 12], 10, Vector2(0, 4)
+	)
+	sl_n["border_width_bottom"] = 3
+	var sl_h: Dictionary = _flat(
+		Color("#1f1242") if _is_night else _c("surface_3"), UiTokens.R_M, sl_ring,
+		3, [12, 12], 16, Vector2(0, 5), Color(sl_ring.r, sl_ring.g, sl_ring.b, 0.42)
+	)
+	sl_h["border_blend"] = true
+	var sl_p: Dictionary = inherit(sl_h, {
+		"bg_color": Color("#1a0f38") if _is_night else _c("surface_2").lerp(acc, 0.14),
+		"shadow_size": 6, "shadow_offset": Vector2(0, 2),
+	})
+	var sl_d: Dictionary = _flat(_disabled_bg(), UiTokens.R_M, _disabled_border(), 1, [12, 12])
+	define_variant_style("SlotButton", "Button", inherit(_btn_base, {
+		"normal": sl_n, "hover": sl_h, "pressed": sl_p,
+		"hover_pressed": sl_p, "disabled": sl_d, "focus": card_foc,
+	}))
+
+	var ch_n: Dictionary = _flat(
+		_c("surface_2"), UiTokens.R_L, _c("border"), 2, [12, 6], 3, Vector2(0, 1)
+	)
+	var ch_h: Dictionary = inherit(ch_n, {
+		"bg_color": _c("surface_3"), "border_color": _c("border_strong"),
+		"shadow_size": 6, "shadow_offset": Vector2(0, 2),
+	})
+	var ch_p: Dictionary = _flat(
+		acc, UiTokens.R_L, acc.lightened(0.24), 2, [12, 6],
+		6, Vector2(0, 2), Color(acc.r, acc.g, acc.b, 0.40)
+	)
+	var ch_d: Dictionary = _flat(_disabled_bg(), UiTokens.R_L, _disabled_border(), 1, [12, 6])
+	var ch_foc: Dictionary = inherit(_focus_ring, {"corner_": corner_radius(UiTokens.R_L + 2)})
+	define_variant_style("ChipButton", "Button", inherit(_btn_base, {
+		"font_pressed_color": on_acc, "font_hover_pressed_color": on_acc,
+		"normal": ch_n, "hover": ch_h, "pressed": ch_p,
+		"hover_pressed": ch_p, "disabled": ch_d, "focus": ch_foc,
 	}))
 
 
 func _define_label_variations() -> void:
 	define_variant_style("HeadingLabel", "Label", {
-		"font": _f_bold,
-		"font_size": UiTokens.FS_HEAD,
-		"font_color": _c("text"),
-		"font_shadow_color": _c("shadow"),
-		"shadow_offset_y": 2,
+		"font": _f_bold, "font_size": UiTokens.FS_HEAD, "font_color": _c("text"),
+		"font_shadow_color": _c("shadow"), "shadow_offset_y": 2,
 	})
 	define_variant_style("TitleLabel", "Label", {
-		"font": _f_bold,
-		"font_size": UiTokens.FS_TITLE,
-		"font_color": _c("text"),
-		"font_shadow_color": _c("shadow"),
-		"shadow_offset_y": 1,
+		"font": _f_bold, "font_size": UiTokens.FS_TITLE, "font_color": _c("text"),
+		"font_shadow_color": _c("shadow"), "shadow_offset_y": 1,
 	})
 	define_variant_style("SubtitleLabel", "Label", {
-		"font": _f_semi,
-		"font_size": UiTokens.FS_SUB,
-		"font_color": _c("text"),
+		"font": _f_semi, "font_size": UiTokens.FS_SUB, "font_color": _c("text"),
 	})
 	define_variant_style("DimLabel", "Label", {
-		"font": _f_reg,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": _c("text_dim"),
+		"font": _f_reg, "font_size": UiTokens.FS_BODY, "font_color": _c("text_dim"),
 	})
-
 	var gold_col: Color = UiTokens.GOLD if _is_night else Color("#9a5600")
 	define_variant_style("GoldLabel", "Label", {
-		"font": _f_bold,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": gold_col,
+		"font": _f_bold, "font_size": UiTokens.FS_BODY, "font_color": gold_col,
 		"font_shadow_color": UiTokens.OUTLINE if _is_night else Color.TRANSPARENT,
 		"shadow_offset_y": 1 if _is_night else 0,
 	})
 	define_variant_style("ChipLabel", "Label", {
-		"font": _f_semi,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": _c("text"),
+		"font": _f_semi, "font_size": UiTokens.FS_BODY, "font_color": _c("text"),
 	})
 	define_variant_style("BadgeLabel", "Label", {
-		"font": _f_bold,
-		"font_size": UiTokens.FS_BADGE,
+		"font": _f_bold, "font_size": UiTokens.FS_BADGE,
 		"font_color": _c("on_accent") if _is_night else _c("text"),
-		"font_outline_color": UiTokens.OUTLINE,
-		"outline_size": 3 if _is_night else 0,
+		"font_outline_color": UiTokens.OUTLINE, "outline_size": 3 if _is_night else 0,
 	})
-	define_variant_style("SuccessLabel", "Label", {
-		"font": _f_semi,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": _c("success"),
-	})
-	define_variant_style("DangerLabel", "Label", {
-		"font": _f_semi,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": _c("danger"),
-	})
-	define_variant_style("WarningLabel", "Label", {
-		"font": _f_semi,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": _c("warning"),
-	})
-	define_variant_style("InfoLabel", "Label", {
-		"font": _f_semi,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": _c("info"),
-	})
+	for pair in [
+		["SuccessLabel", "success"], ["DangerLabel", "danger"],
+		["WarningLabel", "warning"], ["InfoLabel", "info"],
+	]:
+		define_variant_style(str(pair[0]), "Label", {
+			"font": _f_semi, "font_size": UiTokens.FS_BODY, "font_color": _c(str(pair[1])),
+		})
 	define_variant_style("OutlinedLabel", "Label", {
-		"font": _f_bold,
-		"font_size": UiTokens.FS_BODY,
-		"font_color": Color("#ffffff"),
-		"font_outline_color": UiTokens.OUTLINE,
-		"outline_size": 5,
-		"font_shadow_color": Color(0.14, 0.07, 0.22, 0.65),
-		"shadow_offset_y": 2,
+		"font": _f_bold, "font_size": UiTokens.FS_BODY, "font_color": Color("#ffffff"),
+		"font_outline_color": UiTokens.OUTLINE, "outline_size": 5,
+		"font_shadow_color": Color(0.14, 0.07, 0.22, 0.65), "shadow_offset_y": 2,
+	})
+	var tg_bg: Color = Color("#065f46") if _is_night else Color("#dcfce7")
+	var tg_b: Color = Color("#34d399") if _is_night else Color("#16a34a")
+	define_variant_style("TagGoodLabel", "Label", {
+		"font": _f_bold, "font_size": UiTokens.FS_BODY,
+		"font_color": Color("#ecfdf5") if _is_night else Color("#14532d"),
+		"font_outline_color": UiTokens.OUTLINE, "outline_size": 2 if _is_night else 0,
+		"normal": _flat(tg_bg, UiTokens.R_S, tg_b, 2, [8, 2]),
+	})
+	var tb_bg: Color = Color("#881337") if _is_night else Color("#ffe4e6")
+	var tb_b: Color = Color("#ff5c7c") if _is_night else Color("#e11d48")
+	define_variant_style("TagBadLabel", "Label", {
+		"font": _f_bold, "font_size": UiTokens.FS_BODY,
+		"font_color": Color("#ffe4e6") if _is_night else Color("#881337"),
+		"font_outline_color": UiTokens.OUTLINE, "outline_size": 2 if _is_night else 0,
+		"normal": _flat(tb_bg, UiTokens.R_S, tb_b, 2, [8, 2]),
 	})
 
 
@@ -803,6 +839,9 @@ func _define_bar_variations() -> void:
 		"XpBar": Color("#38bdf8") if _is_night else Color("#0284c7"),
 		"HpBarPlayer": Color("#22c55e") if _is_night else Color("#16a34a"),
 		"HpBarEnemy": Color("#f43f5e") if _is_night else Color("#e11d48"),
+		"HpBarHigh": Color("#22c55e") if _is_night else Color("#16a34a"),
+		"HpBarMid": Color("#f59e0b") if _is_night else Color("#d97706"),
+		"HpBarLow": Color("#f43f5e") if _is_night else Color("#e11d48"),
 		"EnergyBar": Color("#a855f7") if _is_night else Color("#9333ea"),
 		"StatBar": Color("#8769cc") if _is_night else Color("#7c3aed"),
 	}
@@ -932,18 +971,11 @@ func _define_element_families() -> void:
 			"shadow_offset": Vector2(0, 1),
 		})
 		var sk_txt: Color = Color.WHITE if _is_night else UiTokens.OUTLINE
-		define_variant_style("SkillButton_%s" % eid, "Button", inherit(_btn_base, {
-			"font": _f_bold,
-			"font_color": sk_txt,
-			"font_hover_color": sk_txt,
-			"font_pressed_color": sk_txt,
-			"font_hover_pressed_color": sk_txt,
-			"font_focus_color": sk_txt,
-			"font_disabled_color": dis_col,
-			"font_outline_color": UiTokens.OUTLINE,
-			"outline_size": 2 if _is_night else 0,
-			"normal": sk_n,
-			"hover": sk_h,
-			"pressed": sk_p,
-			"disabled": sk_dis,
-		}))
+		define_variant_style("SkillButton_%s" % eid, "Button", inherit(
+			inherit(_btn_base, _btn_text_cols(sk_txt, dis_col)),
+			{
+				"font": _f_bold, "font_outline_color": UiTokens.OUTLINE,
+				"outline_size": 2 if _is_night else 0,
+				"normal": sk_n, "hover": sk_h, "pressed": sk_p, "disabled": sk_dis,
+			}
+		))
