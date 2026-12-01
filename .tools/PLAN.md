@@ -69,7 +69,17 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   ults right after the player's ult); smoke_1 exit warning = pending await on a SceneTreeTimer at quit; Cave-
   Dipsy reads dark in Godot (by the art); 2D damage numbers vs moving 3D camera, white number on white flash,
   reserves near the camera as large as active fighters (stage 4).
-- 2 IN PROGRESS (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
+- 2 DONE (merge 672ab52 on main, zip Downloads\tubbytopia_stage2.zip 3.6 MB / 359 entries, fresh-import check of
+  the zip: import + 200 frames 0 errors). Final full check PASS: 9 smoke (smoke_8_ui scans W=0 H=0 L=0, 50 pets
+  6.9 ms), 97 tests, 18 shot scenes, gdlint 0, all 0 warnings. Next: stage 3 after the user's «дальше» (screens in
+  depth; stage 3 items deliberately left: prep screen, HP plates next to fighters + status turns, skill accuracy/
+  x2 tags, turn indicator, log feed, result count-up, «Сдаться?», lab picker grid/reveal, home sort/filter/rename/
+  stat bars/mini-portraits, legend silhouettes/detail). Then APK (stage 7 first build) right after stage 3.
+  Carry-over: theme is set on Main.tscn + root window (NOT gui/theme/custom: a clean import logs 60 errors because
+  the theme loads before fonts/SVGs are imported); ThemeGen patched to extend RefCounted (regenerate with
+  `--headless --script res://ui/theme_gen_run.gd`); sound/music toggles mute buses Music/SFX (sounds = stage 6A);
+  phone layout preview on PC: run with `-- --ui-compact --ui-scale=1.5`.
+- 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.
   Phase 1 (Neon xhigh): W-A split main.gd -> shell + screens ses_dd23f708cffewPLO7C05ro0S2K; S theme/tokens/fonts
