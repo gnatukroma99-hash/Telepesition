@@ -164,14 +164,12 @@ func _sync_labels() -> void:
 func _apply_compact() -> void:
 	if not _built:
 		return
-	var min_h: float = 64.0 if _compact else 70.0
-	custom_minimum_size = Vector2(260.0 if _compact else 300.0, min_h)
+	var min_h: float = 58.0 if _compact else 70.0
+	custom_minimum_size = Vector2(210.0 if _compact else 300.0, min_h)
 	_title_lbl.theme_type_variation = &"ChipLabel" if _compact else &"SubtitleLabel"
-	_desc_lbl.text = (
-		"Мутация и выше редкость" if _compact
-		else "78% мутация · выше ступень и редкость"
-	)
-	var ic_px: float = 28.0 if _compact else 34.0
+	_desc_lbl.visible = not _compact
+	_desc_lbl.text = "78% мутация · выше ступень и редкость"
+	var ic_px: float = 26.0 if _compact else 34.0
 	_icon_rect.custom_minimum_size = Vector2(ic_px, ic_px)
 
 

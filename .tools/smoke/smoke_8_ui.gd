@@ -17,6 +17,7 @@ func _ready() -> void:
 	await _test_keys_f11_esc_browse(main)
 	await _test_settings_and_reset(main)
 	await _test_stage3_hooks_and_arena_flow(main)
+	await _test_compact_primary_above_fold(main)
 	await _test_scans(main)
 	await _test_50_pets_perf(main)
 	UiWindow.clear_override()
@@ -281,6 +282,60 @@ func _test_stage3_hooks_and_arena_flow(main) -> void:
 		leg_scr.emit_signal("recipe_requested", "2_6_4")
 		await wait(0.25)
 		check(main.current_tab == "lab", "recipe_requested navigates to lab")
+
+
+func _check_btn_above_fold(main: Control, btn_text: String, ctx: String) -> void:
+	var btns: Array[Button] = find_buttons(main, btn_text)
+	check(not btns.is_empty(), "%s: button «%s» exists" % [ctx, btn_text])
+	if btns.is_empty():
+		return
+	var btn: Button = btns[0]
+	var vp_rect: Rect2 = main.get_viewport_rect()
+	var nav_rect: Rect2 = main.nav_bar.get_global_rect()
+	var r: Rect2 = btn.get_global_rect()
+	var in_vp: bool = (
+		btn.is_visible_in_tree()
+		and r.position.x >= -1.0
+		and r.end.x <= vp_rect.size.x + 1.0
+		and r.position.y >= -1.0
+		and r.end.y <= vp_rect.size.y + 1.0
+	)
+	var above_nav: bool = r.end.y <= nav_rect.position.y + 1.0
+	check(
+		in_vp and above_nav,
+		"%s: «%s» fully above fold & above NavBar (rect=%s, vp=%s, nav_y=%.0f)"
+		% [ctx, btn_text, r, vp_rect.size, nav_rect.position.y]
+	)
+
+
+func _test_compact_primary_above_fold(main) -> void:
+	var root_win: Window = get_tree().root
+	var orig_sz: Vector2i = root_win.size
+	root_win.size = Vector2i(1280, 820)
+	UiWindow.set_override(true, 1.5)
+	await frames(4)
+	var arena_scr: ScreenBase = main.get_screen("arena")
+
+	main._show_tab("arena")
+	await wait(0.25)
+	await frames(3)
+	_check_btn_above_fold(main, "В бой", "compact/arena_prep")
+
+	arena_scr.select_trial_for_prep(0)
+	await frames(3)
+	_check_btn_above_fold(main, "В бой", "compact/arena_prep_trial")
+	arena_scr.selected_trial_idx = -1
+	arena_scr.show_prep()
+	await frames(2)
+
+	main._show_tab("lab")
+	await wait(0.25)
+	await frames(3)
+	_check_btn_above_fold(main, "Скрестить", "compact/lab")
+
+	UiWindow.set_override(false, 1.0)
+	root_win.size = orig_sz
+	await frames(3)
 
 
 func _make_sample_result() -> Dictionary:

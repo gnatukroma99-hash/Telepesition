@@ -12,10 +12,13 @@ script = ExtResource("1_lab")
 [node name="Card" type="PanelContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_type_variation = &"CardPanel"
 
 [node name="MainVBox" type="VBoxContainer" parent="Card"]
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 12
 
 [node name="HeaderRow" type="HBoxContainer" parent="Card/MainVBox"]
@@ -45,12 +48,24 @@ horizontal_alignment = 2
 vertical_alignment = 1
 autowrap_mode = 3
 
+[node name="CompactScroll" type="ScrollContainer" parent="Card/MainVBox"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CompactScrollVBox" type="VBoxContainer" parent="Card/MainVBox/CompactScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
 [node name="StageRow" type="HBoxContainer" parent="Card/MainVBox"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="SlotA" type="Button" parent="Card/MainVBox/StageRow"]
-custom_minimum_size = Vector2(220, 340)
+custom_minimum_size = Vector2(220, 392)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -69,17 +84,18 @@ theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 12
 
-[node name="VBox" type="VBoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin"]
+[node name="ContentBox" type="BoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+vertical = true
+
+[node name="TopBar" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="TopBar" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="RoleLabel" type="Label" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox/TopBar"]
+[node name="RoleLabel" type="Label" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
@@ -87,14 +103,14 @@ theme_type_variation = &"DimLabel"
 text = "Родитель 1"
 vertical_alignment = 1
 
-[node name="ChangeHint" type="Label" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox/TopBar"]
+[node name="ChangeHint" type="Label" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox/TopBar"]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"InfoLabel"
 text = "Сменить"
 vertical_alignment = 1
 
-[node name="Showcase" type="PanelContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox"]
+[node name="Showcase" type="PanelContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox"]
 custom_minimum_size = Vector2(0, 224)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -102,13 +118,20 @@ size_flags_vertical = 3
 mouse_filter = 2
 theme_type_variation = &"CardPanelR1"
 
-[node name="Holder" type="Control" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox/Showcase"]
+[node name="Holder" type="Control" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox/Showcase"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="NameLabel" type="Label" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox"]
+[node name="InfoCol" type="VBoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="NameLabel" type="Label" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"NameLabelR1"
@@ -117,24 +140,24 @@ horizontal_alignment = 1
 vertical_alignment = 1
 text_overrun_behavior = 3
 
-[node name="MetaRow" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox"]
+[node name="MetaRow" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="Stars" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox/MetaRow" instance=ExtResource("2_stars")]
+[node name="Stars" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox/InfoCol/MetaRow" instance=ExtResource("2_stars")]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="TierLabel" type="Label" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox/MetaRow"]
+[node name="TierLabel" type="Label" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox/InfoCol/MetaRow"]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"ChipLabel"
 text = "Ступ. I"
 vertical_alignment = 1
 
-[node name="Elements" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/VBox"]
+[node name="Elements" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotA/Margin/ContentBox/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
@@ -149,7 +172,7 @@ theme_override_constants/separation = 4
 alignment = 1
 
 [node name="ConnectorIcon" type="TextureRect" parent="Card/MainVBox/StageRow/CompactConnector"]
-custom_minimum_size = Vector2(36, 36)
+custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 mouse_filter = 2
 expand_mode = 1
@@ -274,7 +297,7 @@ vertical_alignment = 1
 autowrap_mode = 3
 
 [node name="SlotB" type="Button" parent="Card/MainVBox/StageRow"]
-custom_minimum_size = Vector2(220, 340)
+custom_minimum_size = Vector2(220, 392)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -293,17 +316,18 @@ theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 12
 
-[node name="VBox" type="VBoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin"]
+[node name="ContentBox" type="BoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+vertical = true
+
+[node name="TopBar" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="TopBar" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 6
-
-[node name="RoleLabel" type="Label" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox/TopBar"]
+[node name="RoleLabel" type="Label" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
@@ -311,14 +335,14 @@ theme_type_variation = &"DimLabel"
 text = "Родитель 2"
 vertical_alignment = 1
 
-[node name="ChangeHint" type="Label" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox/TopBar"]
+[node name="ChangeHint" type="Label" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox/TopBar"]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"InfoLabel"
 text = "Сменить"
 vertical_alignment = 1
 
-[node name="Showcase" type="PanelContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox"]
+[node name="Showcase" type="PanelContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox"]
 custom_minimum_size = Vector2(0, 224)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -326,13 +350,20 @@ size_flags_vertical = 3
 mouse_filter = 2
 theme_type_variation = &"CardPanelR1"
 
-[node name="Holder" type="Control" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox/Showcase"]
+[node name="Holder" type="Control" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox/Showcase"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="NameLabel" type="Label" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox"]
+[node name="InfoCol" type="VBoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="NameLabel" type="Label" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"NameLabelR1"
@@ -341,24 +372,24 @@ horizontal_alignment = 1
 vertical_alignment = 1
 text_overrun_behavior = 3
 
-[node name="MetaRow" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox"]
+[node name="MetaRow" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="Stars" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox/MetaRow" instance=ExtResource("2_stars")]
+[node name="Stars" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox/InfoCol/MetaRow" instance=ExtResource("2_stars")]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="TierLabel" type="Label" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox/MetaRow"]
+[node name="TierLabel" type="Label" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox/InfoCol/MetaRow"]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"ChipLabel"
 text = "Ступ. I"
 vertical_alignment = 1
 
-[node name="Elements" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/VBox"]
+[node name="Elements" type="HBoxContainer" parent="Card/MainVBox/StageRow/SlotB/Margin/ContentBox/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6

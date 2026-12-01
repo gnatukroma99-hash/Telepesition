@@ -1,8 +1,9 @@
 class_name ArenaPrep
 extends VBoxContainer
-## Pre-battle preparation screen: header (normal or Trial N), two-column matchup
-## («Твоя команда» left with read-only CreatureCards, «Соперники» right with portrait,
-## level, elements, rarity), and action buttons («В бой», «Испытания», «Сменить команду»).
+## Pre-battle preparation screen: scrollable matchup body (header + two columns:
+## «Твоя команда» left, «Соперники» right) and a sticky bottom action row
+## («В бой», «Испытания», «Сменить команду») pinned above NavBar.
+## In compact mode uses slim 1-row cards so all 3 team + 3 enemy units fit without scrolling.
 
 signal fight_pressed
 signal trials_pressed
@@ -16,6 +17,12 @@ const RARITY_STARS_SCENE: PackedScene = preload("res://ui/rarity_stars.tscn")
 var _compact: bool = false
 var _can_fight: bool = false
 var _built: bool = false
+var _last_team: Array = []
+var _last_enemies: Array = []
+var _last_trial_idx: int = -1
+
+var _scroll_body: ScrollContainer
+var _body_vbox: VBoxContainer
 
 var _header_panel: PanelContainer
 var _header_icon: TextureRect
@@ -25,18 +32,24 @@ var _clear_trial_btn: Button
 
 var _columns_box: HBoxContainer
 var _team_panel: PanelContainer
+var _team_title_lbl: Label
 var _team_count_lbl: Label
 var _team_cards_box: VBoxContainer
+var _team_compact_box: VBoxContainer
 var _team_hint_lbl: Label
 var _empty_box: VBoxContainer
 var _empty_home_btn: Button
 var _team_card_pool: Array[CreatureCard] = []
+var _team_compact_pool: Array[Dictionary] = []
 
 var _enemy_panel: PanelContainer
 var _enemy_icon: TextureRect
+var _enemy_title_lbl: Label
 var _enemy_meta_lbl: Label
 var _enemy_cards_box: VBoxContainer
+var _enemy_compact_box: VBoxContainer
 var _enemy_card_pool: Array[Dictionary] = []
+var _enemy_compact_pool: Array[Dictionary] = []
 
 var _actions_row: HBoxContainer
 var _fight_btn: Button
@@ -58,10 +71,18 @@ func set_compact(on: bool) -> void:
 		return
 	_compact = on
 	_apply_compact()
+	if _built and (not _last_team.is_empty() or not _last_enemies.is_empty() or _last_trial_idx >= 0):
+		bind(_last_team, _last_enemies, _last_trial_idx)
 
 
 func bind(team_units: Array, enemies: Array, trial_idx: int = -1) -> void:
 	_ensure_built()
+	_last_team = team_units
+	_last_enemies = enemies
+	_last_trial_idx = trial_idx
+	if is_instance_valid(_scroll_body):
+		_scroll_body.scroll_vertical = 0
+
 	var is_trial: bool = trial_idx >= 0 and trial_idx < GameData.TRIALS.size()
 	_bind_header(is_trial, trial_idx)
 	_bind_team(team_units)
@@ -87,18 +108,24 @@ func _bind_header(is_trial: bool, trial_idx: int) -> void:
 		var rec_lvl: int = int(tr_cfg["lvl"])
 		var reward: int = int(tr_cfg["reward"])
 		var is_done: bool = trial_idx in GameData.trials_done
-		_header_panel.theme_type_variation = &"CardPanelR4"
+		_header_panel.visible = true
+		_header_panel.theme_type_variation = &"RarityPlateR4"
 		_header_icon.texture = UiIcons.get_icon("trophy")
 		_header_title.text = "Испытание %d: %s" % [trial_idx + 1, leg_name]
-		_header_sub.text = (
-			"Пройдено · Рекомендуемый уровень: %d" % rec_lvl if is_done
-			else "Рекомендуемый уровень: %d · Награда: %d пузи-крема" % [
-				rec_lvl, reward
-			]
-		)
+		if _compact:
+			_header_sub.text = (
+				"Пройдено · Ур. %d" % rec_lvl if is_done
+				else "Рек. ур. %d · Награда %d" % [rec_lvl, reward]
+			)
+		else:
+			_header_sub.text = (
+				"Пройдено · Рекомендуемый уровень: %d" % rec_lvl if is_done
+				else "Рекомендуемый уровень: %d · Награда: %d пузи-крема" % [rec_lvl, reward]
+			)
 		_header_sub.visible = true
 		_clear_trial_btn.visible = true
 	else:
+		_header_panel.visible = not _compact
 		_header_panel.theme_type_variation = &"CardPanel"
 		_header_icon.texture = UiIcons.get_icon("swords")
 		_header_title.text = "Подготовка к бою"
@@ -111,34 +138,38 @@ func _bind_team(team_units: Array) -> void:
 	_team_count_lbl.text = "%d / %d" % [n, GameData.TEAM_SIZE]
 	var is_empty: bool = n == 0
 	_empty_box.visible = is_empty
-	_team_cards_box.visible = not is_empty
+	_team_cards_box.visible = not is_empty and not _compact
+	_team_compact_box.visible = not is_empty and _compact
+	_team_panel.theme_type_variation = &"InnerPanel" if _compact else &"CardPanel"
 
-	while _team_card_pool.size() < n:
-		var card: CreatureCard = CREATURE_CARD_SCENE.instantiate() as CreatureCard
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.focus_mode = Control.FOCUS_NONE
-		card.set_compact(_compact)
-		_team_cards_box.add_child(card)
-		_team_card_pool.append(card)
-
-	for i in range(_team_card_pool.size()):
-		var card: CreatureCard = _team_card_pool[i]
-		if i < n:
-			var p: Dictionary = team_units[i]
-			card.visible = true
-			card.set_compact(_compact)
-			card.bind(p)
-			card.set_selected(false)
-			card.set_in_team(true)
-			if card.has_method("set_read_only"):
-				card.call("set_read_only", true)
+	if _compact:
+		_bind_compact_pool(_team_compact_box, _team_compact_pool, team_units, false)
+	else:
+		while _team_card_pool.size() < n:
+			var card: CreatureCard = CREATURE_CARD_SCENE.instantiate() as CreatureCard
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card.focus_mode = Control.FOCUS_NONE
+			card.set_compact(false)
+			_team_cards_box.add_child(card)
+			_team_card_pool.append(card)
+		for i in range(_team_card_pool.size()):
+			var card: CreatureCard = _team_card_pool[i]
+			if i < n:
+				var p: Dictionary = team_units[i]
+				card.visible = true
+				card.set_compact(false)
+				card.bind(p)
+				card.set_selected(false)
+				card.set_in_team(true)
+				if card.has_method("set_read_only"):
+					card.call("set_read_only", true)
+				else:
+					card.disabled = false
+					card.mouse_filter = Control.MOUSE_FILTER_PASS
 			else:
-				card.disabled = false
-				card.mouse_filter = Control.MOUSE_FILTER_PASS
-		else:
-			card.visible = false
+				card.visible = false
 
-	var show_hint: bool = not is_empty and n < GameData.TEAM_SIZE
+	var show_hint: bool = not is_empty and not _compact and n < GameData.TEAM_SIZE
 	_team_hint_lbl.visible = show_hint
 	if show_hint:
 		_team_hint_lbl.text = "В команде %d из %d — можно добавить в Супердоме" % [
@@ -147,7 +178,10 @@ func _bind_team(team_units: Array) -> void:
 
 
 func _bind_enemies(enemies: Array, is_trial: bool) -> void:
-	_enemy_panel.theme_type_variation = &"CardPanelR5" if is_trial else &"CardPanel"
+	if _compact:
+		_enemy_panel.theme_type_variation = &"InnerPanel"
+	else:
+		_enemy_panel.theme_type_variation = &"CardPanelR5" if is_trial else &"CardPanel"
 	_enemy_icon.texture = UiIcons.get_icon("trophy" if is_trial else "target")
 
 	var count: int = enemies.size()
@@ -165,6 +199,12 @@ func _bind_enemies(enemies: Array, is_trial: bool) -> void:
 	else:
 		_enemy_meta_lbl.text = "%d · Ур. %d–%d" % [count, min_lvl, max_lvl]
 
+	_enemy_cards_box.visible = not _compact
+	_enemy_compact_box.visible = _compact
+	if _compact:
+		_bind_compact_pool(_enemy_compact_box, _enemy_compact_pool, enemies, true)
+		return
+
 	while _enemy_card_pool.size() < count:
 		var entry: Dictionary = _create_enemy_row()
 		var panel: PanelContainer = entry["root"]
@@ -181,6 +221,56 @@ func _bind_enemies(enemies: Array, is_trial: bool) -> void:
 			root_p.visible = false
 
 
+func _bind_compact_pool(
+	container: VBoxContainer, pool: Array[Dictionary], units: Array, show_boss: bool
+) -> void:
+	var n: int = units.size()
+	while pool.size() < n:
+		var entry: Dictionary = _create_compact_row()
+		var root_p: PanelContainer = entry["root"]
+		container.add_child(root_p)
+		pool.append(entry)
+	for i in range(pool.size()):
+		var entry: Dictionary = pool[i]
+		var root_p: PanelContainer = entry["root"]
+		if i < n:
+			root_p.visible = true
+			_bind_compact_entry(entry, units[i], show_boss)
+		else:
+			root_p.visible = false
+
+
+func _bind_compact_entry(entry: Dictionary, unit: Dictionary, show_boss: bool) -> void:
+	var rar: int = clampi(int(unit.get("rar", 1)), 1, 5)
+	var lvl: int = int(unit.get("lvl", 1))
+	var nm: String = GameData.display_name(unit)
+	var root_p: PanelContainer = entry["root"]
+	root_p.theme_type_variation = StringName("RarityPlateR%d" % rar)
+
+	var portrait: TextureRect = entry["portrait"]
+	Portraits.bind_portrait(portrait, unit, 128)
+
+	var name_lbl: Label = entry["name_lbl"]
+	name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
+	name_lbl.text = nm
+
+	var boss_tag: Label = entry["boss_tag"]
+	boss_tag.visible = show_boss and bool(unit.get("boss", false))
+
+	var e1: int = int(unit.get("e1", 0))
+	var e2: int = int(unit.get("e2", e1))
+	var el1: TextureRect = entry["el1"]
+	var el2: TextureRect = entry["el2"]
+	el1.texture = UiIcons.element(e1)
+	el1.visible = el1.texture != null
+	var has_e2: bool = e2 != e1 and e2 >= 0 and e2 < GameData.ELEMENTS.size()
+	el2.texture = UiIcons.element(e2) if has_e2 else null
+	el2.visible = has_e2 and el2.texture != null
+
+	var lvl_lbl: Label = entry["lvl_lbl"]
+	lvl_lbl.text = "Ур.%d" % lvl
+
+
 func _bind_enemy_entry(entry: Dictionary, en: Dictionary) -> void:
 	var rar: int = clampi(int(en.get("rar", 1)), 1, 5)
 	var lvl: int = int(en.get("lvl", 1))
@@ -192,8 +282,7 @@ func _bind_enemy_entry(entry: Dictionary, en: Dictionary) -> void:
 	root_p.theme_type_variation = StringName("CardPanelR%d" % rar)
 
 	var portrait: TextureRect = entry["portrait"]
-	var p_sz: float = 48.0 if _compact else 56.0
-	portrait.custom_minimum_size = Vector2(p_sz, p_sz)
+	portrait.custom_minimum_size = Vector2(56.0, 56.0)
 	Portraits.bind_portrait(portrait, en, 128)
 
 	var name_lbl: Label = entry["name_lbl"]
@@ -252,6 +341,59 @@ func _setup_element_chip(chip: IconChip, el_idx: int) -> void:
 		"Стихия: %s" % en_name,
 		StringName("ElementChip_" + eid)
 	)
+
+
+func _create_compact_row() -> Dictionary:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.theme_type_variation = &"RarityPlateR1"
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	panel.add_child(row)
+
+	var portrait := TextureRect.new()
+	portrait.custom_minimum_size = Vector2(44.0, 44.0)
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(portrait)
+
+	var name_lbl := Label.new()
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.theme_type_variation = &"NameLabelR1"
+	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(name_lbl)
+
+	var boss_tag := Label.new()
+	boss_tag.theme_type_variation = &"TagBadLabel"
+	boss_tag.text = "БОСС"
+	boss_tag.visible = false
+	boss_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(boss_tag)
+
+	var el1 := _make_icon_rect("", 20.0)
+	var el2 := _make_icon_rect("", 20.0)
+	row.add_child(el1)
+	row.add_child(el2)
+
+	var lvl_lbl := Label.new()
+	lvl_lbl.theme_type_variation = &"ChipLabel"
+	lvl_lbl.text = "Ур.1"
+	lvl_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(lvl_lbl)
+
+	return {
+		"root": panel,
+		"portrait": portrait,
+		"name_lbl": name_lbl,
+		"boss_tag": boss_tag,
+		"el1": el1,
+		"el2": el2,
+		"lvl_lbl": lvl_lbl,
+	}
 
 
 func _create_enemy_row() -> Dictionary:
@@ -355,6 +497,19 @@ func _ensure_built() -> void:
 	if _built:
 		return
 	_built = true
+	_scroll_body = ScrollContainer.new()
+	_scroll_body.name = "PrepBodyScroll"
+	_scroll_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll_body.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_scroll_body)
+
+	_body_vbox = VBoxContainer.new()
+	_body_vbox.name = "PrepBodyVBox"
+	_body_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body_vbox.add_theme_constant_override("separation", 8)
+	_scroll_body.add_child(_body_vbox)
+
 	_build_header()
 	_build_columns()
 	_build_actions()
@@ -365,13 +520,13 @@ func _build_header() -> void:
 	_header_panel.name = "PrepHeader"
 	_header_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_header_panel.theme_type_variation = &"CardPanel"
-	add_child(_header_panel)
+	_body_vbox.add_child(_header_panel)
 
 	var hdr_row := HBoxContainer.new()
-	hdr_row.add_theme_constant_override("separation", 12)
+	hdr_row.add_theme_constant_override("separation", 10)
 	_header_panel.add_child(hdr_row)
 
-	_header_icon = _make_icon_rect("swords", 32.0)
+	_header_icon = _make_icon_rect("swords", 28.0)
 	hdr_row.add_child(_header_icon)
 
 	var title_vb := VBoxContainer.new()
@@ -408,8 +563,8 @@ func _build_columns() -> void:
 	_columns_box = HBoxContainer.new()
 	_columns_box.name = "MatchupColumns"
 	_columns_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_columns_box.add_theme_constant_override("separation", 14)
-	add_child(_columns_box)
+	_columns_box.add_theme_constant_override("separation", 12)
+	_body_vbox.add_child(_columns_box)
 
 	# Left column: Player team
 	_team_panel = PanelContainer.new()
@@ -425,13 +580,13 @@ func _build_columns() -> void:
 	var team_hdr := HBoxContainer.new()
 	team_hdr.add_theme_constant_override("separation", 8)
 	team_vb.add_child(team_hdr)
-	team_hdr.add_child(_make_icon_rect("team", 24.0))
+	team_hdr.add_child(_make_icon_rect("team", 22.0))
 
-	var team_title := Label.new()
-	team_title.theme_type_variation = &"SubtitleLabel"
-	team_title.text = "Твоя команда"
-	team_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	team_hdr.add_child(team_title)
+	_team_title_lbl = Label.new()
+	_team_title_lbl.theme_type_variation = &"SubtitleLabel"
+	_team_title_lbl.text = "Твоя команда"
+	_team_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	team_hdr.add_child(_team_title_lbl)
 
 	var team_chip := PanelContainer.new()
 	team_chip.theme_type_variation = &"ChipPanel"
@@ -449,6 +604,13 @@ func _build_columns() -> void:
 	_team_cards_box.add_theme_constant_override("separation", 6)
 	team_vb.add_child(_team_cards_box)
 
+	_team_compact_box = VBoxContainer.new()
+	_team_compact_box.name = "TeamCompactBox"
+	_team_compact_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_team_compact_box.add_theme_constant_override("separation", 6)
+	_team_compact_box.visible = false
+	team_vb.add_child(_team_compact_box)
+
 	_team_hint_lbl = Label.new()
 	_team_hint_lbl.theme_type_variation = &"DimLabel"
 	_team_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -460,11 +622,11 @@ func _build_columns() -> void:
 	_empty_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_empty_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_empty_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_empty_box.add_theme_constant_override("separation", 12)
+	_empty_box.add_theme_constant_override("separation", 10)
 	_empty_box.visible = false
 	team_vb.add_child(_empty_box)
 
-	var warn_icon: TextureRect = _make_icon_rect("warning", 44.0)
+	var warn_icon: TextureRect = _make_icon_rect("warning", 36.0)
 	warn_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_empty_box.add_child(warn_icon)
 
@@ -506,14 +668,14 @@ func _build_columns() -> void:
 	en_hdr.add_theme_constant_override("separation", 8)
 	en_vb.add_child(en_hdr)
 
-	_enemy_icon = _make_icon_rect("target", 24.0)
+	_enemy_icon = _make_icon_rect("target", 22.0)
 	en_hdr.add_child(_enemy_icon)
 
-	var en_title := Label.new()
-	en_title.theme_type_variation = &"SubtitleLabel"
-	en_title.text = "Соперники"
-	en_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	en_hdr.add_child(en_title)
+	_enemy_title_lbl = Label.new()
+	_enemy_title_lbl.theme_type_variation = &"SubtitleLabel"
+	_enemy_title_lbl.text = "Соперники"
+	_enemy_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	en_hdr.add_child(_enemy_title_lbl)
 
 	var en_chip := PanelContainer.new()
 	en_chip.theme_type_variation = &"ChipPanel"
@@ -531,6 +693,13 @@ func _build_columns() -> void:
 	_enemy_cards_box.add_theme_constant_override("separation", 6)
 	en_vb.add_child(_enemy_cards_box)
 
+	_enemy_compact_box = VBoxContainer.new()
+	_enemy_compact_box.name = "EnemyCompactBox"
+	_enemy_compact_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_enemy_compact_box.add_theme_constant_override("separation", 6)
+	_enemy_compact_box.visible = false
+	en_vb.add_child(_enemy_compact_box)
+
 
 func _build_actions() -> void:
 	_actions_row = HBoxContainer.new()
@@ -545,7 +714,7 @@ func _build_actions() -> void:
 	_fight_btn.text = "В бой"
 	_fight_btn.icon = UltButton.sized_icon(UiIcons.get_icon("swords"), 24)
 	_fight_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fight_btn.size_flags_stretch_ratio = 1.5
+	_fight_btn.size_flags_stretch_ratio = 1.6
 	_fight_btn.pressed.connect(func() -> void: fight_pressed.emit())
 	_actions_row.add_child(_fight_btn)
 
@@ -562,13 +731,14 @@ func _build_actions() -> void:
 	_team_btn.text = "Сменить команду"
 	_team_btn.icon = UltButton.sized_icon(UiIcons.get_icon("team"), 22)
 	_team_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_team_btn.tooltip_text = "Сменить состав команды в Супердоме"
 	_team_btn.pressed.connect(func() -> void: change_team_pressed.emit())
 	_actions_row.add_child(_team_btn)
 
 
 func _make_icon_rect(icon_id: String, px: float) -> TextureRect:
 	var tr := TextureRect.new()
-	tr.texture = UiIcons.get_icon(icon_id)
+	tr.texture = UiIcons.get_icon(icon_id) if not icon_id.is_empty() else null
 	tr.custom_minimum_size = Vector2(px, px)
 	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -581,20 +751,29 @@ func _apply_compact() -> void:
 	if not _built:
 		return
 	add_theme_constant_override("separation", 6 if _compact else 8)
+	_body_vbox.add_theme_constant_override("separation", 6 if _compact else 8)
 	_columns_box.add_theme_constant_override("separation", UiTokens.SP_1 if _compact else 12)
 	_actions_row.add_theme_constant_override("separation", UiTokens.SP_1 if _compact else 12)
-	_header_title.theme_type_variation = &"SubtitleLabel" if _compact else &"TitleLabel"
+	_header_title.theme_type_variation = &"ChipLabel" if _compact else &"TitleLabel"
+	_team_title_lbl.theme_type_variation = &"ChipLabel" if _compact else &"SubtitleLabel"
+	_enemy_title_lbl.theme_type_variation = &"ChipLabel" if _compact else &"SubtitleLabel"
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else 50)
 	_fight_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_trials_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_team_btn.custom_minimum_size = Vector2(0.0, btn_h)
-	_clear_trial_btn.custom_minimum_size = Vector2(
-		160.0, float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
-	)
-	_empty_home_btn.custom_minimum_size = Vector2(220.0, btn_h)
-	for card: CreatureCard in _team_card_pool:
-		card.set_compact(_compact)
-	var p_sz: float = 48.0 if _compact else 56.0
-	for entry: Dictionary in _enemy_card_pool:
-		var portrait: TextureRect = entry["portrait"]
-		portrait.custom_minimum_size = Vector2(p_sz, p_sz)
+	_team_btn.text = "Команда" if _compact else "Сменить команду"
+	if _compact:
+		_clear_trial_btn.theme_type_variation = &"IconButton"
+		_clear_trial_btn.text = ""
+		_clear_trial_btn.icon = UiIcons.get_icon("close")
+		_clear_trial_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_clear_trial_btn.expand_icon = true
+		_clear_trial_btn.custom_minimum_size = Vector2(btn_h, btn_h)
+	else:
+		_clear_trial_btn.theme_type_variation = &"GhostButton"
+		_clear_trial_btn.text = "Обычный бой"
+		_clear_trial_btn.icon = UltButton.sized_icon(UiIcons.get_icon("close"), 20)
+		_clear_trial_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_clear_trial_btn.expand_icon = false
+		_clear_trial_btn.custom_minimum_size = Vector2(160.0, float(UiTokens.TOUCH_MIN))
+	_empty_home_btn.custom_minimum_size = Vector2(200.0, btn_h)

@@ -163,6 +163,7 @@ func _build_root_layout() -> void:
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.resized.connect(_sync_content_size)
 	vbox.add_child(_scroll)
 
 	_content_pad = MarginContainer.new()
@@ -244,8 +245,17 @@ func _sync_content_size() -> void:
 	var scr: ScreenBase = _screens[current_tab]
 	var w: float = content_box.size.x
 	var min_h: float = scr.get_combined_minimum_size().y
-	content_box.custom_minimum_size.y = min_h
-	scr.size = Vector2(w, min_h)
+	var target_h: float = min_h
+	if scr.uses_viewport_height() and is_instance_valid(_scroll) and is_instance_valid(_content_pad):
+		var pad_v: float = float(
+			_content_pad.get_theme_constant("margin_top")
+			+ _content_pad.get_theme_constant("margin_bottom")
+		)
+		var avail_h: float = maxf(0.0, _scroll.size.y - pad_v)
+		if avail_h > 0.0:
+			target_h = avail_h
+	content_box.custom_minimum_size.y = target_h
+	scr.size = Vector2(w, target_h)
 
 
 func _on_view_creature_requested(uid: int) -> void:

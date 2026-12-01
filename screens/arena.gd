@@ -97,6 +97,10 @@ func can_leave(next_tab: String) -> bool:
 	return true
 
 
+func uses_viewport_height() -> bool:
+	return is_instance_valid(prep) and prep.visible
+
+
 func handle_back() -> bool:
 	if is_instance_valid(surrender_dialog) and surrender_dialog.visible:
 		_pending_next_tab = ""
@@ -125,6 +129,7 @@ func show_prep() -> void:
 		prep.set_compact(_compact)
 		prep.bind(GameData.team_units(), prep_enemies, selected_trial_idx)
 		prep.visible = true
+	minimum_size_changed.emit()
 
 
 func open_trials() -> void:
@@ -230,6 +235,7 @@ func launch_battle(
 	if not arena.battle_finished.is_connected(_on_battle_finished):
 		arena.battle_finished.connect(_on_battle_finished)
 	arena.start_battle(my_team, enemies, practice, trial_idx)
+	minimum_size_changed.emit()
 
 
 func show_result_preview(won: bool, res: Dictionary, is_practice: bool = false) -> BattleResult:
@@ -340,6 +346,7 @@ func _build_result_card(won: bool, res: Dictionary, is_practice: bool) -> Battle
 			show_prep()
 	)
 	card.home_pressed.connect(func() -> void: navigate_requested.emit("home"))
+	minimum_size_changed.emit()
 	return card
 
 

@@ -28,12 +28,17 @@ func _ready() -> void:
 	await frames(5)
 	await _shot("aflow_prep_compact")
 
-	# 2) Prep with Trial 1 selected
+	# 2) Prep with Trial 1 selected (normal + compact)
 	await _set_view(Vector2i(1280, 820), false, 1.0, true)
 	arena_scr.select_trial_for_prep(0)
 	await wait(0.45)
 	await frames(5)
 	await _shot("aflow_prep_trial")
+
+	await _set_view(Vector2i(1280, 820), true, 1.5, true)
+	await frames(5)
+	await _shot("aflow_prep_trial_compact")
+	await _set_view(Vector2i(1280, 820), false, 1.0, true)
 
 	# 3) Prep with empty team
 	var saved_team: Array = GameData.team.duplicate()

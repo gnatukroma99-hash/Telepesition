@@ -157,6 +157,11 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   materials queued. Fix in ui/legend_detail.gd only (single bind point, _shown_model_key). Carry-over (stage 4/5):
   make Tubby3D/Legend3D setup() safe against two calls in one frame (hide + free next frame), any fast rebind can hit it.
   Full check #1 snapshot predates G's fix -> rerun shot_legends + shot_arena_ult myself after it.
+  PC crashed ~20:45 (user «у меня пк вылетел продолжай»). Full check #1 had reached: import/run/winrun, smoke 1-9,
+  116 tests, 16 shot scenes = all 0/0 except shot_legends + shot_arena_ult (the material-null errors G fixed).
+  Commit afc1dc5 (G fix + check.ps1 -ShotFilter comma list). Catch-up run: -Lint + shots legends/arena_ult/theme/ui.
+  Phone review: home + legends compact OK; prep «В бой» and lab «Скрестить» are below the fold in compact -> sent A
+  (sticky action row, compact prep cards, smoke_8_ui CTA-visible check) and L (sticky action row, smaller slots).
 - 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.
