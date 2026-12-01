@@ -447,8 +447,6 @@ func _layout_2d_rigs() -> void:
 		en_rig.rig_scale = _en_rig_scale
 		en_rig.scale = Vector2(_en_rig_scale * en_rig.facing, _en_rig_scale)
 	if is_instance_valid(_platform_2d):
-		_platform_2d.position = Vector2.ZERO
-		_platform_2d.size = stage.size
 		_platform_2d.set_platforms(
 			lay["pl_foot"] as Vector2, lay["en_foot"] as Vector2, _pl_rig_scale, _en_rig_scale
 		)

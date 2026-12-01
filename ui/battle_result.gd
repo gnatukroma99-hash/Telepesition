@@ -57,9 +57,7 @@ func bind(data: Dictionary) -> void:
 		_header_icon.texture = UiIcons.get_icon("swords")
 		_header_lbl.theme_type_variation = &"TitleLabel"
 		_header_lbl.text = "Тренировка"
-		_status_badge.visible = true
-		_status_badge.theme_type_variation = &"TagGoodLabel" if won else &"TagBadLabel"
-		_status_badge.text = "Победа" if won else "Завершено"
+		_status_badge.visible = false
 		_practice_lbl.text = (
 			"Победа в тренировочном бою — без наград и опыта." if won
 			else "Тренировочный бой завершён — без наград и опыта."
@@ -69,9 +67,7 @@ func bind(data: Dictionary) -> void:
 		_header_icon.texture = UiIcons.get_icon("trophy" if won else "warning")
 		_header_lbl.theme_type_variation = &"TitleLabel"
 		_header_lbl.text = "Победа!" if won else "Поражение"
-		_status_badge.visible = true
-		_status_badge.theme_type_variation = &"TagGoodLabel" if won else &"TagBadLabel"
-		_status_badge.text = "Победа" if won else "Поражение"
+		_status_badge.visible = false
 
 	_practice_lbl.visible = is_prac
 	_reward_row.visible = not is_prac
@@ -89,6 +85,9 @@ func bind(data: Dictionary) -> void:
 	if t_idx >= 0:
 		var passed: bool = bool(res.get("trial_passed", false))
 		var first_c: bool = bool(res.get("first_clear", false))
+		_status_badge.visible = true
+		_status_badge.theme_type_variation = &"TagGoodLabel" if passed else &"TagBadLabel"
+		_status_badge.text = "Испытание %d" % (t_idx + 1)
 		if passed and first_c and t_idx < GameData.TRIALS.size():
 			var bonus: int = int(GameData.TRIALS[t_idx]["reward"])
 			_trial_lbl.text = "Испытание %d пройдено впервые! Бонус +%d пузи-крема" % [

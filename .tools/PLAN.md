@@ -133,6 +133,20 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   plate vs reserves, material-null errors, battle smokes/shots -> programmatic start, surrender asserts); P2 GPU
   post-pass bake speed. Then orchestrator: full check, PNG review, remove LegendsScreen.trial_requested, commit,
   merge --no-ff, push, zip tubbytopia_stage3.zip, report; then stage 7 APK.
+  Partial full check ~16:00 (cut by a server restart after smoke_9): import/run/winrun clean; smoke_1 + smoke_8 SCRIPT
+  ERROR Array->Array[int] at ui/reveal_overlay.gd:942 (L); smoke_6 warning «non-equal opposite anchors» (B);
+  smoke_1 warnings=0 that run; smoke_8 scans A=0 H=0 L=0 G=0, 50 pets 6.92 ms. Orchestrator removed
+  LegendsScreen.trial_requested (7244f3d). RESUMED 19:30 (user «продолжай», Neon OK): L, A, B, P2 in their own
+  sessions with the pending items + these findings.
+  Quota protection hit again at 19:31 (ping had passed); an automation timer resumed L/A/B/P2 at 20:04 (Neon OK).
+  P2 DONE: GPU post pass ui/portrait_post.gdshader (blend_disabled; 2x2 box downsample + un-premultiply + 2-ring
+  alpha-edge bleed), MSAA dropped (no visible gain over 2x supersampling); 2D bake 0.56 ms, 3D 11.5 ms cold /
+  3.05 ms warm (readback+finalize ~0.5 ms); 116 tests; PNGs identical (checked legends zoom).
+  L DONE: Array[int] fix, TV-egg capsule with antenna + glowing screen (on-brand, reviewed OK), additive rays with
+  radial falloff over a darkened backdrop, reveal rewritten as a _process state machine (no Tweens/awaits: that was
+  the exit leak). Carry-over: ui/reveal_overlay.gd is at 998 lines -> split it before stage 4 polishes the reveal.
+  A DONE: smoke_1 leak does not reproduce (3x --verbose 0 warnings; it was the reveal Tween leak L fixed), result
+  status pill only for trials («Испытание N»), trial titles wrap. Waiting for B only, then the full check.
 - 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.

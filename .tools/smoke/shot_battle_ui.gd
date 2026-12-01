@@ -106,6 +106,10 @@ func _ready() -> void:
 	await frames(3)
 	await _shot("bui_2d_compact_night")
 
+	var arena_scr: Node = main.get_screen("arena")
+	if arena_scr != null and arena_scr.has_method("clear_arena"):
+		arena_scr.clear_arena()
+	await frames(2)
 	Settings.set_graphics_3d(true)
 	main._start_practice("0_8_4")
 	await frames(6)
@@ -130,6 +134,7 @@ func _ready() -> void:
 	GameData.night_mode = true
 	DisplayServer.window_set_size(Vector2i(1280, 820))
 	main.queue_free()
+	Portraits.clear()
 	await frames(4)
 	finish()
 
