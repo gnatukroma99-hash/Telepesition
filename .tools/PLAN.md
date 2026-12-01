@@ -79,6 +79,89 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   the theme loads before fonts/SVGs are imported); ThemeGen patched to extend RefCounted (regenerate with
   `--headless --script res://ui/theme_gen_run.gd`); sound/music toggles mute buses Music/SFX (sounds = stage 6A);
   phone layout preview on PC: run with `-- --ui-compact --ui-scale=1.5`.
+- 3 IN PROGRESS (user «дальше»). Branch wip/stage3-agents, contract .tools/stage3_contract.md + GameData.display_name/
+  nick (c4559d1, 97 tests OK). Phase 1 (Neon xhigh): D data ses_dce990950ffeDEDvYMqkG5JaHY, P portraits/theme/icons
+  ses_dce98ce1dffeyIujLyBhzbGc1e, B battle UI ses_dce9899f7ffepVSBep6JH91v49. Phase 2 after D+P «PHASE 1 DONE»:
+  A (arena prep/result/surrender + main routing), H (home), L (lab + reveal), G (legends) = new sessions with
+  the same preamble (read contract §1/§2/§3 <owner>, spec lines, tools, harness rules, report format).
+  PAUSED: all three ended "Forbidden" (Neon quota) ~13:50. Partial work committed 81a88c1 (pushed): D = every §2.1
+  function + tests/test_stage3_data.gd written (its own check: smoke 1-9 OK, tests/lint result unknown); P = theme
+  variations + 13 icons + IconChip.set_clickable done, Portraits NOT started (no ui/portrait_cache.gd); B = ui/battle/
+  components created but battle_arena.gd mid-split at 1330 lines (over the gdlint limit). Asked the user: wait for
+  Neon or switch to Opus high. RESUME recipe: ping Neon; send each session «you were cut off by quota; your partial
+  work is in the tree (git diff c4559d1 -- <your files>); continue your task from the same prompt, fix what you left
+  broken»; if sessions expired, new sessions with the same prompts + that note.
+  User chose «Ждать Neon» again. Orchestrator review of D's partial work (its own check log): smoke 1-9 OK, tests
+  110/111 — only test_recipe_parents_performance_200 failed (32 ms > 20 ms, machine loaded by 3 checks); gdlint:
+  game_data.gd _is_better_recipe_candidate max-returns. Logic reviewed OK (rename/sanitize, sorted_roster,
+  legend_progress, recipe_parents bucket method is exact, mutate lock/distinct reroll). Relay to D on resume: compute
+  p_pair/p_tier in closed form from (count lo, count hi, tier) or memoize per bucket pair instead of building
+  _pair_dist/_tier_dist dictionaries ~2000 times, skip a-buckets with neither element, aim <= 10 ms idle; fix the
+  max-returns lint. B's lint at cut-off: 16 problems (battle_arena.gd 1330 lines, hp_plate.gd definitions order, …).
+  RESUMED 15:05 (user «продолжай», Neon ping OK): D, P, B continue in the same sessions with the notes above.
+  D DONE (PHASE 1 DONE, 111 tests, recipe_parents ~3 ms, lint 0). P's Portraits API exists (finishing tests/shots).
+  Phase 2 launched early (~15:45) with the shared brief .tools/stage3_phase2_brief.md (hooks first): A arena/shell
+  ses_dce424b72ffeRBbq71PZBKYMjm, H home ses_dce422303ffe155BLx9tJW2Jeg, L lab+reveal ses_dce41f802ffeYFBSRY0OFZX2q6,
+  G legends ses_dce41d3dcffeuz426Mw018y3j7. After merge: remove the unused LegendsScreen.trial_requested signal.
+  P PHASE 1 DONE (115 tests; bake 3D ~11 ms, 2D ~0.6 ms; 50-pet home 1.8 ms mean after baking). Sent P a polish
+  round: 3D portrait edges aliased (supersample/MSAA, fringe-free alpha) + legend framing too wide (wings shrink the
+  face). check.ps1: -Scenes now takes a comma list (via -File it arrived as one string).
+  P polish done (supersample 2x + MSAA, head-torso legend framing; looks right) but bake cost rose (3D 18 ms, 2D 6.9
+  ms: GDScript per-byte un-premultiply loop). Speed fix (GPU post pass, blend_disabled shader) runs in a NEW session
+  P2 ses_dce31a885ffeEphEryX0JFcafu (started without sessionID by mistake, then given full context).
+  LESSON: follow-ups MUST pass sessionID (a review for B also went to a fresh session ses_dce2fb9c6ffe…, stopped
+  before it touched anything).
+  G DONE (legends grid: 0 CreatureViews, portraits/art, silhouettes + lock + progress chip; LegendDetail overlay with
+  one lazy CreatureView, recipe track, recipe/practice buttons; shot_legends 12 PNGs reviewed = premium, accepted).
+  G saw 4 `ERROR: Parameter "material" is null` (gles3 material_storage) in a windowed practice run -> asked B.
+  Relayed to A: trials_panel.gd:89 GameData.SUPREMES -> SUPREME_LEGENDS. B review sent: log line cut at 1280,
+  compact skill names ellipsized, enemy plate vs reserve heads at 1600/1800.
+  H home reviewed (accepted; polish sent: 2-line card names, «Команда заполнена»). L DONE (lab accepted: facing
+  parents, preview with pair %, RarityChanceBar, MutagenToggle, picker; reveal 2.5-3.5 s) -> polish sent: capsule
+  looked like a Poké Ball (make an on-brand egg/TV capsule), flat opaque rays (radial falloff + additive), and a
+  WARNING(leak) at exit of shot_reveal.
+  H DONE (smoke_8_ui A=0 H=0 L=0 G=0, 50 pets 6.89 ms, shot_home 50 portraits avg 5.3 ms; StatBars fixed scales
+  [380,340,340,360,360]; SortFilterBar compact popup; CreatureView rarity rim + 2D platform). A reviewed (prep, trials
+  panel, result with per-fighter XP: good) -> polish to send with A's report: duplicate «Победа» chip next to the
+  «Победа!» header, trial 5 name ellipsized in the trials panel.
+  A DONE (prep/trials/surrender/result, routing, smoke_1/4/8 + shot_arena_flow, 115 tests, lint 0) -> sent: smoke_1
+  exit WARNING(leak) is NEW (stage 2 had 0) find with --verbose; drop the duplicate «Победа» pill; wrap trial titles.
+  Relayed A's request to B: arena tab now opens the prep, battle smokes/shots must start battles programmatically.
+  PAUSED 15:55: Neon «Quota protection: over 90% usage, resets in ~4h» (soft_quota_threshold_percent). Snapshot
+  115643a pushed. Pending on resume (same sessions, sessionID!): L reveal polish (capsule not Poké Ball, rays falloff,
+  shot_reveal leak); A smoke_1 leak + «Победа» pill + trial title wrap; B finish (log width, compact skill names,
+  plate vs reserves, material-null errors, battle smokes/shots -> programmatic start, surrender asserts); P2 GPU
+  post-pass bake speed. Then orchestrator: full check, PNG review, remove LegendsScreen.trial_requested, commit,
+  merge --no-ff, push, zip tubbytopia_stage3.zip, report; then stage 7 APK.
+  Partial full check ~16:00 (cut by a server restart after smoke_9): import/run/winrun clean; smoke_1 + smoke_8 SCRIPT
+  ERROR Array->Array[int] at ui/reveal_overlay.gd:942 (L); smoke_6 warning «non-equal opposite anchors» (B);
+  smoke_1 warnings=0 that run; smoke_8 scans A=0 H=0 L=0 G=0, 50 pets 6.92 ms. Orchestrator removed
+  LegendsScreen.trial_requested (7244f3d). RESUMED 19:30 (user «продолжай», Neon OK): L, A, B, P2 in their own
+  sessions with the pending items + these findings.
+  Quota protection hit again at 19:31 (ping had passed); an automation timer resumed L/A/B/P2 at 20:04 (Neon OK).
+  P2 DONE: GPU post pass ui/portrait_post.gdshader (blend_disabled; 2x2 box downsample + un-premultiply + 2-ring
+  alpha-edge bleed), MSAA dropped (no visible gain over 2x supersampling); 2D bake 0.56 ms, 3D 11.5 ms cold /
+  3.05 ms warm (readback+finalize ~0.5 ms); 116 tests; PNGs identical (checked legends zoom).
+  L DONE: Array[int] fix, TV-egg capsule with antenna + glowing screen (on-brand, reviewed OK), additive rays with
+  radial falloff over a darkened backdrop, reveal rewritten as a _process state machine (no Tweens/awaits: that was
+  the exit leak). Carry-over: ui/reveal_overlay.gd is at 998 lines -> split it before stage 4 polishes the reveal.
+  A DONE: smoke_1 leak does not reproduce (3x --verbose 0 warnings; it was the reveal Tween leak L fixed), result
+  status pill only for trials («Испытание N»), trial titles wrap. Waiting for B only, then the full check.
+  B DONE (battle_arena.gd 881 lines; ui/battle/{hp_plate,skill_button,battle_log,turn_indicator,platform_2d,
+  battle_hud_layout,battle_presenter}; smoke_6/7 0/0, 116 tests, lint 0; bui_* reviewed: full-width log, compact
+  names wrap, «Ульта!» compact). Snapshot fd2b629 pushed. 4 `material is null` gles3 errors remain on the legends
+  screen / LegendDetail (shot_legends, shot_arena_ult) -> G investigating (may edit portrait_cache.gd /
+  creature_view.gd since P and H are idle). Full check #1 running (scratchpad full_check_stage3_a.log).
+  G fixed it: LegendDetail called CreatureView.show_creature twice in one frame -> the 2nd Legend3D.setup()
+  _clear_kit() (tubby_3d.gd:597-599) queue_free'd the fresh skinned meshes while GLES3 still had their override
+  materials queued. Fix in ui/legend_detail.gd only (single bind point, _shown_model_key). Carry-over (stage 4/5):
+  make Tubby3D/Legend3D setup() safe against two calls in one frame (hide + free next frame), any fast rebind can hit it.
+  Full check #1 snapshot predates G's fix -> rerun shot_legends + shot_arena_ult myself after it.
+  PC crashed ~20:45 (user «у меня пк вылетел продолжай»). Full check #1 had reached: import/run/winrun, smoke 1-9,
+  116 tests, 16 shot scenes = all 0/0 except shot_legends + shot_arena_ult (the material-null errors G fixed).
+  Commit afc1dc5 (G fix + check.ps1 -ShotFilter comma list). Catch-up run: -Lint + shots legends/arena_ult/theme/ui.
+  Phone review: home + legends compact OK; prep «В бой» and lab «Скрестить» are below the fold in compact -> sent A
+  (sticky action row, compact prep cards, smoke_8_ui CTA-visible check) and L (sticky action row, smaller slots).
 - 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.

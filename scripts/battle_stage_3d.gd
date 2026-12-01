@@ -273,7 +273,63 @@ func screen_point(side: String, anchor: String = "head") -> Vector2:
 	var vp_sz: Vector2 = Vector2(_viewport.size)
 	if vp_sz.x <= 0.0 or vp_sz.y <= 0.0 or size.x <= 0.0 or size.y <= 0.0:
 		return global_position + size * 0.5
-	return global_position + _camera.unproject_position(world_pt) * (size / vp_sz)
+	var local_pt: Vector2 = _camera.unproject_position(world_pt) * (size / vp_sz)
+	local_pt.x = clampf(local_pt.x, 24.0, maxf(24.0, size.x - 24.0))
+	local_pt.y = clampf(local_pt.y, 24.0, maxf(24.0, size.y - 24.0))
+	return global_position + local_pt
+
+
+func overview_project(world_pt: Vector3) -> Vector2:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return Vector2.ZERO
+	var cam_xf: Transform3D = Transform3D().looking_at(CAM_LOOK - CAM_POS, Vector3.UP)
+	cam_xf.origin = CAM_POS
+	var local_pt: Vector3 = cam_xf.affine_inverse() * world_pt
+	var depth: float = maxf(0.1, -local_pt.z)
+	var half_h: float = depth * tan(deg_to_rad(CAM_FOV * 0.5))
+	var half_w: float = half_h * (size.x / size.y)
+	var nx: float = (local_pt.x / half_w) * 0.5 + 0.5
+	var ny: float = 0.5 - (local_pt.y / half_h) * 0.5
+	return Vector2(nx * size.x, ny * size.y)
+
+
+func overview_fighter_rect(side: String) -> Rect2:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return Rect2()
+	return _overview_slot_rect(side, active_index(side))
+
+
+func overview_reserves_rect(side: String) -> Rect2:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return Rect2()
+	var act: int = active_index(side)
+	var list: Array = _units.get(side, [])
+	var combined := Rect2()
+	for i in range(act + 1, list.size()):
+		var r: Rect2 = _overview_slot_rect(side, i)
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			continue
+		combined = r if combined.size.x <= 0.0 else combined.merge(r)
+	return combined
+
+
+func _overview_slot_rect(side: String, idx: int) -> Rect2:
+	var base: Vector3 = slot_pos(side, idx)
+	var sc: float = slot_scale(side, idx)
+	var hw: float = 0.54 * sc
+	var hd: float = 0.42 * sc
+	var hh: float = (1.40 if is_legend_unit(side, idx) else 1.22) * sc
+	var min_pt := Vector2(INF, INF)
+	var max_pt := Vector2(-INF, -INF)
+	for sx: float in [-hw, hw]:
+		for sy: float in [0.0, hh]:
+			for sz: float in [-hd, hd]:
+				var pt: Vector2 = overview_project(base + Vector3(sx, sy, sz))
+				min_pt.x = minf(min_pt.x, pt.x)
+				min_pt.y = minf(min_pt.y, pt.y)
+				max_pt.x = maxf(max_pt.x, pt.x)
+				max_pt.y = maxf(max_pt.y, pt.y)
+	return Rect2(min_pt, (max_pt - min_pt).max(Vector2.ZERO))
 
 
 func add_trauma(amount: float) -> void:

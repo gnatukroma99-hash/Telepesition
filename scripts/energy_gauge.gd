@@ -22,14 +22,14 @@ func _init() -> void:
 	add_child(icon)
 
 	label = Label.new()
-	label.theme_type_variation = &"OutlinedLabel"
+	label.theme_type_variation = &"ChipLabel"
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
 
 	bar = ProgressBar.new()
 	bar.theme_type_variation = &"EnergyBar"
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.custom_minimum_size = Vector2(130.0, 14.0)
+	bar.custom_minimum_size = Vector2(110.0, 12.0)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.show_percentage = false
@@ -44,10 +44,10 @@ func update_energy(cur: int, mx: int, ult: Dictionary) -> void:
 	bar.max_value = float(mx)
 	bar.value = float(cur)
 	var pct: int = int(round(100.0 * float(cur) / float(maxi(1, mx))))
-	label.text = "Ульта готова!" if is_ready else "Ульта: %d%%" % pct
-	label.theme_type_variation = &"GoldLabel" if is_ready else &"OutlinedLabel"
+	label.text = "Ульта готова!" if is_ready else "Ульта %d%%" % pct
+	label.theme_type_variation = &"GoldLabel" if is_ready else &"ChipLabel"
 
 
 func set_compact(on: bool) -> void:
 	if bar != null:
-		bar.custom_minimum_size = Vector2(96.0, 12.0) if on else Vector2(130.0, 14.0)
+		bar.custom_minimum_size = Vector2(72.0, 10.0) if on else Vector2(110.0, 12.0)

@@ -1,36 +1,39 @@
 extends ScreenBase
-## Высшие легенды screen: TitleLabel header, segmented «Модель | Арт» toggle (ButtonGroup),
-## trials ladder (TrialRow pool), and Supreme Legend showcase cards (LegendCard pool).
+## Высшие легенды screen: header with collection counter and «Модель | Арт» segmented toggle,
+## responsive 2-3 column grid of collectible LegendCards (portraits / art, holo if owned,
+## darkened silhouette + lock if not), and a shared LegendDetail overlay with ONE CreatureView.
 
-signal trial_requested(trial_idx: int)
 signal practice_requested(sup_key: String)
+signal recipe_requested(sup_key: String)
 
-const TRIAL_ROW_SCENE: PackedScene = preload("res://ui/trial_row.tscn")
 const LEGEND_CARD_SCENE: PackedScene = preload("res://ui/legend_card.tscn")
+const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
+const THREE_COL_MIN_WIDTH: float = 1040.0
 
 var show_art_mode: bool = false
 
 var _mode_group: ButtonGroup
-var _trial_rows: Array[TrialRow] = []
 var _legend_cards: Array[LegendCard] = []
 var _cards_built: bool = false
+var _count_chip: IconChip = null
 
+@onready var _content: VBoxContainer = $Content
 @onready var _header_icon: TextureRect = $Content/HeaderRow/HeaderIcon
+@onready var _count_host: HBoxContainer = $Content/HeaderRow/CountHost
 @onready var _model_btn: Button = $Content/HeaderRow/ModeSegments/ModelBtn
 @onready var _art_btn: Button = $Content/HeaderRow/ModeSegments/ArtBtn
-@onready var _trials_icon: TextureRect = $Content/TrialsCard/TrialsVBox/TrialsHeader/TrialsIcon
-@onready var _trials_list: VBoxContainer = $Content/TrialsCard/TrialsVBox/TrialsList
-@onready var _legends_list: VBoxContainer = $Content/LegendsList
+@onready var _hint_lbl: Label = $Content/HintLabel
+@onready var _legends_grid: GridContainer = $Content/LegendsGrid
+@onready var _detail: LegendDetail = $DetailLayer/LegendDetail
 
 
 func _ready() -> void:
 	screen_id = "supremes"
 	_header_icon.texture = UiIcons.get_icon("tab_legends")
-	_trials_icon.texture = UiIcons.get_icon("trophy")
 	_model_btn.icon = UltButton.sized_icon(UiIcons.get_icon("model"), 22)
 	_art_btn.icon = UltButton.sized_icon(UiIcons.get_icon("art"), 22)
-	_model_btn.tooltip_text = "Показать живые модели Высших легенд"
-	_art_btn.tooltip_text = "Показать коллекционные аниме-арты"
+	_model_btn.tooltip_text = "Показать модели Высших легенд"
+	_art_btn.tooltip_text = "Показать коллекционные арты Высших легенд"
 
 	_mode_group = ButtonGroup.new()
 	_model_btn.button_group = _mode_group
@@ -40,12 +43,20 @@ func _ready() -> void:
 	_model_btn.toggled.connect(_on_model_toggled)
 	_art_btn.toggled.connect(_on_art_toggled)
 
-	_ensure_trial_rows()
+	_detail.recipe_pressed.connect(_on_detail_recipe_pressed)
+	_detail.practice_pressed.connect(_on_detail_practice_pressed)
+	_detail.mode_toggle_requested.connect(set_art_mode)
+
+	if not resized.is_connected(_update_grid_columns):
+		resized.connect(_update_grid_columns)
 	if not GameData.roster_changed.is_connected(_on_data_changed):
 		GameData.roster_changed.connect(_on_data_changed)
 	if not GameData.progress_reset.is_connected(_on_data_changed):
 		GameData.progress_reset.connect(_on_data_changed)
+	if not Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.connect(_on_settings_changed)
 	_apply_compact()
+	_update_grid_columns()
 
 
 func _exit_tree() -> void:
@@ -53,6 +64,8 @@ func _exit_tree() -> void:
 		GameData.roster_changed.disconnect(_on_data_changed)
 	if GameData.progress_reset.is_connected(_on_data_changed):
 		GameData.progress_reset.disconnect(_on_data_changed)
+	if Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.disconnect(_on_settings_changed)
 
 
 func set_compact(on: bool) -> void:
@@ -60,6 +73,7 @@ func set_compact(on: bool) -> void:
 		return
 	_compact = on
 	_apply_compact()
+	_update_grid_columns()
 
 
 func on_show() -> void:
@@ -69,11 +83,43 @@ func on_show() -> void:
 	refresh()
 
 
+func on_hide() -> void:
+	super.on_hide()
+	close_detail()
+
+
+func handle_back() -> bool:
+	if is_detail_open():
+		close_detail()
+		return true
+	return false
+
+
+func open_detail(sup_key: String) -> void:
+	if not GameData.SUPREME_LEGENDS.has(sup_key):
+		return
+	if not is_node_ready():
+		return
+	_detail.set_compact(_compact)
+	_detail.open_legend(sup_key, holo_mat, show_art_mode)
+
+
+func close_detail() -> void:
+	if is_instance_valid(_detail) and _detail.visible:
+		_detail.close()
+
+
+func is_detail_open() -> bool:
+	return is_instance_valid(_detail) and _detail.visible
+
+
 func refresh() -> void:
-	_ensure_trial_rows()
-	_refresh_trials()
 	_ensure_legend_cards()
+	_refresh_cards_and_counter()
 	_sync_mode_buttons()
+	_update_grid_columns()
+	if is_detail_open():
+		_detail.refresh()
 
 
 func set_art_mode(art_mode: bool) -> void:
@@ -83,52 +129,66 @@ func set_art_mode(art_mode: bool) -> void:
 	_sync_mode_buttons()
 	for card: LegendCard in _legend_cards:
 		card.set_art_mode(show_art_mode)
-
-
-func _ensure_trial_rows() -> void:
-	if _trial_rows.size() == GameData.TRIALS.size():
-		return
-	for i in range(_trial_rows.size(), GameData.TRIALS.size()):
-		var row: TrialRow = TRIAL_ROW_SCENE.instantiate() as TrialRow
-		row.start_pressed.connect(func(idx: int) -> void: trial_requested.emit(idx))
-		_trials_list.add_child(row)
-		row.set_compact(_compact)
-		_trial_rows.append(row)
-
-
-func _refresh_trials() -> void:
-	for i in range(GameData.TRIALS.size()):
-		var tr_cfg: Dictionary = GameData.TRIALS[i]
-		var t_key: String = str(tr_cfg["key"])
-		var leg_cfg: Dictionary = GameData.SUPREME_LEGENDS.get(t_key, {})
-		_trial_rows[i].bind({
-			"index": i,
-			"name": str(leg_cfg.get("name", t_key)),
-			"lvl": int(tr_cfg["lvl"]),
-			"reward": int(tr_cfg["reward"]),
-			"done": GameData.trials_done.has(i),
-			"open": GameData.trial_unlocked(i),
-		})
+	if is_instance_valid(_detail):
+		_detail.set_art_mode(show_art_mode)
 
 
 func _ensure_legend_cards() -> void:
 	if _cards_built:
-		for card: LegendCard in _legend_cards:
-			card.set_art_mode(show_art_mode)
 		return
 	_cards_built = true
 	for key_v in GameData.SUPREME_LEGENDS.keys():
 		var key: String = str(key_v)
 		var card: LegendCard = LEGEND_CARD_SCENE.instantiate() as LegendCard
-		card.practice_pressed.connect(func(k: String) -> void: practice_requested.emit(k))
-		_legends_list.add_child(card)
+		card.card_pressed.connect(open_detail)
+		_legends_grid.add_child(card)
 		card.set_compact(_compact)
-		card.bind({
+		_legend_cards.append(card)
+
+
+func _refresh_cards_and_counter() -> void:
+	var keys: Array = GameData.SUPREME_LEGENDS.keys()
+	var owned_count: int = 0
+	for i in range(mini(keys.size(), _legend_cards.size())):
+		var key: String = str(keys[i])
+		var prog: Dictionary = GameData.legend_progress(key)
+		if bool(prog.get("owned", false)):
+			owned_count += 1
+		_legend_cards[i].bind({
 			"key": key,
 			"holo": holo_mat,
 			"art_mode": show_art_mode,
+			"progress": prog,
 		})
-		_legend_cards.append(card)
+	_update_count_chip(owned_count, keys.size())
+
+
+func _update_count_chip(owned_count: int, total: int) -> void:
+	if _count_chip == null:
+		_count_chip = ICON_CHIP_SCENE.instantiate() as IconChip
+		_count_chip.set_icon_size(18)
+		_count_host.add_child(_count_chip)
+	var label_txt: String = (
+		"%d / %d" % [owned_count, total] if _compact
+		else "Собрано: %d / %d" % [owned_count, total]
+	)
+	var variation: StringName = &"RarityPlateR5" if owned_count > 0 else &"ChipPanel"
+	_count_chip.setup(
+		UiIcons.get_icon("crown"),
+		label_txt,
+		"Высших легенд в твоей коллекции: %d из %d" % [owned_count, total],
+		variation
+	)
+
+
+func _update_grid_columns() -> void:
+	if not is_node_ready():
+		return
+	var cols: int = 2
+	if not _compact and size.x >= THREE_COL_MIN_WIDTH:
+		cols = 3
+	if _legends_grid.columns != cols:
+		_legends_grid.columns = cols
 
 
 func _sync_mode_buttons() -> void:
@@ -148,17 +208,37 @@ func _on_art_toggled(pressed: bool) -> void:
 		set_art_mode(true)
 
 
+func _on_detail_recipe_pressed(sup_key: String) -> void:
+	recipe_requested.emit(sup_key)
+
+
+func _on_detail_practice_pressed(sup_key: String) -> void:
+	practice_requested.emit(sup_key)
+
+
 func _on_data_changed() -> void:
 	request_refresh()
+
+
+func _on_settings_changed(key: String) -> void:
+	if key == "graphics_3d" or key == "quality":
+		request_refresh()
 
 
 func _apply_compact() -> void:
 	if not is_node_ready():
 		return
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
-	_model_btn.custom_minimum_size = Vector2(124.0, btn_h)
-	_art_btn.custom_minimum_size = Vector2(104.0, btn_h)
-	for row: TrialRow in _trial_rows:
-		row.set_compact(_compact)
+	_model_btn.custom_minimum_size = Vector2(116.0 if _compact else 124.0, btn_h)
+	_art_btn.custom_minimum_size = Vector2(96.0 if _compact else 104.0, btn_h)
+	_hint_lbl.visible = not _compact
+	_content.add_theme_constant_override("separation", 10 if _compact else 14)
+	var sep: int = 12 if _compact else 16
+	_legends_grid.add_theme_constant_override("h_separation", sep)
+	_legends_grid.add_theme_constant_override("v_separation", sep)
 	for card: LegendCard in _legend_cards:
 		card.set_compact(_compact)
+	if is_instance_valid(_detail):
+		_detail.set_compact(_compact)
+	if _cards_built:
+		_refresh_cards_and_counter()

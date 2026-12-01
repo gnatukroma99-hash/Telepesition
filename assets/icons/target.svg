@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Bullseye concentric rings -->
+  <circle cx="29" cy="35" r="22" fill="#f43f5e" stroke="#231338" stroke-width="4"/>
+  <circle cx="29" cy="35" r="14.5" fill="#ffffff" stroke="#231338" stroke-width="3.6"/>
+  <circle cx="29" cy="35" r="7" fill="#f43f5e" stroke="#231338" stroke-width="3.4"/>
+  <circle cx="27" cy="33" r="2" fill="#fda4af"/>
+  <!-- Dart stuck in bullseye -->
+  <line x1="30" y1="34" x2="51" y2="13" stroke="#231338" stroke-width="8" stroke-linecap="round"/>
+  <line x1="30" y1="34" x2="51" y2="13" stroke="#fbbf24" stroke-width="3.4" stroke-linecap="round"/>
+  <!-- Fletching feathers -->
+  <path d="M44 13 L53 7 L52 16 Z" fill="#38bdf8" stroke="#231338" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M51 20 L57 11 L48 12 Z" fill="#38bdf8" stroke="#231338" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

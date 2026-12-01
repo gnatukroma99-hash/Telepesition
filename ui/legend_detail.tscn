@@ -1,0 +1,292 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/legend_detail.gd" id="1_detail"]
+[ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="2_stars"]
+
+[node name="LegendDetail" type="PanelContainer"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"OverlayPanel"
+script = ExtResource("1_detail")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 1
+
+[node name="Card" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(880, 0)
+layout_mode = 2
+theme_type_variation = &"CardPanelR5"
+
+[node name="VBox" type="VBoxContainer" parent="Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderRow" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="StatusIcon" type="TextureRect" parent="Center/Card/VBox/HeaderRow"]
+custom_minimum_size = Vector2(28, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="Center/Card/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"NameLabelR5"
+text = "Высшая Легенда"
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Stars" parent="Center/Card/VBox/HeaderRow" instance=ExtResource("2_stars")]
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="StatusChipHost" type="HBoxContainer" parent="Center/Card/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="CloseBtn" type="Button" parent="Center/Card/VBox/HeaderRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+theme_type_variation = &"IconButton"
+tooltip_text = "Закрыть"
+icon_alignment = 1
+
+[node name="BodyRow" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="LeftCol" type="VBoxContainer" parent="Center/Card/VBox/BodyRow"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Showcase" type="PanelContainer" parent="Center/Card/VBox/BodyRow/LeftCol"]
+custom_minimum_size = Vector2(312, 312)
+layout_mode = 2
+theme_type_variation = &"ShowcasePanel"
+
+[node name="Holder" type="Control" parent="Center/Card/VBox/BodyRow/LeftCol/Showcase"]
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ArtRect" type="TextureRect" parent="Center/Card/VBox/BodyRow/LeftCol/Showcase/Holder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModeTogglePad" type="MarginContainer" parent="Center/Card/VBox/BodyRow/LeftCol/Showcase/Holder"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -58.0
+offset_top = -58.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="ModeToggleBtn" type="Button" parent="Center/Card/VBox/BodyRow/LeftCol/Showcase/Holder/ModeTogglePad"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+theme_type_variation = &"IconButton"
+tooltip_text = "Переключить: арт / модель"
+icon_alignment = 1
+
+[node name="ElementsRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/LeftCol"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 8
+
+[node name="RightScroll" type="ScrollContainer" parent="Center/Card/VBox/BodyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="InfoVBox" type="VBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="BioLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox"]
+layout_mode = 2
+text = "Описание легенды"
+autowrap_mode = 3
+
+[node name="MegaPanel" type="PanelContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="MegaVBox" type="VBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MegaPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="MegaTitleRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MegaPanel/MegaVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MegaIcon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MegaPanel/MegaVBox/MegaTitleRow"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MegaNameLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MegaPanel/MegaVBox/MegaTitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"NameLabelR5"
+text = "Мега-пассивка"
+autowrap_mode = 3
+
+[node name="MegaEffectLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MegaPanel/MegaVBox"]
+layout_mode = 2
+text = "Эффект"
+autowrap_mode = 3
+
+[node name="MegaWeakRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MegaPanel/MegaVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="WeakIcon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MegaPanel/MegaVBox/MegaWeakRow"]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MegaWeakLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MegaPanel/MegaVBox/MegaWeakRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"WarningLabel"
+text = "Уязвимость"
+autowrap_mode = 3
+
+[node name="UltPanel" type="PanelContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="UltRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/UltPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="UltIcon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/UltPanel/UltRow"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="UltVBox" type="VBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/UltPanel/UltRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="UltNameLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/UltPanel/UltRow/UltVBox"]
+layout_mode = 2
+theme_type_variation = &"ChipLabel"
+text = "Ульта"
+autowrap_mode = 3
+
+[node name="UltDescLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/UltPanel/UltRow/UltVBox"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Описание ульты"
+autowrap_mode = 3
+
+[node name="MutsFlow" type="HFlowContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+
+[node name="RecipePanel" type="PanelContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="RecipeVBox" type="VBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RecipeTitleRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RecipeIcon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/RecipeTitleRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RecipeHeader" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/RecipeTitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SubtitleLabel"
+text = "Прогресс рецепта"
+
+[node name="RecipeFormulaLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Рецепт"
+autowrap_mode = 3
+
+[node name="ElChipsFlow" type="HFlowContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+
+[node name="TierTrack" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ProgressHintLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+layout_mode = 2
+theme_type_variation = &"ChipLabel"
+text = ""
+autowrap_mode = 3
+
+[node name="ActionsRow" type="HBoxContainer" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RecipeBtn" type="Button" parent="Center/Card/VBox/ActionsRow"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
+text = "Подставить рецепт в Лабораторию"
+
+[node name="PracticeBtn" type="Button" parent="Center/Card/VBox/ActionsRow"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Тренировочный бой (без наград)"

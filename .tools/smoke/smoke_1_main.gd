@@ -46,10 +46,22 @@ func _ready() -> void:
 	finish()
 
 
-func _test_statuses(main) -> void:
+func _start_prep_battle(main) -> void:
 	main._show_tab("arena")
 	await frames(3)
+	var fight_btns: Array[Button] = find_buttons(main, "В бой")
+	check(not fight_btns.is_empty(), "arena prep shows «В бой» button")
+	if not fight_btns.is_empty():
+		fight_btns[0].pressed.emit()
+		await frames(3)
+
+
+func _test_statuses(main) -> void:
+	await _start_prep_battle(main)
 	var arena = main.arena
+	check(arena != null, "battle started from prep for status test")
+	if arena == null:
+		return
 	var names: Dictionary = {}
 	for st in ["burn", "stun", "freeze", "curse"]:
 		arena.pl_team[arena.pi]["status"] = st
@@ -65,8 +77,26 @@ func _test_statuses(main) -> void:
 
 
 func _test_normal_battle(main) -> void:
+	main._show_tab("home")
+	await frames(2)
 	main._show_tab("arena")
 	await frames(3)
+	var arena_scr: ScreenBase = main.get_screen("arena")
+	var shown_enemies: Array = arena_scr.prep_enemies.duplicate(false)
+	var fight_btns: Array[Button] = find_buttons(main, "В бой")
+	check(not fight_btns.is_empty(), "normal battle: «В бой» button on prep")
+	if fight_btns.is_empty():
+		return
+	fight_btns[0].pressed.emit()
+	await frames(3)
+	check(main.arena != null, "normal battle launches from prep")
+	if main.arena == null:
+		return
+	check(
+		main.arena.en_team.size() == shown_enemies.size(),
+		"battle starts with exact shown enemy count (%d vs %d)"
+		% [main.arena.en_team.size(), shown_enemies.size()]
+	)
 	var c0: int = GameData.custard
 	var w0: int = GameData.wins
 	var res: Dictionary = await autoplay(main.arena)
@@ -82,7 +112,14 @@ func _test_normal_battle(main) -> void:
 func _test_practice_battle(main) -> void:
 	main._show_tab("supremes")
 	await frames(3)
-	var btns: Array[Button] = find_buttons(main, "Тест-бой")
+	var sup_scr: ScreenBase = main.get_screen("supremes")
+	var btns: Array[Button] = find_buttons(main, "Тренировочный бой")
+	if btns.is_empty():
+		btns = find_buttons(main, "Тест-бой")
+	if btns.is_empty() and sup_scr != null and sup_scr.has_method("open_detail"):
+		sup_scr.call("open_detail", "2_6_4")
+		await frames(3)
+		btns = find_buttons(main, "Тренировочный бой")
 	if btns.is_empty():
 		btns = find_buttons(main, "бой")
 	check(not btns.is_empty(), "practice battle button exists in «Высш. леги»")
@@ -104,15 +141,18 @@ func _test_practice_battle(main) -> void:
 
 func _test_tab_switch_mid_battle(main) -> void:
 	# Errors from coroutines on freed nodes show up as SCRIPT ERROR lines (check.ps1 fails on them).
-	main._show_tab("arena")
-	await frames(3)
+	main._show_tab("home")
+	await frames(2)
+	await _start_prep_battle(main)
 	var arena = main.arena
+	if arena == null:
+		return
 	for i in 5:
 		arena._on_player_skill(pick_skill(arena))  # rapid taps: only the first may act
 	await frames(2)
 	main._show_tab("home")
 	await wait(4.0)
-	main._show_tab("arena")
+	await _start_prep_battle(main)
 	await frames(2)
 	main._show_tab("supremes")
 	await wait(2.0)

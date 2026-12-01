@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://ui/hero_panel.gd" id="1_hero"]
 [ext_resource type="Script" path="res://scripts/creature_view.gd" id="2_cview"]
 [ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="3_stars"]
 [ext_resource type="PackedScene" path="res://ui/icon_chip.tscn" id="4_chip"]
+[ext_resource type="PackedScene" path="res://ui/stat_bars.tscn" id="5_stats"]
 
 [node name="HeroPanel" type="PanelContainer"]
 size_flags_horizontal = 3
@@ -16,12 +17,16 @@ theme_override_constants/separation = 20
 
 [node name="ShowcaseCol" type="VBoxContainer" parent="MainRow"]
 layout_mode = 2
-size_flags_vertical = 0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.4
 theme_override_constants/separation = 10
 
 [node name="ShowcasePanel" type="PanelContainer" parent="MainRow/ShowcaseCol"]
-custom_minimum_size = Vector2(296, 296)
+custom_minimum_size = Vector2(300, 320)
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_type_variation = &"ShowcasePanel"
 
 [node name="StageArea" type="Control" parent="MainRow/ShowcaseCol/ShowcasePanel"]
@@ -82,16 +87,30 @@ expand_icon = true
 [node name="DetailsCol" type="VBoxContainer" parent="MainRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.6
 theme_override_constants/separation = 10
 
 [node name="HeaderBox" type="VBoxContainer" parent="MainRow/DetailsCol"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="NameLabel" type="Label" parent="MainRow/DetailsCol/HeaderBox"]
+[node name="NameRow" type="HBoxContainer" parent="MainRow/DetailsCol/HeaderBox"]
 layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameLabel" type="Label" parent="MainRow/DetailsCol/HeaderBox/NameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
 theme_type_variation = &"NameLabelR1"
 autowrap_mode = 3
+
+[node name="RenameIconBtn" type="Button" parent="MainRow/DetailsCol/HeaderBox/NameRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"IconButton"
+icon_alignment = 1
 
 [node name="BadgesRow" type="HFlowContainer" parent="MainRow/DetailsCol/HeaderBox"]
 layout_mode = 2
@@ -150,31 +169,18 @@ theme_type_variation = &"InfoLabel"
 vertical_alignment = 1
 
 [node name="XpBar" type="ProgressBar" parent="MainRow/DetailsCol/XpRow"]
-custom_minimum_size = Vector2(140, 18)
+custom_minimum_size = Vector2(120, 18)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_type_variation = &"XpBar"
 show_percentage = false
 
-[node name="StatsRow" type="HFlowContainer" parent="MainRow/DetailsCol"]
+[node name="StatsBox" type="PanelContainer" parent="MainRow/DetailsCol"]
 layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 8
+theme_type_variation = &"InnerPanel"
 
-[node name="Stat0" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
-layout_mode = 2
-
-[node name="Stat1" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
-layout_mode = 2
-
-[node name="Stat2" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
-layout_mode = 2
-
-[node name="Stat3" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
-layout_mode = 2
-
-[node name="Stat4" parent="MainRow/DetailsCol/StatsRow" instance=ExtResource("4_chip")]
+[node name="StatBars" parent="MainRow/DetailsCol/StatsBox" instance=ExtResource("5_stats")]
 layout_mode = 2
 
 [node name="BioLabel" type="Label" parent="MainRow/DetailsCol"]
@@ -239,11 +245,22 @@ layout_mode = 2
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 
+[node name="TeamBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+theme_override_constants/icon_max_width = 24
+
 [node name="MutateBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 theme_override_constants/icon_max_width = 24
+
+[node name="RenameBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+theme_override_constants/icon_max_width = 24
+text = "Переименовать"
 
 [node name="ArtToggleBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
 visible = false
@@ -252,11 +269,6 @@ layout_mode = 2
 theme_override_constants/icon_max_width = 24
 toggle_mode = true
 text = "Модель / Арт"
-
-[node name="TeamBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
-custom_minimum_size = Vector2(48, 48)
-layout_mode = 2
-theme_override_constants/icon_max_width = 24
 
 [node name="ReleaseBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
 custom_minimum_size = Vector2(48, 48)

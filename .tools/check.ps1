@@ -83,6 +83,9 @@ if ($Frames -gt 0) { Invoke-Godot 'run' @('--headless', '--path', $tmp, '--quit-
 # Windowed run with the real GL Compatibility renderer: the only way to see SHADER ERROR lines.
 if ($WinFrames -gt 0) { Invoke-Godot 'winrun' @('--path', $tmp, '--windowed', '--resolution', '1280x820', '--quit-after', "$WinFrames") }
 if ($Smoke) {
+    # Via -File a list arrives as one string "a.tscn,b.tscn": split it; ".tscn" is optional.
+    $Scenes = @($Scenes | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } |
+        ForEach-Object { if ($_ -like '*.tscn') { $_ } else { "$_.tscn" } })
     if ($Scenes.Count -eq 0) {
         $Scenes = Get-ChildItem (Join-Path $tmp '__smoke') -Filter 'smoke_*.tscn' | Sort-Object Name | ForEach-Object { $_.Name }
     }
@@ -95,7 +98,10 @@ if ($Shots) {
     # Windowed (real rendering) runs of shot_*.tscn; they save PNGs into .tools/shots via "--shots=<dir>".
     $shotDir = Join-Path $PSScriptRoot 'shots'
     New-Item -ItemType Directory -Force $shotDir | Out-Null
-    Get-ChildItem (Join-Path $tmp '__smoke') -Filter "$ShotFilter.tscn" | Sort-Object Name | ForEach-Object {
+    # -ShotFilter takes one wildcard or a comma list ("shot_legends,shot_ui").
+    $filters = @($ShotFilter -split ',' | ForEach-Object { $_.Trim() -replace '\.tscn$', '' } | Where-Object { $_ })
+    $filters | ForEach-Object { Get-ChildItem (Join-Path $tmp '__smoke') -Filter "$_.tscn" } |
+        Sort-Object Name -Unique | ForEach-Object {
         Invoke-Godot $_.BaseName @('--path', $tmp, '--windowed', "res://__smoke/$($_.Name)", '--', "--shots=$shotDir")
     }
 }

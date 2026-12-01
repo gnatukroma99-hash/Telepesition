@@ -73,6 +73,11 @@ func _capture_mode(is_night: bool, tag: String) -> void:
 	await frames(4)
 	await _shot("theme_%s_popup" % tag)
 
+	_clear_holder()
+	_build_stage3_page(is_night)
+	await frames(4)
+	await _shot("theme_%s_stage3" % tag)
+
 
 func _clear_holder() -> void:
 	for c in _content_holder.get_children():
@@ -522,3 +527,143 @@ func _build_popup_page(_is_night: bool) -> void:
 	pm.set_item_disabled(4, true)
 	_content_holder.add_child(pm)
 	pm.popup(Rect2i(700, 420, 280, 210))
+
+
+func _build_stage3_page(is_night: bool) -> void:
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.add_theme_constant_override("margin_left", 20)
+	m.add_theme_constant_override("margin_right", 20)
+	m.add_theme_constant_override("margin_top", 16)
+	m.add_theme_constant_override("margin_bottom", 16)
+	_content_holder.add_child(m)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	m.add_child(vb)
+
+	var mode_txt: String = "Ночь" if is_night else "День"
+	vb.add_child(_lbl("Этап 3 — новые вариации темы (%s)" % mode_txt, "TitleLabel"))
+
+	var top_cols := HBoxContainer.new()
+	top_cols.add_theme_constant_override("separation", 16)
+	vb.add_child(top_cols)
+
+	# HP bars + turn chips + reserve dots
+	var c1 := PanelContainer.new()
+	c1.theme_type_variation = &"CardPanel"
+	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_cols.add_child(c1)
+	var v1 := VBoxContainer.new()
+	v1.add_theme_constant_override("separation", 10)
+	c1.add_child(v1)
+	v1.add_child(_lbl("HP-полосы, индикатор хода и точки запаса", "SubtitleLabel"))
+	for spec in [["HpBarHigh", 78.0], ["HpBarMid", 36.0], ["HpBarLow", 14.0]]:
+		var pb := ProgressBar.new()
+		pb.theme_type_variation = StringName(str(spec[0]))
+		pb.value = float(spec[1])
+		pb.custom_minimum_size = Vector2(0, 24)
+		v1.add_child(pb)
+
+	var turn_row := HBoxContainer.new()
+	turn_row.add_theme_constant_override("separation", 12)
+	v1.add_child(turn_row)
+	var tp := PanelContainer.new()
+	tp.theme_type_variation = &"TurnPlayerChip"
+	tp.add_child(_lbl("Твой ход", "ChipLabel"))
+	turn_row.add_child(tp)
+	var te := PanelContainer.new()
+	te.theme_type_variation = &"TurnEnemyChip"
+	te.add_child(_lbl("Ход соперника", "ChipLabel"))
+	turn_row.add_child(te)
+
+	var dot_hud := PanelContainer.new()
+	dot_hud.theme_type_variation = &"HudPanel"
+	v1.add_child(dot_hud)
+	var dot_hb := HBoxContainer.new()
+	dot_hb.add_theme_constant_override("separation", 10)
+	dot_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	dot_hud.add_child(dot_hb)
+	dot_hb.add_child(_lbl("Запас команды:", "ChipLabel"))
+	for dvar in ["ReserveDotActive", "ReserveDotAlive", "ReserveDotFainted"]:
+		var d := Panel.new()
+		d.theme_type_variation = StringName(dvar)
+		d.custom_minimum_size = Vector2(14, 14)
+		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot_hb.add_child(d)
+
+	# Effectiveness tags standalone and on skill buttons
+	var c2 := PanelContainer.new()
+	c2.theme_type_variation = &"CardPanel"
+	c2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_cols.add_child(c2)
+	var v2 := VBoxContainer.new()
+	v2.add_theme_constant_override("separation", 10)
+	c2.add_child(v2)
+	v2.add_child(_lbl("Метки эффективности и чип-кнопки", "SubtitleLabel"))
+	var tag_row := HBoxContainer.new()
+	tag_row.add_theme_constant_override("separation", 10)
+	v2.add_child(tag_row)
+	tag_row.add_child(_lbl("×2", "TagGoodLabel"))
+	tag_row.add_child(_lbl("×4", "TagGoodLabel"))
+	tag_row.add_child(_lbl("×0.5", "TagBadLabel"))
+	tag_row.add_child(_lbl("×0.25", "TagBadLabel"))
+	tag_row.add_child(_lbl("×0", "TagBadLabel"))
+
+	var sk_row := HBoxContainer.new()
+	sk_row.add_theme_constant_override("separation", 10)
+	v2.add_child(sk_row)
+	var sk1 := _btn("Огненный шар", "SkillButton_fire", false, false, Vector2(0, 56))
+	sk1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var t1 := _lbl("×2", "TagGoodLabel")
+	t1.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	t1.offset_left = -42
+	t1.offset_top = 4
+	t1.offset_right = -6
+	sk1.add_child(t1)
+	sk_row.add_child(sk1)
+	var sk2 := _btn("Водная волна", "SkillButton_water", false, false, Vector2(0, 56))
+	sk2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var t2 := _lbl("×0.5", "TagBadLabel")
+	t2.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	t2.offset_left = -56
+	t2.offset_top = 4
+	t2.offset_right = -6
+	sk2.add_child(t2)
+	sk_row.add_child(sk2)
+
+	var chip_row := HBoxContainer.new()
+	chip_row.add_theme_constant_override("separation", 8)
+	v2.add_child(chip_row)
+	chip_row.add_child(_btn("ChipButton", "ChipButton", false, false, Vector2(0, 40)))
+	chip_row.add_child(_btn("Активный", "ChipButton", true, false, Vector2(0, 40)))
+	chip_row.add_child(_btn("Откл.", "ChipButton", false, true, Vector2(0, 40)))
+
+	# Bottom row: ToggleCardButton & SlotButton
+	var bot := PanelContainer.new()
+	bot.theme_type_variation = &"CardPanel"
+	bot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(bot)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 12)
+	bot.add_child(bv)
+	bv.add_child(_lbl("ToggleCardButton (Мутаген) и SlotButton (Витрины)", "SubtitleLabel"))
+	var bgrid := HBoxContainer.new()
+	bgrid.add_theme_constant_override("separation", 14)
+	bgrid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bv.add_child(bgrid)
+	var tc1 := _btn("ToggleCard\nВыкл", "ToggleCardButton", false, false, Vector2(0, 120))
+	tc1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tc2 := _btn("ToggleCard\nВкл (+glow)", "ToggleCardButton", true, false, Vector2(0, 120))
+	tc2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tc3 := _btn("ToggleCard\nОткл.", "ToggleCardButton", false, true, Vector2(0, 120))
+	tc3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sl1 := _btn("SlotButton\nОбычный", "SlotButton", false, false, Vector2(0, 120))
+	sl1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sl2 := _btn("SlotButton\nВ фокусе", "SlotButton", false, false, Vector2(0, 120))
+	sl2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sl3 := _btn("SlotButton\nОткл.", "SlotButton", false, true, Vector2(0, 120))
+	sl3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b in [tc1, tc2, tc3, sl1, sl2, sl3]:
+		bgrid.add_child(b)
+	sl2.grab_focus()

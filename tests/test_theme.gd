@@ -25,13 +25,21 @@ func _expected_variations() -> Dictionary:
 		"OverlayPanel": "PanelContainer",
 		"ShowcasePanel": "PanelContainer",
 		"TooltipPanel": "PanelContainer",
+		"TurnPlayerChip": "PanelContainer",
+		"TurnEnemyChip": "PanelContainer",
 		"SelectionFrame": "Panel",
+		"ReserveDotAlive": "Panel",
+		"ReserveDotActive": "Panel",
+		"ReserveDotFainted": "Panel",
 		"PrimaryButton": "Button",
 		"DangerButton": "Button",
 		"GhostButton": "Button",
 		"IconButton": "Button",
 		"NavButton": "Button",
 		"SegmentButton": "Button",
+		"ToggleCardButton": "Button",
+		"SlotButton": "Button",
+		"ChipButton": "Button",
 		"HeadingLabel": "Label",
 		"TitleLabel": "Label",
 		"SubtitleLabel": "Label",
@@ -44,10 +52,15 @@ func _expected_variations() -> Dictionary:
 		"WarningLabel": "Label",
 		"InfoLabel": "Label",
 		"OutlinedLabel": "Label",
+		"TagGoodLabel": "Label",
+		"TagBadLabel": "Label",
 		"TooltipLabel": "Label",
 		"XpBar": "ProgressBar",
 		"HpBarPlayer": "ProgressBar",
 		"HpBarEnemy": "ProgressBar",
+		"HpBarHigh": "ProgressBar",
+		"HpBarMid": "ProgressBar",
+		"HpBarLow": "ProgressBar",
 		"EnergyBar": "ProgressBar",
 		"StatBar": "ProgressBar",
 	}
@@ -151,6 +164,7 @@ func test_night_and_day_differ() -> void:
 func test_button_icon_max_width() -> void:
 	var text_buttons: Array[String] = [
 		"Button", "PrimaryButton", "DangerButton", "GhostButton", "SegmentButton",
+		"ToggleCardButton", "SlotButton", "ChipButton",
 	]
 	for rar in range(1, 6):
 		text_buttons.append("CardButtonR%d" % rar)
@@ -175,3 +189,27 @@ func test_button_icon_max_width() -> void:
 		ok(tog != null and tog.get_width() >= 50 and tog.get_height() >= 28, "%s toggle size" % path)
 		var chk: Texture2D = th.get_icon("checked", "CheckBox")
 		ok(chk != null and chk.get_width() >= 26 and chk.get_height() >= 26, "%s check size" % path)
+
+
+func test_stage3_variation_states() -> void:
+	var btn_states: Array[String] = [
+		"normal", "hover", "pressed", "hover_pressed", "disabled", "focus",
+	]
+	for path in ["res://ui/theme.tres", "res://ui/theme_light.tres"]:
+		var th: Theme = load(path) as Theme
+		ok(th != null, "theme loads for stage3 states: %s" % path)
+		if th == null:
+			continue
+		for bvar in ["ToggleCardButton", "SlotButton", "ChipButton"]:
+			for st in btn_states:
+				ok(th.has_stylebox(st, bvar), "%s %s has stylebox %s" % [path, bvar, st])
+		for pbar in ["HpBarHigh", "HpBarMid", "HpBarLow"]:
+			ok(th.has_stylebox("fill", pbar), "%s %s has fill" % [path, pbar])
+		for pvar in [
+			"TurnPlayerChip", "TurnEnemyChip",
+			"ReserveDotAlive", "ReserveDotActive", "ReserveDotFainted",
+		]:
+			ok(th.has_stylebox("panel", pvar), "%s %s has panel" % [path, pvar])
+		for lvar in ["TagGoodLabel", "TagBadLabel"]:
+			ok(th.has_stylebox("normal", lvar), "%s %s has normal bg" % [path, lvar])
+			ok(th.has_color("font_color", lvar), "%s %s has font_color" % [path, lvar])

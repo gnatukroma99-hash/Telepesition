@@ -5,6 +5,7 @@ signal creature_leveled_up(uid: int, new_lvl: int)
 signal custard_changed(value: int)
 signal roster_changed
 signal team_changed
+signal lab_pair_changed
 signal night_mode_changed(is_night: bool)
 signal progress_reset
 
@@ -16,6 +17,8 @@ const PITY_EVERY: int = 30
 const BREED_COST := 10
 const MUTAGEN_COST := 15
 const MUTATE_COST := 30
+const NICK_MAX: int = 16
+const SORT_KEYS: Array = ["rarity", "level", "new"]
 
 const WILD_ELEMENT_CHANCE: float = 0.07
 const WILD_ELEMENT_CHANCE_MUTAGEN: float = 0.16
@@ -424,6 +427,8 @@ var night_mode: bool = true:
 			night_mode_changed.emit(night_mode)
 var _suppress_signals: bool = false
 var _wild_uid_seq: int = -1000
+var _re_nick_bad: RegEx = null
+var _re_nick_ws: RegEx = null
 
 func _ready() -> void:
 	randomize()
@@ -448,6 +453,7 @@ func new_game() -> void:
 	custard_changed.emit(custard)
 	roster_changed.emit()
 	team_changed.emit()
+	lab_pair_changed.emit()
 	night_mode_changed.emit(night_mode)
 
 func reset_progress() -> void:
@@ -514,6 +520,70 @@ func get_by_uid(uid: int) -> Dictionary:
 		if int(p["uid"]) == uid:
 			return p
 	return {}
+
+## Name shown in the UI: the player's nickname if set, otherwise the creature's own name.
+func display_name(p: Dictionary) -> String:
+	var nick: String = str(p.get("nick", "")).strip_edges()
+	return nick if nick != "" else str(p.get("name", ""))
+
+
+func _sanitize_nick(raw: String) -> String:
+	if _re_nick_bad == null:
+		_re_nick_bad = RegEx.new()
+		_re_nick_bad.compile("[^\\p{L}\\p{Nd}\\s\\-'.,]+")
+	if _re_nick_ws == null:
+		_re_nick_ws = RegEx.new()
+		_re_nick_ws.compile("\\s+")
+	var s: String = _re_nick_bad.sub(raw, "", true)
+	s = _re_nick_ws.sub(s, " ", true).strip_edges()
+	if s.length() > NICK_MAX:
+		s = s.substr(0, NICK_MAX).strip_edges()
+	return s
+
+
+func rename(uid: int, nick: String) -> bool:
+	var p: Dictionary = get_by_uid(uid)
+	if p.is_empty():
+		return false
+	var cleaned: String = _sanitize_nick(nick)
+	if cleaned == str(p.get("name", "")):
+		cleaned = ""
+	p["nick"] = cleaned
+	save_game()
+	roster_changed.emit()
+	return true
+
+
+func sorted_roster(sort_key: String, el_filter: int = -1) -> Array:
+	var out: Array = []
+	for p_v in roster:
+		var p: Dictionary = p_v
+		if el_filter < 0 or int(p["e1"]) == el_filter or int(p["e2"]) == el_filter:
+			out.append(p)
+	match sort_key:
+		"rarity":
+			out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				if int(a["rar"]) != int(b["rar"]):
+					return int(a["rar"]) > int(b["rar"])
+				if int(a["tier"]) != int(b["tier"]):
+					return int(a["tier"]) > int(b["tier"])
+				if int(a["lvl"]) != int(b["lvl"]):
+					return int(a["lvl"]) > int(b["lvl"])
+				return int(a["uid"]) < int(b["uid"])
+			)
+		"level":
+			out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				if int(a["lvl"]) != int(b["lvl"]):
+					return int(a["lvl"]) > int(b["lvl"])
+				if int(a["rar"]) != int(b["rar"]):
+					return int(a["rar"]) > int(b["rar"])
+				return int(a["uid"]) < int(b["uid"])
+			)
+		_:
+			out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return int(a["uid"]) > int(b["uid"])
+			)
+	return out
 
 func get_mut(id: String) -> Dictionary:
 	for m in MUTATIONS:
@@ -665,6 +735,7 @@ func apply_battle_result(
 	if won:
 		wins += 1
 	var level_ups: Array = []
+	var fighters: Array = []
 	var seen: Dictionary = {}
 	for raw_uid in player_uids:
 		var uid: int = int(raw_uid)
@@ -674,10 +745,22 @@ func apply_battle_result(
 		var p: Dictionary = get_by_uid(uid)
 		if p.is_empty():
 			continue
-		var before: int = int(p["lvl"])
+		var lvl_from: int = int(p["lvl"])
+		var xp_from: int = 0 if lvl_from >= MAX_LVL else maxi(0, int(p.get("xp", 0)))
 		var gained: int = add_xp(p, xp_gain)
+		var lvl_to: int = int(p["lvl"])
+		var xp_to: int = int(p.get("xp", 0))
 		if gained > 0:
-			level_ups.append({"uid": uid, "from": before, "to": int(p["lvl"])})
+			level_ups.append({"uid": uid, "from": lvl_from, "to": lvl_to})
+		fighters.append({
+			"uid": uid,
+			"name": display_name(p),
+			"xp_gain": xp_gain,
+			"lvl_from": lvl_from,
+			"xp_from": xp_from,
+			"lvl_to": lvl_to,
+			"xp_to": xp_to,
+		})
 	save_game()
 	roster_changed.emit()
 	return {
@@ -685,6 +768,7 @@ func apply_battle_result(
 		"custard": total_custard,
 		"xp": xp_gain,
 		"level_ups": level_ups,
+		"fighters": fighters,
 		"trial_index": trial_index,
 		"trial_passed": trial_passed,
 		"first_clear": first_clear,
@@ -754,10 +838,13 @@ func release(uid: int) -> int:
 		if int(roster[i]["uid"]) == uid:
 			var refund: int = release_refund(roster[i])
 			roster.remove_at(i)
+			var old_lab: Array = lab_pair.duplicate()
 			lab_pair = _normalize_lab_pair(lab_pair, roster)
 			custard += refund
 			save_game()
 			roster_changed.emit()
+			if lab_pair != old_lab:
+				lab_pair_changed.emit()
 			return refund
 	return 0
 
@@ -770,9 +857,11 @@ func set_lab_slot(slot: int, uid: int) -> bool:
 		return false
 	lab_pair[slot] = uid
 	save_game()
+	lab_pair_changed.emit()
 	return true
 
-func breed_preview(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
+
+func _pair_dist(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 	var ae1: int = int(a["e1"])
 	var ae2: int = int(a["e2"])
 	var be1: int = int(b["e1"])
@@ -793,6 +882,30 @@ func breed_preview(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 		for e2_k in e2_dist:
 			var pk: String = "%d_%d" % [mini(int(e1_k), int(e2_k)), maxi(int(e1_k), int(e2_k))]
 			pair_dist[pk] = float(pair_dist.get(pk, 0.0)) + p1 * float(e2_dist[e2_k])
+	return pair_dist
+
+
+func _tier_dist(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
+	var base_t: int = clampi(
+		int(floor((float(int(a["tier"])) + float(int(b["tier"]))) * 0.5)) + 1, 1, 4
+	)
+	var bump_ch: float = TIER_BUMP_CHANCE_MUTAGEN if mutagen else TIER_BUMP_CHANCE
+	var tiers: Dictionary = {}
+	if base_t < 4:
+		tiers[base_t] = 1.0 - bump_ch
+		tiers[base_t + 1] = bump_ch
+	else:
+		tiers[4] = 1.0
+	return tiers
+
+
+func breed_preview(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
+	var ae1: int = int(a["e1"])
+	var ae2: int = int(a["e2"])
+	var be1: int = int(b["e1"])
+	var be2: int = int(b["e2"])
+	var wild_ch: float = WILD_ELEMENT_CHANCE_MUTAGEN if mutagen else WILD_ELEMENT_CHANCE
+	var pair_dist: Dictionary = _pair_dist(a, b, mutagen)
 	var pairs: Array = []
 	var seen_p: Dictionary = {}
 	for e1_v in [ae1, ae2]:
@@ -806,16 +919,7 @@ func breed_preview(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 	pairs.sort_custom(func(x: Array, y: Array) -> bool:
 		return x[0] < y[0] if x[0] != y[0] else x[1] < y[1]
 	)
-	var base_t: int = clampi(
-		int(floor((float(int(a["tier"])) + float(int(b["tier"]))) * 0.5)) + 1, 1, 4
-	)
-	var bump_ch: float = TIER_BUMP_CHANCE_MUTAGEN if mutagen else TIER_BUMP_CHANCE
-	var tiers: Dictionary = {}
-	if base_t < 4:
-		tiers[base_t] = 1.0 - bump_ch
-		tiers[base_t + 1] = bump_ch
-	else:
-		tiers[4] = 1.0
+	var tiers: Dictionary = _tier_dist(a, b, mutagen)
 	var rarity: Dictionary = {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0}
 	var vw: Array = _variant_weights(mutagen)
 	var v_tot: float = 0.0
@@ -865,6 +969,7 @@ func breed_preview(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 			hint = "До %s нужна %s ступень" % [str(sd["name"]), roman]
 	return {
 		"pairs": pairs,
+		"pair_chances": pair_dist,
 		"wild_chance": wild_ch,
 		"tiers": tiers,
 		"rarity": rarity,
@@ -873,6 +978,173 @@ func breed_preview(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 		"recipe_hint": hint,
 		"pity_left": maxi(1, PITY_EVERY - pity_count),
 	}
+
+
+func legend_progress(key: String) -> Dictionary:
+	if not SUPREME_LEGENDS.has(key):
+		return {
+			"key": key, "e_lo": -1, "e_hi": -1, "need_tier": 0,
+			"owned": false, "best_tier": -1, "best_uid": -1,
+			"has_lo": false, "has_hi": false,
+		}
+	var parts: PackedStringArray = key.split("_")
+	var e_lo: int = mini(int(parts[0]), int(parts[1]))
+	var e_hi: int = maxi(int(parts[0]), int(parts[1]))
+	var need_tier: int = int(parts[2])
+	var owned: bool = false
+	var best_tier: int = -1
+	var best_uid: int = -1
+	var best_lvl: int = -1
+	var has_lo: bool = false
+	var has_hi: bool = false
+	for p_v in roster:
+		var p: Dictionary = p_v
+		var pe1: int = int(p["e1"])
+		var pe2: int = int(p["e2"])
+		if pe1 == e_lo or pe2 == e_lo:
+			has_lo = true
+		if pe1 == e_hi or pe2 == e_hi:
+			has_hi = true
+		if supreme_key(p) == key:
+			owned = true
+		if mini(pe1, pe2) == e_lo and maxi(pe1, pe2) == e_hi:
+			var t: int = int(p["tier"])
+			var lvl: int = int(p["lvl"])
+			var uid: int = int(p["uid"])
+			var better: bool = (
+				t > best_tier
+				or (t == best_tier and (lvl > best_lvl or (lvl == best_lvl and uid < best_uid)))
+			)
+			if better:
+				best_tier = t
+				best_lvl = lvl
+				best_uid = uid
+	return {
+		"key": key, "e_lo": e_lo, "e_hi": e_hi, "need_tier": need_tier,
+		"owned": owned, "best_tier": best_tier, "best_uid": best_uid,
+		"has_lo": has_lo, "has_hi": has_hi,
+	}
+
+
+func _bucket_better(a: Dictionary, b: Dictionary) -> bool:
+	var la: int = int(a["lvl"])
+	var lb: int = int(b["lvl"])
+	if la != lb:
+		return la > lb
+	return int(a["uid"]) < int(b["uid"])
+
+
+func _is_better_recipe_candidate(cand: Array, best: Array) -> bool:
+	if best.is_empty():
+		return true
+	var eps: float = 0.000000001
+	for i in range(2):
+		var diff: float = float(cand[i]) - float(best[i])
+		if absf(diff) > eps:
+			return diff > 0.0
+	var signs: Array = [1, 1, -1, -1]
+	for i in range(4):
+		var a_v: int = int(cand[i + 2])
+		var b_v: int = int(best[i + 2])
+		if a_v != b_v:
+			return (a_v - b_v) * int(signs[i]) > 0
+	return false
+
+
+func recipe_parents(key: String, mutagen: bool = true) -> Array:
+	var prog: Dictionary = legend_progress(key)
+	if int(prog["e_lo"]) < 0 or roster.size() < 2:
+		return []
+	if not bool(prog["has_lo"]) or not bool(prog["has_hi"]):
+		return []
+	var e_lo: int = int(prog["e_lo"])
+	var e_hi: int = int(prog["e_hi"])
+	var need_tier: int = int(prog["need_tier"])
+	var pair_key: String = "%d_%d" % [e_lo, e_hi]
+	# Group creatures by (count(e_lo), count(e_hi), tier); at most 30 equivalence classes.
+	# Within each class every creature gives identical _pair_dist and _tier_dist, so only
+	# the top 2 (by level desc, uid asc) can ever be part of the optimal distinct pair.
+	var buckets: Dictionary = {}
+	for p_v in roster:
+		var p: Dictionary = p_v
+		var pe1: int = int(p["e1"])
+		var pe2: int = int(p["e2"])
+		var c_lo: int = (1 if pe1 == e_lo else 0) + (1 if pe2 == e_lo else 0)
+		var c_hi: int = (1 if pe1 == e_hi else 0) + (1 if pe2 == e_hi else 0)
+		var bk: int = (c_lo * 3 + c_hi) * 5 + int(p["tier"])
+		if not buckets.has(bk):
+			buckets[bk] = [p]
+		else:
+			var arr: Array = buckets[bk]
+			if arr.size() == 1:
+				if _bucket_better(p, arr[0]):
+					arr.insert(0, p)
+				else:
+					arr.append(p)
+			elif _bucket_better(p, arr[0]):
+				arr[1] = arr[0]
+				arr[0] = p
+			elif _bucket_better(p, arr[1]):
+				arr[1] = p
+	var bkeys: Array = buckets.keys()
+	var pair_cache: Dictionary = {}
+	var tier_cache: Dictionary = {}
+	var best: Array = []
+	for ka_v in bkeys:
+		var ka: int = int(ka_v)
+		var a_esig: int = int(ka / 5)
+		if a_esig == 0:
+			continue
+		var a_tier: int = ka % 5
+		var ba: Array = buckets[ka]
+		var rep_a: Dictionary = ba[0]
+		for kb_v in bkeys:
+			var kb: int = int(kb_v)
+			var bb: Array = buckets[kb]
+			if ka == kb and bb.size() < 2:
+				continue
+			var b_esig: int = int(kb / 5)
+			var b_tier: int = kb % 5
+			var rep_b: Dictionary = bb[1] if ka == kb else bb[0]
+			var pk_c: int = a_esig * 9 + b_esig
+			var p_pair: float
+			if pair_cache.has(pk_c):
+				p_pair = float(pair_cache[pk_c])
+			else:
+				p_pair = float(_pair_dist(rep_a, rep_b, mutagen).get(pair_key, 0.0))
+				pair_cache[pk_c] = p_pair
+			var tk_c: int = a_tier * 5 + b_tier
+			var p_tier: float
+			if tier_cache.has(tk_c):
+				p_tier = float(tier_cache[tk_c])
+			else:
+				p_tier = float(_tier_dist(rep_a, rep_b, mutagen).get(need_tier, 0.0))
+				tier_cache[tk_c] = p_tier
+			var ua: int = int(rep_a["uid"])
+			var ub: int = int(rep_b["uid"])
+			if ka == kb and ub < ua:
+				var tmp: int = ua
+				ua = ub
+				ub = tmp
+			var cand: Array = [
+				p_pair * p_tier, p_pair, a_tier + b_tier,
+				int(rep_a["lvl"]) + int(rep_b["lvl"]), ua, ub,
+			]
+			if _is_better_recipe_candidate(cand, best):
+				best = cand
+	if best.is_empty():
+		return []
+	return [int(best[4]), int(best[5])]
+
+
+func apply_recipe_to_lab(key: String) -> bool:
+	var pair: Array = recipe_parents(key)
+	if pair.size() < 2:
+		return false
+	lab_pair = [int(pair[0]), int(pair[1])]
+	save_game()
+	lab_pair_changed.emit()
+	return true
 
 func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 	var cost: int = BREED_COST + (MUTAGEN_COST if mutagen else 0)
@@ -1033,26 +1305,71 @@ func trial_enemies(index: int) -> Array:
 	out.append(boss)
 	return out
 
-func mutate_existing(p: Dictionary) -> String:
-	if custard < MUTATE_COST:
+func mutate_preview(p: Dictionary, lock_idx: int = -1) -> Dictionary:
+	var muts: Array = p.get("muts", [])
+	var can_afford: bool = custard >= MUTATE_COST
+	if muts.size() < 2:
+		return {
+			"cost": MUTATE_COST, "can_afford": can_afford,
+			"mode": "add", "keep": "", "replace": [],
+		}
+	if lock_idx == 0 or lock_idx == 1:
+		return {
+			"cost": MUTATE_COST, "can_afford": can_afford,
+			"mode": "reroll_one", "keep": str(muts[lock_idx]),
+			"replace": [str(muts[1 - lock_idx])],
+		}
+	var repl: Array = []
+	for m_v in muts:
+		repl.append(str(m_v))
+	return {
+		"cost": MUTATE_COST, "can_afford": can_afford,
+		"mode": "reroll_both", "keep": "", "replace": repl,
+	}
+
+
+func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
+	if p.is_empty() or custard < MUTATE_COST:
 		return ""
-	custard -= MUTATE_COST
-	var pool := []
+	var cur: Array = p.get("muts", [])
+	var pool: Array = []
 	for m in MUTATIONS:
-		if not (m["id"] in p["muts"]):
-			pool.append(m["id"])
-	if p["muts"].size() < 2 and not pool.is_empty():
-		var picked: String = pool[randi() % pool.size()]
-		p["muts"].append(picked)
+		var mid: String = str(m["id"])
+		if not (mid in cur):
+			pool.append(mid)
+	if cur.size() < 2:
+		if pool.is_empty():
+			return ""
+		custard -= MUTATE_COST
+		var picked: String = str(pool[randi() % pool.size()])
+		cur.append(picked)
+		p["muts"] = cur
 		save_game()
 		roster_changed.emit()
-		return get_mut(picked)["n"]
-	var m1: String = MUTATIONS[randi() % MUTATIONS.size()]["id"]
-	var m2: String = MUTATIONS[randi() % MUTATIONS.size()]["id"]
-	p["muts"] = [m1] if m1 == m2 else [m1, m2]
+		return str(get_mut(picked).get("n", ""))
+	if lock_idx == 0 or lock_idx == 1:
+		if pool.is_empty():
+			return ""
+		custard -= MUTATE_COST
+		var kept: String = str(cur[lock_idx])
+		var picked: String = str(pool[randi() % pool.size()])
+		p["muts"] = [kept, picked] if lock_idx == 0 else [picked, kept]
+		save_game()
+		roster_changed.emit()
+		return str(get_mut(picked).get("n", ""))
+	var src: Array = pool.duplicate()
+	if src.size() < 2:
+		src.clear()
+		for m in MUTATIONS:
+			src.append(str(m["id"]))
+	src.shuffle()
+	custard -= MUTATE_COST
+	var m1: String = str(src[0])
+	var m2: String = str(src[1])
+	p["muts"] = [m1, m2]
 	save_game()
 	roster_changed.emit()
-	return get_mut(m1)["n"]
+	return str(get_mut(m1).get("n", ""))
 
 func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
 	var tier: int = clampi(int(cfg["tier"]), 0, 4)
@@ -1186,6 +1503,10 @@ func _normalize_creature(p: Dictionary) -> Dictionary:
 
 	out["uid"] = int(out.get("uid", 0))
 	out["name"] = str(out.get("name", f_def["name"]))
+	var norm_nick: String = _sanitize_nick(str(out.get("nick", "")))
+	if norm_nick == str(out["name"]):
+		norm_nick = ""
+	out["nick"] = norm_nick
 	out["e1"] = e1
 	out["e2"] = e2
 	out["tier"] = clampi(int(out.get("tier", 0)), 0, 4)
@@ -1341,4 +1662,5 @@ func load_game() -> void:
 	custard_changed.emit(custard)
 	roster_changed.emit()
 	team_changed.emit()
+	lab_pair_changed.emit()
 	night_mode_changed.emit(night_mode)

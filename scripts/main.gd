@@ -163,6 +163,7 @@ func _build_root_layout() -> void:
 	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.resized.connect(_sync_content_size)
 	vbox.add_child(_scroll)
 
 	_content_pad = MarginContainer.new()
@@ -183,7 +184,7 @@ func _build_root_layout() -> void:
 
 	# Bottom Navigation Bar
 	nav_bar = NAV_BAR_SCENE.instantiate() as NavBar
-	nav_bar.tab_selected.connect(_show_tab)
+	nav_bar.tab_selected.connect(request_tab)
 	vbox.add_child(nav_bar)
 
 	# Settings Modal Overlay
@@ -226,9 +227,11 @@ func _build_screens() -> void:
 		scr.minimum_size_changed.connect(_on_screen_min_size_changed.bind(str(tab_k)))
 		content_box.add_child(scr)
 
-	_lab_screen.creature_bred.connect(_on_creature_bred)
-	_legends_screen.trial_requested.connect(_start_trial)
+	if _lab_screen.has_signal("view_creature_requested"):
+		_lab_screen.connect("view_creature_requested", _on_view_creature_requested)
 	_legends_screen.practice_requested.connect(_start_practice)
+	if _legends_screen.has_signal("recipe_requested"):
+		_legends_screen.connect("recipe_requested", _on_recipe_requested)
 
 
 func _on_screen_min_size_changed(tab_id: String) -> void:
@@ -242,18 +245,28 @@ func _sync_content_size() -> void:
 	var scr: ScreenBase = _screens[current_tab]
 	var w: float = content_box.size.x
 	var min_h: float = scr.get_combined_minimum_size().y
-	content_box.custom_minimum_size.y = min_h
-	scr.size = Vector2(w, min_h)
+	var target_h: float = min_h
+	if scr.uses_viewport_height() and is_instance_valid(_scroll) and is_instance_valid(_content_pad):
+		var pad_v: float = float(
+			_content_pad.get_theme_constant("margin_top")
+			+ _content_pad.get_theme_constant("margin_bottom")
+		)
+		var avail_h: float = maxf(0.0, _scroll.size.y - pad_v)
+		if avail_h > 0.0:
+			target_h = avail_h
+	content_box.custom_minimum_size.y = target_h
+	scr.size = Vector2(w, target_h)
 
 
-func _on_creature_bred(uid: int) -> void:
-	var target_idx: int = maxi(0, GameData.roster.size() - 1)
-	for i in range(GameData.roster.size()):
-		if int(GameData.roster[i]["uid"]) == uid:
-			target_idx = i
-			break
-	if is_instance_valid(_home_screen):
-		_home_screen.set_hero_idx(target_idx)
+func _on_view_creature_requested(uid: int) -> void:
+	if is_instance_valid(_home_screen) and _home_screen.has_method("select_uid"):
+		_home_screen.call("select_uid", uid)
+	request_tab("home")
+
+
+func _on_recipe_requested(sup_key: String) -> void:
+	GameData.apply_recipe_to_lab(sup_key)
+	request_tab("lab")
 
 
 func _apply_sky() -> void:
@@ -424,6 +437,16 @@ func _show_tab_internal(tab: String, record_history: bool, animate: bool) -> voi
 			_play_transition(next_scr, prev_tab, tab)
 
 
+func request_tab(tab: String) -> void:
+	if not _screens.has(tab) or tab == current_tab:
+		return
+	if _screens.has(current_tab):
+		var cur_scr: ScreenBase = _screens[current_tab]
+		if is_instance_valid(cur_scr) and not cur_scr.can_leave(tab):
+			return
+	_show_tab(tab)
+
+
 func _show_tab(tab: String) -> void:
 	_show_tab_internal(tab, true, current_tab != "" and current_tab != tab)
 
@@ -474,11 +497,21 @@ func _handle_back() -> bool:
 			return true
 	if current_tab != "home":
 		var target: String = "home"
-		while not _tab_history.is_empty():
-			var cand: String = _tab_history.pop_back()
+		var pop_idx: int = -1
+		for i in range(_tab_history.size() - 1, -1, -1):
+			var cand: String = _tab_history[i]
 			if cand != current_tab and _screens.has(cand):
 				target = cand
+				pop_idx = i
 				break
+		if _screens.has(current_tab):
+			var cur_scr_leave: ScreenBase = _screens[current_tab]
+			if is_instance_valid(cur_scr_leave) and not cur_scr_leave.can_leave(target):
+				return true
+		if pop_idx >= 0:
+			_tab_history.resize(pop_idx)
+		else:
+			_tab_history.clear()
 		_show_tab_internal(target, false, true)
 		return true
 	return false

@@ -19,9 +19,13 @@ var _env: Environment
 var _mount_3d: Node3D
 var _mount_2d: Node2D
 var _ped_node: MeshInstance3D
+var _ring_node: MeshInstance3D
 var _shadow_node: MeshInstance3D
 var _ped_mesh: CylinderMesh
+var _ring_mesh: CylinderMesh
+var _ring_mat: StandardMaterial3D
 var _shadow_mesh: QuadMesh
+var _plat_2d: Node2D
 var _creature: Node
 var _data: Dictionary = {}
 var _facing: float = 1.0
@@ -50,6 +54,8 @@ func _ready() -> void:
 func _enter_tree() -> void:
 	if is_instance_valid(_ped_node) and _ped_mesh != null:
 		_ped_node.mesh = _ped_mesh
+	if is_instance_valid(_ring_node) and _ring_mesh != null:
+		_ring_node.mesh = _ring_mesh
 	if is_instance_valid(_shadow_node) and _shadow_mesh != null:
 		_shadow_node.mesh = _shadow_mesh
 
@@ -58,6 +64,8 @@ func _on_tree_exiting() -> void:
 	# Work around Godot 4.3 headless dummy renderer mesh_get_surface_count error on teardown.
 	if is_instance_valid(_ped_node):
 		_ped_node.mesh = null
+	if is_instance_valid(_ring_node):
+		_ring_node.mesh = null
 	if is_instance_valid(_shadow_node):
 		_shadow_node.mesh = null
 
@@ -146,6 +154,8 @@ func _ensure_viewport() -> void:
 
 	_mount_2d = Node2D.new()
 	_viewport.add_child(_mount_2d)
+	_plat_2d = _Platform2D.new()
+	_mount_2d.add_child(_plat_2d)
 
 	_using_3d = Settings.graphics_3d
 	_apply_quality()
@@ -189,35 +199,53 @@ func _build_3d_stage() -> void:
 
 func _build_platform() -> void:
 	_ped_mesh = CylinderMesh.new()
-	_ped_mesh.top_radius = 0.48
-	_ped_mesh.bottom_radius = 0.52
-	_ped_mesh.height = 0.06
-	_ped_mesh.radial_segments = 24
+	_ped_mesh.top_radius = 0.50
+	_ped_mesh.bottom_radius = 0.56
+	_ped_mesh.height = 0.065
+	_ped_mesh.radial_segments = 32
 	_ped_mesh.rings = 1
 	_ped_node = MeshInstance3D.new()
 	_ped_node.mesh = _ped_mesh
-	_ped_node.position = Vector3(0.0, -0.03, 0.0)
+	_ped_node.position = Vector3(0.0, -0.032, 0.0)
 	var ped_mat := StandardMaterial3D.new()
-	ped_mat.albedo_color = Color(0.24, 0.16, 0.42, 0.92)
-	ped_mat.roughness = 0.65
-	ped_mat.metallic = 0.1
+	ped_mat.albedo_color = Color(0.20, 0.14, 0.36, 0.94)
+	ped_mat.roughness = 0.55
+	ped_mat.metallic = 0.16
 	ped_mat.rim_enabled = true
-	ped_mat.rim = 0.35
+	ped_mat.rim = 0.42
 	_ped_node.material_override = ped_mat
 	_stage_3d.add_child(_ped_node)
 
+	_ring_mesh = CylinderMesh.new()
+	_ring_mesh.top_radius = 0.53
+	_ring_mesh.bottom_radius = 0.54
+	_ring_mesh.height = 0.016
+	_ring_mesh.radial_segments = 32
+	_ring_mesh.rings = 1
+	_ring_node = MeshInstance3D.new()
+	_ring_node.mesh = _ring_mesh
+	_ring_node.position = Vector3(0.0, -0.008, 0.0)
+	_ring_mat = StandardMaterial3D.new()
+	_ring_mat.albedo_color = Color("#8769cc")
+	_ring_mat.emission_enabled = true
+	_ring_mat.emission = Color("#8769cc")
+	_ring_mat.emission_energy_multiplier = 0.55
+	_ring_mat.roughness = 0.35
+	_ring_node.material_override = _ring_mat
+	_stage_3d.add_child(_ring_node)
+
 	_shadow_mesh = QuadMesh.new()
-	_shadow_mesh.size = Vector2(0.76, 0.76)
+	_shadow_mesh.size = Vector2(0.84, 0.84)
 	_shadow_node = MeshInstance3D.new()
 	_shadow_node.mesh = _shadow_mesh
 	_shadow_node.position = Vector3(0.0, 0.003, 0.0)
 	_shadow_node.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	grad.colors = PackedColorArray([
-		Color(0.08, 0.04, 0.16, 0.48),
-		Color(0.08, 0.04, 0.16, 0.22),
-		Color(0.08, 0.04, 0.16, 0.0),
+		Color(0.05, 0.02, 0.12, 0.56),
+		Color(0.05, 0.02, 0.12, 0.24),
+		Color(0.05, 0.02, 0.12, 0.0),
 	])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
@@ -267,6 +295,7 @@ func _apply_mode_and_creature() -> void:
 			var rig := TubbyRig.new()
 			_mount_2d.add_child(rig)
 			_creature = rig
+	_update_platform_accent(_data)
 	if want_3d and _creature is Tubby3D:
 		var is_leg: bool = _creature is Legend3D and want_legend
 		(_creature as Tubby3D).setup(_data, LEGEND_SCALE if is_leg else 1.0, _facing)
@@ -275,8 +304,9 @@ func _apply_mode_and_creature() -> void:
 		var rig: TubbyRig = _creature
 		var dims: Vector2 = _effective_size()
 		var sc: float = minf(dims.x, dims.y) / 228.0
-		rig.position = Vector2(dims.x * 0.5, dims.y * 0.54)
+		rig.position = Vector2(dims.x * 0.5, dims.y * 0.52)
 		rig.setup(_data, sc, _facing)
+		_sync_platform_2d(dims, sc)
 
 
 func _apply_quality() -> void:
@@ -339,7 +369,30 @@ func _on_resized() -> void:
 		var sc: float = minf(dims.x, dims.y) / 228.0
 		rig.rig_scale = sc
 		rig.scale = Vector2(sc * _facing, sc)
-		rig.position = Vector2(dims.x * 0.5, dims.y * 0.54)
+		rig.position = Vector2(dims.x * 0.5, dims.y * 0.52)
+		_sync_platform_2d(dims, sc)
+
+
+func _update_platform_accent(p: Dictionary) -> void:
+	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
+	var accent: Color = UiTokens.rarity_color(rar)
+	if _ring_mat != null:
+		_ring_mat.albedo_color = accent
+		_ring_mat.emission = accent
+		_ring_mat.emission_energy_multiplier = 0.72 if rar >= 4 else 0.45
+	if is_instance_valid(_plat_2d):
+		(_plat_2d as _Platform2D).accent_color = accent
+		_plat_2d.queue_redraw()
+
+
+func _sync_platform_2d(dims: Vector2, sc: float) -> void:
+	if not is_instance_valid(_plat_2d):
+		return
+	var p2d: _Platform2D = _plat_2d as _Platform2D
+	p2d.position = Vector2(dims.x * 0.5, dims.y * 0.52 + 64.0 * sc)
+	p2d.radius_x = 58.0 * sc
+	p2d.radius_y = 18.0 * sc
+	p2d.queue_redraw()
 
 
 func _on_settings_changed(key: String) -> void:
@@ -347,3 +400,38 @@ func _on_settings_changed(key: String) -> void:
 		_apply_mode_and_creature()
 	elif key == "quality":
 		_apply_quality()
+
+
+class _Platform2D extends Node2D:
+	var radius_x: float = 56.0
+	var radius_y: float = 16.0
+	var accent_color: Color = Color("#8769cc")
+
+	func _draw() -> void:
+		var pts: int = 32
+		# Outer soft floor drop shadow
+		_draw_ellipse(
+			Vector2(0.0, 5.0), radius_x * 1.12, radius_y * 1.15,
+			Color(0.04, 0.02, 0.12, 0.34), pts
+		)
+		# Platform rim (rarity accent)
+		var rim_col := Color(accent_color.r, accent_color.g, accent_color.b, 0.78)
+		_draw_ellipse(Vector2(0.0, 2.0), radius_x * 1.03, radius_y * 1.06, rim_col, pts)
+		# Platform top disc
+		_draw_ellipse(
+			Vector2.ZERO, radius_x * 0.96, radius_y * 0.94,
+			Color(0.20, 0.14, 0.36, 0.94), pts
+		)
+		# Contact shadow directly under the creature's feet
+		_draw_ellipse(
+			Vector2(0.0, -1.0), radius_x * 0.62, radius_y * 0.56,
+			Color(0.04, 0.02, 0.10, 0.45), pts
+		)
+
+	func _draw_ellipse(center: Vector2, rx: float, ry: float, col: Color, segs: int) -> void:
+		var poly := PackedVector2Array()
+		poly.resize(segs)
+		for i in range(segs):
+			var ang: float = TAU * float(i) / float(segs)
+			poly[i] = center + Vector2(cos(ang) * rx, sin(ang) * ry)
+		draw_colored_polygon(poly, col)

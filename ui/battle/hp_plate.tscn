@@ -1,0 +1,91 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/battle/hp_plate.gd" id="1_hp_plate"]
+
+[node name="HpPlate" type="PanelContainer"]
+mouse_filter = 2
+theme_type_variation = &"HudPanel"
+script = ExtResource("1_hp_plate")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="HeaderRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="ElementsBox" type="HBoxContainer" parent="VBox/HeaderRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="NameLabel" type="Label" parent="VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"ChipLabel"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="LevelLabel" type="Label" parent="VBox/HeaderRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"DimLabel"
+horizontal_alignment = 2
+
+[node name="HpRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="HpBar" type="ProgressBar" parent="VBox/HpRow"]
+custom_minimum_size = Vector2(120, 14)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"HpBarHigh"
+show_percentage = false
+
+[node name="HpValueLabel" type="Label" parent="VBox/HpRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"ChipLabel"
+horizontal_alignment = 2
+
+[node name="FooterRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ReserveBox" type="HBoxContainer" parent="VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 5
+
+[node name="StatusBox" type="HBoxContainer" parent="VBox/FooterRow"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 0
+theme_override_constants/separation = 4
+
+[node name="StatusIcon" type="TextureRect" parent="VBox/FooterRow/StatusBox"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StatusTurnsLabel" type="Label" parent="VBox/FooterRow/StatusBox"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"BadgeLabel"

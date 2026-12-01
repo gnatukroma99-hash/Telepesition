@@ -39,6 +39,14 @@ func handle_back() -> bool:
 	return false
 
 
+func can_leave(_next_tab: String) -> bool:
+	return true
+
+
+func uses_viewport_height() -> bool:
+	return false
+
+
 func handle_browse(_dir: int) -> bool:
 	return false
 

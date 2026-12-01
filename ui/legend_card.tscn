@@ -3,90 +3,146 @@
 [ext_resource type="Script" path="res://ui/legend_card.gd" id="1_lc"]
 [ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="2_stars"]
 
-[node name="LegendCard" type="PanelContainer"]
+[node name="LegendCard" type="Button"]
+custom_minimum_size = Vector2(280, 380)
 size_flags_horizontal = 3
-theme_type_variation = &"CardPanelR5"
+theme_type_variation = &"CardButtonR1"
 script = ExtResource("1_lc")
 
-[node name="Row" type="HBoxContainer" parent="."]
-layout_mode = 2
-theme_override_constants/separation = 16
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
 
-[node name="Showcase" type="PanelContainer" parent="Row"]
-custom_minimum_size = Vector2(216, 216)
-layout_mode = 2
-size_flags_vertical = 4
-theme_type_variation = &"ShowcasePanel"
-
-[node name="Holder" type="Control" parent="Row/Showcase"]
+[node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-
-[node name="InfoVBox" type="VBoxContainer" parent="Row"]
-layout_mode = 2
-size_flags_horizontal = 3
+mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="TitleRow" type="HFlowContainer" parent="Row/InfoVBox"]
+[node name="Showcase" type="PanelContainer" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 212)
 layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 4
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"ShowcasePanel"
 
-[node name="CrownIcon" type="TextureRect" parent="Row/InfoVBox/TitleRow"]
-custom_minimum_size = Vector2(26, 26)
+[node name="Holder" type="Control" parent="Margin/VBox/Showcase"]
+clip_contents = true
 layout_mode = 2
-size_flags_vertical = 4
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="ArtBackdrop" type="TextureRect" parent="Margin/VBox/Showcase/Holder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="ArtRect" type="TextureRect" parent="Margin/VBox/Showcase/Holder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="NameLabel" type="Label" parent="Row/InfoVBox/TitleRow"]
-layout_mode = 2
-theme_type_variation = &"NameLabelR5"
-text = "Высшая Легенда"
-vertical_alignment = 1
+[node name="PortraitRect" type="TextureRect" parent="Margin/VBox/Showcase/Holder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Stars" parent="Row/InfoVBox/TitleRow" instance=ExtResource("2_stars")]
-layout_mode = 2
+[node name="LockCenter" type="CenterContainer" parent="Margin/VBox/Showcase/Holder"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="Spacer" type="Control" parent="Row/InfoVBox/TitleRow"]
+[node name="LockPlate" type="PanelContainer" parent="Margin/VBox/Showcase/Holder/LockCenter"]
 layout_mode = 2
-size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"HudPanel"
 
-[node name="Elements" type="HBoxContainer" parent="Row/InfoVBox/TitleRow"]
+[node name="LockIcon" type="TextureRect" parent="Margin/VBox/Showcase/Holder/LockCenter/LockPlate"]
+custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OwnedBadgePad" type="MarginContainer" parent="Margin/VBox/Showcase/Holder"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 44.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+
+[node name="OwnedBadgeRow" type="HBoxContainer" parent="Margin/VBox/Showcase/Holder/OwnedBadgePad"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="OwnedPlate" type="PanelContainer" parent="Margin/VBox/Showcase/Holder/OwnedBadgePad/OwnedBadgeRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"RarityPlateR5"
+
+[node name="OwnedHBox" type="HBoxContainer" parent="Margin/VBox/Showcase/Holder/OwnedBadgePad/OwnedBadgeRow/OwnedPlate"]
+layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="RecipeRow" type="HBoxContainer" parent="Row/InfoVBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="RecipeIcon" type="TextureRect" parent="Row/InfoVBox/RecipeRow"]
-custom_minimum_size = Vector2(20, 20)
+[node name="OwnedCrown" type="TextureRect" parent="Margin/VBox/Showcase/Holder/OwnedBadgePad/OwnedBadgeRow/OwnedPlate/OwnedHBox"]
+custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="RecipeLabel" type="Label" parent="Row/InfoVBox/RecipeRow"]
+[node name="OwnedLabel" type="Label" parent="Margin/VBox/Showcase/Holder/OwnedBadgePad/OwnedBadgeRow/OwnedPlate/OwnedHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
+mouse_filter = 2
 theme_type_variation = &"ChipLabel"
-text = "Рецепт"
-autowrap_mode = 3
+text = "В коллекции"
+vertical_alignment = 1
 
-[node name="PassivesFlow" type="HFlowContainer" parent="Row/InfoVBox"]
+[node name="TitleRow" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 6
+mouse_filter = 2
+theme_override_constants/separation = 6
 
-[node name="UltRow" type="HBoxContainer" parent="Row/InfoVBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="UltIcon" type="TextureRect" parent="Row/InfoVBox/UltRow"]
+[node name="StatusIcon" type="TextureRect" parent="Margin/VBox/TitleRow"]
 custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
 size_flags_vertical = 4
@@ -94,15 +150,71 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="UltLabel" type="Label" parent="Row/InfoVBox/UltRow"]
+[node name="NameLabel" type="Label" parent="Margin/VBox/TitleRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Ульта"
+mouse_filter = 2
+theme_type_variation = &"NameLabelR5"
+text = "Высшая Легенда"
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="MetaRow" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Stars" parent="Margin/VBox/MetaRow" instance=ExtResource("2_stars")]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Spacer" type="Control" parent="Margin/VBox/MetaRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Elements" type="HBoxContainer" parent="Margin/VBox/MetaRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="RecipeRow" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="RecipeIcon" type="TextureRect" parent="Margin/VBox/RecipeRow"]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RecipeLabel" type="Label" parent="Margin/VBox/RecipeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_type_variation = &"DimLabel"
+text = "Рецепт"
 autowrap_mode = 3
 
-[node name="TestBtn" type="Button" parent="Row/InfoVBox"]
-custom_minimum_size = Vector2(0, 48)
+[node name="FooterRow" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"PrimaryButton"
-text = "Тест-бой"
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ProgressBox" type="HBoxContainer" parent="Margin/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="InspectIcon" type="TextureRect" parent="Margin/VBox/FooterRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5

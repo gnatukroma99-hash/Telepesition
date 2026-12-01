@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Positive emerald circular retry arrow -->
+  <path d="M49 23 C45 13.5, 33 9, 23 13 C12 17, 8 29, 12 40 C16 50.5, 28 55.5, 39 51.5 C45 49, 49 44, 51 39" fill="none" stroke="#231338" stroke-width="13" stroke-linecap="round"/>
+  <path d="M49 23 C45 13.5, 33 9, 23 13 C12 17, 8 29, 12 40 C16 50.5, 28 55.5, 39 51.5 C45 49, 49 44, 51 39" fill="none" stroke="#34d399" stroke-width="6.4" stroke-linecap="round"/>
+  <path d="M18 17 C24 12, 34 11, 41 15" fill="none" stroke="#a7f3d0" stroke-width="2.2" stroke-linecap="round"/>
+  <polygon points="56,10 54,30 36,24" fill="#34d399" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="51,15 50,24 42,21" fill="#a7f3d0"/>
+</svg>

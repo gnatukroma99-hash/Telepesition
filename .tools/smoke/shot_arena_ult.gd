@@ -28,17 +28,27 @@ func _ready() -> void:
 	await frames(2)
 	check(qbtn.text.find("Высокая") != -1, "selector syncs back on Settings.changed")
 
-	# 2) Legend cards show Ult name + description.
+	# 2) Legend detail shows Ult name + description (Stage 3 LegendsScreen moved ult info to detail).
 	main._show_tab("supremes")
 	await frames(5)
-	var sup_txt: String = " | ".join(ui_texts(main))
-	check(sup_txt.find("Ульта: Галактическое Затмение") != -1, "legend card shows ult info")
-	check(sup_txt.find("Кошмарный Карнавал") != -1, "legend card shows Inferno-Po ult")
-	var scrolls: Array[Node] = find_all(main, "ScrollContainer")
-	if not scrolls.is_empty():
-		(scrolls[0] as ScrollContainer).scroll_vertical = 680
+	var leg_scr: Node = main.get_screen("supremes")
+	if leg_scr != null and leg_scr.has_method("open_detail"):
+		leg_scr.open_detail("8_9_4")
 		await frames(3)
-	await _shot("arena_ult_supremes")
+		var sup_txt: String = " | ".join(ui_texts(main))
+		check(sup_txt.find("Галактическое Затмение") != -1, "legend detail shows ult info")
+		await _shot("arena_ult_supremes")
+		leg_scr.open_detail("0_8_4")
+		await frames(3)
+		var po_txt: String = " | ".join(ui_texts(main))
+		check(po_txt.find("Кошмарный Карнавал") != -1, "legend detail shows Inferno-Po ult")
+		leg_scr.handle_back()
+		await frames(2)
+	else:
+		var sup_txt: String = " | ".join(ui_texts(main))
+		check(sup_txt.find("Ульта: Галактическое Затмение") != -1, "legend card shows ult info")
+		check(sup_txt.find("Кошмарный Карнавал") != -1, "legend card shows Inferno-Po ult")
+		await _shot("arena_ult_supremes")
 
 	# 3) Practice battle with Inferno-Po (3-hit ult) -> ult button ready + enemy gauge.
 	main._start_practice("0_8_4")

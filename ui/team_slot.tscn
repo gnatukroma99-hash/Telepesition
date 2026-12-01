@@ -17,7 +17,7 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="MiniCardBtn" type="Button" parent="VBox/OccupiedBox"]
-custom_minimum_size = Vector2(0, 74)
+custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"CardButtonR1"
@@ -30,15 +30,15 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 12
+theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 12
+theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 8
 
 [node name="Row" type="HBoxContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="SlotBadge" type="PanelContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row"]
 layout_mode = 2
@@ -52,6 +52,21 @@ mouse_filter = 2
 theme_type_variation = &"ChipLabel"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="PortraitFrame" type="PanelContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row"]
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"ShowcasePanel"
+
+[node name="Portrait" type="TextureRect" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/PortraitFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Info" type="VBoxContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row"]
 layout_mode = 2
@@ -90,7 +105,7 @@ mouse_filter = 2
 theme_override_constants/separation = 4
 
 [node name="El1Icon" type="TextureRect" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/ElBox"]
-custom_minimum_size = Vector2(22, 22)
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -98,7 +113,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="El2Icon" type="TextureRect" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/ElBox"]
-custom_minimum_size = Vector2(22, 22)
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -130,7 +145,7 @@ text = "Убрать"
 
 [node name="EmptyBox" type="VBoxContainer" parent="VBox"]
 visible = false
-custom_minimum_size = Vector2(0, 130)
+custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
 alignment = 1
 theme_override_constants/separation = 6

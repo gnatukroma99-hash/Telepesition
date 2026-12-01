@@ -19,11 +19,15 @@ func _ready() -> void:
 	await shot("s1_trials")
 	Engine.time_scale = 8.0
 	main._show_tab("arena")
+	await wait(0.3)
+	var arena_scr: ScreenBase = main.get_screen("arena")
+	if arena_scr != null and arena_scr.has_method("start_normal_battle"):
+		arena_scr.call("start_normal_battle")
 	await wait(0.5)
 	if main.arena != null:
 		await autoplay(main.arena)
 	Engine.time_scale = 1.0
-	await wait(0.4)
+	await wait(0.8)
 	await shot("s1_arena_result")
 	finish()
 

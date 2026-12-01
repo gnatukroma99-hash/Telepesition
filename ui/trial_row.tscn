@@ -31,12 +31,15 @@ theme_override_constants/separation = 10
 
 [node name="TitleLabel" type="Label" parent="HBox/InfoVBox/TopRow"]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"SubtitleLabel"
 text = "Испытание 1"
 vertical_alignment = 1
+autowrap_mode = 3
 
 [node name="StatusChip" parent="HBox/InfoVBox/TopRow" instance=ExtResource("2_chip")]
 layout_mode = 2
+size_flags_vertical = 4
 
 [node name="MetaRow" type="HBoxContainer" parent="HBox/InfoVBox"]
 layout_mode = 2
@@ -45,7 +48,7 @@ theme_override_constants/separation = 16
 [node name="LevelLabel" type="Label" parent="HBox/InfoVBox/MetaRow"]
 layout_mode = 2
 theme_type_variation = &"DimLabel"
-text = "Рекомендуемый уровень: 20"
+text = "Ур. 20"
 vertical_alignment = 1
 
 [node name="RewardBox" type="HBoxContainer" parent="HBox/InfoVBox/MetaRow"]
@@ -63,12 +66,12 @@ stretch_mode = 5
 [node name="RewardLabel" type="Label" parent="HBox/InfoVBox/MetaRow/RewardBox"]
 layout_mode = 2
 theme_type_variation = &"GoldLabel"
-text = "400 пузи-крема"
+text = "400"
 vertical_alignment = 1
 
 [node name="StartBtn" type="Button" parent="HBox"]
-custom_minimum_size = Vector2(228, 48)
+custom_minimum_size = Vector2(160, 48)
 layout_mode = 2
 size_flags_vertical = 4
 theme_type_variation = &"PrimaryButton"
-text = "Начать испытание"
+text = "Выбрать"

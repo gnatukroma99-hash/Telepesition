@@ -323,14 +323,14 @@ static func end_of_turn(
 		var st_n: String = str(GameData.STATUS_NAMES.get(st_id, st_id))
 		events.append({
 			"type": "dot", "who": "self", "dmg": dm,
-			"text": "%s теряет %d HP от «%s»!" % [f["p"]["name"], dm, st_n],
+			"text": "%s теряет %d HP от «%s»!" % [_fname(f), dm, st_n],
 		})
 	if int(f["hp"]) > 0 and has_passive(f, "u_regen"):
 		var rg: int = maxi(1, int(round(float(f["max"]) * 0.08)))
 		f["hp"] = mini(int(f["max"]), int(f["hp"]) + rg)
 		events.append({
 			"type": "regen", "who": "self", "amount": rg,
-			"text": "%s восстанавливает +%d HP!" % [f["p"]["name"], rg],
+			"text": "%s восстанавливает +%d HP!" % [_fname(f), rg],
 		})
 	var can_summon: bool = (
 		int(f["hp"]) > 0 and int(other["hp"]) > 0
@@ -380,7 +380,7 @@ static func check_faints(
 			ei += 1
 			events.append({
 				"type": "swap", "side": "en",
-				"text": "Соперник выпускает %s!" % en_team[ei]["p"]["name"],
+				"text": "Соперник выпускает %s!" % _fname(en_team[ei]),
 			})
 		else:
 			over = true
@@ -390,7 +390,7 @@ static func check_faints(
 			pi += 1
 			events.append({
 				"type": "swap", "side": "pl",
-				"text": "Твой выход, %s!" % pl_team[pi]["p"]["name"],
+				"text": "Твой выход, %s!" % _fname(pl_team[pi]),
 			})
 		else:
 			over = true
@@ -460,12 +460,12 @@ static func _check_skip(a: Dictionary, rng: RandomNumberGenerator) -> Dictionary
 	if st_id == "freeze" and rng.randf() < FREEZE_SKIP_CH:
 		return {
 			"type": "skip", "who": "a", "reason": "freeze",
-			"text": "%s заморожен и пропускает ход!" % a["p"]["name"],
+			"text": "%s заморожен и пропускает ход!" % _fname(a),
 		}
 	if st_id == "stun" and rng.randf() < STUN_SKIP_CH:
 		return {
 			"type": "skip", "who": "a", "reason": "stun",
-			"text": "%s оглушён и пропускает ход!" % a["p"]["name"],
+			"text": "%s оглушён и пропускает ход!" % _fname(a),
 		}
 	return {}
 
@@ -477,14 +477,14 @@ static func _resolve_heal(
 	a["hp"] = mini(int(a["max"]), int(a["hp"]) + h)
 	events.append({
 		"type": "heal", "who": "a", "amount": h,
-		"text": "%s использует «%s» (+%d HP)!" % [a["p"]["name"], sk["n"], h],
+		"text": "%s использует «%s» (+%d HP)!" % [_fname(a), sk["n"], h],
 	})
 	if has_passive(d, "m_oath"):
 		var pen: int = maxi(1, int(round(float(a["max"]) * 0.1)))
 		a["hp"] = maxi(0, int(a["hp"]) - pen)
 		events.append({
 			"type": "mega", "id": "m_oath", "who": "a", "dmg": pen,
-			"text": "Клятвенная Печать карает %s на %d урона!" % [a["p"]["name"], pen],
+			"text": "Клятвенная Печать карает %s на %d урона!" % [_fname(a), pen],
 		})
 
 
@@ -497,14 +497,14 @@ static func _check_avoid(
 		a["first"] = false
 		events.append({
 			"type": "miss", "who": "a",
-			"text": "%s промахивается навыком «%s»!" % [a["p"]["name"], sk["n"]],
+			"text": "%s промахивается навыком «%s»!" % [_fname(a), sk["n"]],
 		})
 		return true
 	if has_passive(d, "u_dodge") and rng.randf() < DODGE_CH:
 		a["first"] = false
 		events.append({
 			"type": "dodge", "who": "d",
-			"text": "%s мерцает и уклоняется!" % d["p"]["name"],
+			"text": "%s мерцает и уклоняется!" % _fname(d),
 		})
 		return true
 	var sk_e: int = int(sk.get("e", -1))
@@ -519,7 +519,7 @@ static func _check_avoid(
 		})
 		events.append({
 			"type": "heal", "who": "d", "amount": eh,
-			"text": "%s поглощает энергию (+%d HP)!" % [d["p"]["name"], eh],
+			"text": "%s поглощает энергию (+%d HP)!" % [_fname(d), eh],
 		})
 		return true
 	return false
@@ -547,7 +547,7 @@ static func _resolve_attack(
 	var crit_txt: String = " КРИТ!" if is_crit else ""
 	events.append({
 		"type": "hit", "dmg": idmg, "crit": is_crit, "mult": disp_mult, "skill_e": sk_e,
-		"text": "%s бьёт «%s» на %d урона!%s" % [a["p"]["name"], sk["n"], idmg, crit_txt],
+		"text": "%s бьёт «%s» на %d урона!%s" % [_fname(a), sk["n"], idmg, crit_txt],
 	})
 	if int(d["hp"]) - idmg <= 0 and bool(d["rev"]):
 		d["rev"] = false
@@ -558,7 +558,7 @@ static func _resolve_attack(
 		})
 		events.append({
 			"type": "revive", "who": "d",
-			"text": "%s выжил с 1 HP! (Уязвим к Ожогу/Проклятию ×2.5)" % d["p"]["name"],
+			"text": "%s выжил с 1 HP! (Уязвим к Ожогу/Проклятию ×2.5)" % _fname(d),
 		})
 	else:
 		d["hp"] = maxi(0, int(d["hp"]) - idmg)
@@ -621,7 +621,7 @@ static func _resolve_ult(
 	a["energy"] = 0
 	events.append({
 		"type": "ult", "id": ult_id, "name": ult_name, "who": "a",
-		"text": "%s: «%s»!" % [a["p"]["name"], ult_name],
+		"text": "%s: «%s»!" % [_fname(a), ult_name],
 	})
 
 	var eff: float = _element_eff(d, best_e)
@@ -645,7 +645,7 @@ static func _resolve_ult(
 		events.append({
 			"type": "hit", "dmg": idmg, "crit": is_crit, "mult": disp_mult,
 			"skill_e": best_e, "ult": true, "hit_index": hi,
-			"text": "%s бьёт «%s» на %d урона!%s" % [a["p"]["name"], ult_name, idmg, crit_txt],
+			"text": "%s бьёт «%s» на %d урона!%s" % [_fname(a), ult_name, idmg, crit_txt],
 		})
 		if int(d["hp"]) > 0 and int(d["hp"]) - idmg <= 0 and bool(d["rev"]):
 			d["rev"] = false
@@ -661,7 +661,7 @@ static func _resolve_ult(
 		})
 		events.append({
 			"type": "revive", "who": "d",
-			"text": "%s выжил с 1 HP! (Уязвим к Ожогу/Проклятию ×2.5)" % d["p"]["name"],
+			"text": "%s выжил с 1 HP! (Уязвим к Ожогу/Проклятию ×2.5)" % _fname(d),
 		})
 	if total_dmg > 0 and int(d["hp"]) > 0:
 		_add_energy(d, ENERGY_PER_HIT_TAKEN)
@@ -681,34 +681,34 @@ static func _apply_ult_followups(
 		a["hp"] = mini(int(a["max"]), int(a["hp"]) + h)
 		events.append({
 			"type": "heal", "who": "a", "amount": h,
-			"text": "%s восстанавливает +%d HP!" % [a["p"]["name"], h],
+			"text": "%s восстанавливает +%d HP!" % [_fname(a), h],
 		})
 	var ult_brk: bool = bool(ult.get("brk", false))
 	if ult_brk and int(d["hp"]) > 0:
 		d["def_mod"] = maxf(DEF_MOD_MIN, float(d["def_mod"]) * BREAK_STEP)
 		events.append({
 			"type": "break", "who": "d", "def_mod": d["def_mod"],
-			"text": "Пролом защиты снижает Защиту %s!" % d["p"]["name"],
+			"text": "Пролом защиты снижает Защиту %s!" % _fname(d),
 		})
 	if has_passive(a, "u_vamp") and int(a["hp"]) > 0:
 		var vh: int = maxi(1, int(round(float(total_dmg) * 0.18)))
 		a["hp"] = mini(int(a["max"]), int(a["hp"]) + vh)
 		events.append({
 			"type": "heal", "who": "a", "amount": vh,
-			"text": "Сладкий пузи-крем лечит %s (+%d HP)!" % [a["p"]["name"], vh],
+			"text": "Сладкий пузи-крем лечит %s (+%d HP)!" % [_fname(a), vh],
 		})
 	if str(hit_sk.get("k", "p")) == "p" and has_passive(d, "u_thorns") and int(a["hp"]) > 0:
 		var tdmg: int = maxi(1, int(round(float(total_dmg) * THORNS_PCT)))
 		a["hp"] = maxi(0, int(a["hp"]) - tdmg)
 		events.append({
 			"type": "thorns", "dmg": tdmg,
-			"text": "Шипы Кейва возвращают %d урона %s!" % [tdmg, a["p"]["name"]],
+			"text": "Шипы Кейва возвращают %d урона %s!" % [tdmg, _fname(a)],
 		})
 	if not ult_brk and int(d["hp"]) > 0 and has_passive(a, "u_break") and rng.randf() < BREAK_CH:
 		d["def_mod"] = maxf(DEF_MOD_MIN, float(d["def_mod"]) * BREAK_STEP)
 		events.append({
 			"type": "break", "who": "d", "def_mod": d["def_mod"],
-			"text": "Пролом защиты снижает Защиту %s!" % d["p"]["name"],
+			"text": "Пролом защиты снижает Защиту %s!" % _fname(d),
 		})
 	_apply_defensive_megas(a, d, total_dmg, rng, events)
 
@@ -722,27 +722,27 @@ static func _apply_on_hit(
 		a["hp"] = mini(int(a["max"]), int(a["hp"]) + drain_amt)
 		events.append({
 			"type": "drain", "amount": drain_amt,
-			"text": "%s вытягивает +%d HP!" % [a["p"]["name"], drain_amt],
+			"text": "%s вытягивает +%d HP!" % [_fname(a), drain_amt],
 		})
 	if has_passive(a, "u_vamp") and int(a["hp"]) > 0:
 		var vh: int = maxi(1, int(round(float(idmg) * 0.18)))
 		a["hp"] = mini(int(a["max"]), int(a["hp"]) + vh)
 		events.append({
 			"type": "heal", "who": "a", "amount": vh,
-			"text": "Сладкий пузи-крем лечит %s (+%d HP)!" % [a["p"]["name"], vh],
+			"text": "Сладкий пузи-крем лечит %s (+%d HP)!" % [_fname(a), vh],
 		})
 	if str(sk.get("k", "p")) == "p" and has_passive(d, "u_thorns") and int(a["hp"]) > 0:
 		var tdmg: int = maxi(1, int(round(float(idmg) * THORNS_PCT)))
 		a["hp"] = maxi(0, int(a["hp"]) - tdmg)
 		events.append({
 			"type": "thorns", "dmg": tdmg,
-			"text": "Шипы Кейва возвращают %d урона %s!" % [tdmg, a["p"]["name"]],
+			"text": "Шипы Кейва возвращают %d урона %s!" % [tdmg, _fname(a)],
 		})
 	if int(d["hp"]) > 0 and has_passive(a, "u_break") and rng.randf() < BREAK_CH:
 		d["def_mod"] = maxf(DEF_MOD_MIN, float(d["def_mod"]) * BREAK_STEP)
 		events.append({
 			"type": "break", "who": "d", "def_mod": d["def_mod"],
-			"text": "Пролом защиты снижает Защиту %s!" % d["p"]["name"],
+			"text": "Пролом защиты снижает Защиту %s!" % _fname(d),
 		})
 	_try_apply_status(a, d, sk, rng, events)
 	_apply_defensive_megas(a, d, idmg, rng, events)
@@ -773,7 +773,7 @@ static func _try_apply_status(
 		var st_n: String = str(GameData.STATUS_NAMES.get(new_st, new_st))
 		events.append({
 			"type": "status", "who": "d", "status": new_st, "turns": turns,
-			"text": "%s получает недуг «%s»!" % [d["p"]["name"], st_n],
+			"text": "%s получает недуг «%s»!" % [_fname(d), st_n],
 		})
 
 
@@ -808,7 +808,7 @@ static func _apply_defensive_megas(
 		})
 		events.append({
 			"type": "heal", "who": "d", "amount": th,
-			"text": "%s перематывает время (+%d HP)!" % [d["p"]["name"], th],
+			"text": "%s перематывает время (+%d HP)!" % [_fname(d), th],
 		})
 
 
@@ -824,7 +824,7 @@ static func _tick_ailment(
 		f["status_turns"] = 0
 		events.append({
 			"type": "cleanse", "who": "self", "status": old_st,
-			"text": "Чистый сигнал снимает «%s» с %s!" % [old_n, f["p"]["name"]],
+			"text": "Чистый сигнал снимает «%s» с %s!" % [old_n, _fname(f)],
 		})
 		return
 	var left: int = int(f.get("status_turns", 0)) - 1
@@ -835,7 +835,7 @@ static func _tick_ailment(
 		f["status_turns"] = 0
 		events.append({
 			"type": "status_end", "who": "self", "status": exp_st,
-			"text": "Недуг «%s» прошёл у %s." % [exp_n, f["p"]["name"]],
+			"text": "Недуг «%s» прошёл у %s." % [exp_n, _fname(f)],
 		})
 	else:
 		f["status_turns"] = left
@@ -850,6 +850,10 @@ static func _tag_events(
 		ev["actor"] = actor
 		ev["target"] = target
 		out.append(ev)
+
+
+static func _fname(f: Dictionary) -> String:
+	return GameData.display_name(f["p"])
 
 
 static func _count_alive(team: Array) -> int:

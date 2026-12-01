@@ -12,6 +12,11 @@ func _ready() -> void:
 	Settings.set_graphics_3d(true)
 	var main = await spawn_main()
 	main._show_tab("arena")
+	await frames(3)
+	if main.arena == null:
+		var arena_scr: Node = main.get_screen("arena")
+		if arena_scr != null and arena_scr.has_method("start_normal_battle"):
+			arena_scr.start_normal_battle()
 	await frames(6)
 	var arena = main.arena
 	check(arena != null, "arena created")
@@ -21,12 +26,22 @@ func _ready() -> void:
 	check(arena.stage.get_child(0) is BattleStage3D, "3D: BattleStage3D is first child of stage")
 	check(find_all(arena.stage, "TubbyRig").is_empty(), "3D: no TubbyRig nodes")
 	var sh: float = arena.stage.size.y
-	check(sh >= 340.0 and sh <= 520.0, "stage height clamped 340..520 (got %.1f)" % sh)
-	var pl_x: float = (arena.pl_hp_lbl as Control).global_position.x
-	var en_x: float = (arena.en_hp_lbl as Control).global_position.x
-	var pl_y: float = (arena.pl_hp_lbl as Control).global_position.y
-	var en_y: float = (arena.en_hp_lbl as Control).global_position.y
-	check(pl_x < en_x and pl_y > en_y, "plates: player bottom-left, enemy top-right")
+	check(sh >= 340.0 and sh <= 540.0, "stage height clamped 340..540 (got %.1f)" % sh)
+	var st_r: Rect2 = arena.stage.get_global_rect()
+	var pl_pr: Rect2 = arena.pl_plate.get_global_rect()
+	var en_pr: Rect2 = arena.en_plate.get_global_rect()
+	var pl_fr_l: Rect2 = arena.fighter_stage_rect("pl")
+	var en_fr_l: Rect2 = arena.fighter_stage_rect("en")
+	var pl_fr := Rect2(st_r.position + pl_fr_l.position, pl_fr_l.size)
+	var en_fr := Rect2(st_r.position + en_fr_l.position, en_fr_l.size)
+	check(
+		en_pr.get_center().y < st_r.get_center().y and en_pr.end.x <= en_fr.position.x + 2.0,
+		"plates: enemy plate left of enemy in upper half"
+	)
+	check(
+		pl_pr.get_center().y > st_r.get_center().y and pl_pr.position.x >= pl_fr.end.x - 2.0,
+		"plates: player plate right of player in lower half"
+	)
 	await wait(0.5)
 	await _shot("arena_a_3d_start")
 

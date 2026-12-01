@@ -1,12 +1,14 @@
 class_name TeamSlot
 extends PanelContainer
-## Single team deck slot in Супердом: mini-card + order/remove controls, or empty placeholder.
+## Single team deck slot in Супердом: portrait + mini-card + order/remove controls,
+## or empty placeholder.
 
 signal slot_selected(uid: int)
 signal move_requested(uid: int, delta: int)
 signal remove_requested(uid: int)
 
 const STAR_PX: int = 14
+const PORTRAIT_PX: int = 128
 
 var uid: int = -1
 var slot_index: int = 0
@@ -17,6 +19,8 @@ var _nodes_bound: bool = false
 var _occupied_box: VBoxContainer
 var _mini_btn: Button
 var _num_lbl: Label
+var _portrait_frame: PanelContainer
+var _portrait: TextureRect
 var _name_lbl: Label
 var _stars: RarityStars
 var _lvl_lbl: Label
@@ -51,20 +55,21 @@ func bind(index: int, p: Dictionary, can_prev: bool, can_next: bool) -> void:
 
 	if not has_unit:
 		uid = -1
-		_empty_lbl.text = "%d. Пусто" % (index + 1)
+		_empty_lbl.text = "%d. Пусто — выбери в коллекции" % (index + 1)
 		return
 
 	uid = int(p.get("uid", -1))
 	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
 	var lvl: int = int(p.get("lvl", 1))
-	var nm: String = str(p.get("name", ""))
+	var nm: String = GameData.display_name(p)
 	_mini_btn.theme_type_variation = StringName("CardButtonR%d" % rar)
 	_mini_btn.tooltip_text = "Показать %s в витрине" % nm
 	_num_lbl.text = str(index + 1)
 	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
 	_name_lbl.text = nm
 	_stars.set_rarity(rar)
-	_lvl_lbl.text = "Ур.%d" % lvl
+	_lvl_lbl.text = "Ур. %d" % lvl
+	Portraits.bind_portrait(_portrait, p, PORTRAIT_PX)
 
 	var e1: int = int(p.get("e1", 0))
 	var e2: int = int(p.get("e2", e1))
@@ -82,8 +87,10 @@ func set_compact(on: bool) -> void:
 	_compact = on
 	_ensure_nodes()
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if on else UiTokens.TOUCH_MIN)
-	var mini_h: float = 80.0 if on else 74.0
+	var mini_h: float = 86.0 if on else 84.0
+	var p_sz: float = 56.0 if on else 60.0
 	_mini_btn.custom_minimum_size = Vector2(0.0, mini_h)
+	_portrait_frame.custom_minimum_size = Vector2(p_sz, p_sz)
 	_prev_btn.custom_minimum_size = Vector2(btn_h, btn_h)
 	_next_btn.custom_minimum_size = Vector2(btn_h, btn_h)
 	_remove_btn.custom_minimum_size = Vector2(btn_h, btn_h)
@@ -99,6 +106,8 @@ func _ensure_nodes() -> void:
 	_occupied_box = get_node(occ) as VBoxContainer
 	_mini_btn = get_node(occ + "/MiniCardBtn") as Button
 	_num_lbl = get_node(row + "/SlotBadge/NumLabel") as Label
+	_portrait_frame = get_node(row + "/PortraitFrame") as PanelContainer
+	_portrait = get_node(row + "/PortraitFrame/Portrait") as TextureRect
 	_name_lbl = get_node(row + "/Info/NameLabel") as Label
 	_stars = get_node(row + "/Info/MetaRow/RarityStars") as RarityStars
 	_lvl_lbl = get_node(row + "/Info/MetaRow/LvlLabel") as Label

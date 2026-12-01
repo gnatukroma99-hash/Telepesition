@@ -24,28 +24,33 @@ func _ready() -> void:
 			out_dir = a.substr(8)
 	await frames(2)
 
-	_build_overview_sheet(true, "Night — all 62 icons (64 px) + IconChip & RarityStars")
+	var n_icons: int = UiIcons.IDS.size()
+	_build_overview_sheet(true, "Night — all %d icons (52 px) + IconChip & RarityStars" % n_icons)
 	await frames(3)
 	await _shot("icons_night_64")
 
-	_build_overview_sheet(false, "Day — all 62 icons (64 px) + IconChip & RarityStars")
+	_build_overview_sheet(false, "Day — all %d icons (52 px) + IconChip & RarityStars" % n_icons)
 	await frames(3)
 	await _shot("icons_day_64")
 
-	_build_sizes_sheet(0, 32, true, "Night — scale check 24 / 32 / 48 / 64 px (1/2)")
+	_build_sizes_sheet(0, 38, true, "Night — scale check 24 / 32 / 48 / 64 px (1/2)")
 	await frames(3)
 	await _shot("icons_sizes_night_a")
 
-	_build_sizes_sheet(32, UiIcons.IDS.size(), true, "Night — scale check 24 / 32 / 48 / 64 px (2/2)")
+	_build_sizes_sheet(38, n_icons, true, "Night — scale check 24 / 32 / 48 / 64 px (2/2)")
 	await frames(3)
 	await _shot("icons_sizes_night_b")
 
-	_build_small_day_sheet("Day — small-size readability 24 px & 32 px (all 62 icons)")
+	_build_small_day_sheet("Day — small-size readability 24 px & 32 px (all %d icons)" % n_icons)
 	await frames(3)
 	await _shot("icons_small_day")
 
+	_build_stage3_icons_sheet()
+	await frames(3)
+	await _shot("icons_stage3_new")
+
 	_clear_canvas()
-	check(UiIcons.IDS.size() == 62, "62 icons in UiIcons.IDS")
+	check(n_icons == 75, "75 icons in UiIcons.IDS")
 	finish()
 
 
@@ -114,9 +119,9 @@ func _icon_rect(tex: Texture2D, px: int) -> TextureRect:
 func _build_overview_sheet(night: bool, title: String) -> void:
 	var vbox: VBoxContainer = _make_root(night, title)
 	var grid := GridContainer.new()
-	grid.columns = 11
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.columns = 13
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
 	vbox.add_child(grid)
 
 	var sb: StyleBoxFlat = _tile_box(night)
@@ -124,7 +129,7 @@ func _build_overview_sheet(night: bool, title: String) -> void:
 	for id: String in UiIcons.IDS:
 		var cell := PanelContainer.new()
 		cell.add_theme_stylebox_override("panel", sb)
-		cell.custom_minimum_size = Vector2(104, 92)
+		cell.custom_minimum_size = Vector2(90, 82)
 		grid.add_child(cell)
 
 		var cv := VBoxContainer.new()
@@ -132,7 +137,7 @@ func _build_overview_sheet(night: bool, title: String) -> void:
 		cv.add_theme_constant_override("separation", 3)
 		cell.add_child(cv)
 
-		cv.add_child(_icon_rect(UiIcons.get_icon(id), 64))
+		cv.add_child(_icon_rect(UiIcons.get_icon(id), 52))
 
 		var lbl := Label.new()
 		lbl.text = id
@@ -225,9 +230,9 @@ func _build_sizes_sheet(start_idx: int, end_idx: int, night: bool, title: String
 func _build_small_day_sheet(title: String) -> void:
 	var vbox: VBoxContainer = _make_root(false, title)
 	var grid := GridContainer.new()
-	grid.columns = 11
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.columns = 13
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
 	vbox.add_child(grid)
 
 	var sb: StyleBoxFlat = _tile_box(false)
@@ -235,7 +240,7 @@ func _build_small_day_sheet(title: String) -> void:
 		var tex: Texture2D = UiIcons.get_icon(id)
 		var cell := PanelContainer.new()
 		cell.add_theme_stylebox_override("panel", sb)
-		cell.custom_minimum_size = Vector2(104, 72)
+		cell.custom_minimum_size = Vector2(90, 66)
 		grid.add_child(cell)
 
 		var cv := VBoxContainer.new()
@@ -256,6 +261,53 @@ func _build_small_day_sheet(title: String) -> void:
 		lbl.add_theme_font_size_override("font_size", 11)
 		lbl.add_theme_color_override("font_color", DAY_DIM)
 		cv.add_child(lbl)
+
+
+func _build_stage3_icons_sheet() -> void:
+	var new_ids: Array[String] = [
+		"rename", "sort", "filter", "flag", "dna",
+		"capsule", "heart", "unlock", "eye", "retry",
+		"target", "recipe", "hourglass",
+	]
+	var vbox: VBoxContainer = _make_root(true, "Stage 3 — 13 new icons (24 / 32 / 48 / 64 px, Night & Day)")
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 16)
+	vbox.add_child(cols)
+	for night: bool in [true, false]:
+		var bg_p := PanelContainer.new()
+		var bg_sb := StyleBoxFlat.new()
+		bg_sb.bg_color = NIGHT_BG if night else DAY_BG
+		bg_sb.set_corner_radius_all(14)
+		bg_sb.set_content_margin_all(10)
+		bg_p.add_theme_stylebox_override("panel", bg_sb)
+		bg_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cols.add_child(bg_p)
+
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 8)
+		g.add_theme_constant_override("v_separation", 6)
+		bg_p.add_child(g)
+		var sb: StyleBoxFlat = _tile_box(night)
+		var cap_col: Color = NIGHT_TEXT if night else DAY_TEXT
+		for id: String in new_ids:
+			var tex: Texture2D = UiIcons.get_icon(id)
+			var cell := PanelContainer.new()
+			cell.add_theme_stylebox_override("panel", sb)
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			g.add_child(cell)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+			cell.add_child(row)
+			var l := Label.new()
+			l.text = id
+			l.custom_minimum_size = Vector2(74, 0)
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l.add_theme_font_size_override("font_size", 12)
+			l.add_theme_color_override("font_color", cap_col)
+			row.add_child(l)
+			for px: int in [24, 32, 48, 64]:
+				row.add_child(_icon_rect(tex, px))
 
 
 func _shot(shot_name: String) -> void:

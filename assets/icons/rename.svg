@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Chunky tilted pencil for rename -->
+  <path d="M12 52 L16 36 L41 11 C43.5 8.5, 47.5 8.5, 50 11 L53 14 C55.5 16.5, 55.5 20.5, 53 23 L28 48 Z" fill="#fbbf24" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Pink eraser cap -->
+  <path d="M39 13 L41 11 C43.5 8.5, 47.5 8.5, 50 11 L53 14 C55.5 16.5, 55.5 20.5, 53 23 L51 25 Z" fill="#f472b6" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Silver ferrule band -->
+  <path d="M35 17 L40 12 L52 24 L47 29 Z" fill="#cbd5e1" stroke="#231338" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Wood tip -->
+  <path d="M12 52 L16 36 L28 48 Z" fill="#fde68a" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Graphite lead -->
+  <path d="M12 52 L14.2 43.5 L20.5 49.8 Z" fill="#231338"/>
+  <!-- Highlight stripe along barrel -->
+  <line x1="23" y1="36" x2="36" y2="23" stroke="#fef08a" stroke-width="4" stroke-linecap="round"/>
+  <!-- Eraser highlight -->
+  <circle cx="47" cy="14.5" r="2.2" fill="#fbcfe8"/>
+</svg>

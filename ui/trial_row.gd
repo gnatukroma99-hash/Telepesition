@@ -1,7 +1,7 @@
 class_name TrialRow
 extends PanelContainer
-## Single row in the Высшие легенды trials ladder: trophy icon, trial title & legend,
-## recommended level, GoldLabel reward + custard icon, status IconChip, start action.
+## Single row in the trials ladder: trophy/check/lock icon, trial title & legend,
+## recommended level, GoldLabel reward + custard icon, status IconChip, select action.
 
 signal start_pressed(trial_idx: int)
 
@@ -35,11 +35,15 @@ func bind(data: Dictionary) -> void:
 	var reward: int = int(data.get("reward", 0))
 	var is_done: bool = bool(data.get("done", false))
 	var is_open: bool = bool(data.get("open", false))
+	var is_selected: bool = bool(data.get("selected", false))
 
 	_title_lbl.text = "Испытание %d: %s" % [_trial_idx + 1, leg_name]
-	_level_lbl.text = "Рекомендуемый уровень: %d" % lvl
-	_reward_lbl.text = "%d пузи-крема" % reward
+	_level_lbl.text = "Рек. ур. %d" % lvl if _compact else "Рекомендуемый уровень: %d" % lvl
+	_reward_lbl.text = "%d" % reward if _compact else "%d пузи-крема" % reward
 
+	_trophy_icon.texture = UiIcons.get_icon(
+		"check" if is_done else ("trophy" if is_open else "lock")
+	)
 	_status_chip.set_icon_size(18)
 	if is_done:
 		_status_chip.setup(
@@ -58,10 +62,21 @@ func bind(data: Dictionary) -> void:
 		)
 
 	_start_btn.disabled = not is_open
-	_start_btn.theme_type_variation = &"PrimaryButton" if (is_open and not is_done) else &""
-	_start_btn.icon = UltButton.sized_icon(UiIcons.get_icon("swords" if is_open else "lock"), 22)
+	if not is_open:
+		_start_btn.text = "Закрыто"
+		_start_btn.theme_type_variation = &""
+		_start_btn.icon = UltButton.sized_icon(UiIcons.get_icon("lock"), 20)
+	elif is_selected:
+		_start_btn.text = "Выбрано"
+		_start_btn.theme_type_variation = &"PrimaryButton"
+		_start_btn.icon = UltButton.sized_icon(UiIcons.get_icon("check"), 20)
+	else:
+		_start_btn.text = "Выбрать"
+		_start_btn.theme_type_variation = &"PrimaryButton" if not is_done else &""
+		_start_btn.icon = UltButton.sized_icon(UiIcons.get_icon("swords"), 20)
+
 	_start_btn.tooltip_text = (
-		"Начать испытание против %s" % leg_name if is_open
+		"Выбрать испытание против %s" % leg_name if is_open
 		else "Сначала пройди предыдущее испытание"
 	)
 
@@ -77,4 +92,5 @@ func _apply_compact() -> void:
 	if not is_node_ready():
 		return
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
-	_start_btn.custom_minimum_size = Vector2(232.0 if _compact else 228.0, btn_h)
+	_start_btn.custom_minimum_size = Vector2(148.0 if _compact else 164.0, btn_h)
+	_trophy_icon.custom_minimum_size = Vector2(28.0, 28.0) if _compact else Vector2(36.0, 36.0)
