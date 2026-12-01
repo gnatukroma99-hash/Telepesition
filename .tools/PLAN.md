@@ -127,6 +127,12 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   A DONE (prep/trials/surrender/result, routing, smoke_1/4/8 + shot_arena_flow, 115 tests, lint 0) -> sent: smoke_1
   exit WARNING(leak) is NEW (stage 2 had 0) find with --verbose; drop the duplicate «Победа» pill; wrap trial titles.
   Relayed A's request to B: arena tab now opens the prep, battle smokes/shots must start battles programmatically.
+  PAUSED 15:55: Neon «Quota protection: over 90% usage, resets in ~4h» (soft_quota_threshold_percent). Snapshot
+  115643a pushed. Pending on resume (same sessions, sessionID!): L reveal polish (capsule not Poké Ball, rays falloff,
+  shot_reveal leak); A smoke_1 leak + «Победа» pill + trial title wrap; B finish (log width, compact skill names,
+  plate vs reserves, material-null errors, battle smokes/shots -> programmatic start, surrender asserts); P2 GPU
+  post-pass bake speed. Then orchestrator: full check, PNG review, remove LegendsScreen.trial_requested, commit,
+  merge --no-ff, push, zip tubbytopia_stage3.zip, report; then stage 7 APK.
 - 2 history (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
   .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
   its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.

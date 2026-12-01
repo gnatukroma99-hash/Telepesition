@@ -3,7 +3,6 @@ extends ScreenBase
 ## responsive 2-3 column grid of collectible LegendCards (portraits / art, holo if owned,
 ## darkened silhouette + lock if not), and a shared LegendDetail overlay with ONE CreatureView.
 
-signal trial_requested(trial_idx: int)
 signal practice_requested(sup_key: String)
 signal recipe_requested(sup_key: String)
 
