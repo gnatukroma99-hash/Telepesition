@@ -1,0 +1,108 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/legend_card.gd" id="1_lc"]
+[ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="2_stars"]
+
+[node name="LegendCard" type="PanelContainer"]
+size_flags_horizontal = 3
+theme_type_variation = &"CardPanelR5"
+script = ExtResource("1_lc")
+
+[node name="Row" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Showcase" type="PanelContainer" parent="Row"]
+custom_minimum_size = Vector2(216, 216)
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"ShowcasePanel"
+
+[node name="Holder" type="Control" parent="Row/Showcase"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="InfoVBox" type="VBoxContainer" parent="Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="TitleRow" type="HFlowContainer" parent="Row/InfoVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+
+[node name="CrownIcon" type="TextureRect" parent="Row/InfoVBox/TitleRow"]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameLabel" type="Label" parent="Row/InfoVBox/TitleRow"]
+layout_mode = 2
+theme_type_variation = &"NameLabelR5"
+text = "Высшая Легенда"
+vertical_alignment = 1
+
+[node name="Stars" parent="Row/InfoVBox/TitleRow" instance=ExtResource("2_stars")]
+layout_mode = 2
+
+[node name="Spacer" type="Control" parent="Row/InfoVBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Elements" type="HBoxContainer" parent="Row/InfoVBox/TitleRow"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RecipeRow" type="HBoxContainer" parent="Row/InfoVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RecipeIcon" type="TextureRect" parent="Row/InfoVBox/RecipeRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RecipeLabel" type="Label" parent="Row/InfoVBox/RecipeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ChipLabel"
+text = "Рецепт"
+autowrap_mode = 3
+
+[node name="PassivesFlow" type="HFlowContainer" parent="Row/InfoVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+
+[node name="UltRow" type="HBoxContainer" parent="Row/InfoVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="UltIcon" type="TextureRect" parent="Row/InfoVBox/UltRow"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="UltLabel" type="Label" parent="Row/InfoVBox/UltRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ульта"
+autowrap_mode = 3
+
+[node name="TestBtn" type="Button" parent="Row/InfoVBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"PrimaryButton"
+text = "Тест-бой"

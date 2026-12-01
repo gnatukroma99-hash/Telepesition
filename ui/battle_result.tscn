@@ -1,0 +1,141 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/battle_result.gd" id="1_res"]
+
+[node name="BattleResult" type="PanelContainer"]
+size_flags_horizontal = 3
+theme_type_variation = &"CardPanel"
+script = ExtResource("1_res")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderIcon" type="TextureRect" parent="VBox/HeaderRow"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HeaderLabel" type="Label" parent="VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SuccessLabel"
+text = "Победа!"
+vertical_alignment = 1
+
+[node name="DetailsPanel" type="PanelContainer" parent="VBox"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="DetailsVBox" type="VBoxContainer" parent="VBox/DetailsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PracticeLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Тренировочный бой — без наград и опыта."
+autowrap_mode = 3
+
+[node name="RewardsRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="CustardBox" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CustardIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow/CustardBox"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CustardLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow/CustardBox"]
+layout_mode = 2
+theme_type_variation = &"GoldLabel"
+text = "+0 пузи-крема"
+vertical_alignment = 1
+
+[node name="XpBox" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="XpIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow/XpBox"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="XpLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox/RewardsRow/XpBox"]
+layout_mode = 2
+theme_type_variation = &"InfoLabel"
+text = "+0 опыта каждому бойцу"
+vertical_alignment = 1
+
+[node name="TrialRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TrialIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/TrialRow"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TrialLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox/TrialRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SuccessLabel"
+autowrap_mode = 3
+
+[node name="LevelUpsRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelUpsIcon" type="TextureRect" parent="VBox/DetailsPanel/DetailsVBox/LevelUpsRow"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LevelUpsLabel" type="Label" parent="VBox/DetailsPanel/DetailsVBox/LevelUpsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"InfoLabel"
+autowrap_mode = 3
+
+[node name="ButtonsRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AgainBtn" type="Button" parent="VBox/ButtonsRow"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
+text = "Ещё бой"
+
+[node name="HomeBtn" type="Button" parent="VBox/ButtonsRow"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "В Супердом"

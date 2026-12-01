@@ -1,0 +1,137 @@
+class_name TeamSlot
+extends PanelContainer
+## Single team deck slot in Супердом: mini-card + order/remove controls, or empty placeholder.
+
+signal slot_selected(uid: int)
+signal move_requested(uid: int, delta: int)
+signal remove_requested(uid: int)
+
+const STAR_PX: int = 14
+
+var uid: int = -1
+var slot_index: int = 0
+
+var _compact: bool = false
+var _nodes_bound: bool = false
+
+var _occupied_box: VBoxContainer
+var _mini_btn: Button
+var _num_lbl: Label
+var _name_lbl: Label
+var _stars: RarityStars
+var _lvl_lbl: Label
+var _el1_icon: TextureRect
+var _el2_icon: TextureRect
+var _prev_btn: Button
+var _next_btn: Button
+var _remove_btn: Button
+var _empty_box: VBoxContainer
+var _empty_icon: TextureRect
+var _empty_lbl: Label
+
+
+func _ready() -> void:
+	_ensure_nodes()
+	if not _mini_btn.pressed.is_connected(_on_mini_pressed):
+		_mini_btn.pressed.connect(_on_mini_pressed)
+	if not _prev_btn.pressed.is_connected(_on_prev_pressed):
+		_prev_btn.pressed.connect(_on_prev_pressed)
+	if not _next_btn.pressed.is_connected(_on_next_pressed):
+		_next_btn.pressed.connect(_on_next_pressed)
+	if not _remove_btn.pressed.is_connected(_on_remove_pressed):
+		_remove_btn.pressed.connect(_on_remove_pressed)
+
+
+func bind(index: int, p: Dictionary, can_prev: bool, can_next: bool) -> void:
+	_ensure_nodes()
+	slot_index = index
+	var has_unit: bool = not p.is_empty()
+	_occupied_box.visible = has_unit
+	_empty_box.visible = not has_unit
+
+	if not has_unit:
+		uid = -1
+		_empty_lbl.text = "%d. Пусто" % (index + 1)
+		return
+
+	uid = int(p.get("uid", -1))
+	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
+	var lvl: int = int(p.get("lvl", 1))
+	var nm: String = str(p.get("name", ""))
+	_mini_btn.theme_type_variation = StringName("CardButtonR%d" % rar)
+	_mini_btn.tooltip_text = "Показать %s в витрине" % nm
+	_num_lbl.text = str(index + 1)
+	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
+	_name_lbl.text = nm
+	_stars.set_rarity(rar)
+	_lvl_lbl.text = "Ур.%d" % lvl
+
+	var e1: int = int(p.get("e1", 0))
+	var e2: int = int(p.get("e2", e1))
+	_el1_icon.texture = UiIcons.element(e1)
+	_el1_icon.visible = _el1_icon.texture != null
+	var has_e2: bool = e2 != e1 and e2 >= 0
+	_el2_icon.texture = UiIcons.element(e2) if has_e2 else null
+	_el2_icon.visible = has_e2 and _el2_icon.texture != null
+
+	_prev_btn.disabled = not can_prev
+	_next_btn.disabled = not can_next
+
+
+func set_compact(on: bool) -> void:
+	_compact = on
+	_ensure_nodes()
+	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if on else UiTokens.TOUCH_MIN)
+	var mini_h: float = 80.0 if on else 74.0
+	_mini_btn.custom_minimum_size = Vector2(0.0, mini_h)
+	_prev_btn.custom_minimum_size = Vector2(btn_h, btn_h)
+	_next_btn.custom_minimum_size = Vector2(btn_h, btn_h)
+	_remove_btn.custom_minimum_size = Vector2(btn_h, btn_h)
+	_empty_box.custom_minimum_size = Vector2(0.0, mini_h + btn_h + 8.0)
+
+
+func _ensure_nodes() -> void:
+	if _nodes_bound:
+		return
+	_nodes_bound = true
+	var occ: String = "VBox/OccupiedBox"
+	var row: String = occ + "/MiniCardBtn/CardMargin/Row"
+	_occupied_box = get_node(occ) as VBoxContainer
+	_mini_btn = get_node(occ + "/MiniCardBtn") as Button
+	_num_lbl = get_node(row + "/SlotBadge/NumLabel") as Label
+	_name_lbl = get_node(row + "/Info/NameLabel") as Label
+	_stars = get_node(row + "/Info/MetaRow/RarityStars") as RarityStars
+	_lvl_lbl = get_node(row + "/Info/MetaRow/LvlLabel") as Label
+	_el1_icon = get_node(row + "/ElBox/El1Icon") as TextureRect
+	_el2_icon = get_node(row + "/ElBox/El2Icon") as TextureRect
+	_prev_btn = get_node(occ + "/ControlsRow/PrevBtn") as Button
+	_next_btn = get_node(occ + "/ControlsRow/NextBtn") as Button
+	_remove_btn = get_node(occ + "/ControlsRow/RemoveBtn") as Button
+	_empty_box = get_node("VBox/EmptyBox") as VBoxContainer
+	_empty_icon = get_node("VBox/EmptyBox/EmptyIcon") as TextureRect
+	_empty_lbl = get_node("VBox/EmptyBox/EmptyLabel") as Label
+	_stars.set_star_size(STAR_PX)
+	_empty_icon.texture = UiIcons.get_icon("team")
+	_prev_btn.tooltip_text = "Поставить раньше в очереди выхода в бой"
+	_next_btn.tooltip_text = "Поставить позже в очереди выхода в бой"
+	_remove_btn.tooltip_text = "Убрать персонажа из команды"
+
+
+func _on_mini_pressed() -> void:
+	if uid >= 0:
+		slot_selected.emit(uid)
+
+
+func _on_prev_pressed() -> void:
+	if uid >= 0:
+		move_requested.emit(uid, -1)
+
+
+func _on_next_pressed() -> void:
+	if uid >= 0:
+		move_requested.emit(uid, 1)
+
+
+func _on_remove_pressed() -> void:
+	if uid >= 0:
+		remove_requested.emit(uid)

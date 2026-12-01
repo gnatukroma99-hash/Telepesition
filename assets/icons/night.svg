@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<path d="M35 10 C21 10, 10 21, 10 34 C10 47, 21 56, 35 56 C43 56, 50 52, 54 46 C44 48, 35 43, 33 34 C31 25, 35 16, 43 12 C40 10.6, 37.5 10, 35 10 Z" fill="#fde68a" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M29 15 C20 18, 15 26, 16 36 C17 43, 22 48, 28 51 C22 46, 20 39, 21 31 C22 23, 25 18, 29 15 Z" fill="#fffbeb"/>
+  <!-- Sky-lavender twinkling stars -->
+  <path d="M47 13 L49.6 18.8 L55.5 21.5 L49.6 24.2 L47 30 L44.4 24.2 L38.5 21.5 L44.4 18.8 Z" fill="#93c5fd" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="49" cy="35" r="3.2" fill="#c4b5fd" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

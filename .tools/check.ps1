@@ -51,6 +51,7 @@ function Invoke-Godot([string]$name, [string[]]$godotArgs) {
     $errs = $lines | Where-Object { $_ -match $bad -and $_ -notmatch '^WARNING\(leak\)' } | Select-Object -Unique
     $warns = $lines | Where-Object { $_ -match $warn -or $_ -match '^WARNING\(leak\)' } | Select-Object -Unique
     $smokeLines = $lines | Where-Object { $_ -match '^SMOKE|^TEST (FAIL|info)|^TESTS' }
+    $script:lastExit = $p.ExitCode
     "=== $name (exit=$($p.ExitCode)) errors=$(@($errs).Count) warnings=$(@($warns).Count)"
     # Print each error with the line after it (Godot puts "at: file:line" on the next line).
     for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -71,6 +72,13 @@ function Invoke-Godot([string]$name, [string[]]$godotArgs) {
 }
 
 Invoke-Godot 'import' @('--headless', '--path', $tmp, '--import')
+if ($script:lastExit -ne 0) {
+    # Godot 4.3 --import can crash silently (0xC0000005) under parallel load and leave .godot/imported
+    # half-written; later scenes then spam "Unable to open file ...ctex". Retry once, fail if it crashes again.
+    "  import exited with $($script:lastExit), retrying once"
+    Invoke-Godot 'import_retry' @('--headless', '--path', $tmp, '--import')
+    if ($script:lastExit -ne 0) { $script:failed = $true }
+}
 if ($Frames -gt 0) { Invoke-Godot 'run' @('--headless', '--path', $tmp, '--quit-after', "$Frames") }
 # Windowed run with the real GL Compatibility renderer: the only way to see SHADER ERROR lines.
 if ($WinFrames -gt 0) { Invoke-Godot 'winrun' @('--path', $tmp, '--windowed', '--resolution', '1280x820', '--quit-after', "$WinFrames") }

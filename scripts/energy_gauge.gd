@@ -2,29 +2,37 @@ class_name EnergyGauge
 extends HBoxContainer
 ## Compact energy gauge shown on an enemy Supreme Legend's HP plate.
 
+var icon: TextureRect = null
 var label: Label = null
 var bar: ProgressBar = null
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", UiTokens.SP_1)
 	visible = false
 
+	icon = TextureRect.new()
+	icon.texture = UiIcons.get_icon("ult")
+	icon.custom_minimum_size = Vector2(20.0, 20.0)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(icon)
+
 	label = Label.new()
+	label.theme_type_variation = &"OutlinedLabel"
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", Color("#c4b5fd"))
 	add_child(label)
 
 	bar = ProgressBar.new()
+	bar.theme_type_variation = &"EnergyBar"
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.custom_minimum_size = Vector2(140.0, 8.0)
+	bar.custom_minimum_size = Vector2(130.0, 14.0)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.show_percentage = false
-	bar.add_theme_stylebox_override("background", _box(Color(0.06, 0.03, 0.13, 0.9)))
-	bar.add_theme_stylebox_override("fill", _box(Color("#f59e0b")))
 	add_child(bar)
 
 
@@ -35,16 +43,11 @@ func update_energy(cur: int, mx: int, ult: Dictionary) -> void:
 	var is_ready: bool = cur >= mx
 	bar.max_value = float(mx)
 	bar.value = float(cur)
-	var col: Color = Color("#ffd23f") if is_ready else Color(str(ult.get("col", "#a855f7")))
-	bar.add_theme_stylebox_override("fill", _box(col))
-	label.text = "Ульта готова!" if is_ready else "Ульта: %d%%" % int(round(100.0 * cur / mx))
-	label.add_theme_color_override(
-		"font_color", Color("#ffd23f") if is_ready else Color("#c4b5fd")
-	)
+	var pct: int = int(round(100.0 * float(cur) / float(maxi(1, mx))))
+	label.text = "Ульта готова!" if is_ready else "Ульта: %d%%" % pct
+	label.theme_type_variation = &"GoldLabel" if is_ready else &"OutlinedLabel"
 
 
-func _box(col: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = col
-	sb.set_corner_radius_all(4)
-	return sb
+func set_compact(on: bool) -> void:
+	if bar != null:
+		bar.custom_minimum_size = Vector2(96.0, 12.0) if on else Vector2(130.0, 14.0)

@@ -55,8 +55,73 @@ func _ready() -> void:
 	check(emits == 1, "battle_finished exactly once despite the switches (got %d)" % emits)
 	check(Engine.time_scale == 1.0, "time scale back to 1 after the battle")
 	_check_numbers(arena)
+	await _test_speed_fast_forward_and_restore()
 	await _practice_legend()
 	finish()
+
+
+func _test_speed_fast_forward_and_restore() -> void:
+	var saved_spd: int = Settings.battle_speed
+	Settings.set_battle_speed(2)
+	main._show_tab("home")
+	await frames(2)
+	main._show_tab("arena")
+	await frames(3)
+	var arena: BattleArena = main.arena as BattleArena
+	check(arena != null and not arena.over, "speed test: fresh arena opened")
+	if arena == null or arena.over:
+		Settings.set_battle_speed(saved_spd)
+		return
+	var arena_scr: ScreenBase = arena.get_parent().get_parent() as ScreenBase
+	if arena_scr != null:
+		check(arena_scr.handle_back(), "arena handle_back() consumes Esc during active battle")
+
+	# Start a turn via hotkey InputMap action battle_skill_1
+	var ev_sk := InputEventAction.new()
+	ev_sk.action = &"battle_skill_1"
+	ev_sk.pressed = true
+	arena._input(ev_sk)
+	check(arena.busy, "battle_skill_1 action starts a turn")
+	check(
+		is_equal_approx(Engine.time_scale, 2.0),
+		"battle_speed=2 sets Engine.time_scale=2.0 while presenting (got %.2f)" % Engine.time_scale
+	)
+
+	# Trigger Space fast-forward (x2.5 on top -> 5.0)
+	var ev_ff := InputEventAction.new()
+	ev_ff.action = &"battle_fast"
+	ev_ff.pressed = true
+	arena._input(ev_ff)
+	check(arena.is_fast_forwarded(), "battle_fast enables turn fast-forward")
+	check(
+		is_equal_approx(Engine.time_scale, 5.0),
+		"fast-forward applies x2.5 on top of battle_speed=2 -> 5.0 (got %.2f)" % Engine.time_scale
+	)
+
+	# Wait for turn to finish -> both fast-forward and time_scale restore to 1.0
+	var t0: int = Time.get_ticks_msec()
+	while arena.busy and not arena.over and Time.get_ticks_msec() - t0 < 12000:
+		await get_tree().process_frame
+	check(not arena.is_fast_forwarded(), "fast-forward resets at next player turn")
+	check(
+		is_equal_approx(Engine.time_scale, 1.0),
+		"Engine.time_scale restored to 1.0 after turn (got %.2f)" % Engine.time_scale
+	)
+
+	# Leave arena mid-turn while fast-forwarded -> must restore Engine.time_scale to 1.0
+	if not arena.over:
+		arena._on_player_skill(pick_skill(arena))
+		arena._input(ev_ff)
+		check(Engine.time_scale > 1.5, "mid-turn time_scale elevated before hiding arena")
+		main._show_tab("home")
+		await frames(3)
+		check(
+			is_equal_approx(Engine.time_scale, 1.0),
+			"Engine.time_scale restored to 1.0 when leaving arena mid-turn (got %.2f)"
+			% Engine.time_scale
+		)
+
+	Settings.set_battle_speed(saved_spd)
 
 
 func _turns(arena, n: int) -> void:

@@ -1,0 +1,87 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://screens/legends.gd" id="1_legends"]
+
+[node name="LegendsScreen" type="MarginContainer"]
+size_flags_horizontal = 3
+script = ExtResource("1_legends")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="HeaderRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderIcon" type="TextureRect" parent="Content/HeaderRow"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Content/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TitleLabel"
+text = "Высшие Легенды"
+vertical_alignment = 1
+
+[node name="ModeSegments" type="HBoxContainer" parent="Content/HeaderRow"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ModelBtn" type="Button" parent="Content/HeaderRow/ModeSegments"]
+custom_minimum_size = Vector2(128, 48)
+layout_mode = 2
+theme_type_variation = &"SegmentButton"
+toggle_mode = true
+button_pressed = true
+text = "Модель"
+
+[node name="ArtBtn" type="Button" parent="Content/HeaderRow/ModeSegments"]
+custom_minimum_size = Vector2(108, 48)
+layout_mode = 2
+theme_type_variation = &"SegmentButton"
+toggle_mode = true
+text = "Арт"
+
+[node name="TrialsCard" type="PanelContainer" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CardPanelR4"
+
+[node name="TrialsVBox" type="VBoxContainer" parent="Content/TrialsCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TrialsHeader" type="HBoxContainer" parent="Content/TrialsCard/TrialsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TrialsIcon" type="TextureRect" parent="Content/TrialsCard/TrialsVBox/TrialsHeader"]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TrialsTitle" type="Label" parent="Content/TrialsCard/TrialsVBox/TrialsHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SubtitleLabel"
+text = "Испытания — лестница Высших легенд"
+vertical_alignment = 1
+
+[node name="TrialsList" type="VBoxContainer" parent="Content/TrialsCard/TrialsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LegendsList" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16

@@ -1,0 +1,258 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://screens/lab.gd" id="1_lab"]
+[ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="2_stars"]
+
+[node name="LabScreen" type="MarginContainer"]
+size_flags_horizontal = 3
+script = ExtResource("1_lab")
+
+[node name="Card" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CardPanel"
+
+[node name="MainVBox" type="VBoxContainer" parent="Card"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="Card/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderIcon" type="TextureRect" parent="Card/MainVBox/HeaderRow"]
+custom_minimum_size = Vector2(30, 30)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Card/MainVBox/HeaderRow"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Пузи-лаборатория"
+vertical_alignment = 1
+
+[node name="SubLabel" type="Label" parent="Card/MainVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DimLabel"
+text = "Скрести двух родителей и выведи Высш. легу"
+horizontal_alignment = 2
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="ParentsRow" type="HBoxContainer" parent="Card/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SlotA" type="PanelContainer" parent="Card/MainVBox/ParentsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CardPanelR1"
+
+[node name="VBox" type="VBoxContainer" parent="Card/MainVBox/ParentsRow/SlotA"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Showcase" type="PanelContainer" parent="Card/MainVBox/ParentsRow/SlotA/VBox"]
+custom_minimum_size = Vector2(0, 122)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ShowcasePanel"
+
+[node name="Holder" type="Control" parent="Card/MainVBox/ParentsRow/SlotA/VBox/Showcase"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="InfoRow" type="HFlowContainer" parent="Card/MainVBox/ParentsRow/SlotA/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+alignment = 1
+
+[node name="NameLabel" type="Label" parent="Card/MainVBox/ParentsRow/SlotA/VBox/InfoRow"]
+layout_mode = 2
+theme_type_variation = &"NameLabelR1"
+text = "Родитель 1"
+vertical_alignment = 1
+
+[node name="TierLabel" type="Label" parent="Card/MainVBox/ParentsRow/SlotA/VBox/InfoRow"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Ступ. I"
+vertical_alignment = 1
+
+[node name="Stars" parent="Card/MainVBox/ParentsRow/SlotA/VBox/InfoRow" instance=ExtResource("2_stars")]
+layout_mode = 2
+
+[node name="Elements" type="HBoxContainer" parent="Card/MainVBox/ParentsRow/SlotA/VBox/InfoRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SwapBtn" type="Button" parent="Card/MainVBox/ParentsRow/SlotA/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Сменить"
+
+[node name="BreedIcon" type="TextureRect" parent="Card/MainVBox/ParentsRow"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SlotB" type="PanelContainer" parent="Card/MainVBox/ParentsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"CardPanelR1"
+
+[node name="VBox" type="VBoxContainer" parent="Card/MainVBox/ParentsRow/SlotB"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Showcase" type="PanelContainer" parent="Card/MainVBox/ParentsRow/SlotB/VBox"]
+custom_minimum_size = Vector2(0, 122)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ShowcasePanel"
+
+[node name="Holder" type="Control" parent="Card/MainVBox/ParentsRow/SlotB/VBox/Showcase"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="InfoRow" type="HFlowContainer" parent="Card/MainVBox/ParentsRow/SlotB/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+alignment = 1
+
+[node name="NameLabel" type="Label" parent="Card/MainVBox/ParentsRow/SlotB/VBox/InfoRow"]
+layout_mode = 2
+theme_type_variation = &"NameLabelR1"
+text = "Родитель 2"
+vertical_alignment = 1
+
+[node name="TierLabel" type="Label" parent="Card/MainVBox/ParentsRow/SlotB/VBox/InfoRow"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Ступ. I"
+vertical_alignment = 1
+
+[node name="Stars" parent="Card/MainVBox/ParentsRow/SlotB/VBox/InfoRow" instance=ExtResource("2_stars")]
+layout_mode = 2
+
+[node name="Elements" type="HBoxContainer" parent="Card/MainVBox/ParentsRow/SlotB/VBox/InfoRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SwapBtn" type="Button" parent="Card/MainVBox/ParentsRow/SlotB/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Сменить"
+
+[node name="MutagenPanel" type="PanelContainer" parent="Card/MainVBox"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="MutagenCheck" type="CheckButton" parent="Card/MainVBox/MutagenPanel"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+button_pressed = true
+text = "Пузи-мутаген (+15 крема): выше шанс мутации и Легендарной"
+autowrap_mode = 3
+
+[node name="PreviewPanel" type="PanelContainer" parent="Card/MainVBox"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="PreviewVBox" type="VBoxContainer" parent="Card/MainVBox/PreviewPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TopRow" type="HBoxContainer" parent="Card/MainVBox/PreviewPanel/PreviewVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PreviewTitle" type="Label" parent="Card/MainVBox/PreviewPanel/PreviewVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SubtitleLabel"
+text = "Предпросмотр скрещивания"
+
+[node name="TierLabel" type="Label" parent="Card/MainVBox/PreviewPanel/PreviewVBox/TopRow"]
+layout_mode = 2
+theme_type_variation = &"ChipLabel"
+text = "Ступень: II"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="PairsFlow" type="HFlowContainer" parent="Card/MainVBox/PreviewPanel/PreviewVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+
+[node name="RaritiesFlow" type="HFlowContainer" parent="Card/MainVBox/PreviewPanel/PreviewVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+
+[node name="BottomMetaRow" type="HFlowContainer" parent="Card/MainVBox/PreviewPanel/PreviewVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 4
+
+[node name="RecipeRow" type="HBoxContainer" parent="Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="RecipeIcon" type="TextureRect" parent="Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/RecipeRow"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RecipeLabel" type="Label" parent="Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/RecipeRow"]
+layout_mode = 2
+theme_type_variation = &"WarningLabel"
+
+[node name="PityRow" type="HBoxContainer" parent="Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PityIcon" type="TextureRect" parent="Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/PityRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PityLabel" type="Label" parent="Card/MainVBox/PreviewPanel/PreviewVBox/BottomMetaRow/PityRow"]
+layout_mode = 2
+theme_type_variation = &"InfoLabel"
+text = "До гарантированной Легендарной: 30"
+
+[node name="EmptyWarn" type="Label" parent="Card/MainVBox"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"WarningLabel"
+text = "Для скрещивания нужно минимум два разных персонажа."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BreedBtn" type="Button" parent="Card/MainVBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
+text = "Скрестить"

@@ -34,6 +34,19 @@ func _check_screens(main, want_3d: bool) -> void:
 
 
 func _toggle(main) -> void:
+	var want_2d: bool = Settings.graphics_3d
+	if main.has_method("open_settings") and main.get("settings_panel") != null:
+		main.open_settings()
+		await frames(2)
+		var target_txt: String = "Плоские" if want_2d else "Объёмные"
+		var btns: Array[Button] = find_buttons(main.settings_panel, target_txt)
+		check(not btns.is_empty(), "graphics toggle «%s» in settings" % target_txt)
+		if not btns.is_empty():
+			btns[0].pressed.emit()
+			await frames(4)
+		main.settings_panel.close_panel()
+		await frames(2)
+		return
 	var b: Array[Button] = find_buttons(main, "3D")
 	if b.is_empty():
 		b = find_buttons(main, "2D")

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<path d="M17 17 C8 17, 8 33, 18 33" fill="none" stroke="#231338" stroke-width="8.5" stroke-linecap="round"/>
+  <path d="M47 17 C56 17, 56 33, 46 33" fill="none" stroke="#231338" stroke-width="8.5" stroke-linecap="round"/>
+  <path d="M17 17 C8 17, 8 33, 18 33" fill="none" stroke="#ffd23f" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M47 17 C56 17, 56 33, 46 33" fill="none" stroke="#ffd23f" stroke-width="3.6" stroke-linecap="round"/>
+  <rect x="27" y="40" width="10" height="10" fill="#f59e0b" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="17" y="49" width="30" height="8" rx="3.5" fill="#f59e0b" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="21" y="51.5" width="13" height="2.5" rx="1.2" fill="#fde68a"/>
+  <path d="M15 11 L49 11 L47 28 C46 37, 40 43, 32 43 C24 43, 18 37, 17 28 Z" fill="#ffd23f" stroke="#231338" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M20 15 L26 15 L26 35 C22 33, 20.5 29, 20 24 Z" fill="#fff5b0"/>
+  <path d="M32 18 L34.2 23.2 L39.8 23.8 L35.5 27.4 L36.8 32.8 L32 29.8 L27.2 32.8 L28.5 27.4 L24.2 23.8 L29.8 23.2 Z" fill="#ffffff" stroke="#231338" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

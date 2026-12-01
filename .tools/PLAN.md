@@ -20,6 +20,8 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 - gdlint 4.5: C:\Users\HomePC\godot-tools\gdtoolkit-venv\Scripts\gdlint.exe (NEVER gdformat without consent).
 - Skills (reference for agents): C:\Users\HomePC\godot-tools\skills\{awesome-gamedev-agent-skills,godotprompter}.
 - PowerShell gotcha: .NET [IO.File] uses the process cwd, not Set-Location -> always absolute paths.
+- NEVER pipe check.ps1 (or Blender) into `Select-Object -First N`: it kills the harness mid-run and orphans a
+  Godot window (empty logs, no timeout). Long runs: `check.ps1 ... *> <scratch log>` in the background, then filter.
 
 ## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
 - Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
@@ -67,6 +69,32 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   ults right after the player's ult); smoke_1 exit warning = pending await on a SceneTreeTimer at quit; Cave-
   Dipsy reads dark in Godot (by the art); 2D damage numbers vs moving 3D camera, white number on white flash,
   reserves near the camera as large as active fighters (stage 4).
+- 2 IN PROGRESS (user «прочитай PLAN и продолжай» = go). Branch wip/stage2-agents, contract
+  .tools/stage2_contract.md (770ee96). Addons checked in 4.3: ThemeGen OK (headless runner), TweenFX OK only with
+  its autoload, Simple GUI Transitions FAILS (@export_tool_button = 4.4+) -> own transitions.
+  Phase 1 (Neon xhigh): W-A split main.gd -> shell + screens ses_dd23f708cffewPLO7C05ro0S2K; S theme/tokens/fonts
+  ses_dd23f20d9ffeUC3MbdE3chMCr8; I icons + IconChip/RarityStars ses_dd23ed2eeffeSZ2OC1aYvlZtEG.
+  Phase 2 after «PHASE A DONE»: W-B (same W session: top/nav bars, transitions, settings panel, UiFx, UiWindow,
+  day/night theme, smoke_8_ui + shot_ui), H (home) and L (lab/arena/legends + battle UI) = new sessions.
+- Phase 1 DONE + committed fd43d9d (pushed wip/stage2-agents): S theme night/day (ThemeGen patched to extend
+  RefCounted so ui/theme_gen_run.gd regenerates headless), Nunito static TTFs, ui/skin; I 62 icons (PhotoCraft CLI
+  rasterised all 62 = second renderer check), star_empty hollow; W-A split, smoke_1 leak warning gone, 92 tests.
+  Review notes for later polish: day BadgeLabel looks fuzzy (outline on light chip); ProgressBar % text outline.
+- Phase 2 sessions: W-B ses_dd23f708cffewPLO7C05ro0S2K, H ses_dd2231943ffeEgRUAPPp5hH9A1 (shot_home),
+  L ses_dd222bb46ffeFDSnqHoSmTORpN (shot_l_screens). Then: full check + smoke_8_ui scans + review all PNGs,
+  commit, merge --no-ff, push, zip Downloads\tubbytopia_stage2.zip, report.
+- PAUSED (Neon quota out): W-B, H, L all ended "Forbidden" mid-work, no reports; a 1-line Neon ping also
+  "Forbidden". User chose «Ждать Neon» (do NOT switch to Opus without asking). Partial unverified work committed
+  b55ab79 on wip/stage2-agents (pushed; 36 files, +5.7k lines): W top_bar/nav_bar/settings_panel/ui_fx/
+  smoke_8_ui/shot_ui/test_ui_window/TweenFX + main/project edits; H creature_card/hero_panel/team_slot + home;
+  L battle_arena/energy_gauge/fx_manager/ult_button edits (no lab/arena/legends screen edits yet). check -Smoke
+  -Tests -Lint at b55ab79: import 0/0, smoke_1_main FAILS with repeated "Trying to assign an array of type Array
+  to Array[int]" (owner unknown; rest of that run not read).
+  RESUMED (user «продолжай», Neon ping OK): W-B, H, L continue in the same sessions; L told to fix the smoke_1
+  error = battle_arena.gd:572 ternary of untyped literals assigned to Array[int].
+  RESUME recipe (if cut off again): ping Neon first; then send each of the 3 sessions: «you were cut off by quota; your
+  partial work is in the tree (git diff fd43d9d -- <your files>); continue your task from the same prompt, fix
+  what you left broken». If the sessions expired: new sessions with the same prompts + that note.
 - Order agreed: 3D-2 (3D battle) -> 3D-3 (premium legends + ult cutscenes) -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
   (APK: first build after stage 3, rebuild after each later stage).
 

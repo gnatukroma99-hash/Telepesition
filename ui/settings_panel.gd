@@ -1,0 +1,433 @@
+class_name SettingsPanel
+extends PanelContainer
+## Modal settings panel (OverlayPanel + CardPanel) with persistence and 2-step reset confirmation.
+
+signal closed
+signal progress_reset_confirmed
+
+var quality_btn: GraphicsSelector
+
+var _compact: bool = false
+var _card: PanelContainer
+var _scroll: ScrollContainer
+var _rows_box: VBoxContainer
+var _close_btn: Button
+var _speed_1_btn: Button
+var _speed_2_btn: Button
+var _sound_chk: CheckButton
+var _music_chk: CheckButton
+var _fullscreen_row: HBoxContainer
+var _fullscreen_chk: CheckButton
+var _vibration_row: HBoxContainer
+var _vibration_chk: CheckButton
+var _shake_chk: CheckButton
+var _models_3d_btn: Button
+var _models_2d_btn: Button
+var _quality_row: HBoxContainer
+var _reset_btn: Button
+
+var _confirm_overlay: PanelContainer
+var _confirm_title: Label
+var _confirm_body: Label
+var _confirm_cancel_btn: Button
+var _confirm_ok_btn: Button
+var _confirm_step: int = 0
+
+
+func _ready() -> void:
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_ui()
+	if not Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.connect(_on_settings_changed)
+	if not resized.is_connected(_update_scroll_height):
+		resized.connect(_update_scroll_height)
+	sync_from_settings()
+	_apply_compact()
+
+
+func _exit_tree() -> void:
+	if Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.disconnect(_on_settings_changed)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			if is_instance_valid(_confirm_overlay) and _confirm_overlay.visible:
+				return
+			if is_instance_valid(_card) and not _card.get_global_rect().has_point(mb.global_position):
+				close_panel()
+				accept_event()
+
+
+func open_panel() -> void:
+	sync_from_settings()
+	_close_confirm()
+	visible = true
+	call_deferred("_update_scroll_height")
+
+
+func close_panel() -> void:
+	_close_confirm()
+	if visible:
+		visible = false
+		closed.emit()
+
+
+func is_confirm_open() -> bool:
+	return is_instance_valid(_confirm_overlay) and _confirm_overlay.visible
+
+
+func open_reset_confirm() -> void:
+	_confirm_step = 1
+	_confirm_title.text = "Сбросить прогресс?"
+	_confirm_body.text = (
+		"Весь прогресс, персонажи и пузи-крем будут удалены. "
+		+ "Это действие нельзя отменить."
+	)
+	_confirm_ok_btn.text = "Продолжить"
+	_confirm_overlay.visible = true
+
+
+func handle_back() -> bool:
+	if not visible:
+		return false
+	if is_confirm_open():
+		_close_confirm()
+		return true
+	close_panel()
+	return true
+
+
+func set_compact(on: bool) -> void:
+	if _compact == on:
+		return
+	_compact = on
+	_apply_compact()
+	call_deferred("_update_scroll_height")
+
+
+func sync_from_settings() -> void:
+	if not is_instance_valid(_speed_1_btn):
+		return
+	_speed_1_btn.set_pressed_no_signal(Settings.battle_speed == 1)
+	_speed_2_btn.set_pressed_no_signal(Settings.battle_speed == 2)
+	_sound_chk.set_pressed_no_signal(Settings.sound)
+	_music_chk.set_pressed_no_signal(Settings.music)
+	_fullscreen_chk.set_pressed_no_signal(Settings.fullscreen)
+	_vibration_chk.set_pressed_no_signal(Settings.vibration)
+	_shake_chk.set_pressed_no_signal(Settings.reduce_shake)
+	_models_3d_btn.set_pressed_no_signal(Settings.graphics_3d)
+	_models_2d_btn.set_pressed_no_signal(not Settings.graphics_3d)
+	if is_instance_valid(quality_btn):
+		quality_btn.sync_from_settings()
+	if is_instance_valid(_quality_row):
+		_quality_row.visible = Settings.graphics_3d
+
+
+func _on_settings_changed(_key: String) -> void:
+	sync_from_settings()
+
+
+func _build_ui() -> void:
+	var root_stack := Control.new()
+	root_stack.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root_stack.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(root_stack)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	root_stack.add_child(center)
+
+	_card = PanelContainer.new()
+	_card.name = "SettingsCard"
+	_card.theme_type_variation = &"CardPanel"
+	_card.custom_minimum_size = Vector2(540.0, 0.0)
+	_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(_card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", UiTokens.SP_2)
+	_card.add_child(vb)
+
+	# Header
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", UiTokens.SP_1)
+	vb.add_child(hdr)
+
+	hdr.add_child(_make_icon_rect("settings", 26.0))
+
+	var title := Label.new()
+	title.text = "Настройки"
+	title.theme_type_variation = &"TitleLabel"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hdr.add_child(title)
+
+	_close_btn = Button.new()
+	_close_btn.name = "CloseButton"
+	_close_btn.theme_type_variation = &"IconButton"
+	_close_btn.icon = UiIcons.get_icon("close")
+	_close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_close_btn.expand_icon = true
+	_close_btn.tooltip_text = "Закрыть"
+	_close_btn.pressed.connect(close_panel)
+	hdr.add_child(_close_btn)
+
+	vb.add_child(HSeparator.new())
+
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(_scroll)
+
+	var scroll_pad := MarginContainer.new()
+	scroll_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_pad.add_theme_constant_override("margin_left", 6)
+	scroll_pad.add_theme_constant_override("margin_right", 10)
+	scroll_pad.add_theme_constant_override("margin_top", 4)
+	scroll_pad.add_theme_constant_override("margin_bottom", 14)
+	_scroll.add_child(scroll_pad)
+
+	_rows_box = VBoxContainer.new()
+	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows_box.add_theme_constant_override("separation", 12)
+	scroll_pad.add_child(_rows_box)
+
+	_build_setting_rows()
+	_build_confirm_overlay(root_stack)
+
+
+func _build_setting_rows() -> void:
+	# 1) Battle speed x1 / x2
+	var spd_pair := HBoxContainer.new()
+	spd_pair.add_theme_constant_override("separation", UiTokens.SP_1)
+	_speed_1_btn = _make_segment_btn("×1")
+	_speed_2_btn = _make_segment_btn("×2")
+	_speed_1_btn.pressed.connect(func() -> void: Settings.set_battle_speed(1))
+	_speed_2_btn.pressed.connect(func() -> void: Settings.set_battle_speed(2))
+	spd_pair.add_child(_speed_1_btn)
+	spd_pair.add_child(_speed_2_btn)
+	_rows_box.add_child(_make_row("speed", "Скорость боя", spd_pair))
+
+	# 2) Sound
+	_sound_chk = _make_check_btn()
+	_sound_chk.toggled.connect(func(on: bool) -> void: Settings.set_sound(on))
+	_rows_box.add_child(_make_row("sound", "Звук", _sound_chk))
+
+	# 3) Music
+	_music_chk = _make_check_btn()
+	_music_chk.toggled.connect(func(on: bool) -> void: Settings.set_music(on))
+	_rows_box.add_child(_make_row("music", "Музыка", _music_chk))
+
+	# 4) Fullscreen (PC only)
+	_fullscreen_chk = _make_check_btn()
+	_fullscreen_chk.toggled.connect(func(on: bool) -> void: Settings.set_fullscreen(on))
+	_fullscreen_row = _make_row("fullscreen", "Полный экран", _fullscreen_chk)
+	_fullscreen_row.visible = not OS.has_feature("mobile")
+	_rows_box.add_child(_fullscreen_row)
+
+	# 5) Vibration (phone only)
+	_vibration_chk = _make_check_btn()
+	_vibration_chk.toggled.connect(func(on: bool) -> void: Settings.set_vibration(on))
+	_vibration_row = _make_row("vibration", "Вибрация", _vibration_chk)
+	_vibration_row.visible = OS.has_feature("mobile")
+	_rows_box.add_child(_vibration_row)
+
+	# 6) Reduce shake
+	_shake_chk = _make_check_btn()
+	_shake_chk.toggled.connect(func(on: bool) -> void: Settings.set_reduce_shake(on))
+	_rows_box.add_child(_make_row("shake", "Меньше тряски", _shake_chk))
+
+	# 7) Models: Объёмные | Плоские
+	var mod_pair := HBoxContainer.new()
+	mod_pair.add_theme_constant_override("separation", UiTokens.SP_1)
+	_models_3d_btn = _make_segment_btn("Объёмные")
+	_models_2d_btn = _make_segment_btn("Плоские")
+	_models_3d_btn.pressed.connect(func() -> void: Settings.set_graphics_3d(true))
+	_models_2d_btn.pressed.connect(func() -> void: Settings.set_graphics_3d(false))
+	mod_pair.add_child(_models_3d_btn)
+	mod_pair.add_child(_models_2d_btn)
+	_rows_box.add_child(_make_row("model", "Модели", mod_pair))
+
+	# 8) Graphics quality (visible in 3D)
+	quality_btn = GraphicsSelector.new()
+	quality_btn.name = "GraphicsSelector"
+	quality_btn.set_show_prefix(false)
+	_quality_row = _make_row("art", "Графика", quality_btn)
+	_rows_box.add_child(_quality_row)
+
+	_rows_box.add_child(HSeparator.new())
+
+	# 9) Reset progress
+	_reset_btn = Button.new()
+	_reset_btn.name = "ResetProgressButton"
+	_reset_btn.theme_type_variation = &"DangerButton"
+	_reset_btn.text = "Сбросить прогресс"
+	_reset_btn.icon = UiIcons.get_icon("reset")
+	_reset_btn.expand_icon = true
+	_reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reset_btn.pressed.connect(open_reset_confirm)
+	_rows_box.add_child(_reset_btn)
+
+
+func _build_confirm_overlay(parent_stack: Control) -> void:
+	_confirm_overlay = PanelContainer.new()
+	_confirm_overlay.name = "ResetConfirmOverlay"
+	_confirm_overlay.theme_type_variation = &"OverlayPanel"
+	_confirm_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_confirm_overlay.visible = false
+	_confirm_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent_stack.add_child(_confirm_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_confirm_overlay.add_child(center)
+
+	var c_card := PanelContainer.new()
+	c_card.theme_type_variation = &"CardPanel"
+	c_card.custom_minimum_size = Vector2(440.0, 0.0)
+	center.add_child(c_card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", UiTokens.SP_2)
+	c_card.add_child(vb)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", UiTokens.SP_1)
+	vb.add_child(hdr)
+	hdr.add_child(_make_icon_rect("warning", 28.0))
+
+	_confirm_title = Label.new()
+	_confirm_title.theme_type_variation = &"TitleLabel"
+	_confirm_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(_confirm_title)
+
+	_confirm_body = Label.new()
+	_confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_confirm_body)
+
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 12)
+	btns.alignment = BoxContainer.ALIGNMENT_END
+	vb.add_child(btns)
+
+	_confirm_cancel_btn = Button.new()
+	_confirm_cancel_btn.name = "ConfirmCancelButton"
+	_confirm_cancel_btn.theme_type_variation = &"GhostButton"
+	_confirm_cancel_btn.text = "Отмена"
+	_confirm_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_cancel_btn.pressed.connect(_close_confirm)
+	btns.add_child(_confirm_cancel_btn)
+
+	_confirm_ok_btn = Button.new()
+	_confirm_ok_btn.name = "ConfirmOkButton"
+	_confirm_ok_btn.theme_type_variation = &"DangerButton"
+	_confirm_ok_btn.text = "Продолжить"
+	_confirm_ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_ok_btn.pressed.connect(_on_confirm_ok)
+	btns.add_child(_confirm_ok_btn)
+
+
+func _on_confirm_ok() -> void:
+	if _confirm_step == 1:
+		_confirm_step = 2
+		_confirm_title.text = "Точно сбросить?"
+		_confirm_body.text = "Последнее подтверждение: начать игру заново с нуля?"
+		_confirm_ok_btn.text = "Сбросить всё"
+		return
+	if _confirm_step == 2:
+		_close_confirm()
+		close_panel()
+		GameData.reset_progress()
+		progress_reset_confirmed.emit()
+
+
+func _close_confirm() -> void:
+	_confirm_step = 0
+	if is_instance_valid(_confirm_overlay):
+		_confirm_overlay.visible = false
+
+
+func _make_row(icon_id: String, text: String, right_ctrl: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(_make_icon_rect(icon_id, 24.0))
+
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(lbl)
+
+	row.add_child(right_ctrl)
+	return row
+
+
+func _make_icon_rect(icon_id: String, px: float) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = UiIcons.get_icon(icon_id)
+	tr.custom_minimum_size = Vector2(px, px)
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
+func _make_segment_btn(label: String) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.theme_type_variation = &"SegmentButton"
+	b.toggle_mode = true
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	return b
+
+
+func _make_check_btn() -> CheckButton:
+	var c := CheckButton.new()
+	c.text = ""
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return c
+
+
+func _apply_compact() -> void:
+	if not is_instance_valid(_close_btn):
+		return
+	var h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
+	_close_btn.custom_minimum_size = Vector2(h, h)
+	_speed_1_btn.custom_minimum_size = Vector2(68.0, h)
+	_speed_2_btn.custom_minimum_size = Vector2(68.0, h)
+	_models_3d_btn.custom_minimum_size = Vector2(116.0, h)
+	_models_2d_btn.custom_minimum_size = Vector2(116.0, h)
+	for chk: CheckButton in [_sound_chk, _music_chk, _fullscreen_chk, _vibration_chk, _shake_chk]:
+		chk.custom_minimum_size = Vector2(68.0, h)
+	_reset_btn.custom_minimum_size = Vector2(0.0, h)
+	_confirm_cancel_btn.custom_minimum_size = Vector2(0.0, h)
+	_confirm_ok_btn.custom_minimum_size = Vector2(0.0, h)
+	if is_instance_valid(quality_btn):
+		quality_btn.set_compact(_compact)
+	var vp: Viewport = get_viewport()
+	var max_card_w: float = 540.0
+	if vp != null:
+		max_card_w = minf(540.0, maxf(320.0, vp.get_visible_rect().size.x - 32.0))
+	_card.custom_minimum_size = Vector2(max_card_w, 0.0)
+
+
+func _update_scroll_height() -> void:
+	if not is_instance_valid(_scroll) or not is_instance_valid(_rows_box):
+		return
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	var vp_sz: Vector2 = vp.get_visible_rect().size
+	var max_card_w: float = minf(540.0, maxf(320.0, vp_sz.x - 32.0))
+	_card.custom_minimum_size = Vector2(max_card_w, 0.0)
+	var rows_h: float = _rows_box.get_combined_minimum_size().y + 22.0
+	var avail_h: float = maxf(120.0, vp_sz.y - 160.0)
+	_scroll.custom_minimum_size = Vector2(0.0, minf(rows_h, avail_h))

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<g stroke="#231338" stroke-width="10" stroke-linecap="round">
+    <line x1="32" y1="9" x2="32" y2="55"/>
+    <line x1="12" y1="20.5" x2="52" y2="43.5"/>
+    <line x1="52" y1="20.5" x2="12" y2="43.5"/>
+  </g>
+  <g stroke="#231338" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <polyline points="26,14 32,19 38,14"/>
+    <polyline points="26,50 32,45 38,50"/>
+    <polyline points="14,27 21,25.5 20,18"/>
+    <polyline points="50,37 43,38.5 44,46"/>
+    <polyline points="44,18 43,25.5 50,27"/>
+    <polyline points="20,46 21,38.5 14,37"/>
+  </g>
+  <g stroke="#3cc8e8" stroke-width="4.6" stroke-linecap="round">
+    <line x1="32" y1="9" x2="32" y2="55"/>
+    <line x1="12" y1="20.5" x2="52" y2="43.5"/>
+    <line x1="52" y1="20.5" x2="12" y2="43.5"/>
+  </g>
+  <g stroke="#3cc8e8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <polyline points="26,14 32,19 38,14"/>
+    <polyline points="26,50 32,45 38,50"/>
+    <polyline points="14,27 21,25.5 20,18"/>
+    <polyline points="50,37 43,38.5 44,46"/>
+    <polyline points="44,18 43,25.5 50,27"/>
+    <polyline points="20,46 21,38.5 14,37"/>
+  </g>
+  <polygon points="32,21 41.5,26.5 41.5,37.5 32,43 22.5,37.5 22.5,26.5" fill="#aef3ff" stroke="#231338" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="32,25 37.5,28.2 37.5,34.8 32,38 26.5,34.8 26.5,28.2" fill="#ffffff"/>
+</svg>
