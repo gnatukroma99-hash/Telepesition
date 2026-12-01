@@ -79,7 +79,17 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   the theme loads before fonts/SVGs are imported); ThemeGen patched to extend RefCounted (regenerate with
   `--headless --script res://ui/theme_gen_run.gd`); sound/music toggles mute buses Music/SFX (sounds = stage 6A);
   phone layout preview on PC: run with `-- --ui-compact --ui-scale=1.5`.
-- 3 IN PROGRESS (user «дальше»). Branch wip/stage3-agents, contract .tools/stage3_contract.md + GameData.display_name/
+- 3 DONE (merge 359564c on main, zip Downloads\tubbytopia_stage3.zip 3.7 MB / 410 entries). Final full check PASS,
+  all 0 errors/0 warnings: import/run/winrun, 9 smoke (smoke_8_ui scans A=0 H=0 L=0 G=0, compact primary actions
+  above the fold, 50 pets 6.86 ms), 116 tests (balance 64 % / 61 % unchanged), 20 shot scenes, gdlint 0.
+  Zip fresh import on this PC: 1-3 «Safe save failed» for EDITOR metadata in .godot/editor while importing the legend
+  glbs (Windows Defender real-time scan holds the fresh file; check.ps1's fresh import never hits it); imported
+  scenes complete, 200 frames 0 errors, reopening the same copy 0 errors -> harmless, mention to the user.
+  NEXT: stage 7 first APK after the user's «дальше» (spec lines 211-224); then stage 4.
+  Carry-over: ui/reveal_overlay.gd 998 lines (split before stage 4 touches the reveal); Tubby3D/Legend3D setup()
+  twice in one frame frees meshes GLES3 still draws (make it safe); compact battle plate names ellipsize (OK);
+  practice energy 100 both sides (user choice pending).
+- 3 history (user «дальше»). Branch wip/stage3-agents, contract .tools/stage3_contract.md + GameData.display_name/
   nick (c4559d1, 97 tests OK). Phase 1 (Neon xhigh): D data ses_dce990950ffeDEDvYMqkG5JaHY, P portraits/theme/icons
   ses_dce98ce1dffeyIujLyBhzbGc1e, B battle UI ses_dce9899f7ffepVSBep6JH91v49. Phase 2 after D+P «PHASE 1 DONE»:
   A (arena prep/result/surrender + main routing), H (home), L (lab + reveal), G (legends) = new sessions with
