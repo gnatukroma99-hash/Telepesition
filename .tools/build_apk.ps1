@@ -127,7 +127,7 @@ else {
     if ($LASTEXITCODE -ne 0) { "SIGNATURE FAIL"; $sig | Select-Object -First 8; $script:failed = $true }
     else { $sig | Where-Object { $_ -match 'Verified using v[0-9] scheme.*true|Signer #1 certificate DN|Signer #1 certificate SHA-256' } | ForEach-Object { '  ' + $_ } }
     $badging = & (Join-Path $bt.FullName 'aapt2.exe') dump badging $Out 2>&1 | ForEach-Object { "$_" }
-    $badging | Where-Object { $_ -match "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label|application: |launchable-activity|native-code|uses-gl-es)" } |
+    $badging | Where-Object { $_ -match "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:|application: |launchable-activity|native-code|uses-gl-es)" } |
         ForEach-Object { '  ' + $_.Substring(0, [Math]::Min(170, $_.Length)) }
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
