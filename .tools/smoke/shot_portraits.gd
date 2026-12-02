@@ -407,9 +407,12 @@ func _benchmark_50_pets_home() -> void:
 	check(Portraits.cache_size() == 50, "all 50 portraits cached (got %d)" % Portraits.cache_size())
 	await frames(15)
 
-	# Measure 60 unthrottled frames after all 50 portraits are baked (VSync off during window)
+	# Measure 60 unthrottled frames after all 50 portraits are baked (VSync and the 60 fps cap off
+	# during the window)
 	var prev_vsync: DisplayServer.VSyncMode = DisplayServer.window_get_vsync_mode()
+	var prev_cap: int = Engine.max_fps
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
 	await frames(4)
 	var frame_ms: Array[float] = []
 	var cpu_ms_sum: float = 0.0
@@ -421,6 +424,7 @@ func _benchmark_50_pets_home() -> void:
 		cpu_ms_sum += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		prev_us = now_us
 	DisplayServer.window_set_vsync_mode(prev_vsync)
+	Engine.max_fps = prev_cap
 
 	var sum_ms: float = 0.0
 	var max_ms: float = 0.0

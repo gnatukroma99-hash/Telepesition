@@ -118,6 +118,14 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   back everywhere, MOUSE_FILTER_PASS touch scrolling, rename above the keyboard, safe-area wrappers, smoke_12 58
   checks). U's workaround to REMOVE after S sets main.gd content_box PASS: screens/home.gd:69-70 and
   screens/legends.gd:39-40 (`if get_parent() is Control and ... "ContentStage": ... MOUSE_FILTER_PASS`).
+  B fix done (BattleResult.back_pressed -> arena _close_result_to_prep; smoke_11 checks practice + lost trial).
+  S PASS (main back_pressed + WM_GO_BACK_REQUEST + per-frame guard, ui/quit_dialog «Выйти?» (Остаться default,
+  quit_handler hook, never on iOS), APPLICATION_PAUSED/RESUMED/WM_CLOSE save + screens notified, Settings
+  battery_saver/target_fps/apply_fps (headless 0), «Экономия батареи» row + assets/icons/battery.svg, symmetric safe
+  margins + 1 s poll on real phones, content_box/ContentPad PASS, smoke_10_mobile, shot_mobile 12 PNGs 1600x720 x1.5
+  --phone --safe-area=96,0,96,0). Orchestrator: S had switched the smoke_8 50-pets metric to Performance.TIME_PROCESS
+  = WORST frame of the previous second (207 ms) -> back to wall time with Engine.max_fps lifted for the sample;
+  removed U's ContentStage workaround. Commit d65eb2c, full check running (full_check_s7.log in scratchpad).
 - 3 history (user «дальше»). Branch wip/stage3-agents, contract .tools/stage3_contract.md + GameData.display_name/
   nick (c4559d1, 97 tests OK). Phase 1 (Neon xhigh): D data ses_dce990950ffeDEDvYMqkG5JaHY, P portraits/theme/icons
   ses_dce98ce1dffeyIujLyBhzbGc1e, B battle UI ses_dce9899f7ffepVSBep6JH91v49. Phase 2 after D+P «PHASE 1 DONE»:

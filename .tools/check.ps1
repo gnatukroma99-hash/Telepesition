@@ -87,7 +87,9 @@ if ($Smoke) {
     $Scenes = @($Scenes | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } |
         ForEach-Object { if ($_ -like '*.tscn') { $_ } else { "$_.tscn" } })
     if ($Scenes.Count -eq 0) {
-        $Scenes = Get-ChildItem (Join-Path $tmp '__smoke') -Filter 'smoke_*.tscn' | Sort-Object Name | ForEach-Object { $_.Name }
+        # Numeric order (smoke_2_restart checks the save smoke_1_main left; smoke_10+ must run after smoke_9).
+        $Scenes = Get-ChildItem (Join-Path $tmp '__smoke') -Filter 'smoke_*.tscn' |
+            Sort-Object { [int]([regex]::Match($_.Name, '^smoke_(\d+)').Groups[1].Value) }, Name | ForEach-Object { $_.Name }
     }
     foreach ($s in $Scenes) {
         Invoke-Godot ([IO.Path]::GetFileNameWithoutExtension($s)) @('--headless', '--path', $tmp, "res://__smoke/$s")
