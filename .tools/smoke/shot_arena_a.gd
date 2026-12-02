@@ -48,7 +48,8 @@ func _ready() -> void:
 	# Prepare deterministic fighters so player strikes first with 100% accuracy and neither
 	# side is KO'd or recoiled on Turn 1 or Turn 2 (proves staged HP & mid-turn 3D->2D sync).
 	var sk_idx: int = _prepare_deterministic_duel(arena)
-	await frames(2)
+	# Stage 4: HP bars glide for 0.35 s (+ ghost bar); let them settle before reading them.
+	await wait(0.6)
 
 	# Turn 1 (3D): player strikes first -> enemy HP bar drops while player bar stays full.
 	var pl_hp0: float = arena.pl_bar.value
@@ -72,7 +73,7 @@ func _ready() -> void:
 	# Turn 2: toggle 3D -> 2D mid-turn right after player impact and verify display HP holds.
 	if not arena.over:
 		sk_idx = _prepare_deterministic_duel(arena)
-		await frames(2)
+		await wait(0.6)
 		var pl_hp1: float = arena.pl_bar.value
 		var en_hp1: float = arena.en_bar.value
 		arena._on_player_skill(sk_idx)
