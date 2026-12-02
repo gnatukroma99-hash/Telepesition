@@ -10,6 +10,7 @@ const TRIAL_ROW_SCENE: PackedScene = preload("res://ui/trial_row.tscn")
 
 var _compact: bool = false
 var _selected_trial_idx: int = -1
+var _safe_pad: MarginContainer
 var _card: PanelContainer
 var _title_lbl: Label
 var _progress_lbl: Label
@@ -26,6 +27,9 @@ func _ready() -> void:
 	var vp: Viewport = get_viewport()
 	if vp != null and not vp.size_changed.is_connected(_sync_layout):
 		vp.size_changed.connect(_sync_layout)
+	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
+	_apply_safe_margins(UiWindow.safe_margins)
 	_apply_compact()
 	_sync_layout()
 
@@ -34,6 +38,8 @@ func _exit_tree() -> void:
 	var vp: Viewport = get_viewport()
 	if vp != null and vp.size_changed.is_connected(_sync_layout):
 		vp.size_changed.disconnect(_sync_layout)
+	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -122,10 +128,17 @@ func _on_row_selected(idx: int) -> void:
 
 
 func _build_ui() -> void:
+	_safe_pad = MarginContainer.new()
+	_safe_pad.name = "SafeArea"
+	_safe_pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_safe_pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_safe_pad)
+
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(center)
+	_safe_pad.add_child(center)
 
 	_card = PanelContainer.new()
 	_card.name = "TrialsCard"
@@ -220,6 +233,20 @@ func _apply_compact() -> void:
 		row.set_compact(_compact)
 
 
+func _on_safe_margins_changed(m: Vector4i) -> void:
+	_apply_safe_margins(m)
+	_sync_layout()
+
+
+func _apply_safe_margins(m: Vector4i) -> void:
+	if not is_instance_valid(_safe_pad):
+		return
+	_safe_pad.add_theme_constant_override("margin_left", m.x)
+	_safe_pad.add_theme_constant_override("margin_top", m.y)
+	_safe_pad.add_theme_constant_override("margin_right", m.z)
+	_safe_pad.add_theme_constant_override("margin_bottom", m.w)
+
+
 func _sync_layout() -> void:
 	var vp: Viewport = get_viewport()
 	if vp == null:
@@ -229,9 +256,12 @@ func _sync_layout() -> void:
 		return
 	if not is_instance_valid(_card) or not is_instance_valid(_scroll):
 		return
+	var m: Vector4i = UiWindow.safe_margins
+	var safe_w: float = maxf(280.0, vp_sz.x - float(m.x + m.z))
+	var safe_h: float = maxf(200.0, vp_sz.y - float(m.y + m.w))
 	var target_w: float = 780.0 if not _compact else 740.0
-	var max_card_w: float = minf(target_w, maxf(320.0, vp_sz.x - 32.0))
+	var max_card_w: float = minf(target_w, maxf(280.0, safe_w - 32.0))
 	_card.custom_minimum_size = Vector2(max_card_w, 0.0)
 	var rows_h: float = _rows_box.get_combined_minimum_size().y + 16.0
-	var avail_h: float = maxf(140.0, vp_sz.y - (176.0 if _compact else 210.0))
+	var avail_h: float = maxf(140.0, safe_h - (176.0 if _compact else 210.0))
 	_scroll.custom_minimum_size = Vector2(0.0, minf(rows_h, avail_h))

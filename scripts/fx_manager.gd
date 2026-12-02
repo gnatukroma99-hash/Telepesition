@@ -4,12 +4,22 @@ extends Control
 ## screen shake (scaled by Settings.shake_scale), and Mega-Passive / Ult seal banners.
 
 
+var _battle_paused: bool = false
+
+
+func set_battle_paused(paused: bool) -> void:
+	if _battle_paused == paused:
+		return
+	_battle_paused = paused
+	process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+
+
 func burst(pos: Vector2, col: Color, amount: int = 26, spread_speed: float = 240.0) -> void:
 	var p := CPUParticles2D.new()
 	p.position = pos
 	p.one_shot = true
 	p.explosiveness = 0.92
-	p.amount = amount
+	p.amount = GraphicsQuality.particle_count(amount)
 	p.lifetime = 0.75
 	p.direction = Vector2.UP
 	p.spread = 180.0
@@ -21,7 +31,9 @@ func burst(pos: Vector2, col: Color, amount: int = 26, spread_speed: float = 240
 	p.color = col
 	add_child(p)
 	p.emitting = true
-	get_tree().create_timer(1.1).timeout.connect(p.queue_free)
+	var tw: Tween = p.create_tween()
+	tw.tween_interval(1.1)
+	tw.tween_callback(p.queue_free)
 
 
 func pop_text(pos: Vector2, txt: String, col: Color = Color.WHITE, big: bool = false) -> void:
@@ -106,6 +118,8 @@ func show_mega_seal(
 
 	ov.modulate.a = 0.0
 	await get_tree().process_frame
+	while _battle_paused and is_inside_tree():
+		await get_tree().process_frame
 	if (
 		not is_inside_tree()
 		or not is_instance_valid(ov)

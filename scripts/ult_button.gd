@@ -5,7 +5,7 @@ extends Button
 
 const RING_SEGS: int = 48
 const NORMAL_SIZE: Vector2 = Vector2(256.0, 116.0)
-const COMPACT_SIZE: Vector2 = Vector2(114.0, 60.0)
+const COMPACT_SIZE: Vector2 = Vector2(114.0, 74.0)
 const NORMAL_RING_BOX: Vector2 = Vector2(78.0, 78.0)
 const COMPACT_RING_BOX: Vector2 = Vector2(38.0, 38.0)
 
@@ -78,6 +78,18 @@ func _ready() -> void:
 
 	_apply_layout()
 	_refresh_labels()
+	if not Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.connect(_on_settings_changed)
+
+
+func _exit_tree() -> void:
+	if Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.disconnect(_on_settings_changed)
+
+
+func _on_settings_changed(key: String) -> void:
+	if key == "quality" and is_instance_valid(_ring_ctrl):
+		_ring_ctrl.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -143,7 +155,7 @@ func _refresh_labels() -> void:
 	var pct: int = int(round(ratio * 100.0))
 	_status_lbl.text = "Ульта готова!" if ready_state else "Энергия: %d%%" % pct
 	_status_lbl.theme_type_variation = &"GoldLabel" if ready_state else &"DimLabel"
-	var show_key: bool = not _compact and not OS.has_feature("mobile")
+	var show_key: bool = not _compact and not Platform.is_phone()
 	if ready_state:
 		_badge_lbl.text = "Q" if show_key else ""
 		_badge_lbl.visible = show_key
@@ -199,8 +211,9 @@ func _draw_ring() -> void:
 		)
 
 	if ready_state and not disabled and not _compact:
-		for k in 4:
-			var sa: float = _pulse_t * 1.4 + float(k) * PI * 0.5
+		var spark_n: int = GraphicsQuality.particle_count(4)
+		for k in spark_n:
+			var sa: float = _pulse_t * 1.4 + float(k) * (TAU / float(spark_n))
 			var sp: Vector2 = c + Vector2(cos(sa), sin(sa)) * (rr + 2.2)
 			_ring_ctrl.draw_circle(sp, 2.0 + pulse * 0.8, Color(1.0, 0.95, 0.75, 0.88))
 

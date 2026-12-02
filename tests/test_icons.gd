@@ -13,7 +13,7 @@ const REQUIRED_IDS: Array[String] = [
 	"stat_hp", "stat_atk", "stat_def", "stat_mag", "stat_spd",
 	"arrow_left", "arrow_right", "close", "check", "team",
 	"release", "art", "model", "sound", "music",
-	"fullscreen", "vibration", "shake", "speed", "reset",
+	"fullscreen", "vibration", "shake", "speed", "battery", "reset",
 	"trophy", "swords", "heal", "mutagen", "breed",
 	"xp", "passive", "ult", "info", "warning",
 	"rename", "sort", "filter", "flag", "dna",

@@ -143,6 +143,11 @@ func _ready() -> void:
 	_pity_icon.texture = UiIcons.rarity(4)
 	_breed_btn.icon = UltButton.sized_icon(UiIcons.get_icon("custard"), 26)
 	_mutagen_toggle.set_enabled(use_mutagen)
+	($Card as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+	_slot_a.mouse_filter = Control.MOUSE_FILTER_PASS
+	_slot_b.mouse_filter = Control.MOUSE_FILTER_PASS
+	_preview_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	_recipe_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	_view_a = _create_creature_view(_holder_a)
 	_view_b = _create_creature_view(_holder_b)
@@ -207,6 +212,16 @@ func on_hide() -> void:
 		_reveal.close()
 
 
+func on_app_paused() -> void:
+	if is_instance_valid(_reveal):
+		_reveal.on_app_paused()
+
+
+func on_app_resumed() -> void:
+	if is_instance_valid(_reveal):
+		_reveal.on_app_resumed()
+
+
 func handle_back() -> bool:
 	if is_instance_valid(_reveal) and _reveal.handle_back():
 		return true
@@ -227,6 +242,8 @@ func set_compact(on: bool) -> void:
 func open_picker(slot: int) -> void:
 	if GameData.roster.size() < 2 or not is_instance_valid(_picker):
 		return
+	if is_instance_valid(_reveal) and _reveal.is_open():
+		return
 	if _parent_a.is_empty() or _parent_b.is_empty():
 		_resolve_parents()
 	var s: int = clampi(slot, 0, 1)
@@ -238,6 +255,8 @@ func open_picker(slot: int) -> void:
 func show_reveal(child: Dictionary, instant: bool = false) -> void:
 	if child.is_empty() or not is_instance_valid(_reveal):
 		return
+	if is_instance_valid(_picker) and _picker.is_open():
+		_picker.close()
 	if _parent_a.is_empty() or _parent_b.is_empty():
 		_resolve_parents()
 	_reveal.holo_mat = holo_mat
@@ -469,6 +488,7 @@ func _make_pair_chip(lo: int, hi: int, pct: float, short_mode: bool) -> PanelCon
 	var pct_s: String = ("%.1f%%" % pct) if pct < 10.0 else ("%.0f%%" % pct)
 
 	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	if lo == hi:
 		panel.theme_type_variation = StringName("ElementChip_" + UiTokens.element_id(lo))
 		panel.tooltip_text = "Стихия %s: %.1f%%" % [n1, pct]

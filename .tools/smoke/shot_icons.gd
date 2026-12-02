@@ -50,7 +50,14 @@ func _ready() -> void:
 	await _shot("icons_stage3_new")
 
 	_clear_canvas()
-	check(n_icons == 75, "75 icons in UiIcons.IDS")
+	var n_svg: int = 0
+	for f: String in DirAccess.get_files_at("res://assets/icons"):
+		if f.ends_with(".svg"):
+			n_svg += 1
+	check(
+		n_icons == n_svg and n_icons >= 76,
+		"%d icons in UiIcons.IDS = %d SVG files in assets/icons" % [n_icons, n_svg]
+	)
 	finish()
 
 
@@ -269,7 +276,9 @@ func _build_stage3_icons_sheet() -> void:
 		"capsule", "heart", "unlock", "eye", "retry",
 		"target", "recipe", "hourglass",
 	]
-	var vbox: VBoxContainer = _make_root(true, "Stage 3 — 13 new icons (24 / 32 / 48 / 64 px, Night & Day)")
+	var vbox: VBoxContainer = _make_root(
+		true, "Stage 3 — 13 new icons (24 / 32 / 48 / 64 px, Night & Day)"
+	)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 16)
 	vbox.add_child(cols)

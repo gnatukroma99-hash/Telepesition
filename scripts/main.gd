@@ -5,6 +5,7 @@ extends Control
 const TOP_BAR_SCENE: PackedScene = preload("res://ui/top_bar.tscn")
 const NAV_BAR_SCENE: PackedScene = preload("res://ui/nav_bar.tscn")
 const SETTINGS_PANEL_SCENE: PackedScene = preload("res://ui/settings_panel.tscn")
+const QUIT_DIALOG_SCENE: PackedScene = preload("res://ui/quit_dialog.tscn")
 const HOME_SCENE: PackedScene = preload("res://screens/home.tscn")
 const LAB_SCENE: PackedScene = preload("res://screens/lab.tscn")
 const ARENA_SCENE: PackedScene = preload("res://screens/arena.tscn")
@@ -18,6 +19,8 @@ var fx: FXManager
 var top_bar: TopBar
 var nav_bar: NavBar
 var settings_panel: SettingsPanel
+var quit_dialog: QuitDialog
+var quit_handler: Callable = Callable()
 var custard_lbl: Label
 var quality_btn: GraphicsSelector
 var content_box: Control
@@ -50,6 +53,8 @@ var _legends_screen: ScreenBase
 var _tab_history: Array[String] = []
 var _transition_tween: Tween
 var _transition_target: ScreenBase
+var _last_back_frame: int = -1
+var _app_paused: bool = false
 
 
 func _ready() -> void:
@@ -77,10 +82,23 @@ func _exit_tree() -> void:
 		UiWindow.safe_margins_changed.disconnect(_apply_safe_margins)
 
 
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			back_pressed()
+		NOTIFICATION_APPLICATION_PAUSED:
+			_on_app_paused()
+		NOTIFICATION_APPLICATION_RESUMED:
+			_on_app_resumed()
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			GameData.save_game()
+			Settings.save_settings()
+
+
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_back"):
-		if _handle_back():
-			get_viewport().set_input_as_handled()
+		back_pressed()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("browse_prev") or event.is_action_pressed("browse_next"):
 		if _handle_browse_input(event):
@@ -91,6 +109,28 @@ func _input(event: InputEvent) -> void:
 		if is_instance_valid(hv):
 			var mm: InputEventMouseMotion = event
 			hv.look_at_screen_point(mm.global_position)
+
+
+static func can_quit_app(os_name: String = OS.get_name()) -> bool:
+	return os_name != "iOS"
+
+
+func back_pressed() -> void:
+	var frame: int = Engine.get_process_frames()
+	if frame == _last_back_frame:
+		return
+	_last_back_frame = frame
+	if _handle_back():
+		return
+	if can_quit_app():
+		open_quit_dialog()
+
+
+func open_quit_dialog() -> void:
+	if not can_quit_app():
+		return
+	if is_instance_valid(quit_dialog):
+		quit_dialog.open_dialog()
 
 
 func get_screen(tab: String) -> ScreenBase:
@@ -169,6 +209,7 @@ func _build_root_layout() -> void:
 	_content_pad = MarginContainer.new()
 	_content_pad.name = "ContentPad"
 	_content_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_pad.mouse_filter = Control.MOUSE_FILTER_PASS
 	_content_pad.add_theme_constant_override("margin_left", UiTokens.SP_2)
 	_content_pad.add_theme_constant_override("margin_right", UiTokens.SP_2)
 	_content_pad.add_theme_constant_override("margin_top", UiTokens.SP_2)
@@ -178,6 +219,7 @@ func _build_root_layout() -> void:
 	content_box = Control.new()
 	content_box.name = "ContentStage"
 	content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_box.mouse_filter = Control.MOUSE_FILTER_PASS
 	content_box.clip_contents = true
 	content_box.resized.connect(_sync_content_size)
 	_content_pad.add_child(content_box)
@@ -192,6 +234,11 @@ func _build_root_layout() -> void:
 	settings_panel.progress_reset_confirmed.connect(_on_reset_confirmed)
 	add_child(settings_panel)
 	quality_btn = settings_panel.quality_btn
+
+	# Exit Confirmation Overlay
+	quit_dialog = QUIT_DIALOG_SCENE.instantiate() as QuitDialog
+	quit_dialog.quit_confirmed.connect(_on_quit_confirmed)
+	add_child(quit_dialog)
 
 	# Global VFX overlay (above everything)
 	fx = FXManager.new()
@@ -285,12 +332,16 @@ func _apply_sky() -> void:
 
 
 func _apply_safe_margins(m: Vector4i) -> void:
-	if not is_instance_valid(_safe_pad):
-		return
-	_safe_pad.add_theme_constant_override("margin_left", m.x)
-	_safe_pad.add_theme_constant_override("margin_top", m.y)
-	_safe_pad.add_theme_constant_override("margin_right", m.z)
-	_safe_pad.add_theme_constant_override("margin_bottom", m.w)
+	if is_instance_valid(_safe_pad):
+		_safe_pad.add_theme_constant_override("margin_left", m.x)
+		_safe_pad.add_theme_constant_override("margin_top", m.y)
+		_safe_pad.add_theme_constant_override("margin_right", m.z)
+		_safe_pad.add_theme_constant_override("margin_bottom", m.w)
+	if is_instance_valid(settings_panel):
+		settings_panel.set_safe_margins(m)
+	if is_instance_valid(quit_dialog):
+		quit_dialog.set_safe_margins(m)
+	call_deferred("_sync_content_size")
 
 
 func _apply_compact(on: bool) -> void:
@@ -300,6 +351,8 @@ func _apply_compact(on: bool) -> void:
 		nav_bar.set_compact(on)
 	if is_instance_valid(settings_panel):
 		settings_panel.set_compact(on)
+	if is_instance_valid(quit_dialog):
+		quit_dialog.set_compact(on)
 	if is_instance_valid(_content_pad):
 		var pad_px: int = UiTokens.SP_1 if on else UiTokens.SP_2
 		_content_pad.add_theme_constant_override("margin_left", pad_px)
@@ -486,8 +539,45 @@ func _launch_arena_battle(
 		call_deferred("_sync_content_size")
 
 
+func _on_quit_confirmed() -> void:
+	GameData.save_game()
+	Settings.save_settings()
+	if quit_handler.is_valid():
+		quit_handler.call()
+		return
+	var tree: SceneTree = get_tree()
+	if tree != null:
+		tree.quit()
+
+
+func _on_app_paused() -> void:
+	UiFx.hide_tooltip()
+	GameData.save_game()
+	Settings.save_settings()
+	if _app_paused:
+		return
+	_app_paused = true
+	for tab_k in _screens:
+		var scr: ScreenBase = _screens[tab_k]
+		if is_instance_valid(scr):
+			scr.on_app_paused()
+
+
+func _on_app_resumed() -> void:
+	UiWindow.refresh_safe_margins()
+	if not _app_paused:
+		return
+	_app_paused = false
+	for tab_k in _screens:
+		var scr: ScreenBase = _screens[tab_k]
+		if is_instance_valid(scr):
+			scr.on_app_resumed()
+
+
 func _handle_back() -> bool:
 	if UiFx.hide_tooltip():
+		return true
+	if is_instance_valid(quit_dialog) and quit_dialog.handle_back():
 		return true
 	if is_instance_valid(settings_panel) and settings_panel.handle_back():
 		return true
@@ -495,29 +585,35 @@ func _handle_back() -> bool:
 		var cur_scr: ScreenBase = _screens[current_tab]
 		if is_instance_valid(cur_scr) and cur_scr.handle_back():
 			return true
-	if current_tab != "home":
-		var target: String = "home"
-		var pop_idx: int = -1
-		for i in range(_tab_history.size() - 1, -1, -1):
-			var cand: String = _tab_history[i]
-			if cand != current_tab and _screens.has(cand):
-				target = cand
-				pop_idx = i
-				break
-		if _screens.has(current_tab):
-			var cur_scr_leave: ScreenBase = _screens[current_tab]
-			if is_instance_valid(cur_scr_leave) and not cur_scr_leave.can_leave(target):
-				return true
-		if pop_idx >= 0:
-			_tab_history.resize(pop_idx)
-		else:
-			_tab_history.clear()
-		_show_tab_internal(target, false, true)
-		return true
-	return false
+	return _navigate_back_tab()
+
+
+func _navigate_back_tab() -> bool:
+	if current_tab == "home":
+		return false
+	var target: String = "home"
+	var pop_idx: int = -1
+	for i in range(_tab_history.size() - 1, -1, -1):
+		var cand: String = _tab_history[i]
+		if cand != current_tab and _screens.has(cand):
+			target = cand
+			pop_idx = i
+			break
+	if _screens.has(current_tab):
+		var cur_scr_leave: ScreenBase = _screens[current_tab]
+		if is_instance_valid(cur_scr_leave) and not cur_scr_leave.can_leave(target):
+			return true
+	if pop_idx >= 0:
+		_tab_history.resize(pop_idx)
+	else:
+		_tab_history.clear()
+	_show_tab_internal(target, false, true)
+	return true
 
 
 func _handle_browse_input(event: InputEvent) -> bool:
+	if is_instance_valid(quit_dialog) and quit_dialog.visible:
+		return false
 	if is_instance_valid(settings_panel) and settings_panel.visible:
 		return false
 	var focus_owner: Control = get_viewport().gui_get_focus_owner()

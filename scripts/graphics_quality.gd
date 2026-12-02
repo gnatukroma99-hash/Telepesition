@@ -80,6 +80,17 @@ static func vfx_density() -> float:
 	return 1.0
 
 
+## Particle count multiplier: vfx_density(), halved on phones (spec: phones get half the
+## particles of a computer at the same graphics mode).
+static func particle_scale() -> float:
+	return vfx_density() * (0.5 if Platform.is_phone() else 1.0)
+
+
+## A particle count for this device and graphics mode, never below 1.
+static func particle_count(base: int) -> int:
+	return maxi(1, roundi(float(base) * particle_scale()))
+
+
 ## Cutscene post effects (radial blur, chromatic split, flashes): 0 off, 1 light, 2 full.
 static func post_level() -> int:
 	match rank():

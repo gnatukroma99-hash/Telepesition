@@ -6,6 +6,7 @@
 [node name="LegendCard" type="Button"]
 custom_minimum_size = Vector2(280, 380)
 size_flags_horizontal = 3
+mouse_filter = 1
 theme_type_variation = &"CardButtonR1"
 script = ExtResource("1_lc")
 

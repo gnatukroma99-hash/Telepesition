@@ -91,7 +91,9 @@ func show_tooltip(ctrl: Control) -> void:
 	_tip_label.text = txt
 	var vp: Viewport = get_viewport()
 	var vp_w: float = vp.get_visible_rect().size.x if vp != null else 1280.0
-	var max_w: float = minf(360.0, maxf(180.0, vp_w - 32.0))
+	var sm: Vector4i = UiWindow.safe_margins
+	var avail_w: float = vp_w - float(sm.x + sm.z)
+	var max_w: float = minf(360.0, maxf(180.0, avail_w - 32.0))
 	var max_text_w: float = maxf(120.0, max_w - 32.0)
 	var fnt: Font = _tip_label.get_theme_font("font")
 	var fsz: int = _tip_label.get_theme_font_size("font_size")
@@ -322,20 +324,22 @@ func _position_tooltip(ctrl: Control) -> void:
 	if vp == null:
 		return
 	var vp_sz: Vector2 = vp.get_visible_rect().size
-	var max_w: float = minf(360.0, maxf(180.0, vp_sz.x - 32.0))
+	var sm: Vector4i = UiWindow.safe_margins
+	var avail_w: float = vp_sz.x - float(sm.x + sm.z)
+	var max_w: float = minf(360.0, maxf(180.0, avail_w - 32.0))
 	_tip_panel.reset_size()
 	var tip_sz: Vector2 = _tip_panel.get_combined_minimum_size()
 	tip_sz.x = minf(tip_sz.x, max_w)
 	_tip_panel.size = tip_sz
 
+	var min_x: float = float(sm.x) + 12.0
+	var max_x: float = maxf(min_x, vp_sz.x - float(sm.z) - tip_sz.x - 12.0)
+	var min_y: float = float(sm.y) + 12.0
+	var max_y: float = maxf(min_y, vp_sz.y - float(sm.w) - tip_sz.y - 12.0)
 	var rect: Rect2 = ctrl.get_global_rect()
-	var x: float = clampf(
-		rect.position.x + (rect.size.x - tip_sz.x) * 0.5,
-		12.0,
-		maxf(12.0, vp_sz.x - tip_sz.x - 12.0)
-	)
+	var x: float = clampf(rect.position.x + (rect.size.x - tip_sz.x) * 0.5, min_x, max_x)
 	var y: float = rect.position.y - tip_sz.y - 10.0
-	if y < 12.0:
+	if y < min_y:
 		y = rect.position.y + rect.size.y + 10.0
-	y = clampf(y, 12.0, maxf(12.0, vp_sz.y - tip_sz.y - 12.0))
+	y = clampf(y, min_y, max_y)
 	_tip_panel.position = Vector2(x, y)

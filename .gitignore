@@ -1,6 +1,8 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+# APK builds (.tools/build_apk.ps1)
+/builds/
 # Orchestration tools are tracked; screenshots are regenerated
 .tools/shots/
 __pycache__/

@@ -6,6 +6,7 @@ extends PanelContainer
 
 signal again_pressed
 signal home_pressed
+signal back_pressed
 
 const COUNT_DURATION: float = 0.6
 const XP_SEG_DURATION: float = 0.55
@@ -112,6 +113,14 @@ func finish_animations() -> void:
 	for i in range(_last_fighters.size()):
 		if i < _fighter_rows.size():
 			_snap_fighter_final(_fighter_rows[i], _last_fighters[i])
+
+
+func handle_back() -> bool:
+	if not visible:
+		return false
+	finish_animations()
+	back_pressed.emit()
+	return true
 
 
 func set_compact(on: bool) -> void:

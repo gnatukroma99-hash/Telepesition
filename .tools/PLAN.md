@@ -89,6 +89,43 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   Carry-over: ui/reveal_overlay.gd 998 lines (split before stage 4 touches the reveal); Tubby3D/Legend3D setup()
   twice in one frame frees meshes GLES3 still draws (make it safe); compact battle plate names ellipsize (OK);
   practice energy 100 both sides (user choice pending).
+- 7 IN PROGRESS (user «дальше», 2026-12-02). Branch wip/stage7-agents, contract .tools/stage7_contract.md.
+  Toolchain installed (user folders, no admin): JDK C:\Users\HomePC\AppData\Local\Programs\Temurin\jdk-17.0.21.1+2,
+  Android SDK C:\Users\HomePC\AppData\Local\Android\Sdk (cmdline-tools latest, platform-tools, build-tools 34.0.0;
+  Android SDK licenses accepted by sdkmanager), Godot 4.3 templates %APPDATA%\Godot\export_templates\4.3.stable
+  (ONLY android_debug/release.apk + version.txt, range-downloaded from the 1 GB tpz), Godot debug keystore
+  %APPDATA%\Godot\keystores\debug.keystore, editor_settings-4.3.tres java/android paths set (backup .bak_stage7).
+  Release key (outside the repo): %USERPROFILE%\.android\telepuztopia\release.keystore + release.txt (keystore=,
+  alias=telepuztopia, password=); the user must back it up. Build: `.tools\build_apk.ps1 [-Bump] [-Rev HEAD]`
+  (temp copy, import, --export-release with GODOT_ANDROID_KEYSTORE_RELEASE_* env, apksigner + aapt2 checks).
+  Version code: 1 for the first delivered APK; -Bump for every later delivered build.
+  Orchestrator did: scripts/platform.gd (Platform.is_phone, --phone), ScreenBase.on_app_paused/resumed,
+  GraphicsQuality.particle_scale/count, UiWindow --safe-area=L,T,R,B, project.godot quit_on_go_back=false +
+  import_etc2_astc, export_presets.cfg, assets/app_icon (tools/make_app_icons.gd), README/instructions (todo).
+  Agents (Neon, fresh sessions): S shell ses_dca3db9d0ffeuVCMcbAuE7zM8C, B battle+fx ses_dca3d9f3dffeVj0m1GXSBTDvQL,
+  U screens+touch ses_dca3d8771ffeeg92JL2NE63650. No phone on adb; emulator impossible without admin (no WHPX /
+  AEHD; i7-3930K VT-x on) -> offer to the user, phone checklist is the user's.
+  Trial build (commit 0f1ab40, before agent work): 71 s, 30.0 MB, v1+v2+v3 signed (CN=Telepuztopia), package
+  com.telepuztopia.game 1.0/1, minSdk 21 / target 34, label «Телепузтопия», VIBRATE, arm64-v8a only, GLES 3.0,
+  screenOrientation userLandscape (11), 563 entries, no tests/. 4.3 template: adaptive icon = background +
+  foreground only (no monochrome -> no Godot robot in themed icons; launcher option does not exist in 4.3),
+  Android 12 splash uses our foreground, GodotAppMainTheme sets no cutout mode (system letterboxes the cutout).
+  README_ANDROID.txt = the user's instructions (spec line 218).
+  B PASS (particles via particle_count, battle pause = BattleArena subtree PROCESS_MODE_DISABLED + _process-driven
+  _wait/_wait_skippable instead of SceneTreeTimers, 2-frame resume, arena back levels, key hints, compact skill
+  buttons 74 px); review: Back on a PRACTICE result started a new practice (again_pressed) -> sent B a fix (Back on
+  any result = prep, lost trial = prep with that trial; never a fight). U PASS (reveal split 805+339 ui/reveal_fx.gd,
+  back everywhere, MOUSE_FILTER_PASS touch scrolling, rename above the keyboard, safe-area wrappers, smoke_12 58
+  checks). U's workaround to REMOVE after S sets main.gd content_box PASS: screens/home.gd:69-70 and
+  screens/legends.gd:39-40 (`if get_parent() is Control and ... "ContentStage": ... MOUSE_FILTER_PASS`).
+  B fix done (BattleResult.back_pressed -> arena _close_result_to_prep; smoke_11 checks practice + lost trial).
+  S PASS (main back_pressed + WM_GO_BACK_REQUEST + per-frame guard, ui/quit_dialog «Выйти?» (Остаться default,
+  quit_handler hook, never on iOS), APPLICATION_PAUSED/RESUMED/WM_CLOSE save + screens notified, Settings
+  battery_saver/target_fps/apply_fps (headless 0), «Экономия батареи» row + assets/icons/battery.svg, symmetric safe
+  margins + 1 s poll on real phones, content_box/ContentPad PASS, smoke_10_mobile, shot_mobile 12 PNGs 1600x720 x1.5
+  --phone --safe-area=96,0,96,0). Orchestrator: S had switched the smoke_8 50-pets metric to Performance.TIME_PROCESS
+  = WORST frame of the previous second (207 ms) -> back to wall time with Engine.max_fps lifted for the sample;
+  removed U's ContentStage workaround. Commit d65eb2c, full check running (full_check_s7.log in scratchpad).
 - 3 history (user «дальше»). Branch wip/stage3-agents, contract .tools/stage3_contract.md + GameData.display_name/
   nick (c4559d1, 97 tests OK). Phase 1 (Neon xhigh): D data ses_dce990950ffeDEDvYMqkG5JaHY, P portraits/theme/icons
   ses_dce98ce1dffeyIujLyBhzbGc1e, B battle UI ses_dce9899f7ffepVSBep6JH91v49. Phase 2 after D+P «PHASE 1 DONE»:

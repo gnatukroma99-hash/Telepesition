@@ -177,6 +177,7 @@ func _ensure_nodes() -> void:
 	if _nodes_bound:
 		return
 	_nodes_bound = true
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	text = ""
 	var row: String = "Margin/RootVBox/MainRow"
 	var info: String = row + "/InfoCol"

@@ -44,6 +44,7 @@ func _ensure_ui() -> void:
 	if _built:
 		return
 	_built = true
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	toggle_mode = true
 	theme_type_variation = &"ToggleCardButton"
 	text = ""

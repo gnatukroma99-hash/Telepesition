@@ -62,7 +62,11 @@ var _in_cutscene: bool = false
 var _cutscene_skipped: bool = false
 var _cutscene_seen_active: bool = false
 var _aborted: bool = false
-var _wait_timer: SceneTreeTimer = null
+var _paused: bool = false
+var _paused_had_speed: bool = false
+var _wait_active: bool = false
+var _wait_skippable_mode: bool = false
+var _wait_rem: float = 0.0
 var _pl_rig_scale: float = 1.05
 var _en_rig_scale: float = 0.90
 
@@ -71,10 +75,35 @@ func _ready() -> void:
 	_presenter = BattlePresenter.new(self)
 	if not Settings.changed.is_connected(_on_settings_changed):
 		Settings.changed.connect(_on_settings_changed)
+	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
 	var vp: Viewport = get_viewport()
 	if vp != null and not vp.size_changed.is_connected(_update_stage_height):
 		vp.size_changed.connect(_update_stage_height)
 	_update_stage_height()
+
+
+func _process(delta: float) -> void:
+	if _paused or not _wait_active:
+		return
+	if not _alive_in_tree():
+		_finish_wait()
+		return
+	if _wait_skippable_mode:
+		if _cutscene_skipped:
+			_finish_wait()
+			return
+		if _using_3d():
+			if stage_3d.cutscene_active():
+				_cutscene_seen_active = true
+			elif _cutscene_seen_active:
+				_cutscene_skipped = true
+				_finish_wait()
+				return
+	var dt: float = minf(delta, 0.05 * maxf(1.0, Engine.time_scale))
+	_wait_rem -= dt
+	if _wait_rem <= 0.0:
+		_finish_wait()
 
 
 func _notification(what: int) -> void:
@@ -91,13 +120,15 @@ func _exit_tree() -> void:
 	_presenter = null
 	if Settings.changed.is_connected(_on_settings_changed):
 		Settings.changed.disconnect(_on_settings_changed)
+	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
 	var vp: Viewport = get_viewport()
 	if vp != null and vp.size_changed.is_connected(_update_stage_height):
 		vp.size_changed.disconnect(_update_stage_height)
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if _paused or not is_visible_in_tree():
 		return
 	if _in_cutscene:
 		if _is_key_action(event, &"battle_fast", KEY_SPACE) or _is_stage_tap(event):
@@ -178,8 +209,41 @@ func surrender() -> void:
 		battle_surrendered.emit()
 
 
+func is_paused() -> bool:
+	return _paused
+
+
+func set_app_paused(paused: bool) -> void:
+	if paused:
+		if _paused or over or _aborted:
+			return
+		if _using_3d():
+			if stage_3d._choreo != null:
+				stage_3d._choreo.end_hitstop()
+			if stage_3d._cutscene != null:
+				stage_3d._cutscene._restore_slowmo()
+		_paused_had_speed = _speed_applied
+		_paused = true
+		if _speed_applied:
+			Engine.time_scale = 1.0
+		process_mode = Node.PROCESS_MODE_DISABLED
+		if is_instance_valid(fx):
+			fx.set_battle_paused(true)
+	else:
+		if not _paused:
+			return
+		_paused = false
+		process_mode = Node.PROCESS_MODE_INHERIT
+		if is_instance_valid(fx):
+			fx.set_battle_paused(false)
+		if _paused_had_speed and busy and not over and not _aborted:
+			_apply_battle_speed()
+		_paused_had_speed = false
+
+
 func restore_battle_speed() -> void:
 	_fast_forward = false
+	_paused_had_speed = false
 	if _speed_applied:
 		_speed_applied = false
 		Engine.time_scale = 1.0
@@ -189,14 +253,13 @@ func restore_battle_speed() -> void:
 
 func abort_battle() -> void:
 	_aborted = true
+	if _paused:
+		_paused = false
+		process_mode = Node.PROCESS_MODE_INHERIT
+		if is_instance_valid(fx):
+			fx.set_battle_paused(false)
 	restore_battle_speed()
-	if _wait_timer != null:
-		if _wait_timer.timeout.is_connected(_on_wait_done):
-			_wait_timer.timeout.disconnect(_on_wait_done)
-		_wait_timer = null
-	if is_inside_tree() and get_tree().process_frame.is_connected(_on_wait_done):
-		get_tree().process_frame.disconnect(_on_wait_done)
-	wait_tick.emit()
+	_finish_wait()
 
 
 func is_fast_forwarded() -> bool:
@@ -251,9 +314,13 @@ func start_battle(
 	call_deferred("_layout_plates")
 
 
-func _on_wait_done() -> void:
-	_wait_timer = null
-	wait_tick.emit()
+func _finish_wait() -> void:
+	var was_waiting: bool = _wait_active
+	_wait_active = false
+	_wait_skippable_mode = false
+	_wait_rem = 0.0
+	if was_waiting:
+		wait_tick.emit()
 
 
 func _apply_battle_speed() -> void:
@@ -366,6 +433,11 @@ func _build_ui() -> void:
 	ult_btn.set_compact(_compact)
 
 
+func _on_safe_margins_changed(_margins: Vector4i) -> void:
+	_update_stage_height()
+	call_deferred("_layout_plates")
+
+
 func _update_stage_height() -> void:
 	if not is_instance_valid(stage):
 		return
@@ -373,7 +445,9 @@ func _update_stage_height() -> void:
 	var win_h: float = DEFAULT_WIN_HEIGHT
 	if vp != null and vp.get_visible_rect().size.y > 0.0:
 		win_h = vp.get_visible_rect().size.y
-	var budget: Dictionary = BattleHudLayout.compute_stage_budget(win_h, _compact)
+	var safe_v: float = float(UiWindow.safe_margins.y + UiWindow.safe_margins.w)
+	var avail_h: float = maxf(240.0, win_h - safe_v)
+	var budget: Dictionary = BattleHudLayout.compute_stage_budget(avail_h, _compact)
 	if is_instance_valid(battle_log):
 		battle_log.set_max_lines(int(budget["log_lines"]))
 	stage.custom_minimum_size = Vector2(0.0, float(budget["height"]))
@@ -388,7 +462,7 @@ func _on_stage_resized() -> void:
 func _on_settings_changed(key: String) -> void:
 	if key == "graphics_3d" and is_instance_valid(stage):
 		_rebuild_visuals(false)
-	elif key == "battle_speed" and busy and not over and not _in_cutscene:
+	elif key == "battle_speed" and busy and not over and not _in_cutscene and not _paused:
 		_apply_battle_speed()
 
 
@@ -633,9 +707,11 @@ func _update_ult_button(pl: Dictionary) -> void:
 	var ult_name: String = str(ult.get("n", "Ульта"))
 	var ult_col: Color = Color(str(ult.get("col", "#f59e0b")))
 	ult_btn.disabled = busy or over or not is_ready
-	ult_btn.tooltip_text = "%s\n%s\nЭнергия: %d/%d (клавиша Q)" % [
-		ult_name, str(ult.get("d", "")), cur, mx
-	]
+	var energy_line: String = (
+		"Энергия: %d/%d" % [cur, mx] if Platform.is_phone()
+		else "Энергия: %d/%d (клавиша Q)" % [cur, mx]
+	)
+	ult_btn.tooltip_text = "%s\n%s\n%s" % [ult_name, str(ult.get("d", "")), energy_line]
 	ult_btn.update_state(art_path, ult_name, float(cur) / float(mx), is_ready, ult_col)
 
 
@@ -695,8 +771,9 @@ func _wait(sec: float) -> bool:
 	if not _alive_in_tree():
 		return false
 	if sec > 0.0:
-		_wait_timer = get_tree().create_timer(sec)
-		_wait_timer.timeout.connect(_on_wait_done, CONNECT_ONE_SHOT)
+		_wait_rem = sec
+		_wait_active = true
+		_wait_skippable_mode = false
 		await wait_tick
 	return _alive_in_tree()
 
@@ -706,21 +783,12 @@ func _wait_skippable(sec: float) -> bool:
 		return false
 	if _cutscene_skipped or sec <= 0.0:
 		return true
-	var elapsed: float = 0.0
-	var tr: SceneTree = get_tree()
-	while elapsed < sec and _alive_in_tree() and not _cutscene_skipped:
-		if not tr.process_frame.is_connected(_on_wait_done):
-			tr.process_frame.connect(_on_wait_done, CONNECT_ONE_SHOT)
-		await wait_tick
-		if not _alive_in_tree() or _cutscene_skipped:
-			break
-		if _using_3d():
-			if stage_3d.cutscene_active():
-				_cutscene_seen_active = true
-			elif _cutscene_seen_active:
-				_cutscene_skipped = true
-				break
-		elapsed += get_process_delta_time()
+	if _using_3d() and stage_3d.cutscene_active():
+		_cutscene_seen_active = true
+	_wait_rem = sec
+	_wait_active = true
+	_wait_skippable_mode = true
+	await wait_tick
 	return _alive_in_tree()
 
 
@@ -738,6 +806,8 @@ func _is_stage_tap(event: InputEvent) -> bool:
 
 
 func _on_stage_gui_input(event: InputEvent) -> void:
+	if _paused:
+		return
 	var mb_p: bool = event is InputEventMouseButton and (event as InputEventMouseButton).pressed
 	var st_p: bool = event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed
 	if not mb_p and not st_p:
@@ -758,6 +828,8 @@ func _request_cutscene_skip() -> void:
 	_cutscene_skipped = true
 	if _using_3d():
 		stage_3d.skip_cutscene()
+	if _wait_active and _wait_skippable_mode:
+		_finish_wait()
 
 
 func _set_hud_cutscene_hidden(hidden: bool) -> void:
@@ -775,7 +847,10 @@ func _begin_cutscene_state() -> void:
 	_cutscene_seen_active = false
 	_set_hud_cutscene_hidden(true)
 	if is_instance_valid(_skip_lbl):
-		_skip_lbl.text = "Нажми на сцену или Пробел, чтобы пропустить"
+		_skip_lbl.text = (
+			"Нажми на экран, чтобы пропустить" if Platform.is_phone()
+			else "Нажми на сцену или Пробел, чтобы пропустить"
+		)
 		_skip_lbl.visible = true
 
 
@@ -793,7 +868,7 @@ func _end_cutscene_state() -> void:
 
 
 func _on_player_skill(idx: int) -> void:
-	if busy or over or _presenter == null:
+	if _paused or busy or over or _presenter == null:
 		return
 	busy = true
 	_fast_forward = false

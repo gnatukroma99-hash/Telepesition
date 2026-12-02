@@ -288,6 +288,15 @@ static func _build_curse_loop(handle: Node3D) -> Node3D:
 	return orbit
 
 
+static func refresh_loop_particles(handle: Node3D) -> void:
+	if not is_instance_valid(handle):
+		return
+	for ch: Node in handle.get_children():
+		if ch is CPUParticles3D and ch.has_meta("base_amount"):
+			var base_amt: int = int(ch.get_meta("base_amount"))
+			(ch as CPUParticles3D).amount = GraphicsQuality.particle_count(base_amt)
+
+
 static func _make_loop_particles(
 	tex_name: String, col_a: Color, col_b: Color, amt_life_rad: Vector3,
 	sc_vel: Vector4, dir: Vector3, grav: Vector3, spread: float, flags: int
@@ -303,7 +312,9 @@ static func _make_loop_particles(
 	p.material_override = mat
 	p.local_coords = false
 	p.one_shot = false
-	p.amount = int(amt_life_rad.x)
+	var base_amt: int = maxi(1, roundi(amt_life_rad.x))
+	p.set_meta("base_amount", base_amt)
+	p.amount = GraphicsQuality.particle_count(base_amt)
 	p.lifetime = amt_life_rad.y
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = amt_life_rad.z

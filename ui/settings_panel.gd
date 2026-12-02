@@ -8,6 +8,8 @@ signal progress_reset_confirmed
 var quality_btn: GraphicsSelector
 
 var _compact: bool = false
+var _safe_margins: Vector4i = Vector4i.ZERO
+var _safe_pad: MarginContainer
 var _card: PanelContainer
 var _scroll: ScrollContainer
 var _rows_box: VBoxContainer
@@ -21,12 +23,15 @@ var _fullscreen_chk: CheckButton
 var _vibration_row: HBoxContainer
 var _vibration_chk: CheckButton
 var _shake_chk: CheckButton
+var _battery_chk: CheckButton
 var _models_3d_btn: Button
 var _models_2d_btn: Button
 var _quality_row: HBoxContainer
 var _reset_btn: Button
 
 var _confirm_overlay: PanelContainer
+var _confirm_safe_pad: MarginContainer
+var _confirm_card: PanelContainer
 var _confirm_title: Label
 var _confirm_body: Label
 var _confirm_cancel_btn: Button
@@ -42,6 +47,8 @@ func _ready() -> void:
 		Settings.changed.connect(_on_settings_changed)
 	if not resized.is_connected(_update_scroll_height):
 		resized.connect(_update_scroll_height)
+	_safe_margins = UiWindow.safe_margins
+	_apply_safe_margins()
 	sync_from_settings()
 	_apply_compact()
 
@@ -65,6 +72,8 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func open_panel() -> void:
+	_safe_margins = UiWindow.safe_margins
+	_apply_safe_margins()
 	sync_from_settings()
 	_close_confirm()
 	visible = true
@@ -111,9 +120,16 @@ func set_compact(on: bool) -> void:
 	call_deferred("_update_scroll_height")
 
 
+func set_safe_margins(margins: Vector4i) -> void:
+	_safe_margins = margins
+	_apply_safe_margins()
+	call_deferred("_update_scroll_height")
+
+
 func sync_from_settings() -> void:
 	if not is_instance_valid(_speed_1_btn):
 		return
+	var is_phone: bool = Platform.is_phone()
 	_speed_1_btn.set_pressed_no_signal(Settings.battle_speed == 1)
 	_speed_2_btn.set_pressed_no_signal(Settings.battle_speed == 2)
 	_sound_chk.set_pressed_no_signal(Settings.sound)
@@ -121,8 +137,13 @@ func sync_from_settings() -> void:
 	_fullscreen_chk.set_pressed_no_signal(Settings.fullscreen)
 	_vibration_chk.set_pressed_no_signal(Settings.vibration)
 	_shake_chk.set_pressed_no_signal(Settings.reduce_shake)
+	_battery_chk.set_pressed_no_signal(Settings.battery_saver)
 	_models_3d_btn.set_pressed_no_signal(Settings.graphics_3d)
 	_models_2d_btn.set_pressed_no_signal(not Settings.graphics_3d)
+	if is_instance_valid(_fullscreen_row):
+		_fullscreen_row.visible = not is_phone
+	if is_instance_valid(_vibration_row):
+		_vibration_row.visible = is_phone
 	if is_instance_valid(quality_btn):
 		quality_btn.sync_from_settings()
 	if is_instance_valid(_quality_row):
@@ -139,10 +160,17 @@ func _build_ui() -> void:
 	root_stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root_stack)
 
+	_safe_pad = MarginContainer.new()
+	_safe_pad.name = "SafePad"
+	_safe_pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_safe_pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	root_stack.add_child(_safe_pad)
+
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
-	root_stack.add_child(center)
+	_safe_pad.add_child(center)
 
 	_card = PanelContainer.new()
 	_card.name = "SettingsCard"
@@ -188,6 +216,7 @@ func _build_ui() -> void:
 
 	var scroll_pad := MarginContainer.new()
 	scroll_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_pad.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll_pad.add_theme_constant_override("margin_left", 6)
 	scroll_pad.add_theme_constant_override("margin_right", 10)
 	scroll_pad.add_theme_constant_override("margin_top", 4)
@@ -196,6 +225,7 @@ func _build_ui() -> void:
 
 	_rows_box = VBoxContainer.new()
 	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows_box.mouse_filter = Control.MOUSE_FILTER_PASS
 	_rows_box.add_theme_constant_override("separation", 12)
 	scroll_pad.add_child(_rows_box)
 
@@ -229,20 +259,33 @@ func _build_setting_rows() -> void:
 	_fullscreen_chk = _make_check_btn()
 	_fullscreen_chk.toggled.connect(func(on: bool) -> void: Settings.set_fullscreen(on))
 	_fullscreen_row = _make_row("fullscreen", "Полный экран", _fullscreen_chk)
-	_fullscreen_row.visible = not OS.has_feature("mobile")
+	_fullscreen_row.visible = not Platform.is_phone()
 	_rows_box.add_child(_fullscreen_row)
 
 	# 5) Vibration (phone only)
 	_vibration_chk = _make_check_btn()
 	_vibration_chk.toggled.connect(func(on: bool) -> void: Settings.set_vibration(on))
 	_vibration_row = _make_row("vibration", "Вибрация", _vibration_chk)
-	_vibration_row.visible = OS.has_feature("mobile")
+	_vibration_row.visible = Platform.is_phone()
 	_rows_box.add_child(_vibration_row)
 
 	# 6) Reduce shake
 	_shake_chk = _make_check_btn()
 	_shake_chk.toggled.connect(func(on: bool) -> void: Settings.set_reduce_shake(on))
 	_rows_box.add_child(_make_row("shake", "Меньше тряски", _shake_chk))
+
+	# 7) Battery saver (every platform)
+	_battery_chk = _make_check_btn()
+	_battery_chk.name = "BatterySaverCheck"
+	_battery_chk.toggled.connect(func(on: bool) -> void: Settings.set_battery_saver(on))
+	_rows_box.add_child(
+		_make_row_with_hint(
+			"battery",
+			"Экономия батареи",
+			"Плавность чуть ниже, заряд держится дольше",
+			_battery_chk
+		)
+	)
 
 	# 7) Models: Объёмные | Плоские
 	var mod_pair := HBoxContainer.new()
@@ -272,6 +315,7 @@ func _build_setting_rows() -> void:
 	_reset_btn.icon = UiIcons.get_icon("reset")
 	_reset_btn.expand_icon = true
 	_reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reset_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	_reset_btn.pressed.connect(open_reset_confirm)
 	_rows_box.add_child(_reset_btn)
 
@@ -285,18 +329,24 @@ func _build_confirm_overlay(parent_stack: Control) -> void:
 	_confirm_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent_stack.add_child(_confirm_overlay)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_confirm_overlay.add_child(center)
+	_confirm_safe_pad = MarginContainer.new()
+	_confirm_safe_pad.name = "ConfirmSafePad"
+	_confirm_safe_pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_confirm_overlay.add_child(_confirm_safe_pad)
 
-	var c_card := PanelContainer.new()
-	c_card.theme_type_variation = &"CardPanel"
-	c_card.custom_minimum_size = Vector2(440.0, 0.0)
-	center.add_child(c_card)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_confirm_safe_pad.add_child(center)
+
+	_confirm_card = PanelContainer.new()
+	_confirm_card.theme_type_variation = &"CardPanel"
+	_confirm_card.custom_minimum_size = Vector2(440.0, 0.0)
+	center.add_child(_confirm_card)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", UiTokens.SP_2)
-	c_card.add_child(vb)
+	_confirm_card.add_child(vb)
 
 	var hdr := HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", UiTokens.SP_1)
@@ -369,6 +419,34 @@ func _make_row(icon_id: String, text: String, right_ctrl: Control) -> HBoxContai
 	return row
 
 
+func _make_row_with_hint(
+	icon_id: String, text: String, hint: String, right_ctrl: Control
+) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(_make_icon_rect(icon_id, 24.0))
+
+	var text_box := VBoxContainer.new()
+	text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text_box.add_theme_constant_override("separation", 2)
+	row.add_child(text_box)
+
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text_box.add_child(lbl)
+
+	var hint_lbl := Label.new()
+	hint_lbl.text = hint
+	hint_lbl.theme_type_variation = &"DimLabel"
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_box.add_child(hint_lbl)
+
+	row.add_child(right_ctrl)
+	return row
+
+
 func _make_icon_rect(icon_id: String, px: float) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = UiIcons.get_icon(icon_id)
@@ -386,6 +464,7 @@ func _make_segment_btn(label: String) -> Button:
 	b.theme_type_variation = &"SegmentButton"
 	b.toggle_mode = true
 	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	return b
 
 
@@ -393,7 +472,18 @@ func _make_check_btn() -> CheckButton:
 	var c := CheckButton.new()
 	c.text = ""
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
 	return c
+
+
+func _apply_safe_margins() -> void:
+	for pad: MarginContainer in [_safe_pad, _confirm_safe_pad]:
+		if not is_instance_valid(pad):
+			continue
+		pad.add_theme_constant_override("margin_left", _safe_margins.x)
+		pad.add_theme_constant_override("margin_top", _safe_margins.y)
+		pad.add_theme_constant_override("margin_right", _safe_margins.z)
+		pad.add_theme_constant_override("margin_bottom", _safe_margins.w)
 
 
 func _apply_compact() -> void:
@@ -405,7 +495,10 @@ func _apply_compact() -> void:
 	_speed_2_btn.custom_minimum_size = Vector2(68.0, h)
 	_models_3d_btn.custom_minimum_size = Vector2(116.0, h)
 	_models_2d_btn.custom_minimum_size = Vector2(116.0, h)
-	for chk: CheckButton in [_sound_chk, _music_chk, _fullscreen_chk, _vibration_chk, _shake_chk]:
+	var chks: Array[CheckButton] = [
+		_sound_chk, _music_chk, _fullscreen_chk, _vibration_chk, _shake_chk, _battery_chk
+	]
+	for chk: CheckButton in chks:
 		chk.custom_minimum_size = Vector2(68.0, h)
 	_reset_btn.custom_minimum_size = Vector2(0.0, h)
 	_confirm_cancel_btn.custom_minimum_size = Vector2(0.0, h)
@@ -414,9 +507,14 @@ func _apply_compact() -> void:
 		quality_btn.set_compact(_compact)
 	var vp: Viewport = get_viewport()
 	var max_card_w: float = 540.0
+	var max_confirm_w: float = 440.0
 	if vp != null:
-		max_card_w = minf(540.0, maxf(320.0, vp.get_visible_rect().size.x - 32.0))
+		var avail_w: float = vp.get_visible_rect().size.x - float(_safe_margins.x + _safe_margins.z)
+		max_card_w = minf(540.0, maxf(320.0, avail_w - 32.0))
+		max_confirm_w = minf(440.0, maxf(300.0, avail_w - 32.0))
 	_card.custom_minimum_size = Vector2(max_card_w, 0.0)
+	if is_instance_valid(_confirm_card):
+		_confirm_card.custom_minimum_size = Vector2(max_confirm_w, 0.0)
 
 
 func _update_scroll_height() -> void:
@@ -426,8 +524,12 @@ func _update_scroll_height() -> void:
 	if vp == null:
 		return
 	var vp_sz: Vector2 = vp.get_visible_rect().size
-	var max_card_w: float = minf(540.0, maxf(320.0, vp_sz.x - 32.0))
+	var avail_w: float = vp_sz.x - float(_safe_margins.x + _safe_margins.z)
+	var avail_vp_h: float = vp_sz.y - float(_safe_margins.y + _safe_margins.w)
+	var max_card_w: float = minf(540.0, maxf(320.0, avail_w - 32.0))
 	_card.custom_minimum_size = Vector2(max_card_w, 0.0)
+	if is_instance_valid(_confirm_card):
+		_confirm_card.custom_minimum_size = Vector2(minf(440.0, maxf(300.0, avail_w - 32.0)), 0.0)
 	var rows_h: float = _rows_box.get_combined_minimum_size().y + 22.0
-	var avail_h: float = maxf(120.0, vp_sz.y - 160.0)
+	var avail_h: float = maxf(120.0, avail_vp_h - 160.0)
 	_scroll.custom_minimum_size = Vector2(0.0, minf(rows_h, avail_h))

@@ -12,6 +12,7 @@ var _lock_idx: int = -1
 var _compact: bool = false
 var _built: bool = false
 
+var _safe_pad: MarginContainer
 var _card: PanelContainer
 var _name_lbl: Label
 var _close_btn: Button
@@ -37,11 +38,18 @@ func _ready() -> void:
 	_apply_compact_state()
 	if not GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.connect(_on_night_mode_changed)
+	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
+	if not resized.is_connected(_apply_safe_layout):
+		resized.connect(_apply_safe_layout)
+	_apply_safe_layout()
 
 
 func _exit_tree() -> void:
 	if GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.disconnect(_on_night_mode_changed)
+	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
 
 
 func _sync_theme() -> void:
@@ -79,6 +87,7 @@ func open_for(p: Dictionary) -> void:
 	_lock_idx = -1
 	_result_lbl.visible = false
 	_result_lbl.text = ""
+	_apply_safe_layout()
 	visible = true
 	refresh_state()
 
@@ -196,10 +205,18 @@ func _ensure_built() -> void:
 		return
 	_built = true
 
+	_safe_pad = MarginContainer.new()
+	_safe_pad.name = "SafeArea"
+	_safe_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_safe_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_safe_pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_safe_pad)
+
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(center)
+	_safe_pad.add_child(center)
 
 	_card = PanelContainer.new()
 	_card.name = "MutateCard"
@@ -367,9 +384,31 @@ func _ensure_built() -> void:
 	actions.add_child(_confirm_btn)
 
 
+func _on_safe_margins_changed(_m: Vector4i) -> void:
+	_apply_safe_layout()
+
+
+func _apply_safe_layout() -> void:
+	if not _built:
+		return
+	var m: Vector4i = UiWindow.safe_margins
+	if is_instance_valid(_safe_pad):
+		_safe_pad.add_theme_constant_override("margin_left", m.x)
+		_safe_pad.add_theme_constant_override("margin_top", m.y)
+		_safe_pad.add_theme_constant_override("margin_right", m.z)
+		_safe_pad.add_theme_constant_override("margin_bottom", m.w)
+	var vp_w: float = get_viewport_rect().size.x
+	var base_w: float = 500.0 if _compact else 560.0
+	if vp_w > 0.0:
+		var safe_w: float = maxf(280.0, vp_w - float(m.x + m.z))
+		_card.custom_minimum_size = Vector2(minf(base_w, maxf(280.0, safe_w - 24.0)), 0.0)
+	else:
+		_card.custom_minimum_size = Vector2(base_w, 0.0)
+
+
 func _apply_compact_state() -> void:
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
-	_card.custom_minimum_size = Vector2(500.0 if _compact else 560.0, 0.0)
+	_apply_safe_layout()
 	_close_btn.custom_minimum_size = Vector2(btn_h, btn_h)
 	_cancel_btn.custom_minimum_size = Vector2(120.0, btn_h)
 	_confirm_btn.custom_minimum_size = Vector2(180.0, btn_h)
