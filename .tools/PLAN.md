@@ -121,6 +121,7 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   revert it. All 12 smoke + 148 tests green; WIP commit 3df1140. B left: verify phase 2 completeness (level-up «Ур. X!»
   via pop_number), brown puffs in beats_3d_impact, split battle_arena.gd (990) + battle_choreo_3d.gd (979), 2D
   sequences in shot_battle_beats/test_stage4_battle, report.
+  17:44: automation fired, B resumed in its session with these 5 items (the anchor fix not to revert).
 - 7 DONE (merge c4eb373 on main, 2026-12-02). APK Downloads\telepuztopia-1.0-1.apk (30.1 MB, code 1, signed
   CN=Telepuztopia SHA-256 74420b32..., 571 entries), zip Downloads\tubbytopia_stage7.zip (3.7 MB / 441 entries; fresh
   import: 1 «Safe save failed» (Defender, harmless as in stage 3), 200 frames 0 errors, reopen 0 errors).

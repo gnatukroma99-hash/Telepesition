@@ -5,11 +5,6 @@ signal battle_finished(won: bool, reward: int)
 signal battle_surrendered
 signal wait_tick
 
-const HP_PLATE_SCENE: PackedScene = preload("res://ui/battle/hp_plate.tscn")
-const SKILL_BUTTON_SCENE: PackedScene = preload("res://ui/battle/skill_button.tscn")
-const BATTLE_LOG_SCENE: PackedScene = preload("res://ui/battle/battle_log.tscn")
-const TURN_INDICATOR_SCENE: PackedScene = preload("res://ui/battle/turn_indicator.tscn")
-
 const DEFAULT_WIN_HEIGHT: float = 820.0
 const FAST_FORWARD_MULT: float = 2.5
 const MAX_SKILL_SLOTS: int = 4
@@ -172,24 +167,7 @@ func set_compact(on: bool) -> void:
 	if _compact == on:
 		return
 	_compact = on
-	add_theme_constant_override("separation", 3 if _compact else 6)
-	if is_instance_valid(moves_box):
-		moves_box.columns = 4 if _compact else 2
-		moves_box.add_theme_constant_override("h_separation", 6 if _compact else UiTokens.SP_1)
-		moves_box.add_theme_constant_override("v_separation", 6 if _compact else UiTokens.SP_1)
-	if is_instance_valid(ult_btn):
-		ult_btn.set_compact(_compact)
-	if is_instance_valid(pl_plate):
-		pl_plate.set_compact(_compact)
-	if is_instance_valid(en_plate):
-		en_plate.set_compact(_compact)
-	if is_instance_valid(turn_indicator):
-		turn_indicator.set_compact(_compact)
-	for btn: SkillButton in _skill_buttons:
-		btn.set_compact(_compact)
-	_update_stage_height()
-	_refresh_moves()
-	call_deferred("_layout_plates")
+	BattleArenaView.apply_compact(self)
 
 
 func is_active() -> bool:
@@ -366,90 +344,7 @@ func _make_unit(u: Dictionary, practice: bool) -> Dictionary:
 
 
 func _build_ui() -> void:
-	stage_host = Control.new()
-	stage_host.name = "BattleStageHost"
-	stage_host.custom_minimum_size = Vector2(0.0, BattleHudLayout.STAGE_HEIGHT_MIN)
-	stage_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stage_host.clip_contents = true
-	stage_host.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(stage_host)
-
-	stage = Control.new()
-	stage.name = "BattleStage"
-	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stage.resized.connect(_on_stage_resized)
-	stage.gui_input.connect(_on_stage_gui_input)
-	stage_host.add_child(stage)
-	if is_instance_valid(fx):
-		fx.set_shake_target(stage)
-
-	en_plate = HP_PLATE_SCENE.instantiate() as HpPlate
-	en_plate.name = "EnemyHpPlate"
-	en_plate.configure(true)
-	stage.add_child(en_plate)
-	en_hp_lbl = en_plate.name_lbl
-	en_bar = en_plate.hp_bar
-	en_energy_bar = en_plate.energy_gauge.bar if en_plate.energy_gauge != null else null
-
-	pl_plate = HP_PLATE_SCENE.instantiate() as HpPlate
-	pl_plate.name = "PlayerHpPlate"
-	pl_plate.configure(false)
-	stage.add_child(pl_plate)
-	pl_hp_lbl = pl_plate.name_lbl
-	pl_bar = pl_plate.hp_bar
-
-	turn_indicator = TURN_INDICATOR_SCENE.instantiate() as TurnIndicator
-	turn_indicator.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	turn_indicator.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	turn_indicator.offset_top = 8.0
-	stage.add_child(turn_indicator)
-
-	_skip_lbl = Label.new()
-	_skip_lbl.theme_type_variation = &"OutlinedLabel"
-	_skip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_skip_lbl.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_skip_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_skip_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_skip_lbl.offset_right = -14.0
-	_skip_lbl.offset_bottom = -10.0
-	_skip_lbl.visible = false
-	stage.add_child(_skip_lbl)
-
-	_rebuild_visuals(true)
-
-	battle_log = BATTLE_LOG_SCENE.instantiate() as BattleLog
-	add_child(battle_log)
-	battle_log.push_line("Выбери навык, чтобы начать ход.", "normal", true)
-
-	var actions_row := HBoxContainer.new()
-	actions_row.name = "ActionsRow"
-	actions_row.add_theme_constant_override("separation", UiTokens.SP_1)
-	add_child(actions_row)
-
-	moves_box = GridContainer.new()
-	moves_box.name = "MovesGrid"
-	moves_box.columns = 4 if _compact else 2
-	moves_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	moves_box.add_theme_constant_override("h_separation", 6 if _compact else UiTokens.SP_1)
-	moves_box.add_theme_constant_override("v_separation", 6 if _compact else UiTokens.SP_1)
-	actions_row.add_child(moves_box)
-
-	_skill_buttons.clear()
-	for i in range(MAX_SKILL_SLOTS):
-		var btn: SkillButton = SKILL_BUTTON_SCENE.instantiate() as SkillButton
-		btn.name = "SkillBtn_%d" % i
-		btn.pressed.connect(_on_player_skill.bind(i))
-		moves_box.add_child(btn)
-		btn.set_compact(_compact)
-		btn.visible = false
-		_skill_buttons.append(btn)
-
-	ult_btn = UltButton.new()
-	ult_btn.visible = false
-	ult_btn.pressed.connect(_on_player_skill.bind(BattleRules.ULT_ACTION))
-	actions_row.add_child(ult_btn)
-	ult_btn.set_compact(_compact)
+	BattleArenaView.build_ui(self)
 
 
 func _on_safe_margins_changed(_margins: Vector4i) -> void:
@@ -458,19 +353,7 @@ func _on_safe_margins_changed(_margins: Vector4i) -> void:
 
 
 func _update_stage_height() -> void:
-	if not is_instance_valid(stage_host):
-		return
-	var vp: Viewport = get_viewport()
-	var win_h: float = DEFAULT_WIN_HEIGHT
-	if vp != null and vp.get_visible_rect().size.y > 0.0:
-		win_h = vp.get_visible_rect().size.y
-	var safe_v: float = float(UiWindow.safe_margins.y + UiWindow.safe_margins.w)
-	var avail_h: float = maxf(240.0, win_h - safe_v)
-	var budget: Dictionary = BattleHudLayout.compute_stage_budget(avail_h, _compact)
-	if is_instance_valid(battle_log):
-		battle_log.set_max_lines(int(budget["log_lines"]))
-	stage_host.custom_minimum_size = Vector2(0.0, float(budget["height"]))
-	_on_stage_resized()
+	BattleArenaView.update_stage_height(self)
 
 
 func _on_stage_resized() -> void:
@@ -486,106 +369,15 @@ func _on_settings_changed(key: String) -> void:
 
 
 func _rebuild_visuals(force: bool) -> void:
-	var want_3d: bool = Settings.graphics_3d
-	if _visuals_built and not force and want_3d == _is_3d:
-		return
-	if _in_cutscene:
-		_cutscene_skipped = true
-	if _presenter != null:
-		_presenter.clear_2d_fx()
-	for n in [stage_3d, _platform_2d, pl_rig, en_rig]:
-		if is_instance_valid(n):
-			if n.get_parent() == stage:
-				stage.remove_child(n)
-			n.queue_free()
-	stage_3d = null
-	_platform_2d = null
-	pl_rig = null
-	en_rig = null
-	_is_3d = want_3d
-	_visuals_built = true
-	if _is_3d:
-		stage_3d = BattleStage3D.new()
-		stage_3d.set_anchors_preset(Control.PRESET_FULL_RECT)
-		stage_3d.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stage.add_child(stage_3d)
-		stage.move_child(stage_3d, 0)
-	else:
-		_platform_2d = Platform2D.new()
-		_platform_2d.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		stage.add_child(_platform_2d)
-		stage.move_child(_platform_2d, 0)
-		pl_rig = TubbyRig.new()
-		en_rig = TubbyRig.new()
-		stage.add_child(pl_rig)
-		stage.add_child(en_rig)
-		stage.move_child(pl_rig, 1)
-		stage.move_child(en_rig, 2)
-		_layout_2d_rigs()
-	_sync_visuals_to_state()
-	_refresh_stage()
-	call_deferred("_layout_plates")
+	BattleArenaView.rebuild_visuals(self, force)
 
 
 func _layout_2d_rigs() -> void:
-	if not is_instance_valid(stage) or _using_3d():
-		return
-	var fallback_h: float = (
-		stage_host.custom_minimum_size.y
-		if is_instance_valid(stage_host) else BattleHudLayout.STAGE_HEIGHT_MIN
-	)
-	var lay: Dictionary = BattleHudLayout.compute_2d_layout(stage.size, fallback_h)
-	_pl_rig_scale = float(lay["pl_scale"])
-	_en_rig_scale = float(lay["en_scale"])
-	if is_instance_valid(pl_rig):
-		pl_rig.position = lay["pl_pos"] as Vector2
-		pl_rig.rig_scale = _pl_rig_scale
-		pl_rig.scale = Vector2(_pl_rig_scale * pl_rig.facing, _pl_rig_scale)
-	if is_instance_valid(en_rig):
-		en_rig.position = lay["en_pos"] as Vector2
-		en_rig.rig_scale = _en_rig_scale
-		en_rig.scale = Vector2(_en_rig_scale * en_rig.facing, _en_rig_scale)
-	if is_instance_valid(_platform_2d):
-		_platform_2d.set_platforms(
-			lay["pl_foot"] as Vector2, lay["en_foot"] as Vector2, _pl_rig_scale, _en_rig_scale
-		)
-	if _presenter != null:
-		_presenter.update_2d_gaze()
+	BattleArenaView.layout_2d_rigs(self)
 
 
 func _layout_plates(animate_side: String = "") -> void:
-	if not is_instance_valid(stage) or not is_instance_valid(pl_plate):
-		return
-	if not is_instance_valid(en_plate):
-		return
-	var st_sz: Vector2 = stage.size
-	if st_sz.x < 100.0 or st_sz.y < 100.0:
-		return
-	var rects: Dictionary = {
-		"pl": fighter_stage_rect("pl"),
-		"en": fighter_stage_rect("en"),
-		"pl_res": stage_3d.overview_reserves_rect("pl") if _using_3d() else Rect2(),
-		"turn": _turn_indicator_rect(st_sz),
-	}
-	var en_sz: Vector2 = _plate_size(en_plate)
-	var en_pos: Vector2 = BattleHudLayout.place_enemy_plate(st_sz, en_sz, rects, _compact)
-	en_plate.set_plate_position(en_pos, animate_side == "en", -22.0 if animate_side == "en" else 0.0)
-
-	var pl_sz: Vector2 = _plate_size(pl_plate)
-	var pl_pos: Vector2 = BattleHudLayout.place_player_plate(st_sz, pl_sz, rects, _compact)
-	pl_plate.set_plate_position(pl_pos, animate_side == "pl", 22.0 if animate_side == "pl" else 0.0)
-
-
-func _plate_size(plate: HpPlate) -> Vector2:
-	plate.reset_size()
-	return plate.get_combined_minimum_size()
-
-
-func _turn_indicator_rect(st_sz: Vector2) -> Rect2:
-	if not is_instance_valid(turn_indicator):
-		return Rect2()
-	var sz: Vector2 = turn_indicator.get_combined_minimum_size().max(turn_indicator.size)
-	return Rect2(Vector2((st_sz.x - sz.x) * 0.5, turn_indicator.offset_top), sz)
+	BattleArenaView.layout_plates(self, animate_side)
 
 
 func _sync_visuals_to_state() -> void:
@@ -701,47 +493,11 @@ func _set_turn_state(side: String, pulsing: bool) -> void:
 
 
 func _apply_2d_rigs(force: bool = false) -> void:
-	if pl_team.is_empty() or en_team.is_empty():
-		return
-	var pl_p: Dictionary = pl_team[pi]["p"]
-	var en_p: Dictionary = en_team[ei]["p"]
-	if is_instance_valid(pl_rig) and (force or pl_rig.data != pl_p):
-		pl_rig.setup(pl_p, _pl_rig_scale, 1.0)
-		pl_rig.set_expression("normal", 0.0)
-	if is_instance_valid(en_rig) and (force or en_rig.data != en_p):
-		en_rig.setup(en_p, _en_rig_scale, -1.0)
-		en_rig.set_expression("normal", 0.0)
-	if is_instance_valid(pl_rig):
-		pl_rig.set_status_look(str(pl_team[pi].get("status", "")))
-	if is_instance_valid(en_rig):
-		en_rig.set_status_look(str(en_team[ei].get("status", "")))
-	if is_instance_valid(_platform_2d):
-		_platform_2d.set_elements(int(pl_p.get("e1", -1)), int(en_p.get("e1", -1)))
-	if _presenter != null:
-		_presenter.update_2d_gaze()
+	BattleArenaView.apply_2d_rigs(self, force)
 
 
 func _update_ult_button(pl: Dictionary) -> void:
-	if not is_instance_valid(ult_btn):
-		return
-	var ult: Dictionary = pl.get("ult", {})
-	ult_btn.visible = not ult.is_empty() and not over
-	if ult.is_empty():
-		return
-	var cur: int = _shown_energy("pl")
-	var mx: int = BattleRules.ENERGY_MAX
-	var is_ready: bool = cur >= mx and not over
-	var sup_cfg: Dictionary = GameData.SUPREME_LEGENDS.get(GameData.supreme_key(pl["p"]), {})
-	var art_path: String = str(sup_cfg.get("art", pl["p"].get("art", "")))
-	var ult_name: String = str(ult.get("n", "Ульта"))
-	var ult_col: Color = Color(str(ult.get("col", "#f59e0b")))
-	ult_btn.disabled = busy or over or not is_ready
-	var energy_line: String = (
-		"Энергия: %d/%d" % [cur, mx] if Platform.is_phone()
-		else "Энергия: %d/%d (клавиша Q)" % [cur, mx]
-	)
-	ult_btn.tooltip_text = "%s\n%s\n%s" % [ult_name, str(ult.get("d", "")), energy_line]
-	ult_btn.update_state(art_path, ult_name, float(cur) / float(mx), is_ready, ult_col)
+	BattleArenaView.update_ult_button(self, pl)
 
 
 func _refresh_stage() -> void:
@@ -769,31 +525,7 @@ func _refresh_stage() -> void:
 
 
 func _refresh_moves() -> void:
-	if not is_instance_valid(moves_box):
-		return
-	if over or pl_team.is_empty() or en_team.is_empty():
-		for btn: SkillButton in _skill_buttons:
-			btn.visible = false
-		if is_instance_valid(ult_btn):
-			ult_btn.visible = false
-		return
-	var pl: Dictionary = pl_team[pi]
-	var en: Dictionary = en_team[ei]
-	var skills: Array = pl["skills"]
-	for i in range(_skill_buttons.size()):
-		var btn: SkillButton = _skill_buttons[i]
-		if i < skills.size():
-			btn.visible = true
-			btn.bind_skill(
-				skills[i] as Dictionary,
-				i,
-				pl,
-				en,
-				{"locked": int(pl["locked"]) == i, "busy": busy}
-			)
-		else:
-			btn.visible = false
-	_update_ult_button(pl)
+	BattleArenaView.refresh_moves(self)
 
 
 func _wait(sec: float) -> bool:

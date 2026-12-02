@@ -193,6 +193,8 @@ func _level_up_shot() -> void:
 	if arena == null:
 		return
 	arena.en_team[0]["hp"] = 1
+	arena.en_team[0]["sp"] = 1
+	arena.en_team[0]["skills"] = [_find_skill("hoof")]
 	var sure_idx: int = 0
 	var skills: Array = arena.pl_team[0]["skills"]
 	for i in skills.size():

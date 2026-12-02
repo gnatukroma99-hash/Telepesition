@@ -451,6 +451,8 @@ class FxPool:
 			if not is_instance_valid(node) or float(tr["t"]) >= float(tr["dur"]):
 				_trails.remove_at(i)
 				continue
+			if float(tr["t"]) < 0.04:
+				continue
 			tr["acc"] = float(tr["acc"]) + dt
 			if float(tr["acc"]) >= 0.032:
 				tr["acc"] = 0.0

@@ -201,6 +201,8 @@ func test_ko_enter_and_level_up_happy_on_screen() -> void:
 	en_unit["lvl"] = 12
 	arena.start_battle(pl_units, [en_unit], false, -1)
 	arena.en_team[0]["hp"] = 1
+	arena.en_team[0]["sp"] = 1
+	arena.en_team[0]["skills"] = [skill("hoof")]
 	await get_tree().process_frame
 
 	var done_info: Dictionary = {"count": 0, "won": false}
