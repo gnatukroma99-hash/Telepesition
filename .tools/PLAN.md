@@ -89,6 +89,12 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   Carry-over: ui/reveal_overlay.gd 998 lines (split before stage 4 touches the reveal); Tubby3D/Legend3D setup()
   twice in one frame frees meshes GLES3 still draws (make it safe); compact battle plate names ellipsize (OK);
   practice energy 100 both sides (user choice pending).
+- 4 IN PROGRESS (user «дальше» after stage 7). Branch wip/stage4-agents, contract .tools/stage4_contract.md
+  (R rigs 2D+3D, E effects/UI juice, B battle integration in 2 phases). Audit: 3D beats/KO dissolve/status loops/
+  victory happy/reveal (line 177) exist; missing: 2D rig items (inertia idle, antenna spring, gaze, phase jump,
+  hit_flash COLOR bug, ko/enter/status), HP ghost bar, number kinds + camera follow, trauma shake wrapper, mega
+  cut-in stripe, 10 element particle presets, custard count-up + coin flights, level-up/mutation happy, reserves size.
+  After the stage: APK with `.tools\build_apk.ps1 -Bump` (code 2).
 - 7 DONE (merge c4eb373 on main, 2026-12-02). APK Downloads\telepuztopia-1.0-1.apk (30.1 MB, code 1, signed
   CN=Telepuztopia SHA-256 74420b32..., 571 entries), zip Downloads\tubbytopia_stage7.zip (3.7 MB / 441 entries; fresh
   import: 1 «Safe save failed» (Defender, harmless as in stage 3), 200 frames 0 errors, reopen 0 errors).
