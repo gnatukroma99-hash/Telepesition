@@ -89,7 +89,16 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   Carry-over: ui/reveal_overlay.gd 998 lines (split before stage 4 touches the reveal); Tubby3D/Legend3D setup()
   twice in one frame frees meshes GLES3 still draws (make it safe); compact battle plate names ellipsize (OK);
   practice energy 100 both sides (user choice pending).
-- 4 IN PROGRESS (user «дальше» after stage 7). Branch wip/stage4-agents, contract .tools/stage4_contract.md
+- 4 DONE (merge 099903b on main + 5a7d051 preset code 2). APK Downloads\telepuztopia-1.0-2.apk (30.2 MB, code 2,
+  same key CN=Telepuztopia -> installs over code 1), zip Downloads\tubbytopia_stage4.zip (3.8 MB / 453 entries).
+  Full check: import/run/winrun, 12 smoke, 148 tests (balance 64 % / 61 %), 26 shot scenes, gdlint 0, all 0/0 after
+  the orchestrator fixed shot_arena_a (HP bars glide 0.35 s: wait 0.6 s after _prepare_deterministic_duel).
+  Files now: tubby_rig 692 (+rig_overlay_2d 204, tubby_rig_draw 134), tubby_3d 780 (+tubby_3d_kit 269),
+  battle_arena 722 (+ui/battle/battle_arena_view 311), battle_choreo_3d 747 (+battle_legend_choreo_3d 324).
+  NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
+  Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
+  (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
+- 4 history (user «дальше» after stage 7). Branch wip/stage4-agents, contract .tools/stage4_contract.md
   (R rigs 2D+3D, E effects/UI juice, B battle integration in 2 phases). Audit: 3D beats/KO dissolve/status loops/
   victory happy/reveal (line 177) exist; missing: 2D rig items (inertia idle, antenna spring, gaze, phase jump,
   hit_flash COLOR bug, ko/enter/status), HP ghost bar, number kinds + camera follow, trauma shake wrapper, mega
