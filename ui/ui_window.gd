@@ -17,6 +17,7 @@ var safe_margins: Vector4i = Vector4i.ZERO
 
 var _cli_compact: bool = false
 var _cli_scale: float = 0.0
+var _cli_safe_area: Vector4i = Vector4i(-1, -1, -1, -1)
 var _override_compact: Variant = null
 var _override_scale: float = 0.0
 var _night_theme: Theme
@@ -196,6 +197,23 @@ func _parse_user_args() -> void:
 			var raw: String = arg.substr(11)
 			if raw.is_valid_float():
 				_cli_scale = float(raw)
+		elif arg.begins_with("--safe-area="):
+			_cli_safe_area = parse_safe_area_arg(arg.substr(12))
+
+
+## "--safe-area=L,T,R,B" (viewport px) simulates a camera cutout / system bars on a computer.
+## Returns Vector4i(-1, ...) when the text is not four non-negative integers.
+static func parse_safe_area_arg(raw: String) -> Vector4i:
+	var parts: PackedStringArray = raw.split(",")
+	if parts.size() != 4:
+		return Vector4i(-1, -1, -1, -1)
+	var vals: Array[int] = []
+	for part: String in parts:
+		var p: String = part.strip_edges()
+		if not p.is_valid_int() or int(p) < 0:
+			return Vector4i(-1, -1, -1, -1)
+		vals.append(int(p))
+	return Vector4i(vals[0], vals[1], vals[2], vals[3])
 
 
 func _is_headless() -> bool:
@@ -227,7 +245,9 @@ func _apply_fullscreen(on: bool) -> void:
 
 func _update_safe_margins() -> void:
 	var new_margins: Vector4i = Vector4i.ZERO
-	if not _is_headless() and OS.has_feature("mobile"):
+	if _cli_safe_area.x >= 0:
+		new_margins = _cli_safe_area
+	elif not _is_headless() and OS.has_feature("mobile"):
 		var root: Window = get_tree().root
 		if root != null:
 			var safe_area: Rect2i = DisplayServer.get_display_safe_area()

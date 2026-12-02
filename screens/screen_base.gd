@@ -43,6 +43,17 @@ func can_leave(_next_tab: String) -> bool:
 	return true
 
 
+## The app went to the background (phone): freeze running animations and battles.
+## The shell has already saved the game.
+func on_app_paused() -> void:
+	pass
+
+
+## The app is back in front: continue what on_app_paused froze.
+func on_app_resumed() -> void:
+	pass
+
+
 func uses_viewport_height() -> bool:
 	return false
 
