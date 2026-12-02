@@ -8,7 +8,7 @@ signal again_pressed
 signal home_pressed
 signal back_pressed
 
-const COUNT_DURATION: float = 0.6
+const COUNT_DURATION: float = 0.5
 const XP_SEG_DURATION: float = 0.55
 const XP_LEVEL_STEP_DURATION: float = 0.35
 
@@ -16,6 +16,7 @@ var _compact: bool = false
 var _tweens: Array[Tween] = []
 var _fighter_rows: Array[Dictionary] = []
 var _target_custard: int = 0
+var _flight_pending: bool = false
 var _last_fighters: Array = []
 
 @onready var _header_icon: TextureRect = $VBox/HeaderRow/HeaderIcon
@@ -45,6 +46,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_kill_tweens()
+	if _flight_pending:
+		_flight_pending = false
+		UiFx.cancel_reserved_custard_flight()
 
 
 func bind(data: Dictionary) -> void:
@@ -81,6 +85,10 @@ func bind(data: Dictionary) -> void:
 
 	_target_custard = maxi(0, int(res.get("custard", 0)))
 	_start_custard_count(_target_custard)
+	if _target_custard > 0 and is_inside_tree():
+		_flight_pending = true
+		UiFx.reserve_custard_flight(_target_custard)
+		call_deferred("_launch_custard_flight", _target_custard)
 
 	var t_idx: int = int(res.get("trial_index", -1))
 	if t_idx >= 0:
@@ -109,6 +117,9 @@ func bind(data: Dictionary) -> void:
 
 func finish_animations() -> void:
 	_kill_tweens()
+	if _flight_pending:
+		_flight_pending = false
+		UiFx.cancel_reserved_custard_flight()
 	_set_custard_display(_target_custard)
 	for i in range(_last_fighters.size()):
 		if i < _fighter_rows.size():
@@ -159,6 +170,21 @@ func _pulse_custard_icon() -> void:
 		_custard_icon.pivot_offset = _custard_icon.size * 0.5
 		_custard_icon.scale = Vector2.ONE
 		TweenFX.pulsate(_custard_icon, 0.22, 1.18)
+
+
+func _launch_custard_flight(amount: int) -> void:
+	if not _flight_pending:
+		return
+	_flight_pending = false
+	if amount <= 0 or not is_inside_tree():
+		UiFx.cancel_reserved_custard_flight()
+		return
+	var origin: Vector2 = get_viewport_rect().size * 0.5
+	if is_instance_valid(_custard_icon) and _custard_icon.size.x > 0.0:
+		origin = _custard_icon.get_global_rect().get_center()
+	elif size.x > 0.0:
+		origin = get_global_rect().get_center()
+	UiFx.fly_custard(origin, amount)
 
 
 func _bind_fighters(fighters: Array) -> void:

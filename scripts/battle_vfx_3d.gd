@@ -281,7 +281,7 @@ class FxPool:
 
 	func add_trail(node: Node3D, col: Color, dur: float) -> void:
 		_trails.append({
-			"node": node, "col": col, "t": 0.0, "dur": maxf(0.08, dur), "acc": 0.04,
+			"node": node, "col": col, "t": 0.0, "dur": maxf(0.08, dur), "acc": 0.0,
 		})
 
 	func add_loop(target: Node3D, status_id: String) -> Node3D:
@@ -452,19 +452,19 @@ class FxPool:
 				_trails.remove_at(i)
 				continue
 			tr["acc"] = float(tr["acc"]) + dt
-			if float(tr["acc"]) >= 0.036:
+			if float(tr["acc"]) >= 0.032:
 				tr["acc"] = 0.0
-				var pos: Vector3 = (node as Node3D).global_position + Vector3(0.0, 0.42, 0.0)
+				var pos: Vector3 = (node as Node3D).global_position + Vector3(0.0, 0.22, 0.0)
 				var col: Color = tr["col"]
 				emit_burst(
-					pos, "smoke", col, col.lerp(Color.WHITE, 0.55), Vector3(5, 0.28, 0.9),
-					Vector4(0.20, 0.32, 0.4, 1.2), Vector3.UP, Vector3.ZERO,
-					Vector4(140.0, 0.16, 0.0, 0.0), F_ALPHA
+					pos, "smoke", col, col.lerp(Color.WHITE, 0.55), Vector3(3, 0.14, 0.9),
+					Vector4(0.10, 0.16, 0.3, 0.9), Vector3.UP, Vector3.ZERO,
+					Vector4(120.0, 0.10, 0.0, 0.0), F_ALPHA
 				)
 				emit_burst(
-					pos, "spark", col, Color("#fff7b8"), Vector3(6, 0.24, 0.9),
-					Vector4(0.18, 0.28, 0.8, 1.8), Vector3.UP, Vector3.ZERO,
-					Vector4(150.0, 0.14, 0.0, 0.0), F_ALPHA | F_ALIGN
+					pos + Vector3(0.0, 0.12, 0.0), "spark", col, Color("#fff7b8"),
+					Vector3(4, 0.16, 0.9), Vector4(0.12, 0.20, 0.8, 1.8), Vector3.UP, Vector3.ZERO,
+					Vector4(140.0, 0.12, 0.0, 0.0), F_ALPHA | F_ALIGN
 				)
 
 	func _step_delayed(dt: float) -> void:

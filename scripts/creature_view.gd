@@ -87,21 +87,24 @@ func creature() -> Node:
 
 
 func look_at_screen_point(global_pos: Vector2) -> void:
-	if not _using_3d or _camera == null or not is_instance_valid(_creature):
-		return
-	if not (_creature is Tubby3D):
+	if not is_instance_valid(_creature) or _viewport == null:
 		return
 	var sz: Vector2 = size
-	if sz.x <= 0.0 or sz.y <= 0.0 or _viewport == null:
+	if sz.x <= 0.0 or sz.y <= 0.0:
 		return
 	var vp_sz: Vector2 = Vector2(_viewport.size)
 	if vp_sz.x <= 0.0 or vp_sz.y <= 0.0:
 		return
 	var local_pos: Vector2 = global_pos - global_position
-	var vp_pt: Vector2 = Vector2(
+	var vp_pt := Vector2(
 		local_pos.x / sz.x * vp_sz.x,
 		local_pos.y / sz.y * vp_sz.y
 	)
+	if not _using_3d and _creature is TubbyRig:
+		(_creature as TubbyRig).look_at_point(vp_pt)
+		return
+	if not _using_3d or _camera == null or not (_creature is Tubby3D):
+		return
 	var origin: Vector3 = _camera.project_ray_origin(vp_pt)
 	var dir: Vector3 = _camera.project_ray_normal(vp_pt)
 	var world_pt: Vector3 = Vector3(0.0, 0.65, LOOK_PLANE_Z)
@@ -126,6 +129,8 @@ func play(action: String) -> void:
 			t3d.play_happy()
 		elif action == "ko":
 			t3d.play_ko()
+		elif action == "enter":
+			t3d.play_enter()
 	elif _creature is TubbyRig:
 		var rig: TubbyRig = _creature
 		if action == "attack":
@@ -135,7 +140,9 @@ func play(action: String) -> void:
 		elif action == "happy":
 			rig.play_happy()
 		elif action == "ko":
-			rig.set_expression("ko", 99.0)
+			rig.play_ko()
+		elif action == "enter":
+			rig.play_enter()
 
 
 func _ensure_viewport() -> void:
@@ -285,6 +292,8 @@ func _apply_mode_and_creature() -> void:
 	)
 	if not same_kind:
 		if is_instance_valid(_creature):
+			if _creature is Node3D:
+				(_creature as Node3D).visible = false
 			_creature.queue_free()
 		_creature = null
 		if want_3d:

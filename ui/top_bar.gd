@@ -1,11 +1,18 @@
 class_name TopBar
 extends PanelContainer
-## Top shell bar: logo title, custard currency chip (pulses on change), day/night & settings.
+## Top shell bar: logo title, custard currency chip (0.5 s count-up + icon pulse),
+## day/night toggle, and settings button.
 
 signal night_toggle_pressed
 signal settings_pressed
 
+const CUSTARD_COUNT_SEC: float = 0.5
+
 var _compact: bool = false
+var _displayed_custard: int = 0
+var _target_custard: int = 0
+var _count_tw: Tween = null
+var _icon_tw: Tween = null
 
 @onready var title_lbl: Label = $Row/TitleLabel
 @onready var custard_chip: PanelContainer = $Row/CustardChip
@@ -21,19 +28,73 @@ func _ready() -> void:
 	settings_btn.icon = UiIcons.get_icon("settings")
 	night_btn.pressed.connect(func() -> void: night_toggle_pressed.emit())
 	settings_btn.pressed.connect(func() -> void: settings_pressed.emit())
+	_displayed_custard = GameData.custard
+	_target_custard = GameData.custard
 	set_custard(GameData.custard, false)
 	set_night_mode(GameData.night_mode)
 	_apply_compact()
+	UiFx.register_top_bar(self)
 
 
-func set_custard(value: int, pulse: bool = true) -> void:
+func _exit_tree() -> void:
+	_kill_custard_tweens()
+	UiFx.unregister_top_bar(self)
+
+
+func set_custard(value: int, animate: bool = true) -> void:
 	if not is_instance_valid(custard_lbl):
 		return
-	custard_lbl.text = str(value)
-	if pulse and is_instance_valid(custard_chip) and custard_chip.is_visible_in_tree():
+	_target_custard = value
+	_kill_count_tween()
+	if not animate or not is_inside_tree() or _displayed_custard == value:
+		_displayed_custard = value
+		custard_lbl.text = str(value)
+		return
+	var start_val: int = _displayed_custard
+	_count_tw = create_tween()
+	_count_tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_count_tw.tween_method(_set_displayed_custard, start_val, value, CUSTARD_COUNT_SEC)
+	pulse_custard_icon()
+
+
+func hold_custard_at(shown_value: int) -> void:
+	if not is_instance_valid(custard_lbl):
+		return
+	_kill_count_tween()
+	_displayed_custard = shown_value
+	custard_lbl.text = str(shown_value)
+
+
+func get_displayed_custard() -> int:
+	return _displayed_custard
+
+
+func get_custard_target_global_pos() -> Vector2:
+	if is_instance_valid(custard_icon) and custard_icon.size.x > 0.0:
+		return custard_icon.get_global_rect().get_center()
+	if is_instance_valid(custard_chip) and custard_chip.size.x > 0.0:
+		return custard_chip.get_global_rect().get_center()
+	return global_position + Vector2(size.x * 0.75, size.y * 0.5)
+
+
+func pulse_custard_icon() -> void:
+	if not is_inside_tree():
+		return
+	if is_instance_valid(custard_icon) and custard_icon.is_visible_in_tree():
+		custard_icon.pivot_offset = custard_icon.size * 0.5
+		if _icon_tw != null and _icon_tw.is_valid():
+			_icon_tw.kill()
+		_icon_tw = create_tween()
+		_icon_tw.tween_property(
+			custard_icon, "scale", Vector2(1.32, 1.32), 0.11
+		).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_icon_tw.tween_property(
+			custard_icon, "scale", Vector2.ONE, 0.16
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(custard_chip) and custard_chip.is_visible_in_tree():
 		custard_chip.pivot_offset = custard_chip.size * 0.5
 		custard_chip.scale = Vector2.ONE
-		TweenFX.pulsate(custard_chip, 0.24, 1.14)
+		TweenFX.pulsate(custard_chip, 0.24, 1.12)
 
 
 func set_night_mode(is_night: bool) -> void:
@@ -48,6 +109,25 @@ func set_compact(on: bool) -> void:
 		return
 	_compact = on
 	_apply_compact()
+
+
+func _set_displayed_custard(val: int) -> void:
+	_displayed_custard = val
+	if is_instance_valid(custard_lbl):
+		custard_lbl.text = str(val)
+
+
+func _kill_count_tween() -> void:
+	if _count_tw != null and _count_tw.is_valid():
+		_count_tw.kill()
+	_count_tw = null
+
+
+func _kill_custard_tweens() -> void:
+	_kill_count_tween()
+	if _icon_tw != null and _icon_tw.is_valid():
+		_icon_tw.kill()
+	_icon_tw = null
 
 
 func _apply_compact() -> void:

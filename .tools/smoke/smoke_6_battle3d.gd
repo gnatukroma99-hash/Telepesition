@@ -146,12 +146,15 @@ func _turns(arena, n: int) -> void:
 func _scan_numbers(arena) -> void:
 	for n in find_all(main.fx, "Label"):
 		var lbl: Label = n
-		var id: int = lbl.get_instance_id()
-		if seen.has(id):
+		if not lbl.is_visible_in_tree():
 			continue
-		seen[id] = true
 		if record_3d and lbl.text.begins_with("-"):
-			numbers.append([lbl.text, lbl.get_global_rect().get_center(), _stage_rect(arena)])
+			var c: Vector2 = lbl.get_global_rect().get_center()
+			var key: String = "%d|%s|%d" % [lbl.get_instance_id(), lbl.text, int(c.x / 100.0)]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			numbers.append([lbl.text, c, _stage_rect(arena)])
 
 
 func _check_numbers(_arena) -> void:

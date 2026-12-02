@@ -31,7 +31,7 @@ static func play(
 		"water_hit":
 			_fx_water_wave(vfx, from_pos, to_pos, tr, col)
 		"leaf_hit":
-			_fx_clover_vortex(vfx, to_pos, tr, col)
+			_fx_clover_vortex(vfx, from_pos, to_pos, tr, col)
 		"bolt_hit":
 			_fx_antenna_bolt(vfx, from_pos, to_pos, tr, col)
 		"ice_hit":
@@ -43,9 +43,9 @@ static func play(
 		"light_hit":
 			_fx_flashlight_beam(vfx, from_pos, to_pos, tr, col)
 		"shadow_hit":
-			_fx_shadow_whisper(vfx, to_pos, tr, col)
+			_fx_shadow_whisper(vfx, from_pos, to_pos, tr, col)
 		"star_hit":
-			_fx_supernova(vfx, to_pos, tr, col)
+			_fx_supernova(vfx, from_pos, to_pos, tr, col)
 		_:
 			_fx_default_proj(vfx, from_pos, to_pos, tr, col)
 
@@ -297,29 +297,43 @@ static func _fx_water_wave(
 	)
 
 
-static func _fx_clover_vortex(vfx: BattleVFX3D, to_pos: Vector3, tr: float, col: Color) -> void:
+static func _fx_clover_vortex(
+	vfx: BattleVFX3D, from_pos: Vector3, to_pos: Vector3, tr: float, col: Color
+) -> void:
 	var feet: Vector3 = Vector3(to_pos.x, maxf(0.16, to_pos.y - 0.36), to_pos.z)
 	var emerald: Color = Color("#1fa84a")
 	var lime: Color = Color("#8dff85")
-	for i in 2:
-		var y0: float = 0.14 + float(i) * 0.36
-		var a: MeshInstance3D = vfx.fx.spawn_mesh(
-			"arc", feet + Vector3(0.0, y0, 0.0), feet + Vector3(0.0, y0 + 0.62, 0.0),
-			Vector3(0.70, 1.0, 0.70), Vector3(1.12, 1.0, 1.12),
-			emerald, lime, Vector3(tr * 1.35, 0.92, 0.0),
-			Vector3(0.0, 11.5 - float(i) * 2.5, 0.0), SF_SOLID
-		)
-		if a != null:
-			a.rotation.x = 0.26 if i == 0 else -0.26
-	vfx.fx.emit_burst(
-		to_pos, "leaf", col, lime, Vector3(28, tr * 1.45, 0.45),
-		Vector4(0.24, 0.36, 0.8, 1.8), Vector3.UP, Vector3(0.0, 1.2, 0.0),
-		Vector4(95.0, 0.52, -1.8, 5.5), F_ALPHA
+	var flight: float = maxf(0.14, tr * 0.68)
+	vfx.fx.spawn_mesh(
+		"sphere", from_pos, to_pos, Vector3.ONE * 0.30, Vector3.ONE * 0.44,
+		emerald, lime, Vector3(flight, 0.96, 0.24), Vector3(3.0, 9.0, 2.0), SF_SOLID
 	)
 	vfx.fx.emit_burst(
-		to_pos, "star", lime, Color("#fff8b8"), Vector3(12, tr * 1.2, 0.55),
-		Vector4(0.14, 0.24, 0.9, 2.0), Vector3.UP, Vector3(0.0, 1.4, 0.0),
-		Vector4(110.0, 0.4, 0.0, 3.0), F_ADD
+		from_pos.lerp(to_pos, 0.45), "leaf", col, lime, Vector3(14, flight * 1.1, 0.55),
+		Vector4(0.20, 0.32, 1.8, 3.4), (to_pos - from_pos).normalized(), Vector3(0.0, 0.4, 0.0),
+		Vector4(36.0, 0.28, 0.0, 4.2), F_ALPHA
+	)
+	vfx.fx.schedule(flight * 0.72, func() -> void:
+		for i in 2:
+			var y0: float = 0.14 + float(i) * 0.36
+			var a: MeshInstance3D = vfx.fx.spawn_mesh(
+				"arc", feet + Vector3(0.0, y0, 0.0), feet + Vector3(0.0, y0 + 0.62, 0.0),
+				Vector3(0.70, 1.0, 0.70), Vector3(1.12, 1.0, 1.12),
+				emerald, lime, Vector3(tr * 1.25, 0.92, 0.0),
+				Vector3(0.0, 11.5 - float(i) * 2.5, 0.0), SF_SOLID
+			)
+			if a != null:
+				a.rotation.x = 0.26 if i == 0 else -0.26
+		vfx.fx.emit_burst(
+			to_pos, "leaf", col, lime, Vector3(24, tr * 1.35, 0.48),
+			Vector4(0.24, 0.36, 0.8, 1.8), Vector3.UP, Vector3(0.0, 1.2, 0.0),
+			Vector4(95.0, 0.52, -1.8, 5.5), F_ALPHA
+		)
+		vfx.fx.emit_burst(
+			to_pos, "star", lime, Color("#fff8b8"), Vector3(12, tr * 1.15, 0.55),
+			Vector4(0.14, 0.24, 0.9, 2.0), Vector3.UP, Vector3(0.0, 1.4, 0.0),
+			Vector4(110.0, 0.4, 0.0, 3.0), F_ADD
+		)
 	)
 
 
@@ -458,7 +472,7 @@ static func _fx_flashlight_beam(
 	var cream: Color = Color("#fff7c2")
 	var cone: MeshInstance3D = vfx.fx.spawn_mesh(
 		"cone", from_pos, from_pos, Vector3(0.75, 0.75, dist), Vector3(1.12, 1.12, dist),
-		gold, cream, Vector3(maxf(0.36, tr * 1.2), 0.72, 0.0), Vector3.ZERO, SF_VFADE
+		gold, cream, Vector3(maxf(0.36, tr * 1.2), 0.78, 0.0), Vector3.ZERO, SF_SOLID | SF_VFADE
 	)
 	if cone != null:
 		VfxAssets.orient_along(cone, from_pos, to_pos)
@@ -487,49 +501,77 @@ static func _fx_flashlight_beam(
 	)
 
 
-static func _fx_shadow_whisper(vfx: BattleVFX3D, to_pos: Vector3, tr: float, col: Color) -> void:
+static func _fx_shadow_whisper(
+	vfx: BattleVFX3D, from_pos: Vector3, to_pos: Vector3, tr: float, col: Color
+) -> void:
 	var feet: Vector3 = Vector3(to_pos.x, maxf(0.14, to_pos.y - 0.36), to_pos.z)
 	var dark_p: Color = Color("#2d1154")
 	var mag: Color = Color("#d878ff")
+	var flight: float = maxf(0.14, tr * 0.68)
 	vfx.fx.spawn_mesh(
-		"ring", feet + Vector3(0.0, 0.04, 0.0), feet + Vector3(0.0, 0.06, 0.0),
-		Vector3(0.35, 1.0, 0.35), Vector3(1.32, 1.0, 1.32),
-		col, mag, Vector3(tr * 1.4, 0.90, 0.0), Vector3(0.0, -4.5, 0.0), SF_SOLID
+		"sphere", from_pos, to_pos, Vector3.ONE * 0.34, Vector3.ONE * 0.50,
+		dark_p, mag, Vector3(flight, 0.96, 0.16), Vector3(4.0, -7.0, 3.0), SF_SOLID
 	)
-	for i in 5:
-		var ang: float = float(i) * (TAU / 5.0) + 0.3
-		var off: Vector3 = Vector3(cos(ang) * 0.42, 0.0, sin(ang) * 0.42)
-		var td: MeshInstance3D = vfx.fx.spawn_mesh(
-			"tendril", feet + off - Vector3(0.0, 0.45, 0.0), feet + off,
-			Vector3(0.55, 0.25, 0.55), Vector3(0.88, 1.15, 0.88),
-			dark_p, mag, Vector3(tr * 1.35, 0.96, 0.0), Vector3(0.0, 1.8, 0.0), SF_SOLID
-		)
-		if td != null:
-			td.rotation.y = ang
 	vfx.fx.emit_burst(
-		feet + Vector3(0.0, 0.28, 0.0), "smoke", dark_p, mag, Vector3(18, tr * 1.45, 0.55),
-		Vector4(0.34, 0.54, 0.8, 2.0), Vector3.UP, Vector3(0.0, 1.4, 0.0),
-		Vector4(68.0, 0.45, 0.0, 2.2), F_ALPHA
+		from_pos.lerp(to_pos, 0.42), "smoke", dark_p, mag, Vector3(12, flight * 1.15, 0.55),
+		Vector4(0.24, 0.40, 1.4, 2.8), (to_pos - from_pos).normalized(), Vector3(0.0, 0.5, 0.0),
+		Vector4(32.0, 0.26, 0.0, 1.8), F_ALPHA
+	)
+	vfx.fx.schedule(flight * 0.72, func() -> void:
+		vfx.fx.spawn_mesh(
+			"ring", feet + Vector3(0.0, 0.04, 0.0), feet + Vector3(0.0, 0.06, 0.0),
+			Vector3(0.35, 1.0, 0.35), Vector3(1.32, 1.0, 1.32),
+			col, mag, Vector3(tr * 1.35, 0.90, 0.0), Vector3(0.0, -4.5, 0.0), SF_SOLID
+		)
+		for i in 5:
+			var ang: float = float(i) * (TAU / 5.0) + 0.3
+			var off: Vector3 = Vector3(cos(ang) * 0.42, 0.0, sin(ang) * 0.42)
+			var td: MeshInstance3D = vfx.fx.spawn_mesh(
+				"tendril", feet + off - Vector3(0.0, 0.45, 0.0), feet + off,
+				Vector3(0.55, 0.25, 0.55), Vector3(0.88, 1.15, 0.88),
+				dark_p, mag, Vector3(tr * 1.30, 0.96, 0.0), Vector3(0.0, 1.8, 0.0), SF_SOLID
+			)
+			if td != null:
+				td.rotation.y = ang
+		vfx.fx.emit_burst(
+			feet + Vector3(0.0, 0.28, 0.0), "smoke", dark_p, mag, Vector3(16, tr * 1.40, 0.55),
+			Vector4(0.34, 0.54, 0.8, 2.0), Vector3.UP, Vector3(0.0, 1.4, 0.0),
+			Vector4(68.0, 0.45, 0.0, 2.2), F_ALPHA
+		)
 	)
 
 
-static func _fx_supernova(vfx: BattleVFX3D, to_pos: Vector3, tr: float, col: Color) -> void:
+static func _fx_supernova(
+	vfx: BattleVFX3D, from_pos: Vector3, to_pos: Vector3, tr: float, col: Color
+) -> void:
 	var apex: Vector3 = to_pos + Vector3(0.0, 0.92, 0.0)
 	var gold: Color = Color("#ffd43b")
 	var cyan: Color = Color("#48e5ff")
+	var launch_t: float = maxf(0.14, tr * 0.52)
 	vfx.fx.spawn_mesh(
-		"sphere", apex, apex, Vector3.ONE * 0.18, Vector3.ONE * 0.78,
-		col, gold, Vector3(tr * 0.96, 0.94, 0.0), Vector3(3.0, 6.0, 2.0), SF_SOLID
-	)
-	vfx.fx.spawn_mesh(
-		"star3d", apex, apex, Vector3.ONE * 0.26, Vector3.ONE * 1.25,
-		gold, Color("#fff5c2"), Vector3(tr * 0.96, 0.96, 0.0),
-		Vector3(2.0, 8.0, 5.0), SF_SOLID
+		"star3d", from_pos, apex, Vector3.ONE * 0.36, Vector3.ONE * 0.72,
+		col, gold, Vector3(launch_t, 0.96, 0.22), Vector3(3.0, 9.0, 6.0), SF_SOLID
 	)
 	vfx.fx.emit_burst(
-		apex, "star", cyan, col, Vector3(18, tr * 0.92, 0.4),
-		Vector4(0.18, 0.30, 0.2, 0.5), Vector3.UP, Vector3.ZERO,
-		Vector4(180.0, 0.85, -5.5, 2.5), F_ALPHA
+		from_pos.lerp(apex, 0.45), "star", cyan, gold, Vector3(14, launch_t * 1.15, 0.55),
+		Vector4(0.16, 0.28, 1.8, 3.6), (apex - from_pos).normalized(), Vector3.ZERO,
+		Vector4(28.0, 0.22, 0.0, 0.0), F_ALPHA
+	)
+	vfx.fx.schedule(launch_t * 0.78, func() -> void:
+		vfx.fx.spawn_mesh(
+			"sphere", apex, apex, Vector3.ONE * 0.18, Vector3.ONE * 0.78,
+			col, gold, Vector3(tr * 0.58, 0.94, 0.0), Vector3(3.0, 6.0, 2.0), SF_SOLID
+		)
+		vfx.fx.spawn_mesh(
+			"star3d", apex, apex, Vector3.ONE * 0.26, Vector3.ONE * 1.25,
+			gold, Color("#fff5c2"), Vector3(tr * 0.58, 0.96, 0.0),
+			Vector3(2.0, 8.0, 5.0), SF_SOLID
+		)
+		vfx.fx.emit_burst(
+			apex, "star", cyan, col, Vector3(18, tr * 0.56, 0.4),
+			Vector4(0.18, 0.30, 0.2, 0.5), Vector3.UP, Vector3.ZERO,
+			Vector4(180.0, 0.85, -5.5, 2.5), F_ALPHA
+		)
 	)
 	vfx.fx.schedule(tr * 0.88, func() -> void:
 		vfx.fx.spawn_mesh(
@@ -558,8 +600,8 @@ static func _fx_default_proj(
 	vfx: BattleVFX3D, from_pos: Vector3, to_pos: Vector3, tr: float, col: Color
 ) -> void:
 	vfx.fx.spawn_mesh(
-		"sphere", from_pos, to_pos, Vector3.ONE * 0.34, Vector3.ONE * 0.46,
-		col, Color.WHITE, Vector3(tr, 0.95, 0.18), Vector3(4.0, 5.0, 0.0), SF_SOLID
+		"sphere", from_pos, to_pos, Vector3.ONE * 0.38, Vector3.ONE * 0.50,
+		col, Color.WHITE, Vector3(tr, 0.96, 0.18), Vector3(4.0, 5.0, 0.0), SF_SOLID
 	)
 	vfx.fx.emit_burst(
 		from_pos.lerp(to_pos, 0.45), "spark", col, Color.WHITE, Vector3(14, tr * 1.1, 0.6),

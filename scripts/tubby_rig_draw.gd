@@ -1,0 +1,134 @@
+class_name TubbyRigDraw
+extends RefCounted
+## Pure static 2D feature drawing helpers for TubbyRig (TV screen, antennas,
+## anime eyes/mouth and wing/screen palettes). Keeps TubbyRig lean for Stage 5.
+
+const WING_PALETTES: Dictionary = {
+	"bat_flame": [Color("#240c18"), Color("#ff3b1f")],
+	"cosmic": [Color("#5b21b6"), Color("#00f0ff")],
+	"radiant": [Color("#ffd23f"), Color("#ff6ea8")],
+	"emerald": [Color("#0f2b1d"), Color("#22ff66")],
+	"aurora": [Color("#4ce8ff"), Color("#c084fc")],
+}
+
+const TV_GLOW_COLORS: Dictionary = {
+	"galaxy": Color("#0b2747"), "cracked_fire": Color("#ff6a1a"),
+	"cracked_red": Color("#9e1132"), "aurora": Color("#48e5ff"), "heart": Color("#ff8fc4"),
+}
+
+
+static func draw_tv_screen(
+	rig: TubbyRig, pos: Vector2, style: String, accent: Color, ol: Color, breath: Vector2
+) -> void:
+	var t: float = rig.t
+	var glow: Color = TV_GLOW_COLORS.get(style, Color("#b8c2d1"))
+	var hw: float = 19.0 * breath.x
+	var hh: float = 13.0 * breath.y
+	var r := Rect2(pos.x - hw, pos.y - hh, hw * 2.0, hh * 2.0)
+	rig.draw_rect(r, glow, true)
+	rig.draw_rect(r, ol, false, 2.4)
+	if style == "galaxy":
+		rig.draw_arc(pos, 9.0, t * 2.0, t * 2.0 + 4.8, 20, Color("#00f0ff"), 2.4, true)
+		rig.draw_arc(pos, 4.5, -t * 3.0, -t * 3.0 + 4.0, 14, Color("#ff79e6"), 2.0, true)
+	elif style == "heart":
+		rig.draw_circle(pos + Vector2(-4, -2), 5.0, Color("#fff5c2"))
+		rig.draw_circle(pos + Vector2(4, -2), 5.0, Color("#fff5c2"))
+		var tri := PackedVector2Array([
+			pos + Vector2(-8.5, 0), pos + Vector2(8.5, 0), pos + Vector2(0, 9)
+		])
+		rig.draw_colored_polygon(tri, Color("#fff5c2"))
+	elif style == "cracked_fire" or style == "cracked_red":
+		rig.draw_line(pos + Vector2(-14, -9), pos + Vector2(2, 1), Color("#231338"), 2.0, true)
+		rig.draw_line(pos + Vector2(2, 1), pos + Vector2(14, -6), Color("#231338"), 2.0, true)
+		rig.draw_line(pos + Vector2(2, 1), pos + Vector2(-4, 10), Color("#231338"), 2.0, true)
+	elif style == "aurora":
+		rig.draw_line(pos + Vector2(-14, 2), pos + Vector2(-4, -5), Color("#c084fc"), 3.0, true)
+		rig.draw_line(pos + Vector2(-4, -5), pos + Vector2(6, 4), Color("#ffffff"), 3.0, true)
+		rig.draw_line(pos + Vector2(6, 4), pos + Vector2(14, -4), Color("#5efce8"), 3.0, true)
+	else:
+		rig.draw_circle(pos, 5.0, Color(accent.r, accent.g, accent.b, 0.45))
+
+
+static func draw_antenna(
+	rig: TubbyRig, base: Vector2, ant: String, col: Color, ol: Color
+) -> void:
+	if ant == "none":
+		return
+	if ant == "triangle":
+		var pts := PackedVector2Array([
+			base, base + Vector2(0, -10), base + Vector2(-13, -30),
+			base + Vector2(13, -30), base + Vector2(0, -10)
+		])
+		rig.draw_polyline(pts, ol, 8.0, true)
+		rig.draw_polyline(pts, col, 4.4, true)
+	elif ant == "circle":
+		_ant_seg(rig, base, base + Vector2(0, -12), col, ol, 8.0, 4.4)
+		rig.draw_arc(base + Vector2(0, -22), 10.0, 0.0, TAU, 24, ol, 8.0, true)
+		rig.draw_arc(base + Vector2(0, -22), 10.0, 0.0, TAU, 24, col, 4.4, true)
+	elif ant == "dipstick":
+		_ant_seg(rig, base, base + Vector2(4, -34), col, ol, 9.0, 5.0)
+	elif ant == "curly":
+		rig.draw_arc(base + Vector2(0, -18), 11.0, 0.4, TAU * 0.85, 24, ol, 8.0, true)
+		rig.draw_arc(base + Vector2(0, -18), 11.0, 0.4, TAU * 0.85, 24, col, 4.4, true)
+	elif ant == "cross":
+		_ant_seg(rig, base, base + Vector2(0, -34), col, ol, 8.5, 4.8)
+		_ant_seg(rig, base + Vector2(-13, -22), base + Vector2(13, -22), col, ol, 8.5, 4.8)
+	elif ant == "arrow":
+		var a_pts := PackedVector2Array([
+			base + Vector2(-10, -22), base + Vector2(0, -34), base + Vector2(10, -22)
+		])
+		_ant_seg(rig, base, base + Vector2(0, -34), col, ol, 8.5, 4.8)
+		rig.draw_polyline(a_pts, ol, 8.5, true)
+		rig.draw_polyline(a_pts, col, 4.8, true)
+	elif ant == "double" or ant == "twin":
+		_ant_seg(rig, base + Vector2(-6, 0), base + Vector2(-12, -32), col, ol, 8.0, 4.4)
+		_ant_seg(rig, base + Vector2(6, 0), base + Vector2(12, -26), col, ol, 8.0, 4.4)
+	else:
+		_ant_seg(rig, base, base + Vector2(0, -16), col, ol, 8.0, 4.4)
+		rig.draw_circle(base + Vector2(0, -24), 9.0, ol)
+		rig.draw_circle(base + Vector2(0, -24), 6.2, Color("#ffd23f"))
+
+
+static func draw_eyes(
+	rig: TubbyRig, c: Vector2, col: Color, spooky: bool, starry: bool, gaze: Vector2
+) -> void:
+	var ol := Color("#231338")
+	var expr: String = rig.expr
+	for sgn: float in [-1.0, 1.0]:
+		var ec := c + Vector2(sgn * 14.0, 0)
+		if expr == "hurt":
+			rig.draw_line(ec + Vector2(-6, -5), ec + Vector2(6, 0), ol, 3.0, true)
+			rig.draw_line(ec + Vector2(6, 0), ec + Vector2(-6, 5), ol, 3.0, true)
+		elif expr == "happy" or rig.is_blinking:
+			rig.draw_arc(ec + Vector2(0, 3), 7.0, PI, TAU, 14, ol, 3.0, true)
+		elif expr == "ko":
+			rig.draw_line(ec + Vector2(-6, -6), ec + Vector2(6, 6), ol, 3.0, true)
+			rig.draw_line(ec + Vector2(6, -6), ec + Vector2(-6, 6), ol, 3.0, true)
+		else:
+			var iris_c: Color = Color("#140b20") if spooky else col
+			rig._draw_ellipse_ol(ec, Vector2(8.5, 10.5), iris_c, ol, 2.0)
+			if spooky:
+				rig.draw_circle(ec + gaze, 3.8, col)
+				rig.draw_circle(ec + Vector2(-2, -3) + gaze * 0.45, 1.8, Color.WHITE)
+			else:
+				rig.draw_circle(ec + Vector2(0, 1.5) + gaze, 4.2, Color("#1a0c24"))
+				rig.draw_circle(
+					ec + Vector2(-3, -4) + gaze * 0.45, 3.0 if starry else 2.6, Color.WHITE
+				)
+				rig.draw_circle(ec + Vector2(3, 3) + gaze * 0.35, 1.5, Color.WHITE)
+	var mc := c + Vector2(0, 14)
+	if expr == "happy":
+		rig.draw_arc(mc, 6.0, 0.0, PI, 14, Color("#d6405f"), 3.0, true)
+	elif expr == "hurt":
+		rig.draw_circle(mc, 4.0, Color("#d6405f"))
+	elif expr == "ko":
+		rig.draw_line(mc + Vector2(-5, 1), mc + Vector2(5, -1), ol, 2.4, true)
+	else:
+		rig.draw_arc(mc - Vector2(0, 2), 5.0, 0.2, PI - 0.2, 12, ol, 2.2, true)
+
+
+static func _ant_seg(
+	rig: TubbyRig, a: Vector2, b: Vector2, col: Color, ol: Color, w_ol: float, w_in: float
+) -> void:
+	rig.draw_line(a, b, ol, w_ol, true)
+	rig.draw_line(a, b, col, w_in, true)

@@ -2,7 +2,9 @@ class_name HpPlate
 extends PanelContainer
 ## Battle HUD HP plate (Pokemon layout: sits beside its fighter, never over its body).
 ## Displays name (GameData.display_name), level, element icons, colour-coded HP bar
-## (HpBarHigh/Mid/Low), hp/max readout, status icon + turns badge, reserve dots,
+## (HpBarHigh > 50%, HpBarMid > 25%, HpBarLow <= 25% with light pulse < 25%),
+## smooth 0.35 s HP transitions, light ghost damage bar catching up after 0.4 s,
+## green heal flash, hp/max readout, status icon + turns badge, reserve dots,
 ## and optional enemy EnergyGauge.
 
 const WIDTH_NORMAL: float = 276.0
@@ -12,6 +14,17 @@ const BAR_COMPACT: Vector2 = Vector2(86.0, 12.0)
 const DOT_NORMAL: float = 14.0
 const DOT_COMPACT: float = 12.0
 const SWAP_TWEEN_SEC: float = 0.2
+const HP_TWEEN_SEC: float = 0.35
+const GHOST_DELAY_SEC: float = 0.40
+const GHOST_CATCH_SEC: float = 0.32
+const HEAL_FLASH_SEC: float = 0.45
+const LOW_HP_RATIO: float = 0.25
+const MID_HP_RATIO: float = 0.50
+
+static var _ghost_sb_night: StyleBoxFlat = null
+static var _ghost_sb_day: StyleBoxFlat = null
+static var _heal_sb: StyleBoxFlat = null
+static var _pulse_sb: StyleBoxFlat = null
 
 var is_enemy: bool = false
 var energy_gauge: EnergyGauge = null
@@ -22,6 +35,20 @@ var _el_icons: Array[TextureRect] = []
 var _reserve_dots: Array[Panel] = []
 var _move_tw: Tween = null
 var _target_pos: Vector2 = Vector2.ZERO
+
+var _hp_overlay: Control = null
+var _hp_initialized: bool = false
+var _fighter_key: String = ""
+var _max_hp: int = 1
+var _target_hp: int = 1
+var _disp_hp: float = 1.0
+var _ghost_hp: float = 1.0
+var _heal_flash: float = 0.0
+var _low_pulsing: bool = false
+var _pulse_t: float = 0.0
+var _hp_tw: Tween = null
+var _ghost_tw: Tween = null
+var _heal_tw: Tween = null
 
 @onready var name_lbl: Label = $VBox/HeaderRow/NameLabel
 @onready var level_lbl: Label = $VBox/HeaderRow/LevelLabel
@@ -36,6 +63,8 @@ var _target_pos: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
+	set_process(false)
+	_ensure_hp_overlay()
 	_apply_compact()
 	if is_enemy and energy_gauge == null:
 		_attach_energy_gauge()
@@ -43,6 +72,19 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_kill_tween()
+	_kill_hp_tweens()
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	if not _low_pulsing:
+		set_process(false)
+		return
+	_pulse_t += delta * 5.2
+	var w: float = 0.5 + 0.5 * sin(_pulse_t)
+	hp_bar.self_modulate = Color(1.0 + 0.16 * w, 1.0 - 0.08 * w, 1.0 - 0.06 * w, 1.0)
+	if is_instance_valid(_hp_overlay):
+		_hp_overlay.queue_redraw()
 
 
 func configure(p_is_enemy: bool) -> void:
@@ -68,15 +110,30 @@ func update_fighter(
 ) -> void:
 	if not is_node_ready() or fighter.is_empty():
 		return
+	_ensure_hp_overlay()
 	var p: Dictionary = fighter["p"]
 	var max_hp: int = maxi(1, int(fighter.get("max", 1)))
 	var hp_clamped: int = clampi(shown_hp, 0, max_hp)
-	name_lbl.text = GameData.display_name(p)
+	var disp_name: String = GameData.display_name(p)
+	name_lbl.text = disp_name
 	level_lbl.text = "Ур. %d" % int(p.get("lvl", 1))
 	hp_val_lbl.text = "%d/%d" % [hp_clamped, max_hp]
 	hp_bar.max_value = float(max_hp)
-	hp_bar.value = float(hp_clamped)
-	_apply_hp_bar_variation(float(hp_clamped) / float(max_hp))
+
+	var next_key: String = "%d|%s|%d" % [int(p.get("uid", -1)), disp_name, active_idx]
+	var same_fighter: bool = _hp_initialized and next_key == _fighter_key and max_hp == _max_hp
+	_fighter_key = next_key
+	_max_hp = max_hp
+
+	if not same_fighter or not is_inside_tree():
+		_snap_hp_values(hp_clamped)
+	elif hp_clamped < _target_hp:
+		_animate_damage(hp_clamped)
+	elif hp_clamped > _target_hp:
+		_animate_heal(hp_clamped)
+	else:
+		_sync_hp_visuals()
+
 	_update_elements(p)
 	_update_status(fighter)
 	_update_reserve_dots(team, active_idx, hp_clamped)
@@ -85,6 +142,28 @@ func update_fighter(
 			shown_energy, BattleRules.ENERGY_MAX, fighter.get("ult", {})
 		)
 	reset_size()
+
+
+func snap_hp_animations() -> void:
+	if not is_node_ready():
+		return
+	_snap_hp_values(_target_hp)
+
+
+func get_display_hp() -> float:
+	return _disp_hp
+
+
+func get_ghost_hp() -> float:
+	return _ghost_hp
+
+
+func is_low_hp_pulsing() -> bool:
+	return _low_pulsing
+
+
+func get_heal_flash() -> float:
+	return _heal_flash
 
 
 func set_plate_position(pos: Vector2, animate: bool = false, slide_dx: float = 0.0) -> void:
@@ -118,6 +197,172 @@ func _attach_energy_gauge() -> void:
 	_vbox.add_child(energy_gauge)
 
 
+func _ensure_hp_overlay() -> void:
+	if is_instance_valid(_hp_overlay) or not is_instance_valid(hp_bar):
+		return
+	_hp_overlay = Control.new()
+	_hp_overlay.name = "HpFxOverlay"
+	_hp_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hp_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hp_overlay.draw.connect(_draw_hp_overlay)
+	hp_bar.add_child(_hp_overlay)
+
+
+func _snap_hp_values(hp_val: int) -> void:
+	_kill_hp_tweens()
+	_hp_initialized = true
+	_target_hp = hp_val
+	_disp_hp = float(hp_val)
+	_ghost_hp = float(hp_val)
+	_heal_flash = 0.0
+	if is_instance_valid(hp_val_lbl):
+		hp_val_lbl.modulate = Color.WHITE
+	_sync_hp_visuals()
+
+
+func _animate_damage(next_hp: int) -> void:
+	var prev_disp: float = _disp_hp
+	_target_hp = next_hp
+	_ghost_hp = maxf(_ghost_hp, prev_disp)
+	_kill_single_tween(_hp_tw)
+	_kill_single_tween(_ghost_tw)
+	_kill_single_tween(_heal_tw)
+	_heal_flash = 0.0
+	hp_val_lbl.modulate = Color.WHITE
+
+	_hp_tw = create_tween()
+	_hp_tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_hp_tw.tween_method(_set_disp_hp, prev_disp, float(next_hp), HP_TWEEN_SEC)
+
+	var ghost_start: float = _ghost_hp
+	_ghost_tw = create_tween()
+	_ghost_tw.tween_interval(GHOST_DELAY_SEC)
+	_ghost_tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_ghost_tw.tween_method(_set_ghost_hp, ghost_start, float(next_hp), GHOST_CATCH_SEC)
+	_sync_hp_visuals()
+
+
+func _animate_heal(next_hp: int) -> void:
+	var prev_disp: float = _disp_hp
+	_target_hp = next_hp
+	_kill_single_tween(_hp_tw)
+	_kill_single_tween(_ghost_tw)
+	_kill_single_tween(_heal_tw)
+	_ghost_hp = minf(_ghost_hp, prev_disp)
+	_heal_flash = 1.0
+	hp_val_lbl.modulate = Color("#7dffcf")
+
+	_hp_tw = create_tween()
+	_hp_tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_hp_tw.tween_method(_set_disp_hp, prev_disp, float(next_hp), HP_TWEEN_SEC)
+
+	_heal_tw = create_tween().set_parallel(true)
+	_heal_tw.tween_method(_set_heal_flash, 1.0, 0.0, HEAL_FLASH_SEC).set_trans(
+		Tween.TRANS_QUAD
+	).set_ease(Tween.EASE_OUT)
+	_heal_tw.tween_property(hp_val_lbl, "modulate", Color.WHITE, HEAL_FLASH_SEC)
+	_sync_hp_visuals()
+
+
+func _set_disp_hp(val: float) -> void:
+	_disp_hp = val
+	if _ghost_hp < _disp_hp:
+		_ghost_hp = _disp_hp
+	_sync_hp_visuals()
+
+
+func _set_ghost_hp(val: float) -> void:
+	_ghost_hp = maxf(val, _disp_hp)
+	if is_instance_valid(_hp_overlay):
+		_hp_overlay.queue_redraw()
+
+
+func _set_heal_flash(val: float) -> void:
+	_heal_flash = clampf(val, 0.0, 1.0)
+	if is_instance_valid(_hp_overlay):
+		_hp_overlay.queue_redraw()
+
+
+func _sync_hp_visuals() -> void:
+	hp_bar.value = _disp_hp
+	var ratio: float = _disp_hp / float(maxi(1, _max_hp))
+	_apply_hp_bar_variation(ratio)
+	var target_ratio: float = float(_target_hp) / float(maxi(1, _max_hp))
+	var want_pulse: bool = target_ratio > 0.0 and target_ratio < LOW_HP_RATIO
+	if want_pulse != _low_pulsing:
+		_low_pulsing = want_pulse
+		if _low_pulsing:
+			_pulse_t = 0.0
+			set_process(true)
+		else:
+			set_process(false)
+			hp_bar.self_modulate = Color.WHITE
+	if is_instance_valid(_hp_overlay):
+		_hp_overlay.queue_redraw()
+
+
+func _draw_hp_overlay() -> void:
+	if not is_instance_valid(_hp_overlay):
+		return
+	var sz: Vector2 = _hp_overlay.size
+	if sz.x <= 4.0 or sz.y <= 2.0 or _max_hp <= 0:
+		return
+	_ensure_overlay_styles()
+	var max_f: float = float(_max_hp)
+	var disp_r: float = clampf(_disp_hp / max_f, 0.0, 1.0)
+	var ghost_r: float = clampf(_ghost_hp / max_f, 0.0, 1.0)
+	var pad_x: float = 2.0
+	var pad_y: float = 2.0
+	var inner_w: float = maxf(0.0, sz.x - pad_x * 2.0)
+	var inner_h: float = maxf(2.0, sz.y - pad_y * 2.0)
+
+	# Light ghost bar segment showing recent HP lost before it catches up
+	if ghost_r > disp_r + 0.002:
+		var gx0: float = pad_x + disp_r * inner_w
+		var gx1: float = pad_x + ghost_r * inner_w
+		var gw: float = maxf(3.0, gx1 - gx0)
+		var g_rect := Rect2(Vector2(gx0, pad_y), Vector2(gw, inner_h))
+		var sb: StyleBoxFlat = _ghost_sb_night if GameData.night_mode else _ghost_sb_day
+		_hp_overlay.draw_style_box(sb, g_rect)
+
+	# Green flash across filled bar on heal
+	if _heal_flash > 0.01 and disp_r > 0.002:
+		var fw: float = maxf(4.0, disp_r * inner_w)
+		_heal_sb.bg_color = Color(0.45, 1.0, 0.72, 0.62 * _heal_flash)
+		_heal_sb.border_color = Color(0.85, 1.0, 0.92, 0.85 * _heal_flash)
+		_hp_overlay.draw_style_box(_heal_sb, Rect2(Vector2(pad_x, pad_y), Vector2(fw, inner_h)))
+
+	# Subtle red highlight breathe when HP < 25 %
+	if _low_pulsing and disp_r > 0.002:
+		var w: float = 0.5 + 0.5 * sin(_pulse_t)
+		var pw: float = maxf(4.0, disp_r * inner_w)
+		_pulse_sb.bg_color = Color(1.0, 0.48, 0.58, 0.28 * w)
+		_hp_overlay.draw_style_box(_pulse_sb, Rect2(Vector2(pad_x, pad_y), Vector2(pw, inner_h)))
+
+
+static func _ensure_overlay_styles() -> void:
+	if _ghost_sb_night != null:
+		return
+	_ghost_sb_night = StyleBoxFlat.new()
+	_ghost_sb_night.bg_color = Color("#fff0c4")
+	_ghost_sb_night.border_color = Color("#ffffff")
+	_ghost_sb_night.border_width_top = 1
+	_ghost_sb_night.set_corner_radius_all(6)
+
+	_ghost_sb_day = StyleBoxFlat.new()
+	_ghost_sb_day.bg_color = Color("#ffe08a")
+	_ghost_sb_day.border_color = Color("#d97706")
+	_ghost_sb_day.set_border_width_all(1)
+	_ghost_sb_day.set_corner_radius_all(6)
+
+	_heal_sb = StyleBoxFlat.new()
+	_heal_sb.border_width_top = 2
+	_heal_sb.set_corner_radius_all(6)
+
+	_pulse_sb = StyleBoxFlat.new()
+	_pulse_sb.set_corner_radius_all(6)
+
+
 func _apply_compact() -> void:
 	var w: float = WIDTH_COMPACT if _compact else WIDTH_NORMAL
 	custom_minimum_size = Vector2(w, 0.0)
@@ -136,9 +381,9 @@ func _apply_compact() -> void:
 
 
 func _apply_hp_bar_variation(ratio: float) -> void:
-	if ratio > 0.50:
+	if ratio > MID_HP_RATIO:
 		hp_bar.theme_type_variation = &"HpBarHigh"
-	elif ratio > 0.20:
+	elif ratio > LOW_HP_RATIO:
 		hp_bar.theme_type_variation = &"HpBarMid"
 	else:
 		hp_bar.theme_type_variation = &"HpBarLow"
@@ -219,6 +464,19 @@ func _update_reserve_dots(team: Array, active_idx: int, shown_active_hp: int) ->
 
 
 func _kill_tween() -> void:
-	if _move_tw != null and _move_tw.is_valid():
-		_move_tw.kill()
+	_kill_single_tween(_move_tw)
 	_move_tw = null
+
+
+func _kill_hp_tweens() -> void:
+	_kill_single_tween(_hp_tw)
+	_kill_single_tween(_ghost_tw)
+	_kill_single_tween(_heal_tw)
+	_hp_tw = null
+	_ghost_tw = null
+	_heal_tw = null
+
+
+func _kill_single_tween(tw: Tween) -> void:
+	if tw != null and tw.is_valid():
+		tw.kill()

@@ -25,6 +25,8 @@ var _dirty_flags: int = DIRTY_ALL
 var _flush_queued: bool = false
 var _selected_uid: int = -1
 var _pending_release_uid: int = -1
+var _pending_happy_uid: int = -1
+var _celebrate_close_uid: int = -1
 var _visible_roster: Array = []
 var _card_pool: Array[CreatureCard] = []
 var _team_slots: Array[TeamSlot] = []
@@ -267,6 +269,8 @@ func _connect_ui_signals() -> void:
 		_clear_filter_btn.pressed.connect(_on_clear_filter_pressed)
 	if not _mutate_dialog.mutated.is_connected(_on_dialog_mutated):
 		_mutate_dialog.mutated.connect(_on_dialog_mutated)
+	if not _mutate_dialog.closed.is_connected(_on_mutate_dialog_closed):
+		_mutate_dialog.closed.connect(_on_mutate_dialog_closed)
 	for slot in _team_slots:
 		if not slot.slot_selected.is_connected(_on_creature_selected):
 			slot.slot_selected.connect(_on_creature_selected)
@@ -388,6 +392,7 @@ func _apply_dirty_updates() -> void:
 	if (flags & DIRTY_HERO) != 0:
 		_apply_hero_update()
 		_sync_card_selection()
+		_flush_pending_happy()
 	if (flags & DIRTY_TEAM) != 0:
 		_apply_team_update()
 		if (flags & DIRTY_HERO) == 0:
@@ -520,6 +525,8 @@ func _on_progress_reset() -> void:
 	_selected_uid = -1
 	show_art_mode = false
 	_pending_release_uid = -1
+	_pending_happy_uid = -1
+	_celebrate_close_uid = -1
 	_close_all_overlays()
 	if is_instance_valid(_hero_panel):
 		_hero_panel.reset_visual_cache()
@@ -556,12 +563,32 @@ func _on_rename_requested(uid: int) -> void:
 
 func _on_dialog_mutated(uid: int, new_name: String) -> void:
 	if uid == _selected_uid:
-		if is_instance_valid(hero_view):
-			hero_view.play("happy")
+		_pending_happy_uid = uid
+		_celebrate_close_uid = uid
+		if (_dirty_flags & DIRTY_HERO) == 0:
+			_flush_pending_happy()
 		if is_instance_valid(fx) and not new_name.is_empty():
 			var center: Vector2 = _hero_panel.get_showcase_center()
 			fx.burst(center, Color("#a855f7"), 30, 240.0)
 			fx.pop_text(center + Vector2(0.0, -40.0), new_name, Color("#a8ff60"), true)
+
+
+func _on_mutate_dialog_closed() -> void:
+	if _celebrate_close_uid == _selected_uid and _celebrate_close_uid >= 0:
+		_celebrate_close_uid = -1
+		if is_instance_valid(hero_view):
+			hero_view.play("happy")
+	else:
+		_celebrate_close_uid = -1
+
+
+func _flush_pending_happy() -> void:
+	if _pending_happy_uid < 0:
+		return
+	var uid: int = _pending_happy_uid
+	_pending_happy_uid = -1
+	if uid == _selected_uid and is_instance_valid(hero_view):
+		hero_view.play("happy")
 
 
 func _on_art_mode_toggled(on: bool) -> void:
@@ -598,10 +625,16 @@ func _on_release_confirmed() -> void:
 	_release_dialog.hide()
 	if uid < 0:
 		return
+	var origin: Vector2 = (
+		_hero_panel.get_showcase_center()
+		if is_instance_valid(_hero_panel)
+		else get_viewport_rect().size * 0.5
+	)
 	var got: int = GameData.release(uid)
 	if got > 0:
+		UiFx.fly_custard(origin, got)
 		if is_instance_valid(fx):
-			fx.pop_text(get_viewport_rect().size * 0.5, "+%d пузи-крема" % got, UiTokens.GOLD)
+			fx.pop_text(origin, "+%d пузи-крема" % got, UiTokens.GOLD)
 
 
 func _on_release_canceled() -> void:

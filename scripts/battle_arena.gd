@@ -25,6 +25,7 @@ var is_practice: bool = false
 var trial_index: int = -1
 var last_result: Dictionary = {}
 
+var stage_host: Control
 var stage: Control
 var stage_3d: BattleStage3D
 var pl_rig: TubbyRig
@@ -62,6 +63,7 @@ var _in_cutscene: bool = false
 var _cutscene_skipped: bool = false
 var _cutscene_seen_active: bool = false
 var _aborted: bool = false
+var _celebrating: bool = false
 var _paused: bool = false
 var _paused_had_speed: bool = false
 var _wait_active: bool = false
@@ -115,6 +117,8 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	abort_battle()
+	if is_instance_valid(fx):
+		fx.set_shake_target(null)
 	_end_cutscene_state()
 	_clear_disp_hp()
 	_presenter = null
@@ -189,11 +193,15 @@ func set_compact(on: bool) -> void:
 
 
 func is_active() -> bool:
-	return not over and not _aborted and not pl_team.is_empty() and not en_team.is_empty()
+	return (
+		not over and not _aborted and not _celebrating
+		and not pl_team.is_empty() and not en_team.is_empty()
+	)
 
 
 func surrender() -> void:
 	var was_over: bool = over
+	_celebrating = false
 	over = true
 	busy = false
 	last_result = {}
@@ -253,6 +261,8 @@ func restore_battle_speed() -> void:
 
 func abort_battle() -> void:
 	_aborted = true
+	_celebrating = false
+	_clear_fx_transient()
 	if _paused:
 		_paused = false
 		process_mode = Node.PROCESS_MODE_INHERIT
@@ -283,6 +293,7 @@ func start_battle(
 	trial_index = p_trial_index
 	last_result = {}
 	_aborted = false
+	_celebrating = false
 	pl_team.clear()
 	en_team.clear()
 	for u in player_units:
@@ -355,14 +366,22 @@ func _make_unit(u: Dictionary, practice: bool) -> Dictionary:
 
 
 func _build_ui() -> void:
+	stage_host = Control.new()
+	stage_host.name = "BattleStageHost"
+	stage_host.custom_minimum_size = Vector2(0.0, BattleHudLayout.STAGE_HEIGHT_MIN)
+	stage_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_host.clip_contents = true
+	stage_host.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(stage_host)
+
 	stage = Control.new()
 	stage.name = "BattleStage"
-	stage.custom_minimum_size = Vector2(0.0, BattleHudLayout.STAGE_HEIGHT_MIN)
-	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stage.clip_contents = true
+	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.resized.connect(_on_stage_resized)
 	stage.gui_input.connect(_on_stage_gui_input)
-	add_child(stage)
+	stage_host.add_child(stage)
+	if is_instance_valid(fx):
+		fx.set_shake_target(stage)
 
 	en_plate = HP_PLATE_SCENE.instantiate() as HpPlate
 	en_plate.name = "EnemyHpPlate"
@@ -439,7 +458,7 @@ func _on_safe_margins_changed(_margins: Vector4i) -> void:
 
 
 func _update_stage_height() -> void:
-	if not is_instance_valid(stage):
+	if not is_instance_valid(stage_host):
 		return
 	var vp: Viewport = get_viewport()
 	var win_h: float = DEFAULT_WIN_HEIGHT
@@ -450,7 +469,7 @@ func _update_stage_height() -> void:
 	var budget: Dictionary = BattleHudLayout.compute_stage_budget(avail_h, _compact)
 	if is_instance_valid(battle_log):
 		battle_log.set_max_lines(int(budget["log_lines"]))
-	stage.custom_minimum_size = Vector2(0.0, float(budget["height"]))
+	stage_host.custom_minimum_size = Vector2(0.0, float(budget["height"]))
 	_on_stage_resized()
 
 
@@ -472,6 +491,8 @@ func _rebuild_visuals(force: bool) -> void:
 		return
 	if _in_cutscene:
 		_cutscene_skipped = true
+	if _presenter != null:
+		_presenter.clear_2d_fx()
 	for n in [stage_3d, _platform_2d, pl_rig, en_rig]:
 		if is_instance_valid(n):
 			if n.get_parent() == stage:
@@ -509,7 +530,11 @@ func _rebuild_visuals(force: bool) -> void:
 func _layout_2d_rigs() -> void:
 	if not is_instance_valid(stage) or _using_3d():
 		return
-	var lay: Dictionary = BattleHudLayout.compute_2d_layout(stage.size, stage.custom_minimum_size.y)
+	var fallback_h: float = (
+		stage_host.custom_minimum_size.y
+		if is_instance_valid(stage_host) else BattleHudLayout.STAGE_HEIGHT_MIN
+	)
+	var lay: Dictionary = BattleHudLayout.compute_2d_layout(stage.size, fallback_h)
 	_pl_rig_scale = float(lay["pl_scale"])
 	_en_rig_scale = float(lay["en_scale"])
 	if is_instance_valid(pl_rig):
@@ -524,6 +549,8 @@ func _layout_2d_rigs() -> void:
 		_platform_2d.set_platforms(
 			lay["pl_foot"] as Vector2, lay["en_foot"] as Vector2, _pl_rig_scale, _en_rig_scale
 		)
+	if _presenter != null:
+		_presenter.update_2d_gaze()
 
 
 func _layout_plates(animate_side: String = "") -> void:
@@ -568,7 +595,7 @@ func _sync_visuals_to_state() -> void:
 		var pl_u: Array = pl_team.map(func(f: Dictionary) -> Dictionary: return f["p"])
 		var en_u: Array = en_team.map(func(f: Dictionary) -> Dictionary: return f["p"])
 		stage_3d.setup_battle(pl_u, en_u, pi, ei)
-		if over:
+		if over or _celebrating:
 			stage_3d.play_victory("pl" if int(en_team[ei]["hp"]) <= 0 else "en")
 		return
 	_apply_2d_rigs(true)
@@ -647,16 +674,12 @@ func _stage_recover_time() -> float:
 	return stage_3d.impact_recover_time() if _using_3d() else 0.15
 
 
-func _pop(
-	side: String, txt: String, col: Color = Color.WHITE, big: bool = false, off: Vector2 = Vector2.ZERO
-) -> void:
+func _clear_fx_transient() -> void:
+	if _presenter != null:
+		_presenter.clear_2d_fx()
 	if is_instance_valid(fx):
-		fx.pop_text(_anchor_pos(side) + off, txt, col, big)
-
-
-func _burst_2d(side: String, col: Color, amount: int, speed: float) -> void:
-	if not _using_3d() and is_instance_valid(fx):
-		fx.burst(_anchor_pos(side), col, amount, speed)
+		fx.clear_cutins()
+		fx.clear_particles()
 
 
 func _push_log(text: String, kind: String = "", instant: bool = false) -> void:
@@ -667,7 +690,7 @@ func _push_log(text: String, kind: String = "", instant: bool = false) -> void:
 func _set_turn_state(side: String, pulsing: bool) -> void:
 	if not is_instance_valid(turn_indicator):
 		return
-	if over or _in_cutscene or pl_team.is_empty():
+	if over or _celebrating or _in_cutscene or pl_team.is_empty():
 		turn_indicator.visible = false
 		return
 	var changed: bool = not turn_indicator.visible or turn_indicator.current_side != side
@@ -688,8 +711,14 @@ func _apply_2d_rigs(force: bool = false) -> void:
 	if is_instance_valid(en_rig) and (force or en_rig.data != en_p):
 		en_rig.setup(en_p, _en_rig_scale, -1.0)
 		en_rig.set_expression("normal", 0.0)
+	if is_instance_valid(pl_rig):
+		pl_rig.set_status_look(str(pl_team[pi].get("status", "")))
+	if is_instance_valid(en_rig):
+		en_rig.set_status_look(str(en_team[ei].get("status", "")))
 	if is_instance_valid(_platform_2d):
 		_platform_2d.set_elements(int(pl_p.get("e1", -1)), int(en_p.get("e1", -1)))
+	if _presenter != null:
+		_presenter.update_2d_gaze()
 
 
 func _update_ult_button(pl: Dictionary) -> void:
@@ -904,53 +933,58 @@ func _on_player_skill(idx: int) -> void:
 		return
 	restore_battle_speed()
 	if bool(f_res["over"]):
-		over = true
 		var won: bool = bool(f_res["won"])
+		_celebrating = true
 		_set_turn_state("player", false)
-		_play_victory("pl" if won else "en")
-		_finish_battle(won)
-	else:
-		BattleRules.apply_oath_locks(pl_team[pi], en_team[ei])
-		busy = false
-		_set_turn_state("player", true)
+		_refresh_stage()
+		_refresh_moves()
+		await _finish_battle(won)
+		return
+	BattleRules.apply_oath_locks(pl_team[pi], en_team[ei])
+	busy = false
+	_set_turn_state("player", true)
 	_refresh_stage()
 	_refresh_moves()
 
 
-func _play_victory(winner_side: String) -> void:
-	if _using_3d():
-		stage_3d.play_victory(winner_side)
-	elif is_instance_valid(_rig(winner_side)):
-		_rig(winner_side).play_happy()
-
-
 func _finish_battle(won: bool) -> void:
 	restore_battle_speed()
+	var winner_side: String = "pl" if won else "en"
+	var rw: int = 0
+	var lu: Array = []
 	if is_practice:
 		last_result = {}
 		var p_txt: String = (
 			"ПОБЕДА в тест-бое! (без награды)" if won else "Поражение в тест-бое (без награды)."
 		)
 		_push_log(p_txt, "ult" if won else "ko")
-		if won:
-			_burst_2d("pl", UiTokens.GOLD, 42, 320.0)
-		battle_finished.emit(won, 0)
-		return
-	var player_uids: Array = []
-	for f: Dictionary in pl_team:
-		if int(f["p"].get("uid", 0)) > 0:
-			player_uids.append(int(f["p"]["uid"]))
-	var en_lvls: Array = en_team.map(func(f: Dictionary) -> int: return int(f["p"].get("lvl", 1)))
-	last_result = GameData.apply_battle_result(won, player_uids, en_lvls, trial_index)
-	var rw: int = int(last_result.get("custard", 0))
-	var xp_g: int = int(last_result.get("xp", 0))
-	var lu: Array = last_result.get("level_ups", [])
-	var lvl_txt: String = "" if lu.is_empty() else " Повышение уровня!"
-	if won:
-		var fc: bool = bool(last_result.get("first_clear", false))
-		var hdr: String = "ПОБЕДА В ИСПЫТАНИИ!" if fc else "ПОБЕДА!"
-		_push_log("%s +%d пузи-крема · +%d опыта!%s" % [hdr, rw, xp_g, lvl_txt], "ult")
-		_burst_2d("pl", UiTokens.GOLD, 42, 320.0)
+		if won and _presenter != null:
+			_presenter.burst_2d_plain("pl", UiTokens.GOLD, 42, 320.0)
 	else:
-		_push_log("Поражение… +%d пузи-крема · +%d опыта.%s" % [rw, xp_g, lvl_txt], "ko")
-	battle_finished.emit(won, rw)
+		var player_uids: Array = []
+		for f: Dictionary in pl_team:
+			if int(f["p"].get("uid", 0)) > 0:
+				player_uids.append(int(f["p"]["uid"]))
+		var en_lvls: Array = en_team.map(func(f: Dictionary) -> int: return int(f["p"].get("lvl", 1)))
+		last_result = GameData.apply_battle_result(won, player_uids, en_lvls, trial_index)
+		rw = int(last_result.get("custard", 0))
+		var xp_g: int = int(last_result.get("xp", 0))
+		lu = last_result.get("level_ups", [])
+		var lvl_txt: String = "" if lu.is_empty() else " Повышение уровня!"
+		if won:
+			var fc: bool = bool(last_result.get("first_clear", false))
+			var hdr: String = "ПОБЕДА В ИСПЫТАНИИ!" if fc else "ПОБЕДА!"
+			_push_log("%s +%d пузи-крема · +%d опыта!%s" % [hdr, rw, xp_g, lvl_txt], "ult")
+			if _presenter != null:
+				_presenter.burst_2d_plain("pl", UiTokens.GOLD, 42, 320.0)
+		else:
+			_push_log("Поражение… +%d пузи-крема · +%d опыта.%s" % [rw, xp_g, lvl_txt], "ko")
+	var celeb_t: float = _presenter.play_victory(winner_side, lu) if _presenter != null else 0.55
+	var wait_ok: bool = await _wait(celeb_t)
+	_celebrating = false
+	over = true
+	_clear_fx_transient()
+	_refresh_stage()
+	_refresh_moves()
+	if wait_ok:
+		battle_finished.emit(won, rw)
