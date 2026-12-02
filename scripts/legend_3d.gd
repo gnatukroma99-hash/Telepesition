@@ -66,6 +66,7 @@ var _clip_dur: float = 0.0
 
 var _hover_amp: float = 0.0
 var _hover_base: float = 0.0
+var _hop_y: float = 0.0
 var _local_bounds: AABB = AABB(Vector3(-0.7, 0.0, -0.5), Vector3(1.4, 1.7, 1.0))
 var _hair_outline_mat: ShaderMaterial = null
 var _eye_slot_mat: ShaderMaterial = null
@@ -160,6 +161,8 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_wind = Vector3.ZERO
 	_wind_is_default = true
 	_spring_impulse = Vector3.ZERO
+	_hop_y = 0.0
+	_status_look = ""
 
 	_ensure_pivot()
 	_anim_pivot.position = Vector3.ZERO
@@ -349,11 +352,14 @@ func look_at_point(world_pos: Vector3) -> void:
 	)
 
 
-func play_attack() -> void:
+func play_attack(crit: bool = false) -> float:
 	if not _is_premium:
-		super.play_attack()
-		return
+		return super.play_attack(crit)
 	play_clip("attack", 0.09)
+	if crit:
+		var fwd_w: Vector3 = global_transform.basis.z if is_inside_tree() else Vector3.BACK
+		_spring_impulse -= fwd_w * 7.0
+	return 0.20
 
 
 func play_cast(dur: float = 0.3) -> void:
@@ -368,40 +374,108 @@ func play_cast(dur: float = 0.3) -> void:
 	_cast_glow_tw.tween_method(_set_legend_cast_glow, 0.75, 0.0, d * 0.55)
 
 
-func play_hit() -> void:
+func play_hit(from_dir: float = 0.0) -> void:
 	if not _is_premium:
-		super.play_hit()
+		super.play_hit(from_dir)
 		return
+	_ensure_pivot()
 	set_expression("hurt", 0.55)
 	if _flash_tw != null and _flash_tw.is_valid():
 		_flash_tw.kill()
 	_set_flash(1.0)
 	_flash_tw = create_tween()
-	_flash_tw.tween_method(_set_flash, 1.0, 0.0, 0.18).set_trans(Tween.TRANS_QUAD)
+	_flash_tw.tween_method(_set_flash, 1.0, 0.0, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(
+		Tween.EASE_IN
+	)
+	var lat: float = -signf(from_dir) if absf(from_dir) > 0.01 else -0.4 * _facing
+	_kill_action_tween()
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	tw.set_parallel(true)
+	_tw_piv(tw, "position:x", lat * 0.12, 0.06, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	_tw_piv(tw, "position:z", -0.16, 0.06, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	tw.chain()
+	_tw_piv(tw, "position:x", 0.0, 0.20, Tween.TRANS_BACK, Tween.EASE_OUT)
+	_tw_piv(tw, "position:z", 0.0, 0.20, Tween.TRANS_BACK, Tween.EASE_OUT)
 	play_clip("hit", 0.05)
 
 
-func play_happy() -> void:
+func play_happy(jumps: int = 2) -> void:
 	if not _is_premium:
-		super.play_happy()
+		super.play_happy(jumps)
 		return
-	set_expression("happy", 1.55)
+	var count: int = clampi(jumps, 1, 5)
+	set_expression("happy", maxf(1.55, float(count) * 0.42 + 0.5))
 	play_clip("victory", 0.14)
+	_kill_action_tween()
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	for i in range(count):
+		tw.tween_callback(func() -> void:
+			_spring_impulse += Vector3(0.0, -6.0, 0.0)
+		)
+		tw.tween_property(self, "_hop_y", 0.16 if i == 0 else 0.13, 0.14).set_trans(
+			Tween.TRANS_QUAD
+		).set_ease(Tween.EASE_OUT)
+		tw.tween_property(self, "_hop_y", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(
+			Tween.EASE_IN
+		)
 
 
-func play_ko() -> void:
+func play_ko() -> float:
 	if not _is_premium:
-		super.play_ko()
-		return
+		return super.play_ko()
 	_is_ko = true
 	set_expression("ko", 999.0)
 	play_clip("ko", 0.12)
+	_kill_action_tween()
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	tw.tween_interval(KO_FALL_DUR)
+	tw.tween_callback(play_dissolve.bind(KO_DISSOLVE_DUR))
+	return KO_FALL_DUR + KO_DISSOLVE_DUR
+
+
+func play_enter(from_dir: float = 0.0) -> float:
+	if not _is_premium:
+		return super.play_enter(from_dir)
+	_ensure_pivot()
+	_kill_action_tween()
+	reset_dissolve()
+	_is_ko = false
+	_hop_y = 0.0
+	set_expression("normal", 0.0)
+	var sgn: float = signf(from_dir) if absf(from_dir) > 0.01 else -_facing
+	var start_x: float = sgn * 1.10
+	_anim_pivot.position.x = start_x
+	_anim_pivot.position.z = 0.0
+	_anim_pivot.scale = Vector3(0.94, 1.06, 0.94)
+	_spring_impulse += Vector3(-sgn * 9.0, -5.0, 0.0)
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	tw.set_parallel(true)
+	tw.tween_method(_step_legend_enter.bind(start_x), 0.0, 1.0, 0.24).set_trans(
+		Tween.TRANS_CUBIC
+	).set_ease(Tween.EASE_OUT)
+	tw.chain()
+	tw.tween_property(_anim_pivot, "position:x", 0.0, 0.04)
+	tw.tween_property(self, "_hop_y", 0.0, 0.04)
+	tw.tween_property(_anim_pivot, "scale", Vector3(1.10, 0.90, 1.10), 0.04)
+	tw.chain()
+	_tw_piv(tw, "scale", Vector3.ONE, 0.07, Tween.TRANS_BACK, Tween.EASE_OUT)
+	return ENTER_DUR
+
+
+func _exit_tree() -> void:
+	_kill_cast_glow_tween()
+	super._exit_tree()
 
 
 func _process(delta: float) -> void:
 	if not _is_premium:
 		super._process(delta)
 		return
+	_flush_retiring_kits(false)
 	if data.is_empty():
 		return
 	var dt: float = minf(delta, 0.05)
@@ -444,14 +518,16 @@ func _process(delta: float) -> void:
 				if not _anim_player.is_playing() or _clip_elapsed >= _clip_dur:
 					play_clip("idle", 0.18)
 
-	# 2) Floating hover bob for airborne legends (Astral, Solar, Cryo).
+	# 2) Floating hover bob + hop offset for legends.
 	if _anim_pivot != null:
 		if _hover_amp > 0.0 and not _is_ko:
-			_anim_pivot.position.y = _hover_base + sin(_t * 2.15) * _hover_amp
+			_anim_pivot.position.y = _hover_base + sin(_t * 2.15) * _hover_amp + _hop_y
 			_anim_pivot.rotation.z = sin(_t * 1.35) * 0.024
 		elif _hover_base > 0.0 and _is_ko:
 			_anim_pivot.position.y = lerpf(_anim_pivot.position.y, 0.0, minf(1.0, dt * 6.0))
 			_anim_pivot.rotation.z = lerpf(_anim_pivot.rotation.z, 0.0, minf(1.0, dt * 6.0))
+		elif not _is_ko:
+			_anim_pivot.position.y = _hover_base + _hop_y
 
 	# 3) Procedural neck/head look-at layered after animation pose.
 	_apply_head_look()
@@ -586,9 +662,22 @@ func _kill_cast_glow_tween() -> void:
 	_cast_glow_tw = null
 
 
+func _clear_kit() -> void:
+	if is_inside_tree() and _hair_outline_mat != null:
+		_retiring_mats.append(_hair_outline_mat)
+	super._clear_kit()
+
+
+func _step_legend_enter(u: float, start_x: float) -> void:
+	if _anim_pivot != null:
+		_anim_pivot.position.x = lerpf(start_x, 0.0, u)
+	_hop_y = 0.32 * sin(u * PI)
+
+
 func _reset_legend_state() -> void:
 	_is_premium = false
 	_slug = ""
+	_hop_y = 0.0
 	_skeleton = null
 	_anim_player = null
 	if _springs != null:

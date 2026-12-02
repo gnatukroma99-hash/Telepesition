@@ -89,6 +89,39 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   Carry-over: ui/reveal_overlay.gd 998 lines (split before stage 4 touches the reveal); Tubby3D/Legend3D setup()
   twice in one frame frees meshes GLES3 still draws (make it safe); compact battle plate names ellipsize (OK);
   practice energy 100 both sides (user choice pending).
+- 4 IN PROGRESS (user «дальше» after stage 7). Branch wip/stage4-agents, contract .tools/stage4_contract.md
+  (R rigs 2D+3D, E effects/UI juice, B battle integration in 2 phases). Audit: 3D beats/KO dissolve/status loops/
+  victory happy/reveal (line 177) exist; missing: 2D rig items (inertia idle, antenna spring, gaze, phase jump,
+  hit_flash COLOR bug, ko/enter/status), HP ghost bar, number kinds + camera follow, trauma shake wrapper, mega
+  cut-in stripe, 10 element particle presets, custard count-up + coin flights, level-up/mutation happy, reserves size.
+  After the stage: APK with `.tools\build_apk.ps1 -Bump` (code 2).
+  Agents (Neon, fresh): R ses_dc9c3cb7affeZc3NQLpdwm5AMS, E ses_dc9c3b250ffeQy7ynR0l26uLq8,
+  B ses_dc9c39580ffes9dVMko5ebQbEB (phase 2 = relay R + E «PHASE 1 DONE» APIs to B via its session).
+  B phase 1 PASS (beat consts WINDUP 0.12 / DASH 0.08 / HITSTOP 0.07, crit 0.12 / RETURN 0.25 in battle_choreo_3d,
+  hitstop scaled by time_scale, magic projectiles for all elements, stage_host (VBox child) -> stage (plain Control,
+  shake wrapper), reserves RESERVE_SCALE 0.72 + moved back + _sync_reserve_platforms at runtime, play_victory /
+  play_level_up with «Ур. X!»). Asked B to check brown puffs in the lower-left foreground of beats_3d_impact.png.
+  R phase 1 PASS (2D inertia idle/antenna spring/gaze/phase/hit_flash fix/ko/enter/status overlay; 3D antenna
+  inertia, phase, double setup() safe via retiring kits; reveal verified). R asked to split tubby_rig.gd (997) and
+  tubby_3d.gd (982). R API relayed to B (phase 2, R part). E: numbers enlarged (damage 26 px, crit 31, eff 28,
+  heal 23, weak/miss/status 21 at 1280x820; compact x0.8); E final check running -> relay E API to B.
+  E PHASE 1 DONE (fx_manager pop_number/add_trauma/set_shake_target/play_mega_cutin/burst_element, ui/fx/
+  floating_number.gd + mega_cutin.gd, scripts/particle_presets.gd, hp_plate ghost/pulse/heal, TopBar count-up,
+  UiFx.fly_custard, home mutation happy) -> relayed to B. Orchestrator fixed smoke_4_loop_ui (wait 1.3 s for the
+  refund flight before the HUD check; PASS). R got «Forbidden» (Neon quota?) at 12:53 AFTER finishing the split
+  (tubby_rig 692 + rig_overlay_2d 204 + tubby_rig_draw 134; tubby_3d 780 + tubby_3d_kit 269; lint 0) -> orchestrator
+  verifies R's checks itself. Asked B to split battle_arena.gd (990) / battle_choreo_3d.gd (979) to <= ~850.
+  B also got «Forbidden» ~12:55 in the middle of phase 2 (R + E API integration, splits). User: «Ждать Neon».
+  Automation aut_23664f079001BdGuCFjxxQOmPz fires at 17:10 (+02:00) -> resume B via its session (see the prompt).
+  Orchestrator meanwhile: R split verified (148 tests, smoke_5_3d, shot_rig2d/3d/reveal, lint 0); B's partial phase 2
+  already wires pop_number / add_trauma / set_shake_target / play_mega_cutin (awaited) / burst_element /
+  look_at_point / play_enter (2D + 3D) / finish_attack / set_status_look / clear_cutins+particles. Fixed in B's
+  ui/battle/battle_presenter.gd: pop_num passes `_anchor_at.bind(side, off)` (returns null when the arena is gone)
+  instead of a lambda capturing the arena («Lambda capture at index 0 was freed» in smoke_6/11) -> tell B not to
+  revert it. All 12 smoke + 148 tests green; WIP commit 3df1140. B left: verify phase 2 completeness (level-up «Ур. X!»
+  via pop_number), brown puffs in beats_3d_impact, split battle_arena.gd (990) + battle_choreo_3d.gd (979), 2D
+  sequences in shot_battle_beats/test_stage4_battle, report.
+  17:44: automation fired, B resumed in its session with these 5 items (the anchor fix not to revert).
 - 7 DONE (merge c4eb373 on main, 2026-12-02). APK Downloads\telepuztopia-1.0-1.apk (30.1 MB, code 1, signed
   CN=Telepuztopia SHA-256 74420b32..., 571 entries), zip Downloads\tubbytopia_stage7.zip (3.7 MB / 441 entries; fresh
   import: 1 «Safe save failed» (Defender, harmless as in stage 3), 200 frames 0 errors, reopen 0 errors).

@@ -9,11 +9,12 @@ const SH_VIGNETTE_PATH: String = "res://shaders/stage_vignette.gdshader"
 const SH_POST_PATH: String = "res://shaders/stage_post.gdshader"
 
 const SLOTS: Dictionary = {
-	"pl": [Vector3(-1.55, 0.0, 0.65), Vector3(-2.85, 0.0, 0.05), Vector3(-2.75, 0.0, 1.45)],
-	"en": [Vector3(1.55, 0.0, -0.65), Vector3(2.85, 0.0, -1.35), Vector3(2.95, 0.0, 0.0)],
+	"pl": [Vector3(-1.55, 0.0, 0.65), Vector3(-2.55, 0.0, -0.50), Vector3(-2.95, 0.0, 0.60)],
+	"en": [Vector3(1.55, 0.0, -0.65), Vector3(2.65, 0.0, -1.70), Vector3(2.95, 0.0, -0.65)],
 }
 const PLATFORM_TOP: float = 0.12
-const RESERVE_SCALE: float = 0.82
+const RESERVE_SCALE: float = 0.72
+const RESERVE_PAD_SCALE: float = 0.88
 const LEGEND_SCALE: float = 1.12
 const CAM_POS: Vector3 = BattleCamera3D.OVERVIEW_POS
 const CAM_LOOK: Vector3 = BattleCamera3D.OVERVIEW_LOOK
@@ -179,6 +180,14 @@ func impact_recover_time() -> float:
 	return _choreo.impact_recover_time()
 
 
+func hitstop_active() -> bool:
+	return _choreo.is_hitstop_active()
+
+
+func last_hitstop_dur() -> float:
+	return _choreo.last_hitstop_dur()
+
+
 func play_heal(side: String, from_skill: bool) -> float:
 	_intro_remaining = 0.0
 	return _choreo.play_simple("heal", side, from_skill)
@@ -232,14 +241,9 @@ func set_status_visual(side: String, status_id: String) -> void:
 	var f: Tubby3D = active_fighter(side)
 	if f == null:
 		return
-	if STATUS_TINTS.has(status_id):
-		var spec: Array = STATUS_TINTS[status_id]
-		f.set_status_tint(spec[0] as Color, float(spec[1]))
-		if _vfx != null:
-			_status_loops[side] = _vfx.status_loop(f, status_id)
-	else:
-		f.set_status_tint(Color.WHITE, 0.0)
-	f.set_idle_paused(status_id == "freeze")
+	f.set_status_look(status_id)
+	if STATUS_TINTS.has(status_id) and _vfx != null:
+		_status_loops[side] = _vfx.status_loop(f, status_id)
 
 
 func play_mega(side: String, _mega_id: String, col: Color) -> float:
@@ -256,11 +260,18 @@ func play_ko(side: String) -> float:
 	return _choreo.play_ko(side)
 
 
-func play_victory(side: String) -> float:
+func play_victory(side: String, level_up_indices: Array = []) -> float:
 	_intro_remaining = 0.0
 	if _cutscene.cutscene_active():
 		_cutscene.skip_cutscene()
-	return _choreo.play_victory(side)
+	return _choreo.play_victory(side, level_up_indices)
+
+
+func play_level_up(indices: Array) -> float:
+	_intro_remaining = 0.0
+	if _cutscene.cutscene_active():
+		_cutscene.skip_cutscene()
+	return _choreo.play_level_up(indices)
 
 
 func screen_point(side: String, anchor: String = "head") -> Vector2:
@@ -568,6 +579,7 @@ func _ensure_viewport() -> void:
 	_world = BattleWorld3D.new()
 	_viewport.add_child(_world)
 	_world.build()
+	_sync_reserve_platforms()
 	_shadow_root = Node3D.new()
 	_shadow_root.name = "BlobShadows"
 	_world.add_child(_shadow_root)
@@ -622,7 +634,7 @@ func _spawn_side(side: String, units: Array) -> void:
 		holder.visible = i >= int(_active[side])
 
 		var sh: MeshInstance3D = _world.create_blob_shadow(
-			_shadow_root, 0.44 if i == int(_active[side]) else 0.36
+			_shadow_root, 0.44 if i == int(_active[side]) else 0.32
 		)
 		sh.visible = holder.visible
 		sh.position = Vector3(holder.position.x, PLATFORM_TOP + 0.008, holder.position.z)
@@ -653,10 +665,24 @@ func _sync_blob_shadows() -> void:
 			if not sh.visible:
 				continue
 			var lift: float = maxf(0.0, h.position.y - PLATFORM_TOP)
-			var base_r: float = 0.88 if i == int(_active[side]) else 0.72
+			var base_r: float = 0.88 if i == int(_active[side]) else 0.64
 			var sc: float = base_r * clampf(1.0 - lift * 0.35, 0.45, 1.0)
 			sh.position = Vector3(h.position.x, PLATFORM_TOP + 0.008, h.position.z)
 			sh.scale = Vector3(sc, sc, 1.0)
+
+
+func _sync_reserve_platforms() -> void:
+	if _world == null:
+		return
+	for side: String in ["pl", "en"]:
+		var slots: Array = SLOTS[side]
+		for i in range(1, slots.size()):
+			var pad: Node = _world.find_child("platform_%s_%d" % [side, i], true, false)
+			if pad is Node3D:
+				var p3: Node3D = pad as Node3D
+				var s: Vector3 = slots[i] as Vector3
+				p3.position = Vector3(s.x, PLATFORM_TOP, s.z)
+				p3.scale = Vector3(RESERVE_PAD_SCALE, 1.0, RESERVE_PAD_SCALE)
 
 
 func _stop_status_loop(side: String) -> void:

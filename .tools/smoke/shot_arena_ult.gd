@@ -93,7 +93,7 @@ func _ready() -> void:
 		ke.keycode = KEY_SPACE
 		ke.pressed = true
 		arena._input(ke)
-		await _wait_idle(arena, 6000)
+		await _wait_idle(arena, 9000)
 		var skip_ms: int = Time.get_ticks_msec() - t_skip0
 		check(not arena.busy or arena.over, "cutscene skip completes turn promptly (%dms)" % skip_ms)
 		await _shot("arena_ult_skipped")

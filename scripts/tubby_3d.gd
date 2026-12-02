@@ -9,65 +9,25 @@ const SH_OUTLINE_PATH: String = "res://shaders/outline.gdshader"
 const SH_FACE_PATH: String = "res://shaders/tubby_face.gdshader"
 const SH_SCREEN_PATH: String = "res://shaders/tubby_screen.gdshader"
 
-const EXPR_IDS: Dictionary = {
-	"normal": 0,
-	"happy": 1,
-	"hurt": 2,
-	"ko": 3,
-}
+const EXPR_IDS: Dictionary = {"normal": 0, "happy": 1, "hurt": 2, "ko": 3}
 
 const SCREEN_STYLE_IDS: Dictionary = {
-	"classic": 0,
-	"heart": 1,
-	"wave": 2,
-	"cracked_fire": 3,
-	"aurora": 4,
-	"cracked_red": 5,
-	"galaxy": 6,
-}
-
-const VALID_WINGS: Dictionary = {
-	"cosmic": "wings_cosmic",
-	"bat_flame": "wings_bat_flame",
-	"radiant": "wings_radiant",
-	"emerald": "wings_emerald",
-	"aurora": "wings_aurora",
-}
-
-const VALID_ANTS: Dictionary = {
-	"circle": "ant_circle",
-	"loop": "ant_loop",
-	"triangle": "ant_triangle",
-	"dipstick": "ant_dipstick",
-	"curly": "ant_curly",
-	"arrow": "ant_arrow",
-	"cross": "ant_cross",
-	"double": "ant_double",
-	"star": "ant_star",
-	"heart": "ant_heart",
-	"bolt": "ant_bolt",
-	"moon": "ant_moon",
-	"crown": "ant_crown",
-	"twin": "ant_twin",
-}
-
-const OPTIONAL_PARTS: Dictionary = {
-	"ears_0": true, "ears_1": true, "ears_2": true, "ears_3": true,
-	"ant_circle": true, "ant_loop": true, "ant_triangle": true, "ant_dipstick": true,
-	"ant_curly": true, "ant_arrow": true, "ant_cross": true, "ant_double": true,
-	"ant_star": true, "ant_heart": true, "ant_bolt": true, "ant_moon": true,
-	"ant_crown": true, "ant_twin": true,
-	"hat": true, "crown": true, "cloak": true, "rune_ring": true,
-	"wings_cosmic": true, "wings_bat_flame": true, "wings_radiant": true,
-	"wings_emerald": true, "wings_aurora": true,
-	"mut_horns": true, "mut_halo_glitch": true, "mut_eyes3": true, "mut_pumpkin": true,
-	"mut_claws_l": true, "mut_claws_r": true, "mut_wings_bat": true,
-	"mut_tentacles": true, "mut_crystal_spikes": true, "mut_twin_tail": true,
-	"mut_custard_aura": true,
+	"classic": 0, "heart": 1, "wave": 2, "cracked_fire": 3,
+	"aurora": 4, "cracked_red": 5, "galaxy": 6,
 }
 
 const SPRING_STIFFNESS: float = 180.0
 const SPRING_DAMPING: float = 12.0
+const ENTER_DUR: float = 0.35
+const KO_FALL_DUR: float = 0.35
+const KO_DISSOLVE_DUR: float = 0.50
+
+const STATUS_TINTS: Dictionary = {
+	"burn": [Color("#ff7a3c"), 0.35],
+	"freeze": [Color("#7fd8ff"), 0.42],
+	"stun": [Color("#ffe45e"), 0.22],
+	"curse": [Color("#9b5cff"), 0.38],
+}
 
 static var _kit_cache: PackedScene = null
 static var _sh_toon: Shader = null
@@ -96,12 +56,18 @@ var _gaze_cur: Vector2 = Vector2.ZERO
 var _head_look_target: Vector2 = Vector2.ZERO
 var _head_look_cur: Vector2 = Vector2.ZERO
 var _prev_head_bob: float = 0.0
+var _prev_world_pos: Vector3 = Vector3.ZERO
+var _world_pos_primed: bool = false
 var _ant_pos: Vector2 = Vector2.ZERO
 var _ant_vel: Vector2 = Vector2.ZERO
+var _status_look: String = ""
 
 var _action_tw: Tween = null
 var _flash_tw: Tween = null
 var _fade_tw: Tween = null
+var _retiring_kits: Array[Node] = []
+var _retiring_mats: Array = []
+var _retire_frames: int = 0
 var _idle_paused: bool = false
 var _base_glow: float = 0.0
 var _cast_glow: float = 0.0
@@ -144,6 +110,20 @@ var _rest_halo_pos: Vector3 = Vector3.ZERO
 var _rest_pumpkin_pos: Vector3 = Vector3.ZERO
 
 
+func _init() -> void:
+	_phase_init = true
+	_t = randf() * TAU
+	_blink_timer = randf_range(2.2, 4.8)
+
+
+func _exit_tree() -> void:
+	_kill_tweens()
+	if _fade_tw != null and _fade_tw.is_valid():
+		_fade_tw.kill()
+	_fade_tw = null
+	_flush_retiring_kits(true)
+
+
 func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	data = p
 	_rig_scale = p_scale
@@ -159,6 +139,7 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_kill_tweens()
 	reset_dissolve()
 	_idle_paused = false
+	_status_look = ""
 	_base_glow = 0.0
 	_cast_glow = 0.0
 	_cast_arm_lift = 0.0
@@ -171,6 +152,7 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_head_look_cur = Vector2.ZERO
 	_ant_pos = Vector2.ZERO
 	_ant_vel = Vector2.ZERO
+	_world_pos_primed = false
 
 	_ensure_pivot()
 	_anim_pivot.position = Vector3.ZERO
@@ -180,10 +162,10 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_clear_kit()
 	_ensure_shared_resources()
 
-	var keep: Dictionary = _compute_keep_parts(data)
+	var keep: Dictionary = Tubby3DKit.compute_keep_parts(data)
 	var kit_scene: PackedScene = _load_kit()
 	if kit_scene == null:
-		_shown_parts = _fallback_part_list(keep)
+		_shown_parts = Tubby3DKit.fallback_part_list(keep)
 		return
 
 	var inst: Node = kit_scene.instantiate()
@@ -193,7 +175,7 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_kit_root = inst as Node3D
 	_anim_pivot.add_child(_kit_root)
 
-	_prune_unused_parts(_kit_root, keep)
+	Tubby3DKit.prune_unused_parts(_kit_root, keep)
 	_apply_materials(_kit_root, data)
 	_cache_bones_and_parts(_kit_root)
 	_set_flash(0.0)
@@ -211,122 +193,137 @@ func set_expression(e: String, dur: float = 0.8) -> void:
 		_face_mat.set_shader_parameter("expression", int(EXPR_IDS[key]))
 
 
-func play_attack() -> void:
+func play_attack(crit: bool = false) -> float:
 	_ensure_pivot()
 	_kill_action_tween()
-	_ant_vel += Vector2(6.5, randf_range(-2.5, 2.5))
+	_ant_vel += Vector2(10.5 if crit else 7.0, randf_range(-3.0, 3.0))
 	var tw: Tween = create_tween()
 	_action_tw = tw
 	tw.set_parallel(true)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3(1.10, 0.88, 1.10), 0.08
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "rotation:x", -0.14, 0.08
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_property(
-		_anim_pivot, "position:z", 0.28, 0.12
-	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "rotation:x", 0.24, 0.12
-	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3(0.94, 1.10, 1.06), 0.12
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_property(
-		_anim_pivot, "position", Vector3.ZERO, 0.18
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "rotation", Vector3.ZERO, 0.18
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3.ONE, 0.18
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var wind_sc := Vector3(1.12, 0.86, 1.12) if crit else Vector3(1.10, 0.88, 1.10)
+	_tw_piv(tw, "scale", wind_sc, 0.08, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	_tw_piv(tw, "rotation:x", -0.16 if crit else -0.14, 0.08, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	tw.chain()
+	_tw_piv(tw, "position:z", 0.34 if crit else 0.28, 0.12, Tween.TRANS_BACK, Tween.EASE_OUT)
+	_tw_piv(tw, "rotation:x", 0.26 if crit else 0.24, 0.12, Tween.TRANS_BACK, Tween.EASE_OUT)
+	_tw_piv(tw, "scale", Vector3(0.94, 1.10, 1.06), 0.12, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	tw.chain()
+	_tw_piv_rest(tw, 0.20, Tween.TRANS_QUAD)
+	return 0.20
 
 
-func play_hit() -> void:
+func finish_attack() -> float:
+	_ensure_pivot()
+	_kill_action_tween()
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	tw.set_parallel(true)
+	_tw_piv_rest(tw, 0.25, Tween.TRANS_BACK)
+	return 0.25
+
+
+func play_hit(from_dir: float = 0.0) -> void:
 	_ensure_pivot()
 	set_expression("hurt", 0.55)
 	_kill_action_tween()
-	_ant_vel += Vector2(-9.0, randf_range(-5.5, 5.5))
+	var lat: float = -signf(from_dir) if absf(from_dir) > 0.01 else -0.5 * _facing
+	_ant_vel += Vector2(-11.5, lat * 6.5)
 
 	if _flash_tw != null and _flash_tw.is_valid():
 		_flash_tw.kill()
 	_set_flash(1.0)
 	_flash_tw = create_tween()
-	_flash_tw.tween_method(_set_flash, 1.0, 0.0, 0.18).set_trans(Tween.TRANS_QUAD)
-
-	var tw: Tween = create_tween()
-	_action_tw = tw
-	tw.set_parallel(true)
-	tw.tween_property(_anim_pivot, "position", Vector3(-0.08, 0.0, -0.14), 0.05)
-	tw.tween_property(_anim_pivot, "rotation:x", -0.22, 0.05)
-	tw.tween_property(_anim_pivot, "scale", Vector3(1.16, 0.84, 1.16), 0.05)
-	tw.chain().tween_property(_anim_pivot, "position:x", 0.07, 0.05)
-	tw.chain().tween_property(_anim_pivot, "position:x", -0.05, 0.05)
-	tw.chain().tween_property(
-		_anim_pivot, "position", Vector3.ZERO, 0.12
-	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "rotation", Vector3.ZERO, 0.12
-	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3.ONE, 0.12
-	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-func play_happy() -> void:
-	_ensure_pivot()
-	set_expression("happy", 1.1)
-	_kill_action_tween()
-	_ant_vel += Vector2(4.0, 5.0)
-	var tw: Tween = create_tween()
-	_action_tw = tw
-	tw.set_parallel(true)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3(1.14, 0.86, 1.14), 0.09
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_property(
-		_anim_pivot, "position:y", 0.16, 0.15
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3(0.92, 1.14, 0.92), 0.15
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_property(
-		_anim_pivot, "position:y", 0.0, 0.14
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3(1.10, 0.90, 1.10), 0.14
+	_flash_tw.tween_method(_set_flash, 1.0, 0.0, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(
+		Tween.EASE_IN
 	)
-	tw.chain().tween_property(
-		_anim_pivot, "scale", Vector3.ONE, 0.16
-	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "position", Vector3.ZERO, 0.16
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "rotation", Vector3.ZERO, 0.16
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	tw.set_parallel(true)
+	_tw_piv(tw, "position", Vector3(lat * 0.12, 0.0, -0.16), 0.06, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	tw.tween_property(_anim_pivot, "rotation:x", -0.22, 0.06)
+	tw.tween_property(_anim_pivot, "scale", Vector3(1.14, 0.86, 1.14), 0.06)
+	tw.chain()
+	_tw_piv_rest(tw, 0.20, Tween.TRANS_BACK)
 
 
-func play_ko() -> void:
+func play_happy(jumps: int = 2) -> void:
+	_ensure_pivot()
+	var count: int = clampi(jumps, 1, 5)
+	set_expression("happy", maxf(1.1, float(count) * 0.36 + 0.35))
+	_kill_action_tween()
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	tw.set_parallel(true)
+	for i in range(count):
+		if i > 0:
+			tw.chain()
+		tw.tween_callback(func() -> void:
+			_ant_vel += Vector2(4.5, 4.0)
+		)
+		_tw_piv(tw, "scale", Vector3(1.14, 0.86, 1.14), 0.06, Tween.TRANS_QUAD, Tween.EASE_OUT)
+		tw.chain()
+		_tw_piv(tw, "position:y", 0.18 if i == 0 else 0.15, 0.12, Tween.TRANS_QUAD, Tween.EASE_OUT)
+		_tw_piv(tw, "scale", Vector3(0.92, 1.14, 0.92), 0.12, Tween.TRANS_QUAD, Tween.EASE_OUT)
+		tw.chain()
+		_tw_piv(tw, "position:y", 0.0, 0.11, Tween.TRANS_QUAD, Tween.EASE_IN)
+		tw.tween_property(_anim_pivot, "scale", Vector3(1.10, 0.90, 1.10), 0.11)
+	tw.chain()
+	_tw_piv_rest(tw, 0.12, Tween.TRANS_BACK)
+
+
+func play_ko() -> float:
 	_ensure_pivot()
 	_is_ko = true
 	set_expression("ko", 999.0)
 	_kill_action_tween()
-	_ant_vel += Vector2(-7.0, 6.0)
+	_ant_vel += Vector2(-8.0, 6.5)
 	var tw: Tween = create_tween()
 	_action_tw = tw
 	tw.set_parallel(true)
-	tw.tween_property(
-		_anim_pivot, "rotation", Vector3(-0.32, 0.0, 1.12 * _facing), 0.34
-	).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "position", Vector3(0.08 * _facing, -0.06, -0.06), 0.34
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3(1.06, 0.92, 1.06), 0.25
-	)
+	var ko_rot := Vector3(-0.32, 0.0, 1.12 * _facing)
+	var ko_pos := Vector3(0.08 * _facing, -0.06, -0.06)
+	_tw_piv(tw, "rotation", ko_rot, 0.34, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
+	_tw_piv(tw, "position", ko_pos, 0.34, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	tw.tween_property(_anim_pivot, "scale", Vector3(1.06, 0.92, 1.06), 0.25)
+	tw.chain().tween_callback(play_dissolve.bind(KO_DISSOLVE_DUR))
+	return KO_FALL_DUR + KO_DISSOLVE_DUR
+
+
+func play_enter(from_dir: float = 0.0) -> float:
+	_ensure_pivot()
+	_kill_action_tween()
+	reset_dissolve()
+	_is_ko = false
+	set_expression("normal", 0.0)
+	var sgn: float = signf(from_dir) if absf(from_dir) > 0.01 else -_facing
+	var start_x: float = sgn * 1.10
+	_anim_pivot.position = Vector3(start_x, 0.0, 0.0)
+	_anim_pivot.rotation = Vector3.ZERO
+	_anim_pivot.scale = Vector3(0.92, 1.08, 0.92)
+	_ant_vel += Vector2(-7.0, -sgn * 6.0)
+	var tw: Tween = create_tween()
+	_action_tw = tw
+	tw.set_parallel(true)
+	tw.tween_method(_step_enter_arc.bind(start_x), 0.0, 1.0, 0.24).set_trans(
+		Tween.TRANS_CUBIC
+	).set_ease(Tween.EASE_OUT)
+	tw.chain()
+	tw.tween_property(_anim_pivot, "position", Vector3.ZERO, 0.04)
+	tw.tween_property(_anim_pivot, "scale", Vector3(1.14, 0.86, 1.14), 0.04)
+	tw.chain()
+	_tw_piv(tw, "scale", Vector3.ONE, 0.07, Tween.TRANS_BACK, Tween.EASE_OUT)
+	return ENTER_DUR
+
+
+func set_status_look(status_id: String) -> void:
+	_status_look = status_id
+	if STATUS_TINTS.has(status_id):
+		var spec: Array = STATUS_TINTS[status_id]
+		set_status_tint(spec[0] as Color, float(spec[1]))
+	else:
+		set_status_tint(Color.WHITE, 0.0)
+	set_idle_paused(status_id == "freeze")
 
 
 func look_at_point(world_pos: Vector3) -> void:
@@ -383,39 +380,21 @@ func play_cast(dur: float = 0.3) -> void:
 	var tw: Tween = create_tween()
 	_action_tw = tw
 	tw.set_parallel(true)
-	tw.tween_property(
-		_anim_pivot, "rotation:x", -0.22, d * 0.55
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "position:y", 0.05, d * 0.55
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3(0.94, 1.09, 0.94), d * 0.55
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_method(
-		_set_cast_pose, 0.0, 1.0, d * 0.55
-	).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_property(
-		_anim_pivot, "rotation", Vector3(0.08, 0.0, 0.0), d * 0.2
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(
-		_anim_pivot, "position:y", 0.0, d * 0.2
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3(1.06, 0.94, 1.06), d * 0.2
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.chain().tween_property(
-		_anim_pivot, "rotation", Vector3.ZERO, d * 0.25
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "position", Vector3.ZERO, d * 0.25
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(
-		_anim_pivot, "scale", Vector3.ONE, d * 0.25
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_method(
-		_set_cast_pose, 1.0, 0.0, d * 0.25
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tw_piv(tw, "rotation:x", -0.22, d * 0.55, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	_tw_piv(tw, "position:y", 0.05, d * 0.55, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	_tw_piv(tw, "scale", Vector3(0.94, 1.09, 0.94), d * 0.55, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	tw.tween_method(_set_cast_pose, 0.0, 1.0, d * 0.55).set_trans(Tween.TRANS_BACK).set_ease(
+		Tween.EASE_OUT
+	)
+	tw.chain()
+	_tw_piv(tw, "rotation", Vector3(0.08, 0.0, 0.0), d * 0.2, Tween.TRANS_QUAD, Tween.EASE_IN)
+	_tw_piv(tw, "position:y", 0.0, d * 0.2, Tween.TRANS_QUAD, Tween.EASE_IN)
+	_tw_piv(tw, "scale", Vector3(1.06, 0.94, 1.06), d * 0.2, Tween.TRANS_QUAD, Tween.EASE_IN)
+	tw.chain()
+	_tw_piv_rest(tw, d * 0.25, Tween.TRANS_QUAD)
+	tw.tween_method(_set_cast_pose, 1.0, 0.0, d * 0.25).set_trans(Tween.TRANS_QUAD).set_ease(
+		Tween.EASE_OUT
+	)
 
 
 func play_dissolve(dur: float = 0.5) -> void:
@@ -455,6 +434,7 @@ func set_glow(amount: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_flush_retiring_kits(false)
 	if data.is_empty():
 		return
 	var dt: float = minf(delta, 0.05)
@@ -495,67 +475,63 @@ func _process(delta: float) -> void:
 		var breath_xz: float = 1.0 / sqrt(breath_y)
 		_n_body.position.y = _rest_body_pos.y + bob_body * 0.020
 		_n_body.scale = Vector3(breath_xz, breath_y, breath_xz)
-
 	if _n_head != null:
-		_n_head.rotation = Vector3(
-			_rest_head_rot.x + bob_head * 0.045 + _head_look_cur.y,
-			_rest_head_rot.y + _head_look_cur.x,
-			_rest_head_rot.z + sin((_t - 0.12) * 1.4) * 0.035
+		_n_head.rotation = _rest_head_rot + Vector3(
+			bob_head * 0.045 + _head_look_cur.y,
+			_head_look_cur.x,
+			sin((_t - 0.12) * 1.4) * 0.035
 		)
-
 	if _n_ears != null:
-		_n_ears.rotation = Vector3(
-			_rest_ears_rot.x + bob_ears * 0.04,
-			_rest_ears_rot.y,
-			_rest_ears_rot.z + sin((_t - 0.22) * 2.2) * 0.055
+		_n_ears.rotation = _rest_ears_rot + Vector3(
+			bob_ears * 0.04, 0.0, sin((_t - 0.22) * 2.2) * 0.055
 		)
-
 	_apply_cast_arms(sin(_t * 3.0) * 0.09)
-
 	if _n_tail != null:
 		_n_tail.rotation.y = _rest_tail_rot.y + bob_tail * 0.24
 	if _n_twin_tail != null:
 		_n_twin_tail.rotation.y = _rest_twin_tail_rot.y - bob_tail * 0.24
 
-	# Damped spring on the antenna reacting to head motion and action impulses
+	# Damped spring on antenna reacting to head bob, world dash/knockback velocity and impulses
 	var head_vel_y: float = (bob_head - _prev_head_bob) / maxf(dt, 0.001)
 	_prev_head_bob = bob_head
+	var move_inertia := Vector2.ZERO
+	if is_inside_tree():
+		var piv_p: Vector3 = _anim_pivot.position if _anim_pivot != null else Vector3.ZERO
+		var wpos: Vector3 = global_position + piv_p
+		if _world_pos_primed:
+			var disp: Vector3 = wpos - _prev_world_pos
+			if disp.length_squared() < 2.25:
+				var lvel: Vector3 = global_transform.basis.inverse() * (disp / maxf(dt, 0.001))
+				move_inertia = Vector2(
+					clampf(-lvel.z * 0.09, -0.35, 0.35), clampf(-lvel.x * 0.09, -0.35, 0.35)
+				)
+		_prev_world_pos = wpos
+		_world_pos_primed = true
 	if _n_ant != null:
-		var sub_dt: float = minf(dt, 0.033)
-		var target_ant: Vector2 = Vector2(
-			bob_ears * 0.06 - clampf(head_vel_y * 0.025, -0.25, 0.25),
-			sin((_t - 0.22) * 1.9) * 0.05 - _head_look_cur.x * 0.25
+		var sub_dt: float = minf(dt, 0.025)
+		var target_ant := Vector2(
+			bob_ears * 0.06 - clampf(head_vel_y * 0.025, -0.25, 0.25) + move_inertia.x,
+			sin((_t - 0.22) * 1.9) * 0.05 - _head_look_cur.x * 0.25 + move_inertia.y
 		)
 		var force: Vector2 = (target_ant - _ant_pos) * SPRING_STIFFNESS - _ant_vel * SPRING_DAMPING
 		_ant_vel += force * sub_dt
-		_ant_pos += _ant_vel * sub_dt
-		_ant_pos.x = clampf(_ant_pos.x, -0.45, 0.45)
-		_ant_pos.y = clampf(_ant_pos.y, -0.45, 0.45)
-		_n_ant.rotation = Vector3(
-			_rest_ant_rot.x + _ant_pos.x,
-			_rest_ant_rot.y,
-			_rest_ant_rot.z + _ant_pos.y
-		)
-
+		_ant_pos = (_ant_pos + _ant_vel * sub_dt).clamp(Vector2(-0.45, -0.45), Vector2(0.45, 0.45))
+		_n_ant.rotation = _rest_ant_rot + Vector3(_ant_pos.x, 0.0, _ant_pos.y)
 	if _n_wings != null or _n_mut_wings != null:
 		var flap: float = sin(_t * 4.5)
-		if _n_wings != null:
-			_n_wings.rotation.x = _rest_wings_rot.x + flap * 0.09
-			_n_wings.scale = Vector3(1.0 + flap * 0.05, 1.0, 1.0)
-		if _n_mut_wings != null:
-			_n_mut_wings.rotation.x = _rest_mut_wings_rot.x + flap * 0.09
-			_n_mut_wings.scale = Vector3(1.0 + flap * 0.05, 1.0, 1.0)
-
+		for wn: Node3D in [_n_wings, _n_mut_wings]:
+			if wn == null:
+				continue
+			var rbase: Vector3 = _rest_wings_rot if wn == _n_wings else _rest_mut_wings_rot
+			wn.rotation.x = rbase.x + flap * 0.09
+			wn.scale = Vector3(1.0 + flap * 0.05, 1.0, 1.0)
 	if _n_rune_ring != null:
 		_n_rune_ring.rotation.y += dt * 0.75
-
 	if _n_halo != null:
 		_n_halo.position.y = _rest_halo_pos.y + sin(_t * 3.5) * 0.018
 		_n_halo.rotation.y += dt * 1.1
-
 	if _n_pumpkin != null:
 		_n_pumpkin.position.y = _rest_pumpkin_pos.y + sin(_t * 3.2) * 0.028
-
 	if _n_aura != null:
 		_n_aura.rotation.y += dt * 1.4
 
@@ -594,29 +570,67 @@ func _ensure_pivot() -> void:
 
 func _clear_kit() -> void:
 	if _kit_root != null and is_instance_valid(_kit_root):
-		if _kit_root.get_parent() != null:
-			_kit_root.get_parent().remove_child(_kit_root)
-		_kit_root.queue_free()
+		if is_inside_tree():
+			# Keep hidden for one rendered frame so GLES3 never draws freed meshes/overrides.
+			_kit_root.visible = false
+			_retiring_kits.append(_kit_root)
+			if not _mats.is_empty():
+				_retiring_mats.append(_mats.duplicate())
+			if _inst_outline_mat != null:
+				_retiring_mats.append(_inst_outline_mat)
+			_retire_frames = 2
+		else:
+			if _kit_root.get_parent() != null:
+				_kit_root.get_parent().remove_child(_kit_root)
+			_kit_root.queue_free()
 	_kit_root = null
 	_face_mat = null
 	_screen_mat = null
 	_inst_outline_mat = null
 	_mats.clear()
 	_shown_parts = PackedStringArray()
-	_n_body = null
-	_n_head = null
-	_n_arm_l = null
-	_n_arm_r = null
-	_n_tail = null
-	_n_twin_tail = null
-	_n_ears = null
-	_n_ant = null
-	_n_wings = null
-	_n_mut_wings = null
-	_n_rune_ring = null
-	_n_halo = null
-	_n_pumpkin = null
-	_n_aura = null
+	_reset_part_refs()
+
+
+func _reset_part_refs() -> void:
+	_n_body = null; _n_head = null; _n_arm_l = null; _n_arm_r = null
+	_n_tail = null; _n_twin_tail = null; _n_ears = null; _n_ant = null
+	_n_wings = null; _n_mut_wings = null; _n_rune_ring = null
+	_n_halo = null; _n_pumpkin = null; _n_aura = null
+
+
+func _flush_retiring_kits(immediate: bool = false) -> void:
+	if _retiring_kits.is_empty():
+		return
+	if not immediate:
+		_retire_frames -= 1
+		if _retire_frames > 0:
+			return
+	for node: Node in _retiring_kits:
+		if is_instance_valid(node):
+			if node.get_parent() != null:
+				node.get_parent().remove_child(node)
+			node.queue_free()
+	_retiring_kits.clear()
+	_retiring_mats.clear()
+
+
+func _step_enter_arc(u: float, start_x: float) -> void:
+	if _anim_pivot != null:
+		_anim_pivot.position = Vector3(lerpf(start_x, 0.0, u), 0.36 * sin(u * PI), 0.0)
+
+
+func _tw_piv(
+	tw: Tween, prop: NodePath, val: Variant, dur: float,
+	trans: Tween.TransitionType, ease_t: Tween.EaseType
+) -> void:
+	tw.tween_property(_anim_pivot, prop, val, dur).set_trans(trans).set_ease(ease_t)
+
+
+func _tw_piv_rest(tw: Tween, dur: float, trans: Tween.TransitionType) -> void:
+	_tw_piv(tw, "position", Vector3.ZERO, dur, trans, Tween.EASE_OUT)
+	_tw_piv(tw, "rotation", Vector3.ZERO, dur, trans, Tween.EASE_OUT)
+	_tw_piv(tw, "scale", Vector3.ONE, dur, trans, Tween.EASE_OUT)
 
 
 func _kill_action_tween() -> void:
@@ -648,16 +662,12 @@ func _set_cast_pose(v: float) -> void:
 func _apply_cast_arms(idle_swing: float) -> void:
 	var lift: float = _cast_arm_lift
 	if _n_arm_l != null:
-		_n_arm_l.rotation = Vector3(
-			_rest_arm_l_rot.x + idle_swing * (1.0 - lift) - lift * 0.55,
-			_rest_arm_l_rot.y,
-			_rest_arm_l_rot.z + lift * 1.15
+		_n_arm_l.rotation = _rest_arm_l_rot + Vector3(
+			idle_swing * (1.0 - lift) - lift * 0.55, 0.0, lift * 1.15
 		)
 	if _n_arm_r != null:
-		_n_arm_r.rotation = Vector3(
-			_rest_arm_r_rot.x - idle_swing * (1.0 - lift) - lift * 0.55,
-			_rest_arm_r_rot.y,
-			_rest_arm_r_rot.z - lift * 1.15
+		_n_arm_r.rotation = _rest_arm_r_rot + Vector3(
+			-idle_swing * (1.0 - lift) - lift * 0.55, 0.0, -lift * 1.15
 		)
 
 
@@ -709,267 +719,62 @@ static func _ensure_shared_resources() -> void:
 		_outline_mat.shader = _sh_outline
 
 
-func _compute_keep_parts(p: Dictionary) -> Dictionary:
-	var keep: Dictionary = {}
-	var tier: int = int(p.get("tier", 0))
-	var rar: int = int(p.get("rar", 1))
-	var sup: bool = bool(p.get("supreme", false))
-	var ear_type: int = clampi(int(p.get("ear_type", 0)), 0, 3)
-	var ant: String = str(p.get("ant", "triangle"))
-	var wings: String = str(p.get("wings", "none"))
-	var has_hat: bool = bool(p.get("hat", false))
-
-	keep["ears_%d" % ear_type] = true
-
-	if ant != "none" and ant != "" and VALID_ANTS.has(ant):
-		keep[str(VALID_ANTS[ant])] = true
-
-	if has_hat:
-		keep["hat"] = true
-	if tier >= 4 or sup:
-		keep["crown"] = true
-	if tier >= 3 or sup:
-		keep["cloak"] = true
-	if tier >= 3 or rar >= 4 or sup:
-		keep["rune_ring"] = true
-
-	# Mutations (max 2, mirroring tubby_rig.gd)
-	var raw_muts: Array = p.get("muts", [])
-	var mut_set: Dictionary = {}
-	var mut_count: int = 0
-	for mv in raw_muts:
-		var mid: String = str(mv)
-		if mut_set.has(mid):
-			continue
-		mut_set[mid] = true
-		mut_count += 1
-		if mut_count >= 2:
-			break
-
-	if mut_set.has("horns"):
-		keep["mut_horns"] = true
-	if mut_set.has("halo_glitch"):
-		keep["mut_halo_glitch"] = true
-	if mut_set.has("eyes3"):
-		keep["mut_eyes3"] = true
-	if mut_set.has("pumpkin"):
-		keep["mut_pumpkin"] = true
-	if mut_set.has("claws"):
-		keep["mut_claws_l"] = true
-		keep["mut_claws_r"] = true
-	if mut_set.has("tentacles"):
-		keep["mut_tentacles"] = true
-	if mut_set.has("crystal_spikes"):
-		keep["mut_crystal_spikes"] = true
-	if mut_set.has("twin_tail"):
-		keep["mut_twin_tail"] = true
-	if mut_set.has("custard_aura"):
-		keep["mut_custard_aura"] = true
-	if mut_set.has("wings_bat"):
-		keep["mut_wings_bat"] = true
-
-	# Wings field / tier 3+ fallback
-	if VALID_WINGS.has(wings):
-		keep[str(VALID_WINGS[wings])] = true
-	elif tier >= 3:
-		keep["wings_cosmic"] = true
-
-	return keep
-
-
-func _fallback_part_list(keep: Dictionary) -> PackedStringArray:
-	var list: PackedStringArray = PackedStringArray([
-		"body", "screen", "screen_face", "arm_l", "arm_r", "leg_l", "leg_r",
-		"tail", "head", "face", "hair",
-	])
-	for k in keep.keys():
-		list.append(str(k))
-	return list
-
-
-func _prune_unused_parts(node: Node, keep: Dictionary) -> void:
-	var children: Array[Node] = node.get_children()
-	for ch: Node in children:
-		var cname: String = String(ch.name)
-		if OPTIONAL_PARTS.has(cname) and not keep.has(cname):
-			node.remove_child(ch)
-			ch.queue_free()
-		else:
-			_prune_unused_parts(ch, keep)
-
-
 func _apply_materials(root: Node, p: Dictionary) -> void:
-	var fur_c: Color = Color(p.get("fur", "#7c3aed"))
-	var fur2_c: Color = Color(p.get("fur2", "#00e5ff"))
-	var hair_c: Color = Color(p.get("hair", "#7c3aed"))
-	var eye_c: Color = Color(p.get("eye", "#3b82f6"))
-	var skin_c: Color = Color(p.get("skin", "#ffe8dc"))
-	var tier: int = int(p.get("tier", 0))
-	var sup: bool = bool(p.get("supreme", false))
-	var spooky: bool = bool(p.get("spooky", false))
-	var pat: int = clampi(int(p.get("pat", 0)), 0, 4)
-	var e1: int = clampi(int(p.get("e1", 0)), 0, GameData.ELEMENTS.size() - 1)
-	var el_c: Color = Color(GameData.ELEMENTS[e1]["c"])
-	var accent_c: Color = fur2_c if (sup and fur2_c.get_luminance() >= 0.25) else el_c
-	var glow_c: Color = fur2_c if fur2_c.get_luminance() >= 0.25 else el_c
-
-	if _sh_outline != null:
-		_inst_outline_mat = ShaderMaterial.new()
-		_inst_outline_mat.shader = _sh_outline
-		_inst_outline_mat.set_shader_parameter("dissolve", 0.0)
-
-	var slot_mats: Dictionary = {
-		"fur": _make_toon_mat(fur_c, fur2_c, pat, 0.32, 0.0, true),
-		"fur2": _make_toon_mat(fur2_c, fur2_c, 0, 0.34, 0.0, true),
-		"hair": _make_toon_mat(hair_c, hair_c, 0, 0.38, 0.0, true),
-		"skin": _make_toon_mat(skin_c, skin_c, 0, 0.20, 0.0, true),
-		"eye": _make_toon_mat(eye_c, eye_c, 0, 0.30, 0.25, true),
-		"accent": _make_toon_mat(accent_c, accent_c, 0, 0.38, 0.0, true),
-		"dark": _make_toon_mat(Color("#231338"), Color("#231338"), 0, 0.18, 0.0, true),
-		"gold": _make_toon_mat(Color("#ffd23f"), Color("#ffd23f"), 0, 0.62, 0.08, true),
-		"glow": _make_toon_mat(glow_c, glow_c, 0, 0.45, 0.90, false),
+	var shaders: Dictionary = {
+		"toon": _sh_toon, "outline": _sh_outline, "face": _sh_face, "screen": _sh_screen,
 	}
-	if bool(p.get("hat", false)):
-		slot_mats["_hat_white"] = _make_toon_mat(
-			Color("#f8f6fc"), Color("#f8f6fc"), 0, 0.25, 0.0, true
-		)
-	var muts_arr: Array = p.get("muts", [])
-	if "pumpkin" in muts_arr:
-		slot_mats["_pumpkin_shell"] = _make_toon_mat(
-			Color("#ff7b1c"), Color("#ff7b1c"), 0, 0.35, 0.05, true
-		)
-		slot_mats["_pumpkin_glow"] = _make_toon_mat(
-			Color("#ffe45e"), Color("#ffe45e"), 0, 0.40, 0.95, false
-		)
-
-	_face_mat = ShaderMaterial.new()
-	_face_mat.shader = _sh_face
-	_face_mat.set_shader_parameter("skin_color", skin_c)
-	_face_mat.set_shader_parameter("eye_color", eye_c)
-	_face_mat.set_shader_parameter("spooky", 1.0 if spooky else 0.0)
-	_face_mat.set_shader_parameter("starry", 1.0 if (tier >= 3 or sup) else 0.0)
-	_face_mat.set_shader_parameter("expression", 0)
-	_face_mat.set_shader_parameter("blink", 0.0)
-	_face_mat.set_shader_parameter("gaze", Vector2.ZERO)
-	slot_mats["face"] = _face_mat
-	_mats.append(_face_mat)
-
-	_screen_mat = ShaderMaterial.new()
-	_screen_mat.shader = _sh_screen
-	var tv_str: String = str(p.get("tv", "classic"))
-	var tv_id: int = int(SCREEN_STYLE_IDS.get(tv_str, 0))
-	_screen_mat.set_shader_parameter("screen_style", tv_id)
-	_screen_mat.set_shader_parameter("accent_color", fur2_c)
-	slot_mats["screen"] = _screen_mat
-	_mats.append(_screen_mat)
-
-	_assign_mats_recursive(root, slot_mats)
-
-
-func _make_toon_mat(
-	albedo: Color, secondary: Color, pat: int,
-	rim_str: float, emissive: float, use_outline: bool
-) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = _sh_toon
-	mat.set_shader_parameter("albedo_color", albedo)
-	mat.set_shader_parameter("secondary_color", secondary)
-	mat.set_shader_parameter("pattern_id", pat)
-	mat.set_shader_parameter("rim_strength", rim_str)
-	mat.set_shader_parameter("emission_strength", emissive)
-	if use_outline and _inst_outline_mat != null:
-		mat.next_pass = _inst_outline_mat
-	elif use_outline and _outline_mat != null:
-		mat.next_pass = _outline_mat
-	_mats.append(mat)
-	return mat
-
-
-func _assign_mats_recursive(node: Node, slot_mats: Dictionary) -> void:
-	if node is MeshInstance3D:
-		var mi: MeshInstance3D = node as MeshInstance3D
-		var nname: String = String(mi.name)
-		var mesh: Mesh = mi.mesh
-		if mesh != null:
-			var sc: int = mesh.get_surface_count()
-			for si in range(sc):
-				if nname == "face":
-					mi.set_surface_override_material(si, _face_mat)
-					continue
-				if nname == "screen_face":
-					mi.set_surface_override_material(si, _screen_mat)
-					continue
-				var src_mat: Material = mesh.surface_get_material(si)
-				var slot: String = "fur"
-				if src_mat != null and src_mat.resource_name != "":
-					slot = src_mat.resource_name.to_lower().split(".")[0]
-				if nname == "hat" and slot == "fur":
-					slot = "_hat_white"
-				elif nname == "mut_pumpkin" and slot == "accent":
-					slot = "_pumpkin_shell"
-				elif nname == "mut_pumpkin" and slot == "glow":
-					slot = "_pumpkin_glow"
-				if slot_mats.has(slot):
-					var sm: ShaderMaterial = slot_mats[slot]
-					mi.set_surface_override_material(si, sm)
-				else:
-					var fallback_m: ShaderMaterial = slot_mats["fur"]
-					mi.set_surface_override_material(si, fallback_m)
-	for ch: Node in node.get_children():
-		_assign_mats_recursive(ch, slot_mats)
+	var built: Dictionary = Tubby3DKit.apply_materials(
+		root, p, shaders, SCREEN_STYLE_IDS, _outline_mat
+	)
+	_face_mat = built["face_mat"] as ShaderMaterial
+	_screen_mat = built["screen_mat"] as ShaderMaterial
+	_inst_outline_mat = built["inst_outline_mat"] as ShaderMaterial
+	var built_mats: Array[ShaderMaterial] = built["mats"]
+	for m: ShaderMaterial in built_mats:
+		_mats.append(m)
 
 
 func _cache_bones_and_parts(root: Node) -> void:
-	var parts: PackedStringArray = PackedStringArray()
-	_collect_nodes_recursive(root, parts)
-	_shown_parts = parts
-
-
-func _collect_nodes_recursive(node: Node, parts: PackedStringArray) -> void:
-	var nname: String = String(node.name)
-	if node != _kit_root and nname != "tubby":
-		parts.append(nname)
-	if node is Node3D:
-		var n3: Node3D = node as Node3D
-		if nname == "body":
-			_n_body = n3
-			_rest_body_pos = n3.position
-		elif nname == "head":
-			_n_head = n3
-			_rest_head_rot = n3.rotation
-		elif nname == "arm_l":
-			_n_arm_l = n3
-			_rest_arm_l_rot = n3.rotation
-		elif nname == "arm_r":
-			_n_arm_r = n3
-			_rest_arm_r_rot = n3.rotation
-		elif nname == "tail":
-			_n_tail = n3
-			_rest_tail_rot = n3.rotation
-		elif nname == "mut_twin_tail":
-			_n_twin_tail = n3
-			_rest_twin_tail_rot = n3.rotation
-		elif nname.begins_with("ears_"):
-			_n_ears = n3
-			_rest_ears_rot = n3.rotation
-		elif nname.begins_with("ant_"):
-			_n_ant = n3
-			_rest_ant_rot = n3.rotation
-		elif nname.begins_with("wings_"):
-			_n_wings = n3
-			_rest_wings_rot = n3.rotation
-		elif nname == "mut_wings_bat":
-			_n_mut_wings = n3
-			_rest_mut_wings_rot = n3.rotation
-		elif nname == "rune_ring":
-			_n_rune_ring = n3
-		elif nname == "mut_halo_glitch":
-			_n_halo = n3
-			_rest_halo_pos = n3.position
-		elif nname == "mut_pumpkin":
-			_n_pumpkin = n3
-			_rest_pumpkin_pos = n3.position
-		elif nname == "mut_custard_aura":
-			_n_aura = n3
-	for ch: Node in node.get_children():
-		_collect_nodes_recursive(ch, parts)
+	var res: Dictionary = Tubby3DKit.collect_parts(root, _kit_root)
+	_shown_parts = res["parts"] as PackedStringArray
+	var refs: Dictionary = res["refs"]
+	if refs.has("body"):
+		_n_body = refs["body"] as Node3D
+		_rest_body_pos = _n_body.position
+	if refs.has("head"):
+		_n_head = refs["head"] as Node3D
+		_rest_head_rot = _n_head.rotation
+	if refs.has("arm_l"):
+		_n_arm_l = refs["arm_l"] as Node3D
+		_rest_arm_l_rot = _n_arm_l.rotation
+	if refs.has("arm_r"):
+		_n_arm_r = refs["arm_r"] as Node3D
+		_rest_arm_r_rot = _n_arm_r.rotation
+	if refs.has("tail"):
+		_n_tail = refs["tail"] as Node3D
+		_rest_tail_rot = _n_tail.rotation
+	if refs.has("mut_twin_tail"):
+		_n_twin_tail = refs["mut_twin_tail"] as Node3D
+		_rest_twin_tail_rot = _n_twin_tail.rotation
+	if refs.has("ears"):
+		_n_ears = refs["ears"] as Node3D
+		_rest_ears_rot = _n_ears.rotation
+	if refs.has("ant"):
+		_n_ant = refs["ant"] as Node3D
+		_rest_ant_rot = _n_ant.rotation
+	if refs.has("wings"):
+		_n_wings = refs["wings"] as Node3D
+		_rest_wings_rot = _n_wings.rotation
+	if refs.has("mut_wings_bat"):
+		_n_mut_wings = refs["mut_wings_bat"] as Node3D
+		_rest_mut_wings_rot = _n_mut_wings.rotation
+	if refs.has("rune_ring"):
+		_n_rune_ring = refs["rune_ring"] as Node3D
+	if refs.has("mut_halo_glitch"):
+		_n_halo = refs["mut_halo_glitch"] as Node3D
+		_rest_halo_pos = _n_halo.position
+	if refs.has("mut_pumpkin"):
+		_n_pumpkin = refs["mut_pumpkin"] as Node3D
+		_rest_pumpkin_pos = _n_pumpkin.position
+	if refs.has("mut_custard_aura"):
+		_n_aura = refs["mut_custard_aura"] as Node3D

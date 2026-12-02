@@ -379,7 +379,7 @@ func _on_settings_changed(key: String) -> void:
 
 func _on_custard_changed(value: int) -> void:
 	if is_instance_valid(top_bar):
-		top_bar.set_custard(value, true)
+		UiFx.notify_custard_changed(value)
 
 
 func _on_night_mode_changed(_is_night: bool) -> void:
@@ -387,6 +387,7 @@ func _on_night_mode_changed(_is_night: bool) -> void:
 
 
 func _on_progress_reset() -> void:
+	UiFx.cancel_custard_flights()
 	_update_hud()
 	_apply_sky()
 
@@ -403,7 +404,7 @@ func _toggle_night() -> void:
 
 
 func _update_hud() -> void:
-	if is_instance_valid(top_bar):
+	if is_instance_valid(top_bar) and not UiFx.is_custard_flight_active():
 		top_bar.set_custard(GameData.custard, false)
 
 

@@ -11,6 +11,10 @@ const TWEEN_META: StringName = &"_uifx_tween"
 const HOVER_META: StringName = &"_uifx_hovered"
 const PRESS_META: StringName = &"_uifx_pressed"
 const LONG_PRESS_MOVE_PX: float = 18.0
+const CUP_SIZE_PX: float = 30.0
+const CUP_FLIGHT_SEC: float = 0.44
+const CUP_STAGGER_SEC: float = 0.055
+const MAX_CUP_POOL: int = 16
 
 var _last_input_touch: bool = false
 var _touch_active: bool = false
@@ -24,6 +28,15 @@ var _tip_layer: CanvasLayer = null
 var _tip_panel: PanelContainer = null
 var _tip_label: Label = null
 
+var _top_bar: TopBar = null
+var _flight_layer: CanvasLayer = null
+var _cup_pool: Array[TextureRect] = []
+var _active_cups: Array[Dictionary] = []
+var _pending_custard_val: int = -1
+var _pending_custard_queued: bool = false
+var _flight_reserved_amount: int = 0
+var _active_batches: int = 0
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -36,12 +49,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	cancel_custard_flights()
 	var tree: SceneTree = get_tree()
 	if tree != null and tree.node_added.is_connected(_on_node_added):
 		tree.node_added.disconnect(_on_node_added)
 
 
 func _process(delta: float) -> void:
+	if not _active_cups.is_empty():
+		_step_custard_cups(delta)
 	if not _touch_active or _touch_tooltip_shown:
 		return
 	if not is_instance_valid(_touch_target) or not _touch_target.is_visible_in_tree():
@@ -117,6 +133,104 @@ func hide_tooltip() -> bool:
 		return false
 	_tip_panel.visible = false
 	return true
+
+
+func register_top_bar(bar: TopBar) -> void:
+	_top_bar = bar
+
+
+func unregister_top_bar(bar: TopBar) -> void:
+	if _top_bar == bar:
+		_top_bar = null
+
+
+func notify_custard_changed(new_value: int) -> void:
+	_pending_custard_val = new_value
+	if not _pending_custard_queued:
+		_pending_custard_queued = true
+		call_deferred("_flush_pending_custard")
+
+
+func reserve_custard_flight(amount: int) -> void:
+	if amount > 0:
+		_flight_reserved_amount += amount
+
+
+func cancel_reserved_custard_flight() -> void:
+	if _flight_reserved_amount <= 0:
+		return
+	_flight_reserved_amount = 0
+	if _active_batches == 0 and is_instance_valid(_top_bar):
+		_top_bar.set_custard(GameData.custard, false)
+
+
+func cancel_custard_flights() -> void:
+	_flight_reserved_amount = 0
+	_active_batches = 0
+	_pending_custard_val = -1
+	for item: Dictionary in _active_cups:
+		var cup: TextureRect = item["node"] as TextureRect
+		if is_instance_valid(cup):
+			cup.visible = false
+	_active_cups.clear()
+
+
+func is_custard_flight_active() -> bool:
+	return _active_batches > 0 or _flight_reserved_amount > 0 or not _active_cups.is_empty()
+
+
+func get_active_cup_count() -> int:
+	return _active_cups.size()
+
+
+## Contract 2.2: Fly custard cups along a curved arc to the top bar counter;
+## when they land, the counter counts up over 0.5 s with an icon pulse.
+func fly_custard(from_global: Vector2, amount: int) -> void:
+	_flight_reserved_amount = maxi(0, _flight_reserved_amount - maxi(0, amount))
+	if amount <= 0 or not is_inside_tree():
+		if is_instance_valid(_top_bar):
+			_top_bar.set_custard(GameData.custard, true)
+		return
+	_ensure_flight_layer()
+	var to_global: Vector2 = _custard_target_pos()
+	if is_instance_valid(_top_bar) and _active_batches == 0:
+		if _top_bar.get_displayed_custard() >= GameData.custard:
+			_top_bar.hold_custard_at(maxi(0, GameData.custard - amount))
+	var count: int = clampi(3 + int(amount / 45), 4, 7)
+	var batch: Dictionary = {"remaining": count, "counted": false}
+	_active_batches += 1
+	var vp: Viewport = get_viewport()
+	var vp_sz: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1280.0, 820.0)
+	var mid: Vector2 = (from_global + to_global) * 0.5
+	var span: Vector2 = to_global - from_global
+	var perp := Vector2(-span.y, span.x).normalized()
+	if perp.y > 0.0:
+		perp = -perp
+	var arc_lift: float = clampf(span.length() * 0.24, 48.0, 125.0)
+	for i in range(count):
+		var cup: TextureRect = _acquire_cup()
+		var spread := Vector2(randf_range(-22.0, 22.0), randf_range(-14.0, 14.0))
+		var p0: Vector2 = from_global + spread
+		var ctrl_off: Vector2 = perp * arc_lift + Vector2(randf_range(-28.0, 28.0), -12.0)
+		var p1: Vector2 = mid + ctrl_off
+		p1.x = clampf(p1.x, 32.0, maxf(32.0, vp_sz.x - 32.0))
+		p1.y = clampf(p1.y, 34.0, maxf(34.0, vp_sz.y - 34.0))
+		cup.position = p0 - Vector2(CUP_SIZE_PX * 0.5, CUP_SIZE_PX * 0.5)
+		cup.scale = Vector2(0.4, 0.4)
+		cup.rotation = randf_range(-0.35, 0.35)
+		cup.modulate.a = 0.0
+		cup.visible = true
+		_active_cups.append({
+			"node": cup,
+			"p0": p0,
+			"p1": p1,
+			"p2": to_global,
+			"delay": float(i) * CUP_STAGGER_SEC,
+			"elapsed": 0.0,
+			"dur": CUP_FLIGHT_SEC + randf_range(-0.03, 0.04),
+			"spin": randf_range(-3.2, 3.2),
+			"batch": batch,
+		})
 
 
 func register_control(ctrl: Control) -> void:
@@ -277,7 +391,7 @@ func _pick_tooltip_recursive(node: Node, pos: Vector2) -> Control:
 	var children: Array[Node] = node.get_children()
 	for i in range(children.size() - 1, -1, -1):
 		var child: Node = children[i]
-		if child == _tip_layer:
+		if child == _tip_layer or child == _flight_layer:
 			continue
 		if child is CanvasItem and not (child as CanvasItem).visible:
 			continue
@@ -343,3 +457,109 @@ func _position_tooltip(ctrl: Control) -> void:
 		y = rect.position.y + rect.size.y + 10.0
 	y = clampf(y, min_y, max_y)
 	_tip_panel.position = Vector2(x, y)
+
+
+func _flush_pending_custard() -> void:
+	_pending_custard_queued = false
+	if _active_batches > 0 or _flight_reserved_amount > 0:
+		return
+	if _pending_custard_val >= 0 and is_instance_valid(_top_bar):
+		_top_bar.set_custard(_pending_custard_val, true)
+	_pending_custard_val = -1
+
+
+func _ensure_flight_layer() -> void:
+	if is_instance_valid(_flight_layer):
+		return
+	_flight_layer = CanvasLayer.new()
+	_flight_layer.name = "UiFxCustardLayer"
+	_flight_layer.layer = 115
+	add_child(_flight_layer)
+
+
+func _custard_target_pos() -> Vector2:
+	if is_instance_valid(_top_bar):
+		return _top_bar.get_custard_target_global_pos()
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		return Vector2(vp.get_visible_rect().size.x - 160.0, 36.0)
+	return Vector2(1100.0, 36.0)
+
+
+func _acquire_cup() -> TextureRect:
+	for cup: TextureRect in _cup_pool:
+		if is_instance_valid(cup) and not cup.visible:
+			return cup
+	if _cup_pool.size() < MAX_CUP_POOL:
+		var tr := TextureRect.new()
+		tr.name = "CustardCup_%d" % _cup_pool.size()
+		tr.texture = UiIcons.get_icon("custard")
+		tr.custom_minimum_size = Vector2(CUP_SIZE_PX, CUP_SIZE_PX)
+		tr.size = Vector2(CUP_SIZE_PX, CUP_SIZE_PX)
+		tr.pivot_offset = Vector2(CUP_SIZE_PX * 0.5, CUP_SIZE_PX * 0.5)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.visible = false
+		_flight_layer.add_child(tr)
+		_cup_pool.append(tr)
+		return tr
+	return _cup_pool[0]
+
+
+func _step_custard_cups(delta: float) -> void:
+	var kept: Array[Dictionary] = []
+	var live_target: Vector2 = _custard_target_pos()
+	for item: Dictionary in _active_cups:
+		var cup: TextureRect = item["node"] as TextureRect
+		if not is_instance_valid(cup):
+			_finish_cup_item(item)
+			continue
+		var delay: float = float(item["delay"])
+		if delay > 0.0:
+			item["delay"] = delay - delta
+			kept.append(item)
+			continue
+		var el: float = float(item["elapsed"]) + delta
+		var dur: float = maxf(0.05, float(item["dur"]))
+		item["elapsed"] = el
+		var raw_u: float = clampf(el / dur, 0.0, 1.0)
+		var u: float = raw_u * raw_u * (3.0 - 2.0 * raw_u)
+		var p0: Vector2 = item["p0"] as Vector2
+		var p1: Vector2 = item["p1"] as Vector2
+		var p2: Vector2 = live_target
+		var inv: float = 1.0 - u
+		var pos: Vector2 = inv * inv * p0 + 2.0 * inv * u * p1 + u * u * p2
+		cup.position = pos - Vector2(CUP_SIZE_PX * 0.5, CUP_SIZE_PX * 0.5)
+		var sc: float = (
+			lerpf(0.45, 1.18, clampf(raw_u / 0.25, 0.0, 1.0))
+			if raw_u < 0.25
+			else lerpf(1.18, 0.80, (raw_u - 0.25) / 0.75)
+		)
+		cup.scale = Vector2.ONE * sc
+		cup.rotation += float(item["spin"]) * delta
+		cup.modulate.a = clampf(raw_u / 0.14, 0.0, 1.0)
+		if raw_u >= 1.0:
+			cup.visible = false
+			_finish_cup_item(item)
+		else:
+			kept.append(item)
+	_active_cups = kept
+
+
+func _finish_cup_item(item: Dictionary) -> void:
+	var batch: Dictionary = item["batch"] as Dictionary
+	if not bool(batch["counted"]):
+		batch["counted"] = true
+		if is_instance_valid(_top_bar):
+			_top_bar.set_custard(GameData.custard, true)
+	elif is_instance_valid(_top_bar):
+		_top_bar.pulse_custard_icon()
+	var rem: int = int(batch["remaining"]) - 1
+	batch["remaining"] = rem
+	if rem <= 0:
+		_active_batches = maxi(0, _active_batches - 1)
+		if _active_batches == 0 and _flight_reserved_amount == 0:
+			_pending_custard_val = -1
+			if is_instance_valid(_top_bar) and _top_bar.get_displayed_custard() != GameData.custard:
+				_top_bar.set_custard(GameData.custard, true)

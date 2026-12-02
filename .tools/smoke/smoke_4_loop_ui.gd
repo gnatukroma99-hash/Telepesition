@@ -103,6 +103,8 @@ func _test_release(main) -> void:
 	check(GameData.roster.size() == n - 1, "released after confirming")
 	check(GameData.get_by_uid(uid).is_empty(), "uid gone")
 	check(GameData.custard > c0, "refund paid")
+	# Stage 4: the refund flies to the counter as custard cups and counts up over 0.5 s.
+	await wait(1.3)
 	check(main.custard_lbl.text.find(str(GameData.custard)) != -1, "HUD shows the refund")
 
 
