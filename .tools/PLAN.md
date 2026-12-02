@@ -113,6 +113,14 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   verifies R's checks itself. Asked B to split battle_arena.gd (990) / battle_choreo_3d.gd (979) to <= ~850.
   B also got «Forbidden» ~12:55 in the middle of phase 2 (R + E API integration, splits). User: «Ждать Neon».
   Automation aut_23664f079001BdGuCFjxxQOmPz fires at 17:10 (+02:00) -> resume B via its session (see the prompt).
+  Orchestrator meanwhile: R split verified (148 tests, smoke_5_3d, shot_rig2d/3d/reveal, lint 0); B's partial phase 2
+  already wires pop_number / add_trauma / set_shake_target / play_mega_cutin (awaited) / burst_element /
+  look_at_point / play_enter (2D + 3D) / finish_attack / set_status_look / clear_cutins+particles. Fixed in B's
+  ui/battle/battle_presenter.gd: pop_num passes `_anchor_at.bind(side, off)` (returns null when the arena is gone)
+  instead of a lambda capturing the arena («Lambda capture at index 0 was freed» in smoke_6/11) -> tell B not to
+  revert it. All 12 smoke + 148 tests green; WIP commit 3df1140. B left: verify phase 2 completeness (level-up «Ур. X!»
+  via pop_number), brown puffs in beats_3d_impact, split battle_arena.gd (990) + battle_choreo_3d.gd (979), 2D
+  sequences in shot_battle_beats/test_stage4_battle, report.
 - 7 DONE (merge c4eb373 on main, 2026-12-02). APK Downloads\telepuztopia-1.0-1.apk (30.1 MB, code 1, signed
   CN=Telepuztopia SHA-256 74420b32..., 571 entries), zip Downloads\tubbytopia_stage7.zip (3.7 MB / 441 entries; fresh
   import: 1 «Safe save failed» (Defender, harmless as in stage 3), 200 frames 0 errors, reopen 0 errors).
