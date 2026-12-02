@@ -5,7 +5,7 @@ extends Button
 ## against the active enemy, PC hotkey badge 1-4, and rich hover / long-press tooltip.
 
 const HEIGHT_NORMAL: float = 56.0
-const HEIGHT_COMPACT: float = 60.0
+const HEIGHT_COMPACT: float = 74.0
 
 var skill_index: int = 0
 var is_locked: bool = false
@@ -74,7 +74,7 @@ func bind_skill(
 	_apply_eff_tag(eff, is_heal or is_locked)
 	_apply_meta(sk, is_heal, pw, acc_pct)
 
-	var show_key: bool = not _compact and not OS.has_feature("mobile") and not is_locked
+	var show_key: bool = not _compact and not Platform.is_phone() and not is_locked
 	key_badge.text = str(idx + 1)
 	key_badge.visible = show_key
 
@@ -86,13 +86,13 @@ func _apply_compact() -> void:
 		float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN),
 		HEIGHT_COMPACT if _compact else HEIGHT_NORMAL
 	)
-	var mx: int = 8 if _compact else 12
-	var my: int = 4 if _compact else 6
+	var mx: int = 6 if _compact else 12
+	var my: int = 3 if _compact else 6
 	_margin.add_theme_constant_override("margin_left", mx)
 	_margin.add_theme_constant_override("margin_right", mx)
 	_margin.add_theme_constant_override("margin_top", my)
 	_margin.add_theme_constant_override("margin_bottom", my)
-	_vbox.add_theme_constant_override("separation", 2)
+	_vbox.add_theme_constant_override("separation", 1 if _compact else 2)
 	_top_row.add_theme_constant_override("separation", 4 if _compact else 6)
 	var ic_px: float = 18.0 if _compact else 24.0
 	icon_rect.custom_minimum_size = Vector2(ic_px, ic_px)
@@ -131,10 +131,7 @@ func _apply_meta(sk: Dictionary, is_heal: bool, pw: int, acc_pct: int) -> void:
 	_target_icon.texture = tgt_tex
 	_target_icon.visible = tgt_tex != null and not _compact
 	if _compact:
-		meta_lbl.text = (
-			"%d · %d%%" % [pw, acc_pct] if eff_tag.visible
-			else "Сила %d · %d%%" % [pw, acc_pct]
-		)
+		meta_lbl.text = "%d · %d%%" % [pw, acc_pct]
 	else:
 		meta_lbl.text = "Сила %d · Точн. %d%%" % [pw, acc_pct]
 
@@ -211,6 +208,6 @@ func _build_tooltip(
 		parts.append("Поглощает часть урона в HP")
 	if is_locked:
 		parts.append("Навык заблокирован на этот ход")
-	elif not _compact and not OS.has_feature("mobile"):
+	elif not _compact and not Platform.is_phone():
 		parts.append("Клавиша: %d" % (idx + 1))
 	return "\n".join(parts)

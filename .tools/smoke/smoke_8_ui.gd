@@ -108,16 +108,25 @@ func _test_keys_f11_esc_browse(main) -> void:
 	check(not UiFx.is_tooltip_visible(), "Esc #1 closes tooltip")
 	check(main.settings_panel.visible, "settings stays open after Esc #1")
 
+	await frames(1)
 	main._input(esc)
 	check(not main.settings_panel.visible, "Esc #2 closes settings")
 	check(main.current_tab == "lab", "stays on lab after closing settings")
 
+	await frames(1)
 	main._input(esc)
 	await wait(0.25)
 	check(main.current_tab == "home", "Esc #3 returns to previous tab (home)")
 
+	await frames(1)
 	main._input(esc)
-	check(main.current_tab == "home", "Esc on home does nothing")
+	check(main.current_tab == "home", "Esc #4 on home stays on home")
+	if main.can_quit_app():
+		check(main.quit_dialog.visible, "Esc #4 on home opens quit dialog")
+		await frames(1)
+		main._input(esc)
+		check(not main.quit_dialog.visible, "Esc #5 closes quit dialog")
+	check(main.current_tab == "home", "still on home after closing quit dialog")
 
 	var idx0: int = main.hero_idx
 	var nav_home: Button = main.nav_bar.get_button("home")
@@ -395,13 +404,28 @@ func _test_scans(main) -> void:
 			await frames(2)
 			_scan_tree(main, "%s/%s" % [tag, tab], is_compact, buckets)
 
-		# Shell SettingsPanel
+		# Shell SettingsPanel (incl. battery saver row) + QuitDialog
 		main._show_tab("home")
 		await wait(0.25)
 		main.open_settings()
 		await frames(3)
+		var set_txt: String = " | ".join(ui_texts(main.settings_panel))
+		check(
+			set_txt.find("Экономия батареи") != -1,
+			"settings panel shows battery saver row (%s)" % tag
+		)
+		check(
+			set_txt.findn("fps") == -1 and set_txt.findn("кадр") == -1,
+			"settings panel avoids technical FPS wording (%s)" % tag
+		)
 		_scan_tree(main, "%s/settings" % tag, is_compact, buckets)
 		main.settings_panel.close_panel()
+		await frames(2)
+
+		main.open_quit_dialog()
+		await frames(3)
+		_scan_tree(main, "%s/quit_dialog" % tag, is_compact, buckets)
+		check(main.quit_dialog.handle_back(), "Esc closes QuitDialog (%s)" % tag)
 		await frames(2)
 
 		# Arena overlays & states: trials, surrender, result
@@ -605,9 +629,16 @@ func _test_50_pets_perf(main) -> void:
 	main._show_tab("home")
 	await wait(0.3)
 	await frames(5)
+	# Wall time per frame with the frame cap lifted for the sample (Performance.TIME_PROCESS is the
+	# worst frame of the previous second, not a per-frame value).
+	var cap: int = Engine.max_fps
+	Engine.max_fps = 0
+	await frames(2)
+	var sample_frames: int = 30
 	var t0: int = Time.get_ticks_usec()
-	for _i in 30:
+	for _i in sample_frames:
 		await get_tree().process_frame
-	var avg_ms: float = float(Time.get_ticks_usec() - t0) / 30000.0
+	var avg_ms: float = float(Time.get_ticks_usec() - t0) / float(sample_frames) / 1000.0
+	Engine.max_fps = cap
 	print("SMOKE info: 50 pets on home avg frame time = %.2f ms" % avg_ms)
 	check(GameData.roster.size() >= 50, "50 pets rendered on home (avg %.2f ms)" % avg_ms)

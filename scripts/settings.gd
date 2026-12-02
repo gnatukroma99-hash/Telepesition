@@ -9,6 +9,8 @@ const BATTLE_SPEEDS: Array[int] = [1, 2]
 const HOME_SORTS: Array[String] = ["rarity", "level", "new"]
 const HOME_FILTER_MAX: int = 9
 const REDUCE_SHAKE_SCALE: float = 0.35
+const FPS_NORMAL: int = 60
+const FPS_BATTERY_SAVER: int = 30
 const DEFAULTS: Dictionary = {
 	"graphics_3d": true,
 	"battle_speed": 1,
@@ -17,6 +19,7 @@ const DEFAULTS: Dictionary = {
 	"fullscreen": false,
 	"vibration": true,
 	"reduce_shake": false,
+	"battery_saver": false,
 	"home_sort": "new",
 	"home_filter": -1,
 }
@@ -31,6 +34,7 @@ var music: bool = true
 var fullscreen: bool = false
 var vibration: bool = true
 var reduce_shake: bool = false
+var battery_saver: bool = false
 var home_sort: String = "new"
 var home_filter: int = -1
 
@@ -43,7 +47,7 @@ func _ready() -> void:
 
 ## Phones start on "medium", computers on "high".
 func default_quality() -> String:
-	return "medium" if OS.has_feature("mobile") else "high"
+	return "medium" if Platform.is_phone() else "high"
 
 
 func load_settings() -> void:
@@ -62,12 +66,14 @@ func load_settings() -> void:
 	fullscreen = bool(_cfg.get_value(SECTION, "fullscreen", DEFAULTS["fullscreen"]))
 	vibration = bool(_cfg.get_value(SECTION, "vibration", DEFAULTS["vibration"]))
 	reduce_shake = bool(_cfg.get_value(SECTION, "reduce_shake", DEFAULTS["reduce_shake"]))
+	battery_saver = bool(_cfg.get_value(SECTION, "battery_saver", DEFAULTS["battery_saver"]))
 	var hs: String = str(_cfg.get_value(SECTION, "home_sort", DEFAULTS["home_sort"]))
 	home_sort = hs if hs in HOME_SORTS else str(DEFAULTS["home_sort"])
 	var hf: int = int(_cfg.get_value(SECTION, "home_filter", DEFAULTS["home_filter"]))
 	home_filter = hf if hf >= -1 and hf <= HOME_FILTER_MAX else int(DEFAULTS["home_filter"])
 	if is_inside_tree():
 		apply_audio()
+		apply_fps()
 
 
 func save_settings() -> void:
@@ -79,6 +85,7 @@ func save_settings() -> void:
 	_cfg.set_value(SECTION, "fullscreen", fullscreen)
 	_cfg.set_value(SECTION, "vibration", vibration)
 	_cfg.set_value(SECTION, "reduce_shake", reduce_shake)
+	_cfg.set_value(SECTION, "battery_saver", battery_saver)
 	_cfg.set_value(SECTION, "home_sort", home_sort)
 	_cfg.set_value(SECTION, "home_filter", home_filter)
 	var err: Error = _cfg.save(settings_path)
@@ -106,6 +113,8 @@ func get_value(key: String, default_val: Variant = null) -> Variant:
 			out = vibration
 		"reduce_shake":
 			out = reduce_shake
+		"battery_saver":
+			out = battery_saver
 		"home_sort":
 			out = home_sort
 		"home_filter":
@@ -131,6 +140,8 @@ func set_value(key: String, value: Variant) -> void:
 			set_vibration(bool(value))
 		"reduce_shake":
 			set_reduce_shake(bool(value))
+		"battery_saver":
+			set_battery_saver(bool(value))
 		"home_sort":
 			_set_home_sort(str(value))
 		"home_filter":
@@ -211,6 +222,25 @@ func set_reduce_shake(on: bool) -> void:
 	reduce_shake = on
 	save_settings()
 	changed.emit("reduce_shake")
+
+
+func set_battery_saver(on: bool) -> void:
+	battery_saver = on
+	if is_inside_tree():
+		apply_fps()
+	save_settings()
+	changed.emit("battery_saver")
+
+
+func target_fps() -> int:
+	return FPS_BATTERY_SAVER if battery_saver else FPS_NORMAL
+
+
+func apply_fps() -> void:
+	if DisplayServer.get_name() == "headless":
+		Engine.max_fps = 0
+		return
+	Engine.max_fps = target_fps()
 
 
 func shake_scale() -> float:

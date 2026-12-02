@@ -14,6 +14,9 @@ var selected_trial_idx: int = -1
 
 var _enemies_dirty: bool = true
 var _pending_next_tab: String = ""
+var _battle_paused: bool = false
+var _resume_frames: int = 0
+var _pause_epoch: int = 0
 
 @onready var prep: ArenaPrep = $Content/ArenaPrep
 @onready var trials_panel: TrialsPanel = $TrialsPanel
@@ -40,7 +43,17 @@ func _ready() -> void:
 	_apply_compact()
 
 
+func _process(_delta: float) -> void:
+	if _resume_frames > 0:
+		_resume_frames -= 1
+		if _resume_frames == 0:
+			call_deferred("_finish_resume", _pause_epoch)
+
+
 func _exit_tree() -> void:
+	_battle_paused = false
+	_resume_frames = 0
+	_pause_epoch += 1
 	if is_instance_valid(arena):
 		arena.abort_battle()
 	if GameData.team_changed.is_connected(_on_team_changed):
@@ -101,12 +114,43 @@ func uses_viewport_height() -> bool:
 	return is_instance_valid(prep) and prep.visible
 
 
+func on_app_paused() -> void:
+	_resume_frames = 0
+	_pause_epoch += 1
+	if is_instance_valid(arena) and arena.is_active():
+		_battle_paused = true
+		arena.set_app_paused(true)
+
+
+func on_app_resumed() -> void:
+	if not _battle_paused:
+		return
+	if not is_instance_valid(arena) or not arena.is_active():
+		_battle_paused = false
+		_resume_frames = 0
+		return
+	_resume_frames = 2
+
+
+func _finish_resume(epoch: int) -> void:
+	if epoch != _pause_epoch or not _battle_paused or _resume_frames > 0:
+		return
+	_battle_paused = false
+	if is_instance_valid(arena):
+		arena.set_app_paused(false)
+
+
 func handle_back() -> bool:
 	if is_instance_valid(surrender_dialog) and surrender_dialog.visible:
 		_pending_next_tab = ""
 		surrender_dialog.hide()
 		return true
 	if is_instance_valid(trials_panel) and trials_panel.handle_back():
+		return true
+	if is_instance_valid(result_panel) and result_panel.visible:
+		if result_panel.has_method("handle_back"):
+			return bool(result_panel.call("handle_back"))
+		show_prep()
 		return true
 	if is_instance_valid(arena) and arena.is_active():
 		ask_surrender("")
@@ -154,6 +198,7 @@ func ask_surrender(next_tab: String) -> void:
 	surrender_dialog.cancel_button_text = "Продолжить бой"
 	_configure_surrender_dialog()
 	surrender_dialog.popup_centered()
+	surrender_dialog.get_cancel_button().grab_focus()
 
 
 func select_trial_for_prep(trial_idx: int) -> void:
@@ -166,6 +211,9 @@ func select_trial_for_prep(trial_idx: int) -> void:
 
 
 func clear_arena() -> void:
+	_battle_paused = false
+	_resume_frames = 0
+	_pause_epoch += 1
 	if is_instance_valid(arena):
 		arena.abort_battle()
 		if arena.get_parent() == _content:
@@ -334,20 +382,29 @@ func _build_result_card(won: bool, res: Dictionary, is_practice: bool) -> Battle
 	})
 	var retry_trial: int = last_trial_idx
 	var retry_prac: String = last_practice_key
+	var back_trial: int = -1 if is_practice else retry_trial
 	var did_win: bool = won
 	card.again_pressed.connect(func() -> void:
 		if retry_prac != "":
 			start_practice(retry_prac)
-		elif retry_trial >= 0 and not did_win:
-			select_trial_for_prep(retry_trial)
 		else:
-			selected_trial_idx = -1
-			_enemies_dirty = true
-			show_prep()
+			_close_result_to_prep(retry_trial, did_win)
+	)
+	card.back_pressed.connect(func() -> void:
+		_close_result_to_prep(back_trial, did_win)
 	)
 	card.home_pressed.connect(func() -> void: navigate_requested.emit("home"))
 	minimum_size_changed.emit()
 	return card
+
+
+func _close_result_to_prep(retry_trial: int, did_win: bool) -> void:
+	if retry_trial >= 0 and not did_win:
+		select_trial_for_prep(retry_trial)
+	else:
+		selected_trial_idx = -1
+		_enemies_dirty = true
+		show_prep()
 
 
 func _on_surrender_confirmed() -> void:
@@ -387,7 +444,14 @@ func _configure_surrender_dialog() -> void:
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
 	ok_btn.custom_minimum_size = Vector2(144.0, btn_h)
 	cancel_btn.custom_minimum_size = Vector2(168.0, btn_h)
-	surrender_dialog.min_size = Vector2i(400, 176) if _compact else Vector2i(460, 184)
+	var target_w: int = 400 if _compact else 460
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var m: Vector4i = UiWindow.safe_margins
+		var safe_w: int = int(vp.get_visible_rect().size.x) - m.x - m.z - 32
+		if safe_w > 0:
+			target_w = mini(target_w, maxi(280, safe_w))
+	surrender_dialog.min_size = Vector2i(target_w, 176 if _compact else 184)
 
 
 func _apply_compact() -> void:

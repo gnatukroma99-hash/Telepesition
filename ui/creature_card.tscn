@@ -6,6 +6,7 @@
 [node name="CreatureCard" type="Button"]
 custom_minimum_size = Vector2(220, 140)
 size_flags_horizontal = 3
+mouse_filter = 1
 theme_type_variation = &"CardButtonR1"
 toggle_mode = true
 script = ExtResource("1_card")

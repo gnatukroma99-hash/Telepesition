@@ -65,6 +65,10 @@ class FxPool:
 
 	func refresh_quality() -> void:
 		_density = GraphicsQuality.vfx_density()
+		for entry: Dictionary in _loops:
+			var h: Variant = entry.get("handle", null)
+			if h != null and is_instance_valid(h):
+				VfxAssets.refresh_loop_particles(h as Node3D)
 
 	func density() -> float:
 		return _density
@@ -87,10 +91,12 @@ class FxPool:
 	) -> void:
 		var additive: bool = (flags & F_ADD) != 0
 		var align_y: bool = (flags & F_ALIGN) != 0
-		var req: int = maxi(2, int(round(amt_life_exp.x * _density)))
-		var budget: int = maxi(60, int(round(float(PARTICLE_BUDGET_HIGH) * _density)))
-		var room: int = maxi(4, budget - live_particles())
-		var amount: int = clampi(req, 2, mini(req, room))
+		var req: int = GraphicsQuality.particle_count(maxi(1, roundi(amt_life_exp.x)))
+		var budget: int = maxi(
+			30, roundi(float(PARTICLE_BUDGET_HIGH) * GraphicsQuality.particle_scale())
+		)
+		var room: int = maxi(1, budget - live_particles())
+		var amount: int = clampi(req, 1, mini(req, room))
 		var slot: Dictionary = _acquire(_pool_add if additive else _pool_alpha)
 		var p: CPUParticles3D = slot["node"]
 		var mat: ShaderMaterial = slot["mat"]
@@ -321,8 +327,11 @@ class FxPool:
 			if bool(item["busy"]):
 				total += int(item["count"])
 		for entry: Dictionary in _loops:
-			if is_instance_valid(entry["handle"]):
-				total += 14
+			var h: Variant = entry.get("handle", null)
+			if h != null and is_instance_valid(h):
+				for ch: Node in (h as Node3D).get_children():
+					if ch is CPUParticles3D:
+						total += (ch as CPUParticles3D).amount
 		return total
 
 	func _acquire(pool: Array[Dictionary]) -> Dictionary:

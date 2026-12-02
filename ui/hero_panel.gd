@@ -341,6 +341,7 @@ func _ensure_nodes() -> void:
 	if _nodes_bound:
 		return
 	_nodes_bound = true
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	var sc: String = "MainRow/ShowcaseCol"
 	var dc: String = "MainRow/DetailsCol"
 	_main_row = get_node("MainRow") as HBoxContainer
@@ -401,6 +402,12 @@ func _ensure_nodes() -> void:
 	_art_btn.icon = UiIcons.get_icon("art")
 	_art_btn.tooltip_text = "Переключить показ объёмной модели и арта"
 	_release_btn.icon = UiIcons.get_icon("release")
+	for ctrl: Control in [
+		_showcase_panel, _stage_area, _rarity_plate, _mega_plate,
+		_prev_btn, _next_btn, _rename_icon_btn,
+		_team_btn, _mutate_btn, _rename_btn, _art_btn, _release_btn,
+	]:
+		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _connect_signals() -> void:
@@ -461,14 +468,17 @@ func _on_release_pressed() -> void:
 func _on_mega_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		if (
+			mb.device != InputEvent.DEVICE_ID_EMULATION
+			and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+		):
 			UiFx.show_tooltip(_mega_plate)
 			_mega_plate.accept_event()
 	elif event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
-		if st.pressed and st.device != InputEvent.DEVICE_ID_EMULATION:
-			UiFx.show_tooltip(_mega_plate)
-			_mega_plate.accept_event()
+		if st.device != InputEvent.DEVICE_ID_EMULATION and not st.pressed:
+			if not _drag_active:
+				UiFx.show_tooltip(_mega_plate)
 
 
 func _on_stage_gui_input(event: InputEvent) -> void:

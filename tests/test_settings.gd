@@ -35,6 +35,7 @@ func _snapshot_settings() -> Dictionary:
 		"fullscreen": Settings.fullscreen,
 		"vibration": Settings.vibration,
 		"reduce_shake": Settings.reduce_shake,
+		"battery_saver": Settings.battery_saver,
 	}
 
 
@@ -48,7 +49,9 @@ func _restore_settings(snap: Dictionary) -> void:
 	Settings.fullscreen = bool(snap["fullscreen"])
 	Settings.vibration = bool(snap["vibration"])
 	Settings.reduce_shake = bool(snap["reduce_shake"])
+	Settings.battery_saver = bool(snap["battery_saver"])
 	Settings.apply_audio()
+	Settings.apply_fps()
 
 
 func test_default_is_3d() -> void:
@@ -146,3 +149,49 @@ func test_stage2_keys_persist_and_signal() -> void:
 	Settings.changed.disconnect(_on_changed)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
 	_restore_settings(snap)
+
+
+func test_battery_saver_and_target_fps() -> void:
+	var snap: Dictionary = _snapshot_settings()
+	Settings.settings_path = TEST_PATH
+	_changed.clear()
+	Settings.changed.connect(_on_changed)
+
+	var fresh0: Node = _fresh()
+	fresh0.settings_path = "user://tests_missing_settings.cfg"
+	fresh0.load_settings()
+	eq(fresh0.battery_saver, false, "default battery_saver is false")
+	eq(fresh0.target_fps(), 60, "default target_fps is 60")
+	fresh0.free()
+
+	Settings.set_battery_saver(true)
+	eq(Settings.battery_saver, true, "battery_saver enabled")
+	eq(Settings.target_fps(), 30, "battery_saver target_fps is 30")
+	ok("battery_saver" in _changed, "changed signal emitted for battery_saver")
+	eq(bool(Settings.get_value("battery_saver", false)), true, "get_value reads battery_saver")
+	eq(_cfg_value(TEST_PATH, "battery_saver"), true, "battery_saver written to settings file")
+	if DisplayServer.get_name() == "headless":
+		eq(Engine.max_fps, 0, "headless run keeps Engine.max_fps uncapped (0)")
+
+	var fresh1: Node = _fresh()
+	fresh1.settings_path = TEST_PATH
+	fresh1.load_settings()
+	eq(fresh1.battery_saver, true, "battery_saver persists across reload")
+	eq(fresh1.target_fps(), 30, "reloaded target_fps is 30")
+	fresh1.free()
+
+	Settings.set_value("battery_saver", false)
+	eq(Settings.battery_saver, false, "set_value turns battery_saver off")
+	eq(Settings.target_fps(), 60, "target_fps back to 60")
+
+	Settings.changed.disconnect(_on_changed)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
+	_restore_settings(snap)
+
+
+func test_default_quality_follows_platform() -> void:
+	Platform.force_phone(true)
+	eq(Settings.default_quality(), "medium", "phone defaults to medium quality")
+	Platform.force_phone(false)
+	eq(Settings.default_quality(), "high", "desktop defaults to high quality")
+	Platform.clear_force()

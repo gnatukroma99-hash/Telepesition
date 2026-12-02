@@ -28,7 +28,9 @@ var _shown_model_key: String = ""
 var _status_chip: IconChip = null
 var _tier_panels: Array[PanelContainer] = []
 var _tier_labels: Array[Label] = []
+var _safe_pad: MarginContainer = null
 
+@onready var _center: CenterContainer = $Center
 @onready var _card: PanelContainer = $Center/Card
 @onready var _vbox: VBoxContainer = $Center/Card/VBox
 @onready var _status_icon: TextureRect = $Center/Card/VBox/HeaderRow/StatusIcon
@@ -103,6 +105,12 @@ func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_mount_safe_area()
+	_mega_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	_ult_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	var rec_panel: Control = _recipe_formula_lbl.get_parent().get_parent() as Control
+	if is_instance_valid(rec_panel):
+		rec_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	_sync_theme()
 	_close_btn.icon = UltButton.sized_icon(UiIcons.get_icon("close"), 22)
 	_mega_icon.texture = UiIcons.get_icon("crown")
@@ -123,12 +131,17 @@ func _ready() -> void:
 		resized.connect(_update_layout_bounds)
 	if not GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.connect(_on_night_mode_changed)
+	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
+	_apply_safe_margins(UiWindow.safe_margins)
 	_apply_compact()
 
 
 func _exit_tree() -> void:
 	if GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.disconnect(_on_night_mode_changed)
+	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -162,6 +175,13 @@ func close() -> void:
 	if is_instance_valid(_creature_view):
 		_creature_view.visible = false
 	closed.emit()
+
+
+func handle_back() -> bool:
+	if not visible:
+		return false
+	close()
+	return true
 
 
 func set_art_mode(art_mode: bool) -> void:
@@ -340,6 +360,7 @@ func _build_tier_track() -> void:
 		var cell := PanelContainer.new()
 		cell.name = "Tier%d" % i
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		cell.theme_type_variation = &"InnerPanel"
 		var lbl := Label.new()
 		lbl.name = "Label"
@@ -488,22 +509,53 @@ func _apply_compact() -> void:
 		_bind_header(GameData.make_supreme_demo(_sup_key))
 
 
+func _mount_safe_area() -> void:
+	if is_instance_valid(_safe_pad) or not is_instance_valid(_center):
+		return
+	_safe_pad = MarginContainer.new()
+	_safe_pad.name = "SafeArea"
+	_safe_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_safe_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_safe_pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_safe_pad)
+	_center.reparent(_safe_pad, false)
+
+
+func _on_safe_margins_changed(m: Vector4i) -> void:
+	_apply_safe_margins(m)
+
+
+func _apply_safe_margins(m: Vector4i) -> void:
+	if not is_instance_valid(_safe_pad):
+		return
+	_safe_pad.add_theme_constant_override("margin_left", m.x)
+	_safe_pad.add_theme_constant_override("margin_top", m.y)
+	_safe_pad.add_theme_constant_override("margin_right", m.z)
+	_safe_pad.add_theme_constant_override("margin_bottom", m.w)
+	if visible:
+		_update_layout_bounds()
+
+
 func _update_layout_bounds() -> void:
 	if not is_node_ready() or not visible:
 		return
 	var vp_sz: Vector2 = get_viewport_rect().size
 	if vp_sz.x <= 0.0 or vp_sz.y <= 0.0:
 		return
+	var safe: Vector4i = UiWindow.safe_margins
+	var safe_w: float = maxf(280.0, vp_sz.x - float(safe.x + safe.z))
+	var safe_h: float = maxf(240.0, vp_sz.y - float(safe.y + safe.w))
 	var margin_x: float = 20.0 if _compact else 48.0
 	var margin_y: float = 16.0 if _compact else 40.0
 	var max_w: float = MAX_CARD_W_COMPACT if _compact else MAX_CARD_W_NORMAL
-	var card_w: float = minf(max_w, maxf(320.0, vp_sz.x - margin_x))
-	var max_h: float = maxf(280.0, vp_sz.y - margin_y)
+	var card_w: float = minf(max_w, maxf(280.0, safe_w - margin_x))
+	var max_h: float = maxf(240.0, safe_h - margin_y)
 	_card.custom_minimum_size = Vector2(card_w, 0.0)
 	var chrome_h: float = 172.0 if _compact else 168.0
 	var body_h: float = maxf(160.0, max_h - chrome_h)
 	var sh_cap: float = SHOWCASE_COMPACT if _compact else SHOWCASE_NORMAL
-	var sh_sz: float = clampf(minf(sh_cap, body_h - 48.0), 140.0, sh_cap)
+	var sh_w_cap: float = maxf(132.0, card_w * 0.32) if _compact else sh_cap
+	var sh_sz: float = clampf(minf(minf(sh_cap, sh_w_cap), body_h - 48.0), 132.0, sh_cap)
 	_showcase.custom_minimum_size = Vector2(sh_sz, sh_sz)
 	_right_scroll.custom_minimum_size = Vector2(0.0, body_h)
 

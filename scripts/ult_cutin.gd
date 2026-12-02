@@ -41,6 +41,19 @@ func _init() -> void:
 
 func _ready() -> void:
 	_build_labels()
+	if not Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.connect(_on_settings_changed)
+
+
+func _exit_tree() -> void:
+	if Settings.changed.is_connected(_on_settings_changed):
+		Settings.changed.disconnect(_on_settings_changed)
+
+
+func _on_settings_changed(key: String) -> void:
+	if key == "quality" and _active:
+		_seed_streaks()
+		queue_redraw()
 
 
 func play(
@@ -407,7 +420,9 @@ func _seed_streaks() -> void:
 	_sparks.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _ult_name.hash() ^ 0x5A17
-	for _i in 26:
+	var streak_n: int = GraphicsQuality.particle_count(26)
+	var spark_n: int = GraphicsQuality.particle_count(14)
+	for _i in streak_n:
 		_streaks.append({
 			"y": rng.randf_range(0.14, 0.86),
 			"len": rng.randf_range(0.16, 0.42),
@@ -417,7 +432,7 @@ func _seed_streaks() -> void:
 			"alpha": rng.randf_range(0.28, 0.78),
 			"bright": rng.randf() > 0.55,
 		})
-	for _j in 14:
+	for _j in spark_n:
 		_sparks.append({
 			"x": rng.randf_range(0.06, 0.94),
 			"y": rng.randf_range(0.12, 0.88),

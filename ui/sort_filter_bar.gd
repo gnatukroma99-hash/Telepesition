@@ -33,6 +33,7 @@ var _compact_filter_btn: Button
 
 var _popup_layer: CanvasLayer
 var _popup_overlay: PanelContainer
+var _popup_safe_pad: MarginContainer
 var _popup_card: PanelContainer
 var _popup_close_btn: Button
 var _popup_all_btn: Button
@@ -47,6 +48,9 @@ func _ready() -> void:
 	_sync_visuals()
 	if not GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.connect(_on_night_mode_changed)
+	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
+	_apply_popup_safe_margins(UiWindow.safe_margins)
 
 
 func _exit_tree() -> void:
@@ -54,6 +58,8 @@ func _exit_tree() -> void:
 		Settings.changed.disconnect(_on_settings_changed)
 	if GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.disconnect(_on_night_mode_changed)
+	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
 
 
 func get_sort_key() -> String:
@@ -87,6 +93,7 @@ func is_popup_open() -> bool:
 func open_popup() -> void:
 	_ensure_built()
 	_sync_popup_theme()
+	_apply_popup_safe_margins(UiWindow.safe_margins)
 	_sync_visuals()
 	_popup_overlay.visible = true
 
@@ -106,6 +113,25 @@ func _sync_popup_theme() -> void:
 
 func _on_night_mode_changed(_is_night: bool) -> void:
 	_sync_popup_theme()
+
+
+func _on_safe_margins_changed(m: Vector4i) -> void:
+	_apply_popup_safe_margins(m)
+
+
+func _apply_popup_safe_margins(m: Vector4i) -> void:
+	if is_instance_valid(_popup_safe_pad):
+		_popup_safe_pad.add_theme_constant_override("margin_left", m.x)
+		_popup_safe_pad.add_theme_constant_override("margin_top", m.y)
+		_popup_safe_pad.add_theme_constant_override("margin_right", m.z)
+		_popup_safe_pad.add_theme_constant_override("margin_bottom", m.w)
+	if is_instance_valid(_popup_card):
+		var vp_w: float = get_viewport_rect().size.x
+		if vp_w > 0.0:
+			var safe_w: float = maxf(280.0, vp_w - float(m.x + m.z))
+			_popup_card.custom_minimum_size = Vector2(
+				minf(520.0, maxf(280.0, safe_w - 24.0)), 0.0
+			)
 
 
 func close_popup() -> void:
@@ -163,6 +189,7 @@ func _ensure_built() -> void:
 	if _built:
 		return
 	_built = true
+	mouse_filter = Control.MOUSE_FILTER_PASS
 
 	var root_box := VBoxContainer.new()
 	root_box.name = "RootBox"
@@ -193,6 +220,7 @@ func _ensure_built() -> void:
 		btn.name = "SortBtn_" + skey
 		btn.theme_type_variation = &"SegmentButton"
 		btn.toggle_mode = true
+		btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		btn.text = slabel
 		btn.tooltip_text = "Сортировать: " + slabel
 		btn.pressed.connect(_on_sort_pressed.bind(skey))
@@ -202,6 +230,7 @@ func _ensure_built() -> void:
 	_compact_filter_btn = Button.new()
 	_compact_filter_btn.name = "CompactFilterBtn"
 	_compact_filter_btn.theme_type_variation = &"ChipButton"
+	_compact_filter_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	_compact_filter_btn.visible = false
 	_compact_filter_btn.pressed.connect(open_popup)
 	sort_row.add_child(_compact_filter_btn)
@@ -226,6 +255,7 @@ func _ensure_built() -> void:
 	_filter_all_btn.name = "FilterAllBtn"
 	_filter_all_btn.theme_type_variation = &"ChipButton"
 	_filter_all_btn.toggle_mode = true
+	_filter_all_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	_filter_all_btn.text = "Все"
 	_filter_all_btn.tooltip_text = "Показать все стихии"
 	_filter_all_btn.pressed.connect(_on_filter_selected.bind(-1))
@@ -239,6 +269,7 @@ func _ensure_built() -> void:
 		btn.name = "FilterEl_%d" % el_i
 		btn.theme_type_variation = &"ChipButton"
 		btn.toggle_mode = true
+		btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		btn.icon = UiIcons.element(el_i)
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.tooltip_text = "Стихия: " + el_name
@@ -264,10 +295,18 @@ func _build_compact_popup() -> void:
 	_popup_overlay.gui_input.connect(_on_popup_overlay_input)
 	_popup_layer.add_child(_popup_overlay)
 
+	_popup_safe_pad = MarginContainer.new()
+	_popup_safe_pad.name = "SafeArea"
+	_popup_safe_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_popup_safe_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_popup_safe_pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	_popup_overlay.add_child(_popup_safe_pad)
+
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
-	_popup_overlay.add_child(center)
+	_popup_safe_pad.add_child(center)
 
 	_popup_card = PanelContainer.new()
 	_popup_card.name = "FilterPopupCard"

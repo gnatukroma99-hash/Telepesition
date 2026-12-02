@@ -10,11 +10,15 @@ var _uid: int = -1
 var _orig_name: String = ""
 var _compact: bool = false
 var _built: bool = false
+var _last_kb_margin: int = 0
+var _kb_height_override: int = -1
 
+var _safe_pad: MarginContainer
 var _card: PanelContainer
 var _close_btn: Button
 var _orig_lbl: Label
 var _input: LineEdit
+var _hint_row: HBoxContainer
 var _counter_lbl: Label
 var _reset_btn: Button
 var _cancel_btn: Button
@@ -24,16 +28,32 @@ var _save_btn: Button
 func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_process(false)
 	_ensure_built()
 	_sync_theme()
 	_apply_compact_state()
 	if not GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.connect(_on_night_mode_changed)
+	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
+	if not resized.is_connected(_apply_safe_layout):
+		resized.connect(_apply_safe_layout)
+	_apply_safe_layout()
 
 
 func _exit_tree() -> void:
+	set_process(false)
 	if GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.disconnect(_on_night_mode_changed)
+	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		set_process(false)
+		return
+	_update_keyboard_avoidance()
 
 
 func _sync_theme() -> void:
@@ -76,15 +96,38 @@ func open_for(p: Dictionary) -> void:
 	_input.text = cur_nick
 	_update_counter(cur_nick)
 	_reset_btn.disabled = cur_nick.strip_edges().is_empty()
+	_last_kb_margin = 0
+	if is_instance_valid(_orig_lbl):
+		_orig_lbl.visible = true
+	if is_instance_valid(_hint_row):
+		_hint_row.visible = true
+	_apply_safe_layout()
 	visible = true
 	_input.grab_focus()
 	_input.caret_column = _input.text.length()
+	set_process(Platform.is_phone())
+	_update_keyboard_avoidance()
 
 
 func close_dialog() -> void:
+	set_process(false)
+	_last_kb_margin = 0
+	if is_instance_valid(_orig_lbl):
+		_orig_lbl.visible = true
+	if is_instance_valid(_hint_row):
+		_hint_row.visible = true
+	if is_instance_valid(_input) and _input.has_focus():
+		_input.release_focus()
+	_apply_safe_layout()
 	if visible:
 		visible = false
 		closed.emit()
+
+
+func set_virtual_keyboard_height_override(px: int) -> void:
+	_kb_height_override = px
+	if visible:
+		_update_keyboard_avoidance()
 
 
 func handle_back() -> bool:
@@ -105,10 +148,18 @@ func _ensure_built() -> void:
 		return
 	_built = true
 
+	_safe_pad = MarginContainer.new()
+	_safe_pad.name = "SafeArea"
+	_safe_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_safe_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_safe_pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_safe_pad)
+
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(center)
+	_safe_pad.add_child(center)
 
 	_card = PanelContainer.new()
 	_card.name = "RenameCard"
@@ -160,23 +211,25 @@ func _ensure_built() -> void:
 	_input.clear_button_enabled = true
 	_input.text_changed.connect(_on_text_changed)
 	_input.text_submitted.connect(_on_text_submitted)
+	_input.focus_entered.connect(_update_keyboard_avoidance)
+	_input.focus_exited.connect(_update_keyboard_avoidance)
 	vb.add_child(_input)
 
-	var hint_row := HBoxContainer.new()
-	hint_row.add_theme_constant_override("separation", 8)
-	vb.add_child(hint_row)
+	_hint_row = HBoxContainer.new()
+	_hint_row.add_theme_constant_override("separation", 8)
+	vb.add_child(_hint_row)
 
 	var rule_lbl := Label.new()
 	rule_lbl.theme_type_variation = &"DimLabel"
 	rule_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rule_lbl.text = "Оставь пустым, чтобы вернуть исходное имя."
 	rule_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_row.add_child(rule_lbl)
+	_hint_row.add_child(rule_lbl)
 
 	_counter_lbl = Label.new()
 	_counter_lbl.theme_type_variation = &"DimLabel"
 	_counter_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_row.add_child(_counter_lbl)
+	_hint_row.add_child(_counter_lbl)
 
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation", 8)
@@ -208,9 +261,68 @@ func _ensure_built() -> void:
 	actions.add_child(_save_btn)
 
 
+func _on_safe_margins_changed(_m: Vector4i) -> void:
+	_apply_safe_layout()
+
+
+func _get_virtual_keyboard_height() -> int:
+	if _kb_height_override >= 0:
+		return _kb_height_override
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return 0
+	return DisplayServer.virtual_keyboard_get_height()
+
+
+func _update_keyboard_avoidance() -> void:
+	if not _built:
+		return
+	var kb_margin: int = 0
+	if Platform.is_phone() and visible and is_instance_valid(_input) and _input.has_focus():
+		var kb_px: int = _get_virtual_keyboard_height()
+		if kb_px > 0:
+			var vp_sz: Vector2 = get_viewport_rect().size
+			var win_sz: Vector2i = DisplayServer.window_get_size()
+			var kb_vp: float = float(kb_px) / maxf(UiWindow.ui_scale, 1.0)
+			if DisplayServer.get_name() != "headless" and win_sz.y > 0 and vp_sz.y > 0.0:
+				kb_vp = float(kb_px) * (vp_sz.y / float(win_sz.y))
+			if vp_sz.y > 0.0:
+				kb_vp = minf(kb_vp, vp_sz.y * 0.72)
+			kb_margin = int(ceil(kb_vp)) + 12
+	var safe: Vector4i = UiWindow.safe_margins
+	var bot: int = maxi(safe.w, kb_margin)
+	var vp_h: float = get_viewport_rect().size.y
+	var avail_h: float = vp_h - float(safe.y + bot)
+	var tight: bool = kb_margin > 0 and avail_h > 0.0 and avail_h < 280.0
+	if is_instance_valid(_orig_lbl):
+		_orig_lbl.visible = not tight
+	if is_instance_valid(_hint_row):
+		_hint_row.visible = not tight
+	if kb_margin != _last_kb_margin:
+		_last_kb_margin = kb_margin
+		_apply_safe_layout()
+
+
+func _apply_safe_layout() -> void:
+	if not _built:
+		return
+	var m: Vector4i = UiWindow.safe_margins
+	if is_instance_valid(_safe_pad):
+		_safe_pad.add_theme_constant_override("margin_left", m.x)
+		_safe_pad.add_theme_constant_override("margin_top", m.y)
+		_safe_pad.add_theme_constant_override("margin_right", m.z)
+		_safe_pad.add_theme_constant_override("margin_bottom", maxi(m.w, _last_kb_margin))
+	var vp_w: float = get_viewport_rect().size.x
+	var base_w: float = 460.0 if _compact else 520.0
+	if vp_w > 0.0:
+		var safe_w: float = maxf(280.0, vp_w - float(m.x + m.z))
+		_card.custom_minimum_size = Vector2(minf(base_w, maxf(280.0, safe_w - 24.0)), 0.0)
+	else:
+		_card.custom_minimum_size = Vector2(base_w, 0.0)
+
+
 func _apply_compact_state() -> void:
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
-	_card.custom_minimum_size = Vector2(460.0 if _compact else 520.0, 0.0)
+	_apply_safe_layout()
 	_close_btn.custom_minimum_size = Vector2(btn_h, btn_h)
 	_input.custom_minimum_size = Vector2(0.0, btn_h)
 	_reset_btn.custom_minimum_size = Vector2(140.0, btn_h)

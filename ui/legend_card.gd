@@ -72,6 +72,7 @@ static func _get_silhouette_mat() -> ShaderMaterial:
 
 
 func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	text = ""
 	_lock_icon.texture = UiIcons.get_icon("lock")
 	_owned_crown.texture = UiIcons.get_icon("crown")

@@ -101,6 +101,7 @@ func _ensure_nodes() -> void:
 	if _nodes_bound:
 		return
 	_nodes_bound = true
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	var occ: String = "VBox/OccupiedBox"
 	var row: String = occ + "/MiniCardBtn/CardMargin/Row"
 	_occupied_box = get_node(occ) as VBoxContainer
@@ -124,6 +125,8 @@ func _ensure_nodes() -> void:
 	_prev_btn.tooltip_text = "Поставить раньше в очереди выхода в бой"
 	_next_btn.tooltip_text = "Поставить позже в очереди выхода в бой"
 	_remove_btn.tooltip_text = "Убрать персонажа из команды"
+	for b: Control in [_mini_btn, _prev_btn, _next_btn, _remove_btn]:
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _on_mini_pressed() -> void:

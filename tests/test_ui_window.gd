@@ -87,3 +87,62 @@ func test_safe_area_margin_math() -> void:
 		Rect2i(800, 0, 480, 820), Vector2i(0, 0), Vector2i(1280, 820), Vector2(1280.0, 820.0)
 	)
 	eq(clamped_m.x, 320, "excessive inset clamped to 25% of viewport width")
+
+
+func test_parse_safe_area_arg() -> void:
+	eq(
+		UI_WINDOW_SCRIPT.parse_safe_area_arg("96,0,96,0"),
+		Vector4i(96, 0, 96, 0),
+		"valid safe area arg parsed"
+	)
+	eq(
+		UI_WINDOW_SCRIPT.parse_safe_area_arg(" 12 , 24 , 36 , 48 "),
+		Vector4i(12, 24, 36, 48),
+		"spaces around numbers trimmed"
+	)
+	eq(
+		UI_WINDOW_SCRIPT.parse_safe_area_arg("0,0,0,0"),
+		Vector4i.ZERO,
+		"all zeros valid"
+	)
+	eq(
+		UI_WINDOW_SCRIPT.parse_safe_area_arg("-1,0,0,0"),
+		Vector4i(-1, -1, -1, -1),
+		"negative number rejected"
+	)
+	eq(
+		UI_WINDOW_SCRIPT.parse_safe_area_arg("10,20,30"),
+		Vector4i(-1, -1, -1, -1),
+		"fewer than 4 values rejected"
+	)
+	eq(
+		UI_WINDOW_SCRIPT.parse_safe_area_arg("10,abc,30,40"),
+		Vector4i(-1, -1, -1, -1),
+		"non-integer rejected"
+	)
+	eq(
+		UI_WINDOW_SCRIPT.parse_safe_area_arg(""),
+		Vector4i(-1, -1, -1, -1),
+		"empty string rejected"
+	)
+
+
+func test_symmetric_horizontal_safe_margins() -> void:
+	eq(
+		UI_WINDOW_SCRIPT.symmetrize_horizontal(Vector4i(96, 8, 12, 24)),
+		Vector4i(96, 8, 96, 24),
+		"symmetrize_horizontal mirrors larger left inset to right"
+	)
+	eq(
+		UI_WINDOW_SCRIPT.symmetrize_horizontal(Vector4i(0, 10, 72, 16)),
+		Vector4i(72, 10, 72, 16),
+		"symmetrize_horizontal mirrors larger right inset to left"
+	)
+	var sym_m: Vector4i = UI_WINDOW_SCRIPT.compute_safe_margins(
+		Rect2i(120, 0, 2220, 1032),
+		Vector2i(0, 0),
+		Vector2i(2400, 1080),
+		Vector2(1200.0, 540.0),
+		true
+	)
+	eq(sym_m, Vector4i(60, 0, 60, 24), "phone compute_safe_margins makes left == right == max(l,r)")

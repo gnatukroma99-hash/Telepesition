@@ -697,6 +697,8 @@ func _start_hitstop(dur_sec: float) -> void:
 	if end_usec > _hitstop_end_usec:
 		_hitstop_end_usec = end_usec
 	_stage.get_tree().create_timer(dur_sec, true, false, true).timeout.connect(func() -> void:
+		if not is_instance_valid(_stage) or not _stage.can_process():
+			return
 		if _hitstop_active and Time.get_ticks_usec() >= _hitstop_end_usec:
 			end_hitstop()
 	)

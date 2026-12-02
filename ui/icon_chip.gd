@@ -4,13 +4,23 @@ extends PanelContainer
 
 const DEFAULT_ICON_SIZE: int = 24
 const MIN_CHIP_HEIGHT: int = 32
+const TOUCH_DRAG_SLOP_PX: float = 18.0
 
 var _icon_size: int = DEFAULT_ICON_SIZE
 var _clickable: bool = false
+var _touch_active: bool = false
+var _touch_index: int = -1
+var _touch_pos: Vector2 = Vector2.ZERO
+var _touch_canceled: bool = false
 
 
 func _ready() -> void:
 	_ensure_nodes()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_SCROLL_BEGIN:
+		_touch_canceled = true
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -18,14 +28,30 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		if (
+			mb.device != InputEvent.DEVICE_ID_EMULATION
+			and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+		):
 			UiFx.show_tooltip(self)
 			accept_event()
 	elif event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
-		if st.pressed and st.device != InputEvent.DEVICE_ID_EMULATION:
-			UiFx.show_tooltip(self)
-			accept_event()
+		if st.device != InputEvent.DEVICE_ID_EMULATION:
+			if st.pressed:
+				_touch_active = true
+				_touch_index = st.index
+				_touch_pos = st.position
+				_touch_canceled = false
+			elif _touch_active and st.index == _touch_index:
+				_touch_active = false
+				if not _touch_canceled and st.position.distance_to(_touch_pos) <= TOUCH_DRAG_SLOP_PX:
+					UiFx.show_tooltip(self)
+					accept_event()
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event
+		if _touch_active and sd.index == _touch_index:
+			if sd.position.distance_to(_touch_pos) > TOUCH_DRAG_SLOP_PX:
+				_touch_canceled = true
 
 
 func set_clickable(on: bool) -> void:

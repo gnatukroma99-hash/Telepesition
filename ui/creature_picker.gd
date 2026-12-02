@@ -17,6 +17,7 @@ var _el_filter: int = -1
 var _compact: bool = false
 var _built: bool = false
 
+var _safe_pad: MarginContainer
 var _card: PanelContainer
 var _title_lbl: Label
 var _count_lbl: Label
@@ -37,14 +38,19 @@ func _ready() -> void:
 	_apply_theme()
 	if not GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.connect(_on_night_mode_changed)
+	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
 	if not resized.is_connected(_on_resized):
 		resized.connect(_on_resized)
+	_apply_safe_margins(UiWindow.safe_margins)
 	_apply_compact()
 
 
 func _exit_tree() -> void:
 	if GameData.night_mode_changed.is_connected(_on_night_mode_changed):
 		GameData.night_mode_changed.disconnect(_on_night_mode_changed)
+	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -75,6 +81,8 @@ func open(slot: int, current_uid: int, other_uid: int) -> void:
 
 
 func close() -> void:
+	if is_instance_valid(_sort_filter_bar) and _sort_filter_bar.has_method("close_popup"):
+		_sort_filter_bar.call("close_popup")
 	if not visible:
 		return
 	visible = false
@@ -88,6 +96,9 @@ func is_open() -> bool:
 func handle_back() -> bool:
 	if not visible:
 		return false
+	if is_instance_valid(_sort_filter_bar) and _sort_filter_bar.has_method("handle_back"):
+		if bool(_sort_filter_bar.call("handle_back")):
+			return true
 	close()
 	return true
 
@@ -108,11 +119,19 @@ func _ensure_ui() -> void:
 	_built = true
 	theme_type_variation = &"OverlayPanel"
 
+	_safe_pad = MarginContainer.new()
+	_safe_pad.name = "SafeArea"
+	_safe_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_safe_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_safe_pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_safe_pad)
+
 	var center := CenterContainer.new()
 	center.name = "Center"
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(center)
+	_safe_pad.add_child(center)
 
 	_card = PanelContainer.new()
 	_card.name = "PickerCard"
@@ -183,6 +202,7 @@ func _ensure_ui() -> void:
 	var scroll_pad := MarginContainer.new()
 	scroll_pad.name = "ScrollPad"
 	scroll_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_pad.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll_pad.add_theme_constant_override("margin_left", 6)
 	scroll_pad.add_theme_constant_override("margin_right", 6)
 	scroll_pad.add_theme_constant_override("margin_top", 6)
@@ -192,6 +212,7 @@ func _ensure_ui() -> void:
 	var scroll_vb := VBoxContainer.new()
 	scroll_vb.name = "ScrollContent"
 	scroll_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_vb.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll_vb.add_theme_constant_override("separation", 8)
 	scroll_pad.add_child(scroll_vb)
 
@@ -199,6 +220,7 @@ func _ensure_ui() -> void:
 	_grid.name = "CardsGrid"
 	_grid.columns = 3
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	_grid.add_theme_constant_override("h_separation", 10)
 	_grid.add_theme_constant_override("v_separation", 10)
 	scroll_vb.add_child(_grid)
@@ -308,16 +330,34 @@ func _on_resized() -> void:
 		_update_grid_columns()
 
 
+func _on_safe_margins_changed(m: Vector4i) -> void:
+	_apply_safe_margins(m)
+
+
+func _apply_safe_margins(m: Vector4i) -> void:
+	if not is_instance_valid(_safe_pad):
+		return
+	_safe_pad.add_theme_constant_override("margin_left", m.x)
+	_safe_pad.add_theme_constant_override("margin_top", m.y)
+	_safe_pad.add_theme_constant_override("margin_right", m.z)
+	_safe_pad.add_theme_constant_override("margin_bottom", m.w)
+	if visible:
+		_sync_card_size()
+
+
 func _sync_card_size() -> void:
 	if not is_instance_valid(_card):
 		return
 	var vp: Vector2 = get_viewport_rect().size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		return
+	var safe: Vector4i = UiWindow.safe_margins
+	var avail_w: float = maxf(280.0, vp.x - float(safe.x + safe.z))
+	var avail_h: float = maxf(240.0, vp.y - float(safe.y + safe.w))
 	var pad_x: float = 24.0 if _compact else 56.0
 	var pad_y: float = 20.0 if _compact else 48.0
-	var target_w: float = minf(1040.0, maxf(320.0, vp.x - pad_x))
-	var target_h: float = minf(700.0, maxf(320.0, vp.y - pad_y))
+	var target_w: float = minf(1040.0, maxf(280.0, avail_w - pad_x))
+	var target_h: float = minf(700.0, maxf(240.0, avail_h - pad_y))
 	_card.custom_minimum_size = Vector2(target_w, target_h)
 	_update_grid_columns()
 

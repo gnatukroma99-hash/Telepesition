@@ -58,6 +58,13 @@ func _ready() -> void:
 	]
 	_team_icon.texture = UiIcons.get_icon("team")
 	_roster_icon.texture = UiIcons.get_icon("tab_home")
+	for ctrl: Control in [
+		$Content/TeamCard as Control,
+		$Content/RosterSection/RosterHeader/RosterCountChip as Control,
+		_empty_filter_box,
+		_clear_filter_btn,
+	]:
+		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
 	_hero_panel.set_holo_material(holo_mat)
 	_configure_release_dialog()
 	_connect_ui_signals()

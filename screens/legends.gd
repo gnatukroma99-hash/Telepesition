@@ -34,6 +34,8 @@ func _ready() -> void:
 	_art_btn.icon = UltButton.sized_icon(UiIcons.get_icon("art"), 22)
 	_model_btn.tooltip_text = "Показать модели Высших легенд"
 	_art_btn.tooltip_text = "Показать коллекционные арты Высших легенд"
+	_model_btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	_art_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	_mode_group = ButtonGroup.new()
 	_model_btn.button_group = _mode_group

@@ -111,6 +111,13 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   foreground only (no monochrome -> no Godot robot in themed icons; launcher option does not exist in 4.3),
   Android 12 splash uses our foreground, GodotAppMainTheme sets no cutout mode (system letterboxes the cutout).
   README_ANDROID.txt = the user's instructions (spec line 218).
+  B PASS (particles via particle_count, battle pause = BattleArena subtree PROCESS_MODE_DISABLED + _process-driven
+  _wait/_wait_skippable instead of SceneTreeTimers, 2-frame resume, arena back levels, key hints, compact skill
+  buttons 74 px); review: Back on a PRACTICE result started a new practice (again_pressed) -> sent B a fix (Back on
+  any result = prep, lost trial = prep with that trial; never a fight). U PASS (reveal split 805+339 ui/reveal_fx.gd,
+  back everywhere, MOUSE_FILTER_PASS touch scrolling, rename above the keyboard, safe-area wrappers, smoke_12 58
+  checks). U's workaround to REMOVE after S sets main.gd content_box PASS: screens/home.gd:69-70 and
+  screens/legends.gd:39-40 (`if get_parent() is Control and ... "ContentStage": ... MOUSE_FILTER_PASS`).
 - 3 history (user «дальше»). Branch wip/stage3-agents, contract .tools/stage3_contract.md + GameData.display_name/
   nick (c4559d1, 97 tests OK). Phase 1 (Neon xhigh): D data ses_dce990950ffeDEDvYMqkG5JaHY, P portraits/theme/icons
   ses_dce98ce1dffeyIujLyBhzbGc1e, B battle UI ses_dce9899f7ffepVSBep6JH91v49. Phase 2 after D+P «PHASE 1 DONE»:

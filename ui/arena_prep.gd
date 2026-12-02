@@ -90,8 +90,9 @@ func bind(team_units: Array, enemies: Array, trial_idx: int = -1) -> void:
 
 	_can_fight = not team_units.is_empty() and not enemies.is_empty()
 	_fight_btn.disabled = not _can_fight
+	var fight_tip: String = "Начать бой" if Platform.is_phone() else "Начать бой (Enter / Пробел)"
 	_fight_btn.tooltip_text = (
-		"Начать бой (Enter / Пробел)" if _can_fight
+		fight_tip if _can_fight
 		else "Добавь персонажей в команду в Супердоме"
 	)
 	var done_n: int = GameData.trials_done.size()

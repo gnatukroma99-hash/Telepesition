@@ -8,6 +8,7 @@ const MIN_WINDOW_SIZE: Vector2i = Vector2i(1024, 640)
 const SMALL_DIAGONAL_INCHES: float = 7.0
 const SCALE_SMALL_MIN: float = 1.3
 const SCALE_SMALL_MAX: float = 1.5
+const SAFE_AREA_POLL_SEC: float = 1.0
 const NIGHT_THEME_PATH: String = "res://ui/theme.tres"
 const DAY_THEME_PATH: String = "res://ui/theme_light.tres"
 
@@ -20,6 +21,8 @@ var _cli_scale: float = 0.0
 var _cli_safe_area: Vector4i = Vector4i(-1, -1, -1, -1)
 var _override_compact: Variant = null
 var _override_scale: float = 0.0
+var _override_safe_area: Vector4i = Vector4i(-1, -1, -1, -1)
+var _safe_poll_accum: float = 0.0
 var _night_theme: Theme
 var _day_theme: Theme
 
@@ -27,6 +30,7 @@ var _day_theme: Theme
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_parse_user_args()
+	set_process(not _is_headless() and OS.has_feature("mobile"))
 	if not _is_headless() and not OS.has_feature("mobile"):
 		DisplayServer.window_set_min_size(MIN_WINDOW_SIZE)
 	if not Settings.changed.is_connected(_on_settings_changed):
@@ -39,6 +43,19 @@ func _ready() -> void:
 	apply_theme(GameData.night_mode)
 	_apply_fullscreen(Settings.fullscreen)
 	recompute()
+
+
+func _process(delta: float) -> void:
+	_safe_poll_accum += delta
+	if _safe_poll_accum < SAFE_AREA_POLL_SEC:
+		return
+	_safe_poll_accum = 0.0
+	_update_safe_margins()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_update_safe_margins()
 
 
 func _exit_tree() -> void:
@@ -86,7 +103,23 @@ func set_override(compact_override: Variant = null, scale_override: float = 0.0)
 func clear_override() -> void:
 	_override_compact = null
 	_override_scale = 0.0
+	_override_safe_area = Vector4i(-1, -1, -1, -1)
 	recompute()
+
+
+## Test / preview hook: override safe_margins directly (viewport px, used as given).
+func set_safe_area_override(margins: Vector4i) -> void:
+	_override_safe_area = margins
+	_update_safe_margins()
+
+
+func clear_safe_area_override() -> void:
+	_override_safe_area = Vector4i(-1, -1, -1, -1)
+	_update_safe_margins()
+
+
+func refresh_safe_margins() -> void:
+	_update_safe_margins()
 
 
 func recompute() -> void:
@@ -157,11 +190,17 @@ static func compute_layout_profile(
 	}
 
 
+static func symmetrize_horizontal(margins: Vector4i) -> Vector4i:
+	var side: int = maxi(margins.x, margins.z)
+	return Vector4i(side, margins.y, side, margins.w)
+
+
 static func compute_safe_margins(
 	safe_area: Rect2i,
 	window_pos: Vector2i,
 	window_size: Vector2i,
-	viewport_size: Vector2
+	viewport_size: Vector2,
+	symmetric_x: bool = false
 ) -> Vector4i:
 	if (
 		window_size.x <= 0 or window_size.y <= 0
@@ -181,12 +220,13 @@ static func compute_safe_margins(
 	var sy: float = viewport_size.y / float(window_size.y)
 	var max_x: int = int(floor(viewport_size.x * 0.25))
 	var max_y: int = int(floor(viewport_size.y * 0.25))
-	return Vector4i(
+	var out := Vector4i(
 		mini(int(ceil(float(raw_l) * sx)), max_x),
 		mini(int(ceil(float(raw_t) * sy)), max_y),
 		mini(int(ceil(float(raw_r) * sx)), max_x),
 		mini(int(ceil(float(raw_b) * sy)), max_y)
 	)
+	return symmetrize_horizontal(out) if symmetric_x else out
 
 
 func _parse_user_args() -> void:
@@ -245,7 +285,9 @@ func _apply_fullscreen(on: bool) -> void:
 
 func _update_safe_margins() -> void:
 	var new_margins: Vector4i = Vector4i.ZERO
-	if _cli_safe_area.x >= 0:
+	if _override_safe_area.x >= 0:
+		new_margins = _override_safe_area
+	elif _cli_safe_area.x >= 0:
 		new_margins = _cli_safe_area
 	elif not _is_headless() and OS.has_feature("mobile"):
 		var root: Window = get_tree().root
@@ -254,7 +296,7 @@ func _update_safe_margins() -> void:
 			var win_pos: Vector2i = DisplayServer.window_get_position()
 			var win_sz: Vector2i = DisplayServer.window_get_size()
 			var vp_sz: Vector2 = root.get_visible_rect().size
-			new_margins = compute_safe_margins(safe_area, win_pos, win_sz, vp_sz)
+			new_margins = compute_safe_margins(safe_area, win_pos, win_sz, vp_sz, true)
 	if new_margins != safe_margins:
 		safe_margins = new_margins
 		safe_margins_changed.emit(safe_margins)
