@@ -89,7 +89,20 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   Carry-over: ui/reveal_overlay.gd 998 lines (split before stage 4 touches the reveal); Tubby3D/Legend3D setup()
   twice in one frame frees meshes GLES3 still draws (make it safe); compact battle plate names ellipsize (OK);
   practice energy 100 both sides (user choice pending).
-- 7 IN PROGRESS (user «дальше», 2026-12-02). Branch wip/stage7-agents, contract .tools/stage7_contract.md.
+- 7 DONE (merge c4eb373 on main, 2026-12-02). APK Downloads\telepuztopia-1.0-1.apk (30.1 MB, code 1, signed
+  CN=Telepuztopia SHA-256 74420b32..., 571 entries), zip Downloads\tubbytopia_stage7.zip (3.7 MB / 441 entries; fresh
+  import: 1 «Safe save failed» (Defender, harmless as in stage 3), 200 frames 0 errors, reopen 0 errors).
+  Full check: import/run/winrun, 12 smoke (numeric order now), 128 tests (balance 64 % / 61 %), 21 shot scenes,
+  gdlint 0 (scripts/tests/ui/screens; .tools/smoke has 38 old+new long-line issues, never in lint scope).
+  Final export once failed with «Не удалось распаковать временный невыровненный APK» (Defender held
+  %LOCALAPPDATA%\Godot\tmpexport-unaligned*.apk while a zip check ran in parallel) -> build_apk.ps1 retries once.
+  NEXT: stage 4 after the user's «дальше» (spec line 156); rebuild the APK at the end of EVERY later stage:
+  `.tools\build_apk.ps1 -Bump -Out $env:USERPROFILE\Downloads\telepuztopia-1.0-<code>.apk` (commit the preset bump).
+  Carry-over: the phone checklist (spec 219-224) is the user's (no device on adb, emulator needs admin: offer);
+  Godot 4.3 GL Compatibility compiles shaders on first use -> possible first-time hitches on phones (consider a
+  warm-up in stage 4/5); Tubby3D/Legend3D setup() twice in one frame (general fix still pending); compact battle
+  plate names ellipsize (OK); practice energy 100 both sides (user choice pending).
+- 7 history (user «дальше», 2026-12-02). Branch wip/stage7-agents, contract .tools/stage7_contract.md.
   Toolchain installed (user folders, no admin): JDK C:\Users\HomePC\AppData\Local\Programs\Temurin\jdk-17.0.21.1+2,
   Android SDK C:\Users\HomePC\AppData\Local\Android\Sdk (cmdline-tools latest, platform-tools, build-tools 34.0.0;
   Android SDK licenses accepted by sdkmanager), Godot 4.3 templates %APPDATA%\Godot\export_templates\4.3.stable

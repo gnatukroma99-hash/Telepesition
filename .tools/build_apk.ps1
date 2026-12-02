@@ -117,7 +117,18 @@ if ($script:lastExit -ne 0) {
     Invoke-Godot 'import_retry' @('--headless', '--path', $tmp, '--import')
 }
 $exportFlag = if ($DebugBuild) { '--export-debug' } else { '--export-release' }
+$exportStart = Get-Date
 Invoke-Godot 'export' @('--headless', '--path', $tmp, $exportFlag, 'Android', $Out)
+if (-not (Test-Path $Out)) {
+    # Windows Defender can hold Godot's fresh temporary APK (%LOCALAPPDATA%\Godot\tmpexport-*.apk) while it
+    # scans it: "Could not unzip temporary unaligned APK". Drop this run's leftovers and retry once.
+    "  export failed, retrying once in 15 s"
+    Start-Sleep -Seconds 15
+    Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Godot') -Filter 'tmpexport*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -ge $exportStart } | Remove-Item -Force -ErrorAction SilentlyContinue
+    $script:failed = $false
+    Invoke-Godot 'export_retry' @('--headless', '--path', $tmp, $exportFlag, 'Android', $Out)
+}
 Remove-Item Env:\GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD -ErrorAction SilentlyContinue
 if (-not (Test-Path $Out)) { "APK NOT CREATED"; $script:failed = $true }
 else {
