@@ -26,6 +26,8 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 ## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
 - Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
 - Fallback: `claude-agent/opus#high`. So far Neon handled everything.
+- Stage 5 = TRIAL of `omniai/gpt-6.2-sol#max` instead of Neon (user added the OmniAI provider: «если результаты не
+  хуже, продолжим на Соле»). Compare quality/speed with stage 4 (Neon) in the stage 5 report; xhigh if max is slow.
 - Last session ids (may not survive): A ses_de1ed31b9ffec3fDAgLQn5EPHt (battle/game_data/main/Settings/
   CreatureView), B ses_de1ecf2d7ffepmS51ChKvNpjFy (rig/fx/UI/Tubby3D+shaders), D ses_de1d6e167ffeWAvhmHx19gJrM9
   (game_data/balance), M ses_de1a2f32fffe1beIfCm4vX5SZ6 (Blender kit). New sessions need full context.
@@ -98,6 +100,12 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
+- 5 IN PROGRESS. Branch wip/stage5-agents, contract .tools/stage5_contract.md; orchestrator commit cba107f: shared
+  scripts/creature_look.gd (CreatureLook.details: tier signal II shine / III wings|cloak by uid parity / IV crown +
+  small ring, max 3 big extras, look_small < 120 px hides ring + cloak) + scripts/color_mix.gd (OKLab) + 7 tests
+  (155 total). Agents on omniai/gpt-6.2-sol#max: R 2D rig ses_dc445380bffeMwneLGWX8RoKOY, M colours/3D/portraits/
+  2D arena backdrop ses_dc44513eaffeh5EdxrXhqE7d0H, K ArtCard + holo ses_dc444f1f4ffeucYoxbcti1uD7m.
+  Audit: «Производительность» (bake portraits) already done in stage 3; 3D arena already tinted + vignette.
 - 4 history (user «дальше» after stage 7). Branch wip/stage4-agents, contract .tools/stage4_contract.md
   (R rigs 2D+3D, E effects/UI juice, B battle integration in 2 phases). Audit: 3D beats/KO dissolve/status loops/
   victory happy/reveal (line 177) exist; missing: 2D rig items (inertia idle, antenna spring, gaze, phase jump,
