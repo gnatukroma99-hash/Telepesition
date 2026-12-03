@@ -101,6 +101,12 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
+- 6А IN PROGRESS (user «дальше» after stage 5). Branch wip/stage6a-agents, contract .tools/stage6a_contract.md
+  (eac3571). Audit: buses Music/SFX + Settings sound/music/vibration toggles + Settings.vibrate (mobile only) +
+  VIBRATE permission existed; no sounds/music at all; battle keys go through actions (joypad events added in code
+  work without touching battle_arena.gd). Agents on omniai/gpt-6.2-sol#xhigh: A sounds + music + call sites
+  ses_dc2d54506ffeNkQ8MTuiudP4Wz, G gamepad + focus + joypad rumble ses_dc2d5280effe0btNOdBiy0mwzJ.
+  After 6А: report + APK -Bump (code 4); A exports .wav to <shots>/sounds -> copy to Downloads for the user.
 - 5 DONE (merge 7a25f2f on main + d4f0230 preset code 3). APK Downloads\telepuztopia-1.0-3.apk (30.2 MB, code 3,
   same key), zip Downloads\tubbytopia_stage5.zip (3.8 MB / 466 entries). Full check: everything 0/0 except
   smoke_9_consts (guard needed the deliberate SAVE_VERSION 3 -> CHANGED map) and shot_stage5_arena2d (read

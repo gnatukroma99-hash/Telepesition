@@ -232,6 +232,7 @@ func show_reveal(
 	_sync_layout()
 
 	if instant:
+		_play_reveal_sound()
 		_enter_final(true)
 		return
 	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.56)
@@ -542,6 +543,7 @@ func _enter_final(instant: bool) -> void:
 		_child_view.play("happy")
 
 	if not instant:
+		_play_reveal_sound()
 		if bool(_child.get("supreme", false)) or _rarity >= 5:
 			Settings.vibrate(40)
 		_fx.spawn_burst(
@@ -562,6 +564,10 @@ func _enter_final(instant: bool) -> void:
 		_result_card.modulate = Color.WHITE
 		set_process(not _app_paused and (_fx.rays_alpha > 0.005 or _fx.has_particles()))
 	_fx.queue_redraw(true, false)
+
+
+func _play_reveal_sound() -> void:
+	Sfx.play("reveal_%d" % (5 if bool(_child.get("supreme", false)) else _rarity))
 
 
 func _bind_parent_portraits() -> void:

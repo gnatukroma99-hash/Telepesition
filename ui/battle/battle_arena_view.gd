@@ -290,6 +290,7 @@ static func refresh_moves(a: BattleArena) -> void:
 	if not is_instance_valid(a.moves_box):
 		return
 	if a.over or a.pl_team.is_empty() or a.en_team.is_empty():
+		a.moves_box.set_meta(&"turn_ready", false)
 		for btn: SkillButton in a._skill_buttons:
 			btn.visible = false
 		if is_instance_valid(a.ult_btn):
@@ -312,6 +313,10 @@ static func refresh_moves(a: BattleArena) -> void:
 		else:
 			btn.visible = false
 	update_ult_button(a, pl)
+	var turn_ready: bool = not a.busy
+	if turn_ready and not bool(a.moves_box.get_meta(&"turn_ready", false)) and a.is_inside_tree():
+		a.get_tree().call_group(&"gamepad_nav", &"focus_turn", a.moves_box)
+	a.moves_box.set_meta(&"turn_ready", turn_ready)
 
 
 static func _plate_size(plate: HpPlate) -> Vector2:

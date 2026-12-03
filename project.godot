@@ -20,6 +20,7 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 
 GameData="*res://scripts/game_data.gd"
 Settings="*res://scripts/settings.gd"
+Sfx="*res://scripts/audio/sfx.gd"
 TweenFX="*res://addons/TweenFX/TweenFX.gd"
 UiFx="*res://ui/ui_fx.gd"
 UiWindow="*res://ui/ui_window.gd"

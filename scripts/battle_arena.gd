@@ -61,6 +61,7 @@ var _aborted: bool = false
 var _celebrating: bool = false
 var _paused: bool = false
 var _paused_had_speed: bool = false
+var _owns_battle_music: bool = false
 var _wait_active: bool = false
 var _wait_skippable_mode: bool = false
 var _wait_rem: float = 0.0
@@ -106,6 +107,7 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
 		restore_battle_speed()
+		_end_battle_music()
 	elif what in [NOTIFICATION_EXIT_TREE, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_PREDELETE]:
 		restore_battle_speed()
 
@@ -238,6 +240,7 @@ func restore_battle_speed() -> void:
 
 
 func abort_battle() -> void:
+	_end_battle_music()
 	_aborted = true
 	_celebrating = false
 	_clear_fx_transient()
@@ -248,6 +251,12 @@ func abort_battle() -> void:
 			fx.set_battle_paused(false)
 	restore_battle_speed()
 	_finish_wait()
+
+
+func _end_battle_music() -> void:
+	if _owns_battle_music:
+		_owns_battle_music = false
+		Sfx.play_music("home")
 
 
 func is_fast_forwarded() -> bool:
@@ -290,9 +299,12 @@ func start_battle(
 		battle_log.clear_log()
 	if pl_team.is_empty() or en_team.is_empty():
 		over = true
+		_end_battle_music()
 		if is_instance_valid(turn_indicator):
 			turn_indicator.visible = false
 		return
+	_owns_battle_music = true
+	Sfx.play_music("battle")
 	BattleRules.apply_oath_locks(pl_team[pi], en_team[ei])
 	_sync_visuals_to_state()
 	_refresh_stage()
@@ -719,4 +731,5 @@ func _finish_battle(won: bool) -> void:
 	_refresh_stage()
 	_refresh_moves()
 	if wait_ok:
+		_end_battle_music()
 		battle_finished.emit(won, rw)

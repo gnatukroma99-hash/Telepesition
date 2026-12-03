@@ -37,6 +37,7 @@ var reduce_shake: bool = false
 var battery_saver: bool = false
 var home_sort: String = "new"
 var home_filter: int = -1
+var last_joypad_device: int = -1
 
 var _cfg: ConfigFile = ConfigFile.new()
 
@@ -250,8 +251,28 @@ func shake_scale() -> float:
 func vibrate(ms: int) -> void:
 	if not vibration or ms <= 0:
 		return
-	if OS.has_feature("mobile"):
-		Input.vibrate_handheld(ms)
+	var mobile: bool = OS.has_feature("mobile")
+	var pulse: Dictionary = vibration_pulse(ms, mobile, Input.get_connected_joypads())
+	match pulse.get("kind"):
+		"handheld":
+			Input.vibrate_handheld(ms)
+		"joypad":
+			Input.start_joy_vibration(pulse["device"], pulse["weak"], pulse["strong"], pulse["seconds"])
+
+
+## Make the haptic decision independently of the device APIs.
+func vibration_pulse(ms: int, mobile: bool, connected: Array[int]) -> Dictionary:
+	if not vibration or ms <= 0:
+		return {}
+	if mobile:
+		return {"kind": "handheld"}
+	if last_joypad_device < 0 or last_joypad_device not in connected:
+		return {}
+	var strength: float = clampf((float(ms) - 20.0) / 20.0, 0.0, 1.0)
+	return {
+		"kind": "joypad", "device": last_joypad_device, "seconds": float(ms) / 1000.0,
+		"weak": lerpf(0.28, 0.48, strength), "strong": lerpf(0.10, 0.27, strength),
+	}
 
 
 func apply_audio() -> void:

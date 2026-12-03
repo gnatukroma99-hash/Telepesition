@@ -60,6 +60,16 @@ func get_button(tab: String) -> Button:
 	return null
 
 
+func press_neighbor(direction: int) -> void:
+	for i in range(TABS.size()):
+		if str(TABS[i]["id"]) == _active_tab:
+			var next: int = wrapi(i + direction, 0, TABS.size())
+			var button: Button = get_button(str(TABS[next]["id"]))
+			if is_instance_valid(button) and not button.disabled:
+				button.pressed.emit()
+			return
+
+
 func _build_buttons() -> void:
 	for cfg in TABS:
 		var tab_id: String = str(cfg["id"])

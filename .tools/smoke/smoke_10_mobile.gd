@@ -1,6 +1,6 @@
 extends "res://__smoke/smoke_base.gd"
 ## Stage 7 shell & mobile smoke (S):
-## - Back stack via back_pressed(), Esc InputEventKey, and NOTIFICATION_WM_GO_BACK_REQUEST
+## - Back stack via back_pressed(), Esc InputEventKey, NOTIFICATION_WM_GO_BACK_REQUEST and joypad B
 ## - Per-frame double-back guard
 ## - Quit dialog («Выйти?», focus on «Остаться», Back closes, «Выйти» saves + calls quit_handler once)
 ## - APPLICATION_PAUSED / APPLICATION_RESUMED / WM_CLOSE_REQUEST (save + notify all screens + idempotent)
@@ -26,6 +26,8 @@ func _ready() -> void:
 	await _test_back_chain(main, "back_pressed")
 	await _test_back_chain(main, "esc_key")
 	await _test_back_chain(main, "go_back_notification")
+	await _test_back_chain(main, "joypad_b")
+	await _to_pointer_mode()
 	await _test_same_frame_double_back(main)
 	await _test_quit_confirm(main)
 	await _test_pause_resume_and_close(main)
@@ -55,6 +57,21 @@ func _send_back(main, mode: String) -> void:
 			Input.parse_input_event(ev)
 		"go_back_notification":
 			get_tree().root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		"joypad_b":
+			for down: bool in [true, false]:
+				var jb := InputEventJoypadButton.new()
+				jb.device = 0
+				jb.button_index = JOY_BUTTON_B
+				jb.pressed = down
+				Input.parse_input_event(jb)
+
+
+## Any mouse event leaves the controller mode (GamepadNav releases the focus ring).
+func _to_pointer_mode() -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = Vector2(4.0, 4.0)
+	Input.parse_input_event(ev)
+	await frames(2)
 
 
 func _test_back_chain(main, mode: String) -> void:
@@ -96,10 +113,18 @@ func _test_back_chain(main, mode: String) -> void:
 	_send_back(main, mode)
 	await frames(2)
 	check(main.quit_dialog.visible, "%s: back #5 on Home opens quit dialog" % mode)
-	check(
-		main.quit_dialog.get_stay_button().has_focus(),
-		"%s: «Остаться» has default focus" % mode
-	)
+	if mode == "joypad_b":
+		check(
+			main.quit_dialog.get_stay_button().has_focus(),
+			"%s: «Остаться» has default focus" % mode
+		)
+	else:
+		# Stage 6А: touch and mouse never show a focus ring, so the dialog opens unfocused;
+		# «Выйти» must never hold the focus (a stray Enter cannot quit).
+		check(
+			not main.quit_dialog.get_quit_button().has_focus(),
+			"%s: «Выйти» has no focus" % mode
+		)
 
 	_send_back(main, mode)
 	await frames(2)
@@ -289,7 +314,8 @@ func _test_safe_area_and_phone_rows(main) -> void:
 	check(Settings.default_quality() == "high", "PC default_quality is high")
 	main.open_settings()
 	await frames(2)
-	check(not main.settings_panel._vibration_row.visible, "PC hides vibration setting row")
+	# Stage 6А: the vibration toggle also drives the gamepad rumble, so the PC shows it too.
+	check(main.settings_panel._vibration_row.visible, "PC shows vibration setting row")
 	check(main.settings_panel._fullscreen_row.visible, "PC shows fullscreen setting row")
 	main.settings_panel.close_panel()
 	Platform.clear_force()

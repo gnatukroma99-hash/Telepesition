@@ -52,10 +52,12 @@ func define_theme() -> void:
 
 	_focus_ring = stylebox_flat({
 		"draw_center": false,
-		"border_color": _c("focus"),
-		"border_": border_width(3),
+		"border_color": Color("#a5f3fc") if _is_night else Color("#0752a4"),
+		"border_": border_width(4),
 		"corner_": corner_radius(UiTokens.R_S + 2),
-		"expand_": expand_margins(2),
+		"expand_": expand_margins(1),
+		"shadow_size": 3,
+		"shadow_color": Color("#192454") if _is_night else Color("#f0fdff"),
 		"anti_aliasing": true,
 		"anti_aliasing_size": 1.0,
 	})
@@ -389,10 +391,6 @@ func _define_base_scroll_and_input() -> void:
 
 	var input_bg: Color = _c("bg") if _is_night else _c("surface")
 	var input_normal: Dictionary = _flat(input_bg, UiTokens.R_S, _c("border"), 2, [14, 10])
-	var input_focus: Dictionary = inherit(input_normal, {
-		"border_color": _c("focus"),
-		"border_": border_width(3),
-	})
 	var input_ro: Dictionary = _flat(
 		_disabled_bg(), UiTokens.R_S, _disabled_border(), 1, [14, 10]
 	)
@@ -410,9 +408,10 @@ func _define_base_scroll_and_input() -> void:
 		"caret_width": 2,
 		"minimum_character_width": 4,
 		"normal": input_normal,
-		"focus": input_focus,
+		"focus": _focus_ring,
 		"read_only": input_ro,
 	})
+	define_variant_style("PointerLineEdit", "LineEdit", {"focus": stylebox_empty({})})
 
 
 func _define_base_windows() -> void:
@@ -705,7 +704,7 @@ func _define_button_variations() -> void:
 
 	var card_foc: Dictionary = inherit(_focus_ring, {
 		"corner_": corner_radius(UiTokens.R_M + 2),
-		"expand_": expand_margins(3),
+		"expand_": expand_margins(1),
 	})
 	var tc_n: Dictionary = _flat(
 		_c("surface_2"), UiTokens.R_M, _c("border"), 2, [16, 12], 8, Vector2(0, 3)
@@ -861,7 +860,7 @@ func _define_rarity_families() -> void:
 	)
 	var card_focus: Dictionary = inherit(_focus_ring, {
 		"corner_": corner_radius(UiTokens.R_M + 2),
-		"expand_": expand_margins(3),
+		"expand_": expand_margins(1),
 	})
 
 	for rar in range(1, 6):
