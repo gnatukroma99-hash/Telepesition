@@ -19,10 +19,9 @@ func _ready() -> void:
 	var screen: Node = main.get_screen("arena")
 	var opponents: Array[Dictionary] = []
 	for i: int in range(3):
-		var p: Dictionary = GameData.make_founder_instance(GameData.FOUNDERS[i])
-		p["lvl"] = 20
-		opponents.append(p)
-	var allies: Array[Dictionary] = [_player(), GameData.roster[8], GameData.roster[7]]
+		opponents.append(_founder(i))
+	# Reserves built here, not read from the roster: earlier scenes of a full check edit the shared save.
+	var allies: Array[Dictionary] = [_player(), _founder(8), _founder(7)]
 	for night: bool in [true, false]:
 		GameData.night_mode = night
 		screen.clear_arena()
@@ -57,6 +56,12 @@ func _ready() -> void:
 	Platform.clear_force()
 	UiWindow.clear_override()
 	finish()
+
+
+func _founder(e: int) -> Dictionary:
+	var p: Dictionary = GameData.make_founder_instance(GameData.FOUNDERS[e])
+	p["lvl"] = 20
+	return p
 
 
 func _player() -> Dictionary:
