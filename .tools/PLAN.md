@@ -26,8 +26,9 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 ## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
 - Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
 - Fallback: `claude-agent/opus#high`. So far Neon handled everything.
-- Stage 5 = TRIAL of `omniai/gpt-6.2-sol#max` instead of Neon (user added the OmniAI provider: «если результаты не
-  хуже, продолжим на Соле»). Compare quality/speed with stage 4 (Neon) in the stage 5 report; xhigh if max is slow.
+- Stage 5 = TRIAL of `omniai/gpt-6.2-sol` instead of Neon (user: «если результаты не хуже, продолжим на Соле»).
+  Verdict: not worse -> implementers from stage 6 on = `omniai/gpt-6.2-sol#xhigh` (#max was overloaded: «Service
+  temporarily unavailable»). If OmniAI is down: ask the user (last time: «Ждать OmniAI», retry timer every 30 min).
 - Last session ids (may not survive): A ses_de1ed31b9ffec3fDAgLQn5EPHt (battle/game_data/main/Settings/
   CreatureView), B ses_de1ecf2d7ffepmS51ChKvNpjFy (rig/fx/UI/Tubby3D+shaders), D ses_de1d6e167ffeWAvhmHx19gJrM9
   (game_data/balance), M ses_de1a2f32fffe1beIfCm4vX5SZ6 (Blender kit). New sessions need full context.
@@ -100,7 +101,18 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
-- 5 IN PROGRESS. Branch wip/stage5-agents, contract .tools/stage5_contract.md; orchestrator commit cba107f: shared
+- 5 DONE (merge 7a25f2f on main + d4f0230 preset code 3). APK Downloads\telepuztopia-1.0-3.apk (30.2 MB, code 3,
+  same key), zip Downloads\tubbytopia_stage5.zip (3.8 MB / 466 entries). Full check: everything 0/0 except
+  smoke_9_consts (guard needed the deliberate SAVE_VERSION 3 -> CHANGED map) and shot_stage5_arena2d (read
+  roster[8] -> builds founders); after the fixes all 12 smoke + that shot rerun green in full order.
+  Sol trial verdict: not worse than Neon (complete work, strict file ownership, real measurements; 3 orchestrator
+  fixes: variant eyes/skin in hybrid_palette, roster-dependent shot, smoke_9 guard). Provider: #max overloaded,
+  one ~70 min outage; xhigh worked. -> stage 6 on omniai/gpt-6.2-sol#xhigh, Neon as the fallback.
+  NEXT: stage 6 group 6А «Звук и отдача» (spec lines 190-193) after the user's «дальше»; report after EACH group
+  (6А, 6Б, 6В, 6Г); APK -Bump at the end of each group? (ask/decide: at least at the end of stage 6).
+  Carry-over: phone checks (heat, first-use shader hitches, new colours of old hybrids); practice energy 100 both
+  sides (user choice pending).
+- 5 history. Branch wip/stage5-agents, contract .tools/stage5_contract.md; orchestrator commit cba107f: shared
   scripts/creature_look.gd (CreatureLook.details: tier signal II shine / III wings|cloak by uid parity / IV crown +
   small ring, max 3 big extras, look_small < 120 px hides ring + cloak) + scripts/color_mix.gd (OKLab) + 7 tests
   (155 total). Agents on omniai/gpt-6.2-sol#max: R 2D rig ses_dc445380bffeMwneLGWX8RoKOY, M colours/3D/portraits/
