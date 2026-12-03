@@ -1,5 +1,5 @@
 extends "res://tests/test_case.gd"
-## Save version 2: migration of real old saves (v0 = original code, v1 = stage 0) and a round trip.
+## Save version 3: migration of v0, v1 and v2 saves and a round trip.
 
 
 func _load_text(txt: String) -> void:
@@ -24,7 +24,7 @@ func _written() -> Dictionary:
 
 func test_tests_use_their_own_save() -> void:
 	ok(GameData.save_path != GameData.SAVE_PATH, "tests never write the player's save")
-	eq(GameData.SAVE_VERSION, 2, "save version 2")
+	eq(GameData.SAVE_VERSION, 3, "save version 3")
 
 
 func test_migrate_v0() -> void:
@@ -35,7 +35,7 @@ func test_migrate_v0() -> void:
 	eq(GameData.trials_done, [], "no trials yet")
 	eq(GameData.pity_count, 0, "pity starts at 0")
 	var s: Dictionary = _written()
-	eq(int(s.get("version", -1)), 2, "rewritten as version 2")
+	eq(int(s.get("version", -1)), 3, "rewritten as version 3")
 	ok(s.has("trials_done") and s.has("pity_count"), "new fields saved")
 
 
@@ -52,6 +52,24 @@ func test_migrate_v1() -> void:
 	eq(int(GameData.roster[0]["xp"]), 50, "xp kept")
 
 
+func test_migrate_v2_only_changes_hybrid_palette() -> void:
+	var old: Dictionary = _fixture("save_v2.json")
+	var expected_roster: Array = old["roster"]
+	(expected_roster[1] as Dictionary).merge(HybridPalette.palette(0, 2, 0), true)
+	(expected_roster[3] as Dictionary).merge(HybridPalette.palette(2, 2, 1), true)
+	var saved: Dictionary = _written()
+	eq(int(saved["version"]), 3, "v2 fixture is written as v3")
+	old["version"] = saved["version"]
+	ok(saved == old, "only the hybrid palette keys and version differ from the fixture")
+	_load_text(JSON.stringify(saved))
+	eq(_written(), saved, "reload is idempotent")
+
+	var current_roster: Array = saved["roster"]
+	current_roster[1]["fur_b"] = "#afcc5a"
+	_load_text(JSON.stringify(saved))
+	eq(_written(), saved, "a v3 save is not recoloured")
+
+
 func test_broken_team_and_lab_repaired() -> void:
 	var d: Dictionary = JSON.parse_string(
 		FileAccess.get_file_as_string("res://tests/fixtures/save_v1.json")
@@ -65,7 +83,7 @@ func test_broken_team_and_lab_repaired() -> void:
 	ok(int(GameData.lab_pair[0]) != int(GameData.lab_pair[1]), "lab pair made distinct")
 
 
-func test_round_trip_v2() -> void:
+func test_round_trip_v3() -> void:
 	var p: Dictionary = GameData.roster[0]
 	GameData.add_xp(p, 400)
 	GameData.trials_done = [0, 1]

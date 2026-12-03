@@ -138,12 +138,9 @@ func _build_showcase_roster() -> Array[Dictionary]:
 		[4, 9, 4, 4, 6, ["halo_glitch"], 2, false, "aurora", "aurora", "twin"],
 	]
 	for s in specs:
-		var e1: int = int(s[0])
-		var e2: int = int(s[1])
-		var f1: Dictionary = GameData.FOUNDERS[e1]
-		var f2: Dictionary = GameData.FOUNDERS[e2]
-		var fur_c: Color = Color(str(f1["fur"])).lerp(Color(str(f2["fur"])), 0.35)
-		out.append({
+		var e1: int = mini(int(s[0]), int(s[1]))
+		var e2: int = maxi(int(s[0]), int(s[1]))
+		var p: Dictionary = {
 			"uid": 200 + out.size(),
 			"name": "Т%d-%s" % [int(s[2]), str(GameData.ELEMENTS[e1]["head"])],
 			"e1": e1,
@@ -152,11 +149,6 @@ func _build_showcase_roster() -> Array[Dictionary]:
 			"rar": int(s[3]),
 			"v": int(s[4]),
 			"lvl": 15 + int(s[2]) * 8,
-			"fur": "#" + fur_c.to_html(false),
-			"fur2": str(f2["fur"]),
-			"hair": str(f2["hair"]),
-			"eye": str(f1["eye"]),
-			"skin": str(f1["skin"]),
 			"ant": str(s[10]),
 			"hat": bool(s[7]),
 			"spooky": int(s[4]) in [3, 5],
@@ -167,7 +159,9 @@ func _build_showcase_roster() -> Array[Dictionary]:
 			"art": "",
 			"supreme": false,
 			"muts": (s[5] as Array).duplicate(),
-		})
+		}
+		p.merge(HybridPalette.palette(e1, e2, int(s[4])))
+		out.append(p)
 
 	# All 5 Supreme Legends
 	for key: String in SUPREME_KEYS:
@@ -260,7 +254,7 @@ func _render_sheet(
 	await _wait_portraits_done(240)
 	await frames(14)
 	for tr: TextureRect in rects:
-		check(tr.texture != null, "portrait bound on %s" % shot_name)
+		check(tr.texture is ImageTexture, "portrait baked on %s" % shot_name)
 	await _shot(shot_name)
 
 

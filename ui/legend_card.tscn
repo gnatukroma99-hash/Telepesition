@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://ui/legend_card.gd" id="1_lc"]
 [ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="2_stars"]
+[ext_resource type="Script" path="res://ui/art_card.gd" id="3_art"]
 
 [node name="LegendCard" type="Button"]
 custom_minimum_size = Vector2(280, 380)
@@ -18,10 +19,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 14
 
 [node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
@@ -44,27 +41,16 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="ArtBackdrop" type="TextureRect" parent="Margin/VBox/Showcase/Holder"]
+[node name="ArtCard" type="Control" parent="Margin/VBox/Showcase/Holder"]
+visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 6
-
-[node name="ArtRect" type="TextureRect" parent="Margin/VBox/Showcase/Holder"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
+mouse_filter = 1
+script = ExtResource("3_art")
 
 [node name="PortraitRect" type="TextureRect" parent="Margin/VBox/Showcase/Holder"]
 layout_mode = 1

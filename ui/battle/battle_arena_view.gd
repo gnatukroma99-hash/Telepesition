@@ -7,6 +7,7 @@ const HP_PLATE_SCENE: PackedScene = preload("res://ui/battle/hp_plate.tscn")
 const SKILL_BUTTON_SCENE: PackedScene = preload("res://ui/battle/skill_button.tscn")
 const BATTLE_LOG_SCENE: PackedScene = preload("res://ui/battle/battle_log.tscn")
 const TURN_INDICATOR_SCENE: PackedScene = preload("res://ui/battle/turn_indicator.tscn")
+const BACKDROP_2D: NodePath = ^"ArenaBackdrop2D"
 
 
 static func build_ui(a: BattleArena) -> void:
@@ -152,13 +153,23 @@ static func rebuild_visuals(a: BattleArena, force: bool) -> void:
 	a.en_rig = null
 	a._is_3d = want_3d
 	a._visuals_built = true
+	var backdrop: ArenaBackdrop2D = a.stage_host.get_node_or_null(BACKDROP_2D) as ArenaBackdrop2D
 	if a._is_3d:
+		if backdrop != null:
+			a.stage_host.remove_child(backdrop)
+			backdrop.queue_free()
 		a.stage_3d = BattleStage3D.new()
 		a.stage_3d.set_anchors_preset(Control.PRESET_FULL_RECT)
 		a.stage_3d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		a.stage.add_child(a.stage_3d)
 		a.stage.move_child(a.stage_3d, 0)
 	else:
+		if backdrop == null:
+			backdrop = ArenaBackdrop2D.new()
+			backdrop.name = &"ArenaBackdrop2D"
+			backdrop.bind_shake(a.fx)
+			a.stage_host.add_child(backdrop)
+			a.stage_host.move_child(backdrop, 0)
 		a._platform_2d = Platform2D.new()
 		a._platform_2d.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		a.stage.add_child(a._platform_2d)
@@ -242,8 +253,12 @@ static func apply_2d_rigs(a: BattleArena, force: bool = false) -> void:
 		a.pl_rig.set_status_look(str(a.pl_team[a.pi].get("status", "")))
 	if is_instance_valid(a.en_rig):
 		a.en_rig.set_status_look(str(a.en_team[a.ei].get("status", "")))
+	var enemy_element: int = int(en_p.get("e1", -1))
+	var backdrop: ArenaBackdrop2D = a.stage_host.get_node_or_null(BACKDROP_2D) as ArenaBackdrop2D
+	if backdrop != null:
+		backdrop.set_opponent_element(enemy_element)
 	if is_instance_valid(a._platform_2d):
-		a._platform_2d.set_elements(int(pl_p.get("e1", -1)), int(en_p.get("e1", -1)))
+		a._platform_2d.set_elements(int(pl_p.get("e1", -1)), enemy_element)
 	if a._presenter != null:
 		a._presenter.update_2d_gaze()
 

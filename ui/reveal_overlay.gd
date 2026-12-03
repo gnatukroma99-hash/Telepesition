@@ -48,6 +48,7 @@ var _was_processing_before_pause: bool = false
 
 var _fx: RevealFx
 var _child_view: CreatureView
+var _art_card: ArtCard
 
 @onready var _stage_root: Control = $StageRoot
 @onready var _stage_backdrop: ColorRect = $StageRoot/StageBackdrop
@@ -64,7 +65,6 @@ var _child_view: CreatureView
 @onready var _result_card: PanelContainer = $StageRoot/ResultCenter/RevealCard
 @onready var _body_row: HBoxContainer = $StageRoot/ResultCenter/RevealCard/CardVBox/BodyRow
 @onready var _showcase_frame: PanelContainer = _body_row.get_node("ShowcaseFrame") as PanelContainer
-@onready var _art_rect: TextureRect = _showcase_frame.get_node("Holder/SupremeArt") as TextureRect
 @onready var _celebration_lbl: Label = (
 	_result_card.get_node("CardVBox/HeaderRow/CelebrationLabel") as Label
 )
@@ -86,6 +86,7 @@ func _ready() -> void:
 	_fx.attach(_stage_root.get_node("FxHost"), _capsule_pivot)
 
 	var holder: Control = _showcase_frame.get_node("Holder") as Control
+	_art_card = ArtCard.replace_slot(holder.get_node("SupremeArt") as TextureRect)
 	_child_view = CreatureView.new()
 	_child_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.add_child(_child_view)
@@ -654,16 +655,19 @@ func _populate_result_card() -> void:
 	else:
 		mega_lbl.visible = false
 
-	var tex: Texture2D = null
-	var art_path: String = str(_child.get("art", ""))
-	if is_sup and art_path != "" and ResourceLoader.exists(art_path):
-		tex = load(art_path) as Texture2D
-	_art_rect.texture = tex
-	_art_rect.material = holo_mat if tex != null else null
-	_art_rect.visible = tex != null
-	_child_view.visible = tex == null
-	_showcase_frame.theme_type_variation = &"CardPanelR5" if tex != null else &"ShowcasePanel"
+	name_lbl.visible = not _bind_art(is_sup)
 	_update_action_buttons()
+
+
+func _bind_art(is_sup: bool) -> bool:
+	var tex: Texture2D = ArtCard.load_art(str(_child.get("art", ""))) if is_sup else null
+	var has_art: bool = tex != null
+	if has_art:
+		_art_card.bind(_child, tex, false, holo_mat)
+	_art_card.visible = has_art
+	_child_view.visible = not has_art
+	_showcase_frame.self_modulate.a = 0.0 if has_art else 1.0
+	return has_art
 
 
 func _clear_children(box: Node) -> void:
@@ -777,6 +781,7 @@ func _apply_compact() -> void:
 	_close_btn.custom_minimum_size = Vector2(bh, bh)
 	for b: Button in [_team_btn, _view_btn, _again_btn]:
 		b.custom_minimum_size = Vector2(0.0, bh)
+	_art_card.set_compact(_compact)
 	_body_row.add_theme_constant_override("separation", 12 if _compact else 16)
 	_sync_layout()
 

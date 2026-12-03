@@ -4,6 +4,9 @@ render_mode unshaded;
 // 0=classic, 1=heart, 2=wave, 3=cracked_fire, 4=aurora, 5=cracked_red, 6=galaxy
 uniform int screen_style : hint_range(0, 6) = 0;
 uniform vec4 accent_color : source_color = vec4(0.0, 0.898, 1.0, 1.0);
+uniform bool tier_shine = false;
+// The static portrait catches the sweep; live rigs advance it only while their idle runs.
+uniform float shine_time = 0.58;
 uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec4 tint_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
@@ -134,6 +137,14 @@ void fragment() {
 	col *= scan;
 	float glass = smoothstep(0.18, 0.0, abs(UV.x + UV.y - 0.32)) * 0.14;
 	col += vec3(glass);
+	if (tier_shine) {
+		float travel = fract(shine_time / 3.15);
+		float sweep = mix(-0.98, 0.98, min(travel / 0.38, 1.0));
+		float d = abs(p.x + p.y * 0.56 - sweep);
+		float sheen = (1.0 - smoothstep(0.025, 0.17, d)) * 0.30;
+		float polish = (1.0 - smoothstep(0.04, 0.27, abs(p.x + p.y * 0.65 + 0.45))) * 0.14;
+		col = mix(col, max(col, vec3(0.95, 0.98, 1.0)), sheen + polish);
+	}
 
 	// Soft dark inner bezel vignette
 	float edge = max(abs(p.x), abs(p.y));

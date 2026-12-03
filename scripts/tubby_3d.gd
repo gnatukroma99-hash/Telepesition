@@ -21,6 +21,8 @@ const SPRING_DAMPING: float = 12.0
 const ENTER_DUR: float = 0.35
 const KO_FALL_DUR: float = 0.35
 const KO_DISSOLVE_DUR: float = 0.50
+const SMALL_RING_SCALE: Vector3 = Vector3(0.60, 0.68, 0.60)
+const LEGENDARY_GLOW: float = 0.23
 
 const STATUS_TINTS: Dictionary = {
 	"burn": [Color("#ff7a3c"), 0.35],
@@ -69,6 +71,8 @@ var _retiring_kits: Array[Node] = []
 var _retiring_mats: Array = []
 var _retire_frames: int = 0
 var _idle_paused: bool = false
+var _look_glow: float = 0.0
+var _has_shine: bool = false
 var _base_glow: float = 0.0
 var _cast_glow: float = 0.0
 var _cast_arm_lift: float = 0.0
@@ -90,7 +94,6 @@ var _n_twin_tail: Node3D = null
 var _n_ears: Node3D = null
 var _n_ant: Node3D = null
 var _n_wings: Node3D = null
-var _n_mut_wings: Node3D = null
 var _n_rune_ring: Node3D = null
 var _n_halo: Node3D = null
 var _n_pumpkin: Node3D = null
@@ -105,7 +108,6 @@ var _rest_twin_tail_rot: Vector3 = Vector3.ZERO
 var _rest_ears_rot: Vector3 = Vector3.ZERO
 var _rest_ant_rot: Vector3 = Vector3.ZERO
 var _rest_wings_rot: Vector3 = Vector3.ZERO
-var _rest_mut_wings_rot: Vector3 = Vector3.ZERO
 var _rest_halo_pos: Vector3 = Vector3.ZERO
 var _rest_pumpkin_pos: Vector3 = Vector3.ZERO
 
@@ -162,7 +164,10 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_clear_kit()
 	_ensure_shared_resources()
 
-	var keep: Dictionary = Tubby3DKit.compute_keep_parts(data)
+	var look: Dictionary = CreatureLook.details(data)
+	_has_shine = look["shine"]
+	_look_glow = LEGENDARY_GLOW if bool(look["glow"]) else 0.0
+	var keep: Dictionary = Tubby3DKit.compute_keep_parts(data, look)
 	var kit_scene: PackedScene = _load_kit()
 	if kit_scene == null:
 		_shown_parts = Tubby3DKit.fallback_part_list(keep)
@@ -176,7 +181,7 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	_anim_pivot.add_child(_kit_root)
 
 	Tubby3DKit.prune_unused_parts(_kit_root, keep)
-	_apply_materials(_kit_root, data)
+	_apply_materials(_kit_root, data, look)
 	_cache_bones_and_parts(_kit_root)
 	_set_flash(0.0)
 	_apply_glow()
@@ -463,6 +468,8 @@ func _process(delta: float) -> void:
 
 	if _kit_root == null or _is_ko:
 		return
+	if _has_shine and _screen_mat != null:
+		_screen_mat.set_shader_parameter("shine_time", _t)
 
 	# Idle bob + breathing with phase lag: body (0), head (-0.12), ears/ant (-0.22), tail (-0.30)
 	var bob_body: float = sin(_t * 2.8)
@@ -517,14 +524,10 @@ func _process(delta: float) -> void:
 		_ant_vel += force * sub_dt
 		_ant_pos = (_ant_pos + _ant_vel * sub_dt).clamp(Vector2(-0.45, -0.45), Vector2(0.45, 0.45))
 		_n_ant.rotation = _rest_ant_rot + Vector3(_ant_pos.x, 0.0, _ant_pos.y)
-	if _n_wings != null or _n_mut_wings != null:
+	if _n_wings != null:
 		var flap: float = sin(_t * 4.5)
-		for wn: Node3D in [_n_wings, _n_mut_wings]:
-			if wn == null:
-				continue
-			var rbase: Vector3 = _rest_wings_rot if wn == _n_wings else _rest_mut_wings_rot
-			wn.rotation.x = rbase.x + flap * 0.09
-			wn.scale = Vector3(1.0 + flap * 0.05, 1.0, 1.0)
+		_n_wings.rotation.x = _rest_wings_rot.x + flap * 0.09
+		_n_wings.scale = Vector3(1.0 + flap * 0.05, 1.0, 1.0)
 	if _n_rune_ring != null:
 		_n_rune_ring.rotation.y += dt * 0.75
 	if _n_halo != null:
@@ -595,7 +598,7 @@ func _clear_kit() -> void:
 func _reset_part_refs() -> void:
 	_n_body = null; _n_head = null; _n_arm_l = null; _n_arm_r = null
 	_n_tail = null; _n_twin_tail = null; _n_ears = null; _n_ant = null
-	_n_wings = null; _n_mut_wings = null; _n_rune_ring = null
+	_n_wings = null; _n_rune_ring = null
 	_n_halo = null; _n_pumpkin = null; _n_aura = null
 
 
@@ -672,7 +675,7 @@ func _apply_cast_arms(idle_swing: float) -> void:
 
 
 func _apply_glow() -> void:
-	var total: float = clampf(_base_glow + _cast_glow, 0.0, 1.0)
+	var total: float = clampf(_look_glow + _base_glow + _cast_glow, 0.0, 1.0)
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("glow_boost", total)
 	if _screen_mat != null:
@@ -719,12 +722,12 @@ static func _ensure_shared_resources() -> void:
 		_outline_mat.shader = _sh_outline
 
 
-func _apply_materials(root: Node, p: Dictionary) -> void:
+func _apply_materials(root: Node, p: Dictionary, look: Dictionary) -> void:
 	var shaders: Dictionary = {
 		"toon": _sh_toon, "outline": _sh_outline, "face": _sh_face, "screen": _sh_screen,
 	}
 	var built: Dictionary = Tubby3DKit.apply_materials(
-		root, p, shaders, SCREEN_STYLE_IDS, _outline_mat
+		root, p, look, shaders, SCREEN_STYLE_IDS, _outline_mat
 	)
 	_face_mat = built["face_mat"] as ShaderMaterial
 	_screen_mat = built["screen_mat"] as ShaderMaterial
@@ -765,11 +768,9 @@ func _cache_bones_and_parts(root: Node) -> void:
 	if refs.has("wings"):
 		_n_wings = refs["wings"] as Node3D
 		_rest_wings_rot = _n_wings.rotation
-	if refs.has("mut_wings_bat"):
-		_n_mut_wings = refs["mut_wings_bat"] as Node3D
-		_rest_mut_wings_rot = _n_mut_wings.rotation
 	if refs.has("rune_ring"):
 		_n_rune_ring = refs["rune_ring"] as Node3D
+		_n_rune_ring.scale *= SMALL_RING_SCALE
 	if refs.has("mut_halo_glitch"):
 		_n_halo = refs["mut_halo_glitch"] as Node3D
 		_rest_halo_pos = _n_halo.position

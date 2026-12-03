@@ -35,7 +35,8 @@ var _details_col: VBoxContainer
 var _showcase_panel: PanelContainer
 var _stage_area: Control
 var _creature_view: CreatureView
-var _art_rect: TextureRect
+var _art_card: ArtCard
+var _holo_template: ShaderMaterial
 var _prev_btn: Button
 var _next_btn: Button
 var _index_lbl: Label
@@ -74,7 +75,12 @@ func _ready() -> void:
 
 func set_holo_material(mat: ShaderMaterial) -> void:
 	_ensure_nodes()
-	_art_rect.material = mat
+	if _holo_template == mat:
+		return
+	_holo_template = mat
+	if not _last_creature.is_empty():
+		_last_visual_sig = ""
+		_bind_showcase(_last_creature, _show_art)
 
 
 func set_compact(on: bool) -> void:
@@ -84,6 +90,7 @@ func set_compact(on: bool) -> void:
 	_showcase_col.size_flags_stretch_ratio = 0.36 if on else 0.40
 	_details_col.size_flags_stretch_ratio = 0.64 if on else 0.60
 	_showcase_panel.custom_minimum_size = SHOWCASE_COMPACT if on else SHOWCASE_NORMAL
+	_art_card.set_compact(on)
 	_stat_bars.set_compact(on)
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if on else UiTokens.TOUCH_MIN)
 	var nav_sz := Vector2(maxf(52.0, btn_h), btn_h)
@@ -195,23 +202,25 @@ func update_team_and_release(p: Dictionary) -> void:
 
 func _bind_showcase(p: Dictionary, show_art: bool) -> void:
 	var art_path: String = str(p.get("art", ""))
-	var has_art: bool = not art_path.is_empty()
+	var art: Texture2D = ArtCard.load_art(art_path)
+	var has_art: bool = art != null
 	_art_btn.visible = has_art
 	var using_art: bool = show_art and has_art
 	if has_art:
 		_art_btn.set_pressed_no_signal(using_art)
 		_art_btn.icon = UiIcons.get_icon("model" if using_art else "art")
 
-	var sig: String = "%d|%s|%s|%s" % [
-		int(p.get("uid", -1)), str(p.get("muts", [])), art_path, str(using_art)
+	var sig: String = "%d|%s|%s|%s|%s" % [
+		int(p.get("uid", -1)), str(p.get("muts", [])), art_path, str(using_art),
+		GameData.display_name(p) if using_art else "",
 	]
 	if using_art:
 		_creature_view.visible = false
-		_art_rect.visible = true
+		_art_card.visible = true
 		if sig != _last_visual_sig:
-			_art_rect.texture = load(art_path) as Texture2D
+			_art_card.bind(p, art, false, _holo_template)
 	else:
-		_art_rect.visible = false
+		_art_card.visible = false
 		_creature_view.visible = true
 		if sig != _last_visual_sig:
 			_creature_view.show_creature(p, 1.0)
@@ -350,7 +359,7 @@ func _ensure_nodes() -> void:
 	_showcase_panel = get_node(sc + "/ShowcasePanel") as PanelContainer
 	_stage_area = get_node(sc + "/ShowcasePanel/StageArea") as Control
 	_creature_view = get_node(sc + "/ShowcasePanel/StageArea/CreatureView") as CreatureView
-	_art_rect = get_node(sc + "/ShowcasePanel/StageArea/ArtRect") as TextureRect
+	_art_card = ArtCard.replace_slot(_stage_area.get_node("ArtRect") as TextureRect)
 	_prev_btn = get_node(sc + "/BrowseRow/PrevBtn") as Button
 	_next_btn = get_node(sc + "/BrowseRow/NextBtn") as Button
 	_index_lbl = get_node(sc + "/BrowseRow/IndexLabel") as Label

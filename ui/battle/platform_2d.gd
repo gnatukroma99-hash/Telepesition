@@ -1,7 +1,7 @@
 class_name Platform2D
 extends Control
 ## 2D battle stage elliptical platforms with soft layered shadows and element accents.
-## Transparent backdrop lets the animated sky shine through; zero per-frame allocation.
+## The translucent floor veil sits over the backdrop's foreground hills.
 
 const ELLIPSE_SEGS: int = 40
 
@@ -59,12 +59,12 @@ func _draw() -> void:
 	var night: bool = GameData.night_mode
 	# Subtle translucent arena floor veil in the lower half to ground both fighters
 	var veil_top: Color = (
-		Color(0.09, 0.05, 0.22, 0.0) if night else Color(0.82, 0.94, 0.86, 0.0)
+		Color(0.09, 0.05, 0.22, 0.0) if night else Color(0.90, 0.96, 0.99, 0.0)
 	)
 	var veil_bot: Color = (
-		Color(0.09, 0.05, 0.22, 0.36) if night else Color(0.76, 0.90, 0.80, 0.34)
+		Color(0.09, 0.05, 0.22, 0.24) if night else Color(0.90, 0.96, 0.99, 0.24)
 	)
-	var horizon_y: float = h * 0.42
+	var horizon_y: float = h * 0.55
 	var floor_pts := PackedVector2Array([
 		Vector2(0.0, horizon_y), Vector2(w, horizon_y), Vector2(w, h), Vector2(0.0, h),
 	])
@@ -96,13 +96,13 @@ func _draw_platform(center: Vector2, radii: Vector2, el: int, night: bool) -> vo
 	)
 	# Outer beveled platform rim
 	var rim_col: Color = (
-		Color("#3f2c73").lerp(accent, 0.38) if night else Color("#d2c4f0").lerp(accent, 0.30)
+		ColorMix.mix(Color("#3f2c73") if night else Color("#d2c4f0"), accent, 0.38 if night else 0.30)
 	)
 	_fill_ellipse(center + Vector2(0.0, 3.0), radii, rim_col.darkened(0.22))
 	_fill_ellipse(center, radii, rim_col)
 	# Inner deck surface
 	var deck_col: Color = (
-		Color("#251748").lerp(accent, 0.20) if night else Color("#f8f5ff").lerp(accent, 0.12)
+		ColorMix.mix(Color("#251748") if night else Color("#f8f5ff"), accent, 0.20 if night else 0.12)
 	)
 	_fill_ellipse(center - Vector2(0.0, 2.0), radii * Vector2(0.88, 0.82), deck_col)
 	# Glowing inner element ring

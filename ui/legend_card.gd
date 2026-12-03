@@ -13,6 +13,8 @@ const MIN_H_NORMAL: float = 390.0
 const MIN_H_COMPACT: float = 334.0
 const SHOWCASE_H_NORMAL: float = 212.0
 const SHOWCASE_H_COMPACT: float = 154.0
+const ART_H_NORMAL: float = 278.0
+const ART_H_COMPACT: float = 228.0
 
 const SILHOUETTE_CODE: String = (
 	"shader_type canvas_item;\n"
@@ -35,13 +37,14 @@ var _art_mode: bool = false
 var _compact: bool = false
 var _owned: bool = false
 var _holo_mat: ShaderMaterial = null
+var _portrait_foil: ShaderMaterial = null
 var _demo: Dictionary = {}
+var _art_texture: Texture2D = null
 var _progress_chip: IconChip = null
 
 @onready var _margin: MarginContainer = $Margin
 @onready var _showcase: PanelContainer = $Margin/VBox/Showcase
-@onready var _art_backdrop: TextureRect = $Margin/VBox/Showcase/Holder/ArtBackdrop
-@onready var _art_rect: TextureRect = $Margin/VBox/Showcase/Holder/ArtRect
+@onready var _art_card: ArtCard = $Margin/VBox/Showcase/Holder/ArtCard
 @onready var _portrait_rect: TextureRect = $Margin/VBox/Showcase/Holder/PortraitRect
 @onready var _lock_center: CenterContainer = $Margin/VBox/Showcase/Holder/LockCenter
 @onready var _lock_icon: TextureRect = $Margin/VBox/Showcase/Holder/LockCenter/LockPlate/LockIcon
@@ -54,6 +57,8 @@ var _progress_chip: IconChip = null
 )
 @onready var _status_icon: TextureRect = $Margin/VBox/TitleRow/StatusIcon
 @onready var _name_lbl: Label = $Margin/VBox/TitleRow/NameLabel
+@onready var _title_row: HBoxContainer = $Margin/VBox/TitleRow
+@onready var _meta_row: HBoxContainer = $Margin/VBox/MetaRow
 @onready var _stars: RarityStars = $Margin/VBox/MetaRow/Stars
 @onready var _els_box: HBoxContainer = $Margin/VBox/MetaRow/Elements
 @onready var _recipe_icon: TextureRect = $Margin/VBox/RecipeRow/RecipeIcon
@@ -81,7 +86,6 @@ func _ready() -> void:
 	_inspect_icon.modulate = Color(1.0, 1.0, 1.0, 0.72)
 	_stars.set_star_size(16)
 	_stars.set_rarity(5)
-	_art_backdrop.modulate = Color(0.55, 0.45, 0.75, 0.34)
 	if not pressed.is_connected(_on_pressed):
 		pressed.connect(_on_pressed)
 	_apply_compact()
@@ -89,7 +93,10 @@ func _ready() -> void:
 
 func bind(data: Dictionary) -> void:
 	_sup_key = str(data.get("key", ""))
-	_holo_mat = data.get("holo", null) as ShaderMaterial
+	var template: ShaderMaterial = data.get("holo", null) as ShaderMaterial
+	if _holo_mat != template:
+		_holo_mat = template
+		_portrait_foil = null
 	_art_mode = bool(data.get("art_mode", false))
 	var prog: Dictionary = data.get("progress", {})
 	if prog.is_empty() and _sup_key != "":
@@ -99,9 +106,10 @@ func bind(data: Dictionary) -> void:
 	if _demo.is_empty() or str(_demo.get("_key", "")) != _sup_key:
 		_demo = GameData.make_supreme_demo(_sup_key)
 		_demo["_key"] = _sup_key
-		_bind_art_texture()
+		_art_texture = ArtCard.load_art(str(_demo.get("art", "")))
 		_populate_elements()
 
+	_art_card.bind(_demo, _art_texture, not _owned, _holo_mat)
 	Portraits.bind_portrait(_portrait_rect, _demo, PORTRAIT_PX)
 
 	var leg_name: String = str(_demo.get("name", _sup_key))
@@ -132,38 +140,32 @@ func get_sup_key() -> String:
 	return _sup_key
 
 
-func _bind_art_texture() -> void:
-	var art_path: String = str(_demo.get("art", ""))
-	var tex: Texture2D = null
-	if art_path != "" and ResourceLoader.exists(art_path):
-		tex = load(art_path) as Texture2D
-	_art_rect.texture = tex
-	_art_backdrop.texture = tex
-
-
 func _apply_ownership_style() -> void:
-	theme_type_variation = &"CardButtonR5" if _owned else &"CardButtonR1"
 	_name_lbl.theme_type_variation = &"NameLabelR5" if _owned else &"SubtitleLabel"
 	_status_icon.texture = UiIcons.get_icon("crown" if _owned else "lock")
 	_lock_center.visible = not _owned
 	_owned_badge.visible = _owned
 	_stars.modulate = Color.WHITE if _owned else Color(1.0, 1.0, 1.0, 0.45)
 
-	var mat: ShaderMaterial = _holo_mat if _owned else _get_silhouette_mat()
-	_art_rect.material = mat
-	_portrait_rect.material = mat
-	if _owned:
-		_art_backdrop.material = null
-		_art_backdrop.modulate = Color(0.42, 0.35, 0.56, 1.0)
-	else:
-		_art_backdrop.material = _get_silhouette_mat()
-		_art_backdrop.modulate = Color(0.56, 0.50, 0.68, 1.0)
+	if _owned and _portrait_foil == null:
+		_portrait_foil = _art_card.make_portrait_foil()
+	_portrait_rect.material = _portrait_foil if _owned else _get_silhouette_mat()
 
 
 func _apply_art_mode() -> void:
-	_art_rect.visible = _art_mode
-	_art_backdrop.visible = _art_mode and _art_backdrop.texture != null
-	_portrait_rect.visible = not _art_mode
+	var has_art: bool = _art_mode and _art_texture != null
+	theme_type_variation = &"CardButtonR5" if _owned and not has_art else &"CardButtonR1"
+	_art_card.visible = has_art
+	_portrait_rect.visible = not has_art
+	_title_row.visible = not has_art
+	_meta_row.visible = not has_art
+	_lock_center.visible = not has_art and not _owned
+	_owned_badge.visible = not has_art and _owned
+	_showcase.self_modulate.a = 0.0 if has_art else 1.0
+	var visual_h: float = SHOWCASE_H_COMPACT if _compact else SHOWCASE_H_NORMAL
+	if has_art:
+		visual_h = ART_H_COMPACT if _compact else ART_H_NORMAL
+	_showcase.custom_minimum_size.y = visual_h
 
 
 func _populate_elements() -> void:
@@ -217,13 +219,13 @@ func _update_progress_chip(prog: Dictionary) -> void:
 func _apply_compact() -> void:
 	if not is_node_ready():
 		return
-	var pad: int = 10 if _compact else 14
-	_margin.add_theme_constant_override("margin_left", pad)
-	_margin.add_theme_constant_override("margin_right", pad)
-	_margin.add_theme_constant_override("margin_top", pad)
-	_margin.add_theme_constant_override("margin_bottom", pad)
-	var sh_h: float = SHOWCASE_H_COMPACT if _compact else SHOWCASE_H_NORMAL
-	_showcase.custom_minimum_size = Vector2(0.0, sh_h)
+	var pad: float = 10.0 if _compact else 14.0
+	_margin.offset_left = pad
+	_margin.offset_top = pad
+	_margin.offset_right = -pad
+	_margin.offset_bottom = -pad
+	_art_card.set_compact(_compact)
+	_apply_art_mode()
 	var lock_px: float = 28.0 if _compact else 36.0
 	_lock_icon.custom_minimum_size = Vector2(lock_px, lock_px)
 	_owned_lbl.text = "Есть" if _compact else "В коллекции"

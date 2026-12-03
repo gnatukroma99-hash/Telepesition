@@ -15,28 +15,50 @@ const TV_GLOW_COLORS: Dictionary = {
 	"galaxy": Color("#0b2747"), "cracked_fire": Color("#ff6a1a"),
 	"cracked_red": Color("#9e1132"), "aurora": Color("#48e5ff"), "heart": Color("#ff8fc4"),
 }
+static var _sheen: GradientTexture2D
+static var _tri_ant := PackedVector2Array([
+	Vector2.ZERO, Vector2(0, -10), Vector2(-13, -30), Vector2(13, -30), Vector2(0, -10),
+])
+static var _arrow_ant := PackedVector2Array([
+	Vector2(-10, -22), Vector2(0, -34), Vector2(10, -22),
+])
+
+static func prepare_shine() -> void:
+	if _sheen != null:
+		return
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.43, 0.48, 0.53, 0.56, 0.59, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 0.26), Color.WHITE,
+		Color(1, 1, 1, 0.35), Color(1, 1, 1, 0), Color(1, 1, 1, 0),
+	])
+	_sheen = GradientTexture2D.new()
+	_sheen.width = 176
+	_sheen.height = 44
+	_sheen.gradient = ramp
+	_sheen.fill_from = Vector2(0.0, 0.44)
+	_sheen.fill_to = Vector2(1.0, 0.55)
 
 
 static func draw_tv_screen(
-	rig: TubbyRig, pos: Vector2, style: String, accent: Color, ol: Color, breath: Vector2
+	rig: TubbyRig, pos: Vector2, style: String, accent: Color, ol: Color, breath: Vector2, shiny: bool
 ) -> void:
 	var t: float = rig.t
 	var glow: Color = TV_GLOW_COLORS.get(style, Color("#b8c2d1"))
 	var hw: float = 19.0 * breath.x
 	var hh: float = 13.0 * breath.y
 	var r := Rect2(pos.x - hw, pos.y - hh, hw * 2.0, hh * 2.0)
-	rig.draw_rect(r, glow, true)
-	rig.draw_rect(r, ol, false, 2.4)
+	rig.draw_rect(r, glow)
 	if style == "galaxy":
 		rig.draw_arc(pos, 9.0, t * 2.0, t * 2.0 + 4.8, 20, Color("#00f0ff"), 2.4, true)
 		rig.draw_arc(pos, 4.5, -t * 3.0, -t * 3.0 + 4.0, 14, Color("#ff79e6"), 2.0, true)
 	elif style == "heart":
 		rig.draw_circle(pos + Vector2(-4, -2), 5.0, Color("#fff5c2"))
 		rig.draw_circle(pos + Vector2(4, -2), 5.0, Color("#fff5c2"))
-		var tri := PackedVector2Array([
-			pos + Vector2(-8.5, 0), pos + Vector2(8.5, 0), pos + Vector2(0, 9)
-		])
-		rig.draw_colored_polygon(tri, Color("#fff5c2"))
+		rig._shape.p3[0] = pos + Vector2(-8.5, 0)
+		rig._shape.p3[1] = pos + Vector2(8.5, 0)
+		rig._shape.p3[2] = pos + Vector2(0, 9)
+		rig.draw_colored_polygon(rig._shape.p3, Color("#fff5c2"))
 	elif style == "cracked_fire" or style == "cracked_red":
 		rig.draw_line(pos + Vector2(-14, -9), pos + Vector2(2, 1), Color("#231338"), 2.0, true)
 		rig.draw_line(pos + Vector2(2, 1), pos + Vector2(14, -6), Color("#231338"), 2.0, true)
@@ -47,20 +69,22 @@ static func draw_tv_screen(
 		rig.draw_line(pos + Vector2(6, 4), pos + Vector2(14, -4), Color("#5efce8"), 3.0, true)
 	else:
 		rig.draw_circle(pos, 5.0, Color(accent.r, accent.g, accent.b, 0.45))
+	if shiny:
+		var phase: float = fposmod(t, 3.0)
+		if phase < 1.12:
+			# Scroll a window over the diagonal band; the highlight never leaves the glass.
+			var source := Rect2(lerpf(108.0, 0.0, phase / 1.12), 0, 68, 44)
+			rig.draw_texture_rect_region(_sheen, r.grow(-1.4), source, Color(1, 1, 1, 0.42))
+	rig._stroke_box(r, ol, 2.4)
 
 
-static func draw_antenna(
-	rig: TubbyRig, base: Vector2, ant: String, col: Color, ol: Color
-) -> void:
+static func draw_antenna(rig: TubbyRig, ant: String, col: Color, ol: Color) -> void:
+	var base: Vector2 = Vector2.ZERO # The caller's transform pivots at the base.
 	if ant == "none":
 		return
 	if ant == "triangle":
-		var pts := PackedVector2Array([
-			base, base + Vector2(0, -10), base + Vector2(-13, -30),
-			base + Vector2(13, -30), base + Vector2(0, -10)
-		])
-		rig.draw_polyline(pts, ol, 8.0, true)
-		rig.draw_polyline(pts, col, 4.4, true)
+		rig.draw_polyline(_tri_ant, ol, 8.0, true)
+		rig.draw_polyline(_tri_ant, col, 4.4, true)
 	elif ant == "circle":
 		_ant_seg(rig, base, base + Vector2(0, -12), col, ol, 8.0, 4.4)
 		rig.draw_arc(base + Vector2(0, -22), 10.0, 0.0, TAU, 24, ol, 8.0, true)
@@ -74,12 +98,9 @@ static func draw_antenna(
 		_ant_seg(rig, base, base + Vector2(0, -34), col, ol, 8.5, 4.8)
 		_ant_seg(rig, base + Vector2(-13, -22), base + Vector2(13, -22), col, ol, 8.5, 4.8)
 	elif ant == "arrow":
-		var a_pts := PackedVector2Array([
-			base + Vector2(-10, -22), base + Vector2(0, -34), base + Vector2(10, -22)
-		])
 		_ant_seg(rig, base, base + Vector2(0, -34), col, ol, 8.5, 4.8)
-		rig.draw_polyline(a_pts, ol, 8.5, true)
-		rig.draw_polyline(a_pts, col, 4.8, true)
+		rig.draw_polyline(_arrow_ant, ol, 8.5, true)
+		rig.draw_polyline(_arrow_ant, col, 4.8, true)
 	elif ant == "double" or ant == "twin":
 		_ant_seg(rig, base + Vector2(-6, 0), base + Vector2(-12, -32), col, ol, 8.0, 4.4)
 		_ant_seg(rig, base + Vector2(6, 0), base + Vector2(12, -26), col, ol, 8.0, 4.4)
@@ -94,7 +115,7 @@ static func draw_eyes(
 ) -> void:
 	var ol := Color("#231338")
 	var expr: String = rig.expr
-	for sgn: float in [-1.0, 1.0]:
+	for sgn: float in TubbyRig.SIDES:
 		var ec := c + Vector2(sgn * 14.0, 0)
 		if expr == "hurt":
 			rig.draw_line(ec + Vector2(-6, -5), ec + Vector2(6, 0), ol, 3.0, true)

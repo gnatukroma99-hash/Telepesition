@@ -13,8 +13,6 @@ const SLIDE_OUT_SEC: float = 0.20
 const TOTAL_SEC: float = SLIDE_IN_SEC + HOLD_SEC + SLIDE_OUT_SEC
 const DIM_ALPHA: float = 0.50
 
-static var _art_cache: Dictionary = {}
-
 var _active: bool = false
 var _elapsed: float = 0.0
 var _from_side: String = "pl"
@@ -22,12 +20,12 @@ var _title: String = ""
 var _owner_name: String = ""
 var _col: Color = Color("#a855f7")
 var _col_accent: Color = Color("#ffd23f")
-var _art_tex: Texture2D = null
 var _using_art: bool = false
 var _streaks: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
 
 var _portrait_rect: TextureRect = null
+var _art_card: ArtCard
 var _text_box: VBoxContainer = null
 var _badge_row: HBoxContainer = null
 var _crown_icon: TextureRect = null
@@ -58,7 +56,9 @@ func play(from_side: String, p: Dictionary, title: String, col: Color) -> void:
 	visible = true
 
 	_bind_visual(p)
-	_sub_lbl.text = _owner_name if not _owner_name.is_empty() else "Мега-пассивка"
+	_sub_lbl.text = "Сила легенды" if _using_art else _owner_name
+	if _sub_lbl.text.is_empty():
+		_sub_lbl.text = "Мега-пассивка"
 	_title_lbl.text = _title
 	var align: HorizontalAlignment = (
 		HORIZONTAL_ALIGNMENT_LEFT if _from_side == "pl" else HORIZONTAL_ALIGNMENT_RIGHT
@@ -161,7 +161,15 @@ func _draw() -> void:
 	draw_line(bot_l, bot_r, rail_glow, 7.0, true)
 	draw_line(bot_l, bot_r, rail_core, 2.5, true)
 
-	# 5. Slanted portrait / supreme art frame
+	# 5. Portrait backing, only for fighters that don't have printed art.
+	if not _using_art:
+		_draw_portrait_plate(slide_x, dim_v, dir_s)
+
+	# 6. 4-point sparkles
+	_draw_sparks(cy, band_h, dim_v, slide_x, u)
+
+
+func _draw_portrait_plate(slide_x: float, dim_v: float, dir_s: float) -> void:
 	var rect_p: Rect2 = _portrait_frame_rect(slide_x)
 	var shear: float = clampf(rect_p.size.y * 0.14, 16.0, 28.0) * dir_s
 	var art_pts := PackedVector2Array([
@@ -189,38 +197,6 @@ func _draw() -> void:
 	bg_plate.a = 0.96 * dim_v
 	draw_colored_polygon(art_pts, bg_plate)
 
-	if _using_art and _art_tex != null:
-		var zoom: float = lerpf(1.0, 1.08, u)
-		var aspect: float = maxf(0.5, rect_p.size.x / maxf(rect_p.size.y, 1.0))
-		var uv_h: float = clampf(0.64 / (aspect * zoom), 0.32, 0.70)
-		var uv_w: float = clampf(uv_h * aspect, 0.48, 0.96)
-		var u0: float = clampf(0.5 - uv_w * 0.5, 0.0, 1.0 - uv_w)
-		var v0: float = clampf(0.32 - uv_h * 0.5, 0.0, 1.0 - uv_h)
-		var uvs := PackedVector2Array([
-			Vector2(u0, v0),
-			Vector2(u0 + uv_w, v0),
-			Vector2(u0 + uv_w, v0 + uv_h),
-			Vector2(u0, v0 + uv_h),
-		])
-		var tint := Color(1.0, 1.0, 1.0, dim_v)
-		draw_polygon(art_pts, PackedColorArray([tint, tint, tint, tint]), uvs, _art_tex)
-		# Subtle diagonal sheen across supreme art
-		var sheen_u: float = clampf((u - 0.14) / 0.56, -0.2, 1.2)
-		if sheen_u > 0.0 and sheen_u < 1.0:
-			var sx: float = lerpf(rect_p.position.x, rect_p.end.x, sheen_u)
-			var sw: float = rect_p.size.x * 0.16
-			var sheen := PackedVector2Array([
-				Vector2(sx + shear * 0.5, rect_p.position.y),
-				Vector2(sx + sw + shear * 0.5, rect_p.position.y),
-				Vector2(sx + sw - shear * 0.5, rect_p.end.y),
-				Vector2(sx - shear * 0.5, rect_p.end.y),
-			])
-			draw_colored_polygon(sheen, Color(1.0, 1.0, 1.0, 0.24 * dim_v * sin(sheen_u * PI)))
-
-	# 6. 4-point sparkles
-	_draw_sparks(cy, band_h, dim_v, slide_x, u)
-
-
 func _build_ui() -> void:
 	_portrait_rect = TextureRect.new()
 	_portrait_rect.name = "PortraitRect"
@@ -229,6 +205,12 @@ func _build_ui() -> void:
 	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_portrait_rect.visible = false
 	add_child(_portrait_rect)
+	_art_card = ArtCard.new()
+	_art_card.name = &"ArtCard"
+	_art_card.set_interactive(false)
+	_art_card.set_compact(true)
+	_art_card.hide()
+	add_child(_art_card)
 
 	_text_box = VBoxContainer.new()
 	_text_box.name = "TitleBox"
@@ -270,17 +252,14 @@ func _build_ui() -> void:
 
 
 func _bind_visual(p: Dictionary) -> void:
-	_art_tex = null
-	_using_art = false
-	var art_path: String = str(p.get("art", ""))
-	if not art_path.is_empty():
-		_art_tex = _load_art(art_path)
-		if _art_tex != null:
-			_using_art = true
-			_portrait_rect.visible = false
-			return
-
-	_portrait_rect.visible = true
+	var tex: Texture2D = ArtCard.load_art(str(p.get("art", "")))
+	_using_art = tex != null
+	_art_card.visible = _using_art
+	_portrait_rect.visible = not _using_art
+	if _using_art:
+		_art_card.bind(p, tex)
+		_art_card.rotation_degrees = -6.0 if _from_side == "pl" else 6.0
+		return
 	if not p.is_empty():
 		Portraits.bind_portrait(_portrait_rect, p, 256)
 		if _portrait_rect.texture == null:
@@ -299,9 +278,16 @@ func _layout_children(t: float) -> void:
 	var slide_x: float = float(st["slide_x"])
 	var rect_p: Rect2 = _portrait_frame_rect(slide_x)
 
-	_portrait_rect.position = rect_p.position + Vector2(8.0, 6.0)
-	_portrait_rect.size = rect_p.size - Vector2(16.0, 12.0)
-	_portrait_rect.modulate.a = dim_v
+	if _using_art:
+		_art_card.position = rect_p.position
+		_art_card.size = rect_p.size
+		_art_card.pivot_offset = rect_p.size * 0.5
+		_art_card.modulate.a = dim_v
+		_art_card.set_sweep_time(t)
+	else:
+		_portrait_rect.position = rect_p.position + Vector2(8.0, 6.0)
+		_portrait_rect.size = rect_p.size - Vector2(16.0, 12.0)
+		_portrait_rect.modulate.a = dim_v
 
 	var band_h: float = _band_height()
 	var cy: float = size.y * 0.46
@@ -314,7 +300,7 @@ func _layout_children(t: float) -> void:
 	else:
 		tw = maxf(180.0, (rect_p.position.x - slide_x) - gap - 36.0)
 		tx = rect_p.position.x - gap - tw
-	_text_box.position = Vector2(tx, cy - band_h * 0.42)
+	_text_box.position = Vector2(tx, cy - band_h * (0.56 if _using_art else 0.42))
 	_text_box.size = Vector2(tw, band_h * 0.84)
 	_text_box.modulate.a = dim_v
 
@@ -408,17 +394,6 @@ func _draw_sparks(
 			p + Vector2(-r * 0.24, -r * 0.24),
 		])
 		draw_colored_polygon(pts, c)
-
-
-static func _load_art(path: String) -> Texture2D:
-	if _art_cache.has(path):
-		return _art_cache[path] as Texture2D
-	if not ResourceLoader.exists(path):
-		return null
-	var tex: Texture2D = load(path) as Texture2D
-	if tex != null:
-		_art_cache[path] = tex
-	return tex
 
 
 static func _ease_out_cubic(x: float) -> float:

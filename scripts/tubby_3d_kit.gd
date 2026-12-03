@@ -37,53 +37,35 @@ const MUT_PART_NAMES: Dictionary = {
 	"eyes3": ["mut_eyes3"], "pumpkin": ["mut_pumpkin"],
 	"claws": ["mut_claws_l", "mut_claws_r"], "tentacles": ["mut_tentacles"],
 	"crystal_spikes": ["mut_crystal_spikes"], "twin_tail": ["mut_twin_tail"],
-	"custard_aura": ["mut_custard_aura"], "wings_bat": ["mut_wings_bat"],
+	"custard_aura": ["mut_custard_aura"],
 }
 
 
-static func compute_keep_parts(p: Dictionary) -> Dictionary:
+static func compute_keep_parts(p: Dictionary, look: Dictionary) -> Dictionary:
 	var keep: Dictionary = {}
-	var tier: int = int(p.get("tier", 0))
-	var rar: int = int(p.get("rar", 1))
-	var sup: bool = bool(p.get("supreme", false))
 	var ear_type: int = clampi(int(p.get("ear_type", 0)), 0, 3)
 	var ant: String = str(p.get("ant", "triangle"))
-	var wings: String = str(p.get("wings", "none"))
-	var has_hat: bool = bool(p.get("hat", false))
 
 	keep["ears_%d" % ear_type] = true
 	if ant != "none" and ant != "" and VALID_ANTS.has(ant):
 		keep[str(VALID_ANTS[ant])] = true
-	if has_hat:
+	if bool(look["hat"]):
 		keep["hat"] = true
-	if tier >= 4 or sup:
+	if bool(look["crown"]):
 		keep["crown"] = true
-	if tier >= 3 or sup:
-		keep["cloak"] = true
-	if tier >= 3 or rar >= 4 or sup:
+	if bool(look["ring"]):
 		keep["rune_ring"] = true
-
-	var raw_muts: Array = p.get("muts", [])
-	var mut_set: Dictionary = {}
-	var mut_count: int = 0
-	for mv in raw_muts:
-		var mid: String = str(mv)
-		if mut_set.has(mid):
-			continue
-		mut_set[mid] = true
-		mut_count += 1
-		if mut_count >= 2:
-			break
-	for mid_v in mut_set.keys():
-		var mid: String = str(mid_v)
-		if MUT_PART_NAMES.has(mid):
-			for pn: String in (MUT_PART_NAMES[mid] as Array):
-				keep[pn] = true
-
-	if VALID_WINGS.has(wings):
-		keep[str(VALID_WINGS[wings])] = true
-	elif tier >= 3:
-		keep["wings_cosmic"] = true
+	var muts: Array = look["muts"]
+	match str(look["back"]):
+		"cloak":
+			keep["cloak"] = true
+		"wings":
+			# Both bat meshes have the same palette; use only the mutation-sized pair if present.
+			var wings: String = str(VALID_WINGS.get(look["wing_key"], "wings_cosmic"))
+			keep["mut_wings_bat" if "wings_bat" in muts else wings] = true
+	for id: String in muts:
+		for part: String in MUT_PART_NAMES.get(id, []) as Array:
+			keep[part] = true
 	return keep
 
 
@@ -109,10 +91,12 @@ static func prune_unused_parts(node: Node, keep: Dictionary) -> void:
 
 
 static func apply_materials(
-	root: Node, p: Dictionary, shaders: Dictionary,
+	root: Node, p: Dictionary, look: Dictionary, shaders: Dictionary,
 	screen_ids: Dictionary, fallback_outline: ShaderMaterial
 ) -> Dictionary:
 	var fur_c: Color = Color(str(p.get("fur", "#7c3aed")))
+	var has_zones: bool = p.has("fur_b")
+	var fur_b_c: Color = Color(str(p.get("fur_b", p.get("fur", "#7c3aed"))))
 	var fur2_c: Color = Color(str(p.get("fur2", "#00e5ff")))
 	var hair_c: Color = Color(str(p.get("hair", "#7c3aed")))
 	var eye_c: Color = Color(str(p.get("eye", "#3b82f6")))
@@ -139,8 +123,10 @@ static func apply_materials(
 		inst_outline.set_shader_parameter("dissolve", 0.0)
 	var out_pass: ShaderMaterial = inst_outline if inst_outline != null else fallback_outline
 
+	# Retain patterned plush without brushing the other parent's colour over the body.
+	var fur_pattern: Color = fur_c.lightened(0.23) if has_zones else fur2_c
 	var slot_mats: Dictionary = {
-		"fur": _make_toon(sh_toon, fur_c, fur2_c, pat, 0.32, 0.0, out_pass, mats),
+		"fur": _make_toon(sh_toon, fur_c, fur_pattern, pat, 0.32, 0.0, out_pass, mats),
 		"fur2": _make_toon(sh_toon, fur2_c, fur2_c, 0, 0.34, 0.0, out_pass, mats),
 		"hair": _make_toon(sh_toon, hair_c, hair_c, 0, 0.38, 0.0, out_pass, mats),
 		"skin": _make_toon(sh_toon, skin_c, skin_c, 0, 0.20, 0.0, out_pass, mats),
@@ -150,11 +136,14 @@ static func apply_materials(
 		"gold": _make_toon(sh_toon, Color("#ffd23f"), Color("#ffd23f"), 0, 0.62, 0.08, out_pass, mats),
 		"glow": _make_toon(sh_toon, glow_c, glow_c, 0, 0.45, 0.90, null, mats),
 	}
-	if bool(p.get("hat", false)):
+	slot_mats["fur_b"] = slot_mats["fur"]
+	if has_zones:
+		slot_mats["fur_b"] = _make_toon(sh_toon, fur_b_c, fur_b_c, 0, 0.32, 0.0, out_pass, mats)
+	if bool(look["hat"]):
 		slot_mats["_hat_white"] = _make_toon(
 			sh_toon, Color("#f8f6fc"), Color("#f8f6fc"), 0, 0.25, 0.0, out_pass, mats
 		)
-	var muts_arr: Array = p.get("muts", [])
+	var muts_arr: Array = look["muts"]
 	if "pumpkin" in muts_arr:
 		slot_mats["_pumpkin_shell"] = _make_toon(
 			sh_toon, Color("#ff7b1c"), Color("#ff7b1c"), 0, 0.35, 0.05, out_pass, mats
@@ -181,6 +170,7 @@ static func apply_materials(
 	var tv_id: int = int(screen_ids.get(tv_str, 0))
 	screen_mat.set_shader_parameter("screen_style", tv_id)
 	screen_mat.set_shader_parameter("accent_color", fur2_c)
+	screen_mat.set_shader_parameter("tier_shine", bool(look["shine"]))
 	slot_mats["screen"] = screen_mat
 	mats.append(screen_mat)
 
@@ -222,6 +212,8 @@ static func _assign_mats_recursive(
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		var nname: String = String(mi.name)
+		var is_tail: bool = nname == "tail" or nname == "mut_twin_tail"
+		var is_ear: bool = nname.begins_with("ears_")
 		var mesh: Mesh = mi.mesh
 		if mesh != null:
 			for si in range(mesh.get_surface_count()):
@@ -237,6 +229,8 @@ static func _assign_mats_recursive(
 					slot = src_mat.resource_name.to_lower().split(".")[0]
 				if nname == "hat" and slot == "fur":
 					slot = "_hat_white"
+				elif is_tail or (is_ear and slot == "fur"):
+					slot = "fur_b"
 				elif nname == "mut_pumpkin" and slot == "accent":
 					slot = "_pumpkin_shell"
 				elif nname == "mut_pumpkin" and slot == "glow":
@@ -261,7 +255,7 @@ static func _collect_recursive(
 			refs["ears"] = n3
 		elif nname.begins_with("ant_"):
 			refs["ant"] = n3
-		elif nname.begins_with("wings_"):
+		elif nname.begins_with("wings_") or nname == "mut_wings_bat":
 			refs["wings"] = n3
 		else:
 			refs[nname] = n3

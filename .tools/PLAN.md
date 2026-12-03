@@ -106,6 +106,19 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   (155 total). Agents on omniai/gpt-6.2-sol#max: R 2D rig ses_dc445380bffeMwneLGWX8RoKOY, M colours/3D/portraits/
   2D arena backdrop ses_dc44513eaffeh5EdxrXhqE7d0H, K ArtCard + holo ses_dc444f1f4ffeucYoxbcti1uD7m.
   Audit: «Производительность» (bake portraits) already done in stage 3; 3D arena already tinted + vignette.
+  ~14:50: all three hit «Service temporarily unavailable» on #max (R/K twice); resumed in their sessions on
+  omniai/gpt-6.2-sol#xhigh (max looks overloaded). Work so far is uncommitted in the tree (all 3 agents).
+  xhigh failed too (R, K) -> OmniAI down; nothing written since 14:45. Automation aut_23bf8c888001IAgEtMD72fGxx1
+  at 15:14 retries R first, then M/K; if it still fails -> ask the user (wait vs Neon / Opus high).
+  15:18 still down -> user chose «Ждать OmniAI». Recurring automation aut_23c18634f001ESVB3d22swi8Ln every 30 min
+  (first 15:59, expires 21:30): resume R, if alive resume M + K and delete the automation.
+  16:00 OmniAI back: R alive (wrote files), M + K resumed on #xhigh, automation deleted. Down time ~70 min.
+  All three DONE (R/M reported FAIL only for test_stage3_data SAVE_VERSION==2 -> orchestrator set it to 3).
+  Orchestrator fix in M's hybrid_palette.gd: keep the old variant looks (v5 red eyes, v3/v5 pale skin) + test.
+  172 tests OK, balance 64 % / 61 %. R: MSAA 2D does nothing in GL Compatibility 4.3 (0 intermediate pixels at
+  4x) -> AA outlines kept, no gaps; 6 rigs 16.4 -> 14.4 ms, 2D bake 1.78 -> 1.83 ms. M: 2D bake 1.04 ms, 3D warm
+  3.78 ms, 50 pets 6.91 ms. K: ArtCard in grid/profile/reveal/hero/mega + ult cut-in, 12 holo cards 1.45 ms.
+  Full check was cut by a power outage (~17:00) -> WIP commit, rerun.
 - 4 history (user «дальше» after stage 7). Branch wip/stage4-agents, contract .tools/stage4_contract.md
   (R rigs 2D+3D, E effects/UI juice, B battle integration in 2 phases). Audit: 3D beats/KO dissolve/status loops/
   victory happy/reveal (line 177) exist; missing: 2D rig items (inertia idle, antenna spring, gaze, phase jump,

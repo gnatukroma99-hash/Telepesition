@@ -20,6 +20,8 @@ const HIT_BACK_DUR: float = 0.20
 const KO_FALL_DUR: float = 0.30
 const KO_DISSOLVE_DUR: float = 0.50
 const ENTER_DUR: float = 0.35
+const INK: Color = Color("#231338")
+const SIDES: Array[float] = [-1.0, 1.0]
 
 const STATUS_TINTS: Dictionary = {
 	"burn": [Color("#ff5a1f"), 0.28], "freeze": [Color("#7fd8ff"), 0.36],
@@ -27,6 +29,15 @@ const STATUS_TINTS: Dictionary = {
 }
 
 static var _sh_flash: Shader = null
+static var _bangs := PackedVector2Array([
+	Vector2(-38, -32), Vector2(-28, -62), Vector2(0, -68), Vector2(28, -62),
+	Vector2(38, -32), Vector2(22, -46), Vector2(12, -34), Vector2(0, -48),
+	Vector2(-12, -34), Vector2(-22, -46),
+])
+static var _crown := PackedVector2Array([
+	Vector2(-12, 0), Vector2(-15, -14), Vector2(-6, -8), Vector2(0, -19),
+	Vector2(6, -8), Vector2(15, -14), Vector2(12, 0),
+])
 
 var data: Dictionary = {}
 var t: float = 0.0
@@ -56,16 +67,36 @@ var _action_tw: Tween = null
 var _flash_tw: Tween = null
 var _flash_mat: ShaderMaterial = null
 var _overlay: RigOverlay2D = null
-var _ellipse_pts: PackedVector2Array = PackedVector2Array()
-var _ellipse_closed: PackedVector2Array = PackedVector2Array()
+var _shape := TubbyRigShapes.new()
+var _glow: TubbyRigGlow = null
+var _extras: Dictionary = {}
+var _muts: Array[String] = []
+var _fur: Color = Color.WHITE
+var _fur_b: Color = Color.WHITE
+var _fur2: Color = Color.WHITE
+var _hair: Color = Color.WHITE
+var _eye: Color = Color.WHITE
+var _skin: Color = Color.WHITE
+var _inner_ear: Color = Color.WHITE
+var _highlight: Color = Color.WHITE
+var _element: Color = Color.WHITE
+var _ring_color: Color = Color.WHITE
+var _wing_fill: Color = Color.WHITE
+var _wing_trim: Color = Color.WHITE
+var _cape_fill: Color = Color.WHITE
+var _ant_color: Color = Color.WHITE
+var _tv: String = "classic"
+var _ant: String = "triangle"
+var _spooky: bool = false
+var _starry: bool = false
+var _pattern: bool = false
+var _bands: bool = false
 
 
 func _init() -> void:
 	_phase_init = true
 	t = randf() * TAU
 	blink_t = randf_range(2.2, 4.8)
-	_ellipse_pts.resize(28)
-	_ellipse_closed.resize(29)
 
 
 func _ready() -> void:
@@ -79,6 +110,7 @@ func _exit_tree() -> void:
 
 func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	data = p
+	_cache_look()
 	rig_scale = p_scale
 	facing = 1.0 if p_facing >= 0.0 else -1.0
 	scale = Vector2(rig_scale * facing, rig_scale)
@@ -100,6 +132,67 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	expr = "normal"
 	expr_timer = 0.0
 	queue_redraw()
+
+
+## A copy of the draw plan; callers cannot change a rig's equipped details.
+func drawn_extras() -> Dictionary:
+	return _extras.duplicate(true)
+
+
+func zone_colors() -> Dictionary:
+	return {"body": _fur, "ears": _fur_b, "tail": _fur_b, "hair": _hair}
+
+
+func _cache_look() -> void:
+	var small: bool = bool(data.get(CreatureLook.SMALL_KEY, false))
+	_extras = CreatureLook.details(data, small) if not data.is_empty() else {}
+	_update_glow_layer()
+	if _extras.is_empty():
+		return
+	_muts = _extras["muts"]
+	var fur_hex: String = str(data.get("fur", "#7c3aed"))
+	_fur = Color(fur_hex)
+	_fur_b = Color(str(data.get("fur_b", fur_hex)))
+	_fur2 = Color(str(data.get("fur2", "#00e5ff")))
+	_hair = Color(str(data.get("hair", "#7c3aed")))
+	_eye = Color(str(data.get("eye", "#3b82f6")))
+	_skin = Color(str(data.get("skin", "#ffe8dc")))
+	_inner_ear = ColorMix.mix(_skin, Color("#ff8fb5"), 0.4)
+	_highlight = Color(ColorMix.lighten(_fur, 0.52), 0.82)
+	_tv = str(data.get("tv", "classic"))
+	_ant = str(data.get("ant", "triangle"))
+	_spooky = bool(data.get("spooky", false))
+	_pattern = int(data.get("pat", 0)) > 0
+	_bands = int(data.get("v", 0)) == 3 or _tv == "cracked_fire"
+	var sup: bool = bool(data.get("supreme", false))
+	_starry = int(data.get("tier", 0)) >= 3 or sup
+	_ant_color = _fur2 if sup else _fur
+	var e1: int = clampi(int(data.get("e1", 0)), 0, GameData.ELEMENTS.size() - 1)
+	_element = Color(str(GameData.ELEMENTS[e1]["c"]))
+	if _extras["ring"]:
+		_ring_color = ColorMix.lighten(_fur2 if sup else _element, 0.38)
+	if _extras["back"] == "wings":
+		var pal: Array = TubbyRigDraw.WING_PALETTES.get(_extras["wing_key"], [])
+		_wing_fill = ColorMix.mix(_fur2, _fur, 0.45) if pal.is_empty() else pal[0] as Color
+		_wing_trim = ColorMix.lighten(_wing_fill, 0.52) if pal.is_empty() else pal[1] as Color
+	elif _extras["back"] == "cloak":
+		_cape_fill = _fur2.darkened(0.45)
+	if _extras["shine"]:
+		TubbyRigDraw.prepare_shine()
+	if _glow != null:
+		var rar: int = 5 if sup else clampi(int(data.get("rar", 4)), 1, 5)
+		_glow.tint = ColorMix.mix(_element, Color(str(GameData.RARITIES[rar]["c"])), 0.42)
+
+
+func _update_glow_layer() -> void:
+	if _extras.get("glow", false):
+		if _glow == null:
+			_glow = TubbyRigGlow.new()
+			_glow.name = "RigGlow"
+			add_child(_glow)
+	elif _glow != null:
+		_glow.free()
+		_glow = null
 
 
 func set_expression(e: String, dur: float = 0.8) -> void:
@@ -190,10 +283,7 @@ func play_ko() -> float:
 	tw.tween_property(self, "_anim_scale", Vector2(1.06, 0.92), KO_FALL_DUR)
 	tw.chain().tween_callback(func() -> void:
 		if _overlay != null:
-			var accent: Color = Color("#ffe45e")
-			if not data.is_empty():
-				var e1: int = clampi(int(data.get("e1", 0)), 0, GameData.ELEMENTS.size() - 1)
-				accent = Color(str(GameData.ELEMENTS[e1]["c"])).lerp(Color("#ffe45e"), 0.65)
+			var accent: Color = ColorMix.mix(_element, Color("#ffe45e"), 0.65)
 			_overlay.spawn_ko_stars(Vector2(-4.0, 10.0), accent)
 	)
 	tw.tween_method(_set_dissolve, 0.0, 1.0, KO_DISSOLVE_DUR).set_trans(Tween.TRANS_SINE).set_ease(
@@ -359,30 +449,15 @@ func _step_enter_arc(u: float, start_x: float) -> void:
 
 
 func _draw() -> void:
-	if data.is_empty():
+	if _extras.is_empty():
 		return
 	var bob_body: float = _bob_at(t)
 	var bob_head: float = _bob_at(t - 0.12)
 	var bob_ears: float = _bob_at(t - 0.22)
 	var bob_tail: float = _bob_at(t - 0.30)
 	var breath_y: float = 1.0 + sin(t * 2.2) * 0.03
-	var breath_x: float = 1.0 / breath_y
-	var wing_flap: float = sin((t - 0.18) * 4.5) * 10.0
-	var tail_sw: float = sin((t - 0.30) * 3.4) * 9.0
-	var fur: Color = Color(str(data.get("fur", "#7c3aed")))
-	var fur2: Color = Color(str(data.get("fur2", "#00e5ff")))
-	var hair: Color = Color(str(data.get("hair", "#7c3aed")))
-	var eye_c: Color = Color(str(data.get("eye", "#3b82f6")))
-	var skin: Color = Color(str(data.get("skin", "#ffe8dc")))
-	var ol := Color("#231338")
-	var tier: int = int(data.get("tier", 0))
-	var rar: int = int(data.get("rar", 1))
-	var sup: bool = bool(data.get("supreme", false))
-	var spooky: bool = bool(data.get("spooky", false))
-	var muts: Array = data.get("muts", [])
-	var wings: String = str(data.get("wings", "none"))
+	var breath := Vector2(1.0 / breath_y, breath_y)
 
-	# Ground shadow (stays on floor while rig jumps)
 	var air_sc: float = clampf(1.0 + _anim_offset.y * 0.008, 0.65, 1.05)
 	var sh_rad := Vector2(44.0 * air_sc, 9.0 * air_sc)
 	_draw_ellipse(Vector2(_anim_offset.x, 92.0), sh_rad, Color(0.08, 0.03, 0.15, 0.32))
@@ -392,230 +467,216 @@ func _draw() -> void:
 		Transform2D(0.0, _anim_offset + pivot) * Transform2D(_anim_rot, Vector2.ZERO)
 		* Transform2D.IDENTITY.scaled(_anim_scale) * Transform2D(0.0, -pivot)
 	)
+	if _glow != null:
+		_glow.pose(rig_xf, t, bob_body, _ko_dissolve)
 	draw_set_transform_matrix(rig_xf)
-	# 1. Legendary / Supreme Rotating Magic Rune Ring
-	if tier >= 3 or rar >= 4:
-		var r_rad: float = 82.0 if (tier == 4 or sup) else 68.0
-		var e1: int = clampi(int(data.get("e1", 0)), 0, GameData.ELEMENTS.size() - 1)
-		var rc1: Color = fur2 if sup else Color(str(GameData.ELEMENTS[e1]["c"]))
-		var rc2 := Color("#ffd23f")
-		var rc := Vector2(0.0, -10.0 + bob_body * 0.4)
-		draw_arc(rc, r_rad, t * 0.7, t * 0.7 + TAU * 0.82, 48, Color(rc1, 0.65), 3.0, true)
-		if tier == 4 or sup:
-			draw_arc(rc, r_rad - 12.0, -t * 0.9, -t * 0.9 + TAU * 0.75, 42, Color(rc2, 0.55), 2.2, true)
-		for i in range(4 if (tier == 4 or sup) else 2):
-			var ang: float = t * 1.2 + float(i) * PI * 0.5
-			var op := rc + Vector2(cos(ang) * r_rad, sin(ang) * r_rad)
-			draw_circle(op, 7.0, Color(rc1, 0.35))
-			draw_circle(op, 4.2, rc2 if i % 2 == 0 else rc1)
-	# 2. Shadow Tentacles Mutation (behind body)
-	if "tentacles" in muts:
-		for sgn: float in [-1.0, 1.0]:
-			var pts := PackedVector2Array([
-				Vector2(sgn * 18, 28 + bob_body),
-				Vector2(sgn * 62, 16 + bob_tail + sin(t * 3.0 + sgn) * 8.0),
-				Vector2(sgn * 84, 46 + bob_tail + cos(t * 2.5) * 8.0),
-				Vector2(sgn * 56, 44 + bob_tail), Vector2(sgn * 22, 46 + bob_body)
-			])
-			draw_colored_polygon(pts, Color("#1a0e2e"))
-			draw_polyline(pts, Color("#a855f7"), 2.2, true)
+	_draw_rear(bob_body, bob_tail)
+	_draw_body(bob_body, breath)
+	_draw_head(rig_xf, bob_head, bob_ears)
+	_draw_front(rig_xf, bob_head, bob_ears)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
-	# 3. Wings
-	if wings != "none" or "wings_bat" in muts or tier >= 3:
-		var wkey: String = "bat_flame" if "wings_bat" in muts else wings
-		var wpal: Array = TubbyRigDraw.WING_PALETTES.get(wkey, [fur2, fur.lightened(0.25)])
-		var wc1: Color = wpal[0]
-		var wc2: Color = wpal[1]
-		for sgn: float in [-1.0, 1.0]:
-			var w_pts := PackedVector2Array([
-				Vector2(sgn * 20, 10 + bob_body), Vector2(sgn * 84, -36 + bob_body - wing_flap),
-				Vector2(sgn * 94, 4 + bob_body - wing_flap * 0.5), Vector2(sgn * 74, 24 + bob_body),
-				Vector2(sgn * 64, 40 + bob_body + wing_flap * 0.3), Vector2(sgn * 24, 34 + bob_body)
-			])
-			draw_colored_polygon(w_pts, wc1)
-			draw_polyline(w_pts, wc2, 2.8, true)
-			var inner := PackedVector2Array([
-				Vector2(sgn * 26, 14 + bob_body),
-				Vector2(sgn * 68, -18 + bob_body - wing_flap * 0.8),
-				Vector2(sgn * 62, 18 + bob_body),
-			])
-			draw_colored_polygon(inner, Color(wc2.r, wc2.g, wc2.b, 0.65))
 
-	# 4. Royal Cape
-	if tier >= 3 or sup:
-		var cape := PackedVector2Array([
-			Vector2(-26, 4 + bob_body), Vector2(26, 4 + bob_body),
-			Vector2(54, 84 + bob_tail * 0.5), Vector2(0, 92 + bob_tail * 0.5),
-			Vector2(-54, 84 + bob_tail * 0.5)
-		])
-		draw_colored_polygon(cape, fur2.darkened(0.45))
-		draw_polyline(cape, ol, 2.5, true)
+func _draw_rear(bob: float, tail_bob: float) -> void:
+	if _extras["ring"]:
+		_draw_rune_ring(Vector2(0.0, -52.0 + bob * 0.48))
+	if "tentacles" in _muts:
+		var drift: float = cos(t * 2.5) * 8.0
+		for sgn: float in SIDES:
+			_shape.p5[0] = Vector2(sgn * 18, 28 + bob)
+			_shape.p5[1] = Vector2(sgn * 62, 16 + tail_bob + sin(t * 3.0 + sgn) * 8.0)
+			_shape.p5[2] = Vector2(sgn * 84, 46 + tail_bob + drift)
+			_shape.p5[3] = Vector2(sgn * 56, 44 + tail_bob)
+			_shape.p5[4] = Vector2(sgn * 22, 46 + bob)
+			_shape.polygon(self, _shape.p5, Color("#261339"), Color("#ac70e7"), 2.0)
+	match _extras["back"]:
+		"wings":
+			_draw_wings(bob)
+		"cloak":
+			_draw_cape(bob, tail_bob)
+	var tail_sw: float = sin((t - 0.30) * 3.4) * 9.0
+	_draw_tail(1.0, bob, tail_bob, tail_sw)
+	if "twin_tail" in _muts:
+		_draw_tail(-1.0, bob, tail_bob, -tail_sw)
+	if "crystal_spikes" in _muts:
+		for sgn: float in SIDES:
+			_shape.p5[0] = Vector2(sgn * 22, 6 + bob)
+			_shape.p5[1] = Vector2(sgn * 48, -16 + bob)
+			_shape.p5[2] = Vector2(sgn * 34, 16 + bob)
+			_shape.p5[3] = Vector2(sgn * 54, 6 + bob)
+			_shape.p5[4] = Vector2(sgn * 30, 26 + bob)
+			_shape.polygon(self, _shape.p5, Color("#7ce8ff"), Color("#1c7ed6"), 2.0)
+
+
+func _draw_rune_ring(center: Vector2) -> void:
+	const RADIUS: float = 42.0
+	var phase: float = t * 0.42 + PI
+	draw_arc(center, RADIUS, phase, phase + TAU * 0.86, 36, Color(_ring_color, 0.72), 1.55, true)
+	for i: int in 3:
+		var dir: Vector2 = Vector2.from_angle(phase + 0.22 + float(i) * 2.32)
+		var stone: Vector2 = center + dir * RADIUS
+		draw_line(stone - dir * 2.8, stone + dir * 2.8, _ring_color, 2.4, true)
+
+
+func _draw_wings(bob: float) -> void:
+	var flap: float = sin((t - 0.18) * 4.5) * 10.0
+	var bat: bool = _extras["wing_key"] == "bat_flame"
+	for sgn: float in SIDES:
+		_shape.p6[0] = Vector2(sgn * 20, 10 + bob)
+		_shape.p6[1] = Vector2(sgn * 84, -36 + bob - flap)
+		_shape.p6[2] = Vector2(sgn * 92, 2 + bob - flap * 0.5)
+		_shape.p6[3] = Vector2(sgn * 72, (12.0 if bat else 23.0) + bob)
+		_shape.p6[4] = Vector2(sgn * 65, 40 + bob + flap * 0.3)
+		_shape.p6[5] = Vector2(sgn * 24, 34 + bob)
+		_shape.polygon(self, _shape.p6, _wing_fill, _wing_trim, 2.2)
+		_shape.p3[0] = Vector2(sgn * 26, 21 + bob)
+		_shape.p3[1] = Vector2(sgn * 78, -23 + bob - flap * 0.78)
+		_shape.p3[2] = Vector2(sgn * 60, 15 + bob)
+		draw_colored_polygon(_shape.p3, Color(_wing_trim, 0.34))
+		if bat:
+			draw_line(_shape.p3[2], _shape.p6[3], Color(_wing_trim, 0.62), 1.4, true)
+
+
+func _draw_cape(bob: float, tail_bob: float) -> void:
+	var hem: float = 84.0 + tail_bob * 0.5
+	_shape.p5[0] = Vector2(-26, 4 + bob)
+	_shape.p5[1] = Vector2(26, 4 + bob)
+	_shape.p5[2] = Vector2(54, hem)
+	_shape.p5[3] = Vector2(0, hem + 8)
+	_shape.p5[4] = Vector2(-54, hem)
+	_shape.polygon(self, _shape.p5, _cape_fill, INK, 2.5)
+	for sgn: float in SIDES:
 		draw_line(
-			Vector2(-46, 78 + bob_tail * 0.5), Vector2(46, 78 + bob_tail * 0.5),
-			Color("#ffd23f"), 3.2, true
+			Vector2(sgn * 45, hem - 5), Vector2(0, hem + 1.5), Color("#ffe1a0"), 1.8, true
 		)
 
-	# 5. Fluffy Tail (+ Twin Tail mutation) — phase lag t - 0.30
-	var tail_pts := PackedVector2Array([
-		Vector2(22, 42 + bob_body), Vector2(62, 30 + bob_tail + tail_sw),
-		Vector2(70, 62 + bob_tail + tail_sw), Vector2(44, 72 + bob_tail),
-		Vector2(24, 56 + bob_body)
-	])
-	draw_colored_polygon(tail_pts, hair)
-	draw_polyline(tail_pts, ol, 2.4, true)
-	if "twin_tail" in muts:
-		var tt := PackedVector2Array([
-			Vector2(-22, 42 + bob_body), Vector2(-62, 30 + bob_tail - tail_sw),
-			Vector2(-70, 62 + bob_tail - tail_sw), Vector2(-44, 72 + bob_tail),
-			Vector2(-24, 56 + bob_body)
-		])
-		draw_colored_polygon(tt, fur2)
-		draw_polyline(tt, ol, 2.4, true)
 
-	# 6. Crystal Spikes Mutation
-	if "crystal_spikes" in muts:
-		for sgn: float in [-1.0, 1.0]:
-			var spk := PackedVector2Array([
-				Vector2(sgn * 22, 6 + bob_body), Vector2(sgn * 48, -16 + bob_body),
-				Vector2(sgn * 34, 16 + bob_body), Vector2(sgn * 54, 6 + bob_body),
-				Vector2(sgn * 30, 26 + bob_body)
-			])
-			draw_colored_polygon(spk, Color("#7ce8ff"))
-			draw_polyline(spk, Color("#1c7ed6"), 2.0, true)
-	# 7. Plush Legs & Breathing Torso Onesie
-	_draw_pill(Vector2(-18, 66 + bob_body * 0.45), Vector2(14, 24), fur, ol)
-	_draw_pill(Vector2(18, 66 + bob_body * 0.45), Vector2(14, 24), fur, ol)
-	var torso_rad := Vector2(34.0 * breath_x, 36.0 * breath_y)
-	_draw_ellipse_ol(Vector2(0, 38 + bob_body), torso_rad, fur, ol, 2.8)
-	if int(data.get("pat", 0)) > 0:
-		var pat_r := Vector2(16 * breath_x, 26 * breath_y)
-		_draw_ellipse(Vector2(12 * breath_x, 42 + bob_body), pat_r, Color(fur2, 0.35))
-	if int(data.get("v", 0)) == 3 or str(data.get("tv", "")) == "cracked_fire":
-		var bx1: float = 28.0 * breath_x
-		var bx2: float = 30.0 * breath_x
-		draw_line(Vector2(-bx1, 22 + bob_body), Vector2(bx1, 12 + bob_body), Color("#f5f0f7"), 5.5, true)
-		draw_line(Vector2(-bx2, 56 + bob_body), Vector2(bx2, 48 + bob_body), Color("#f5f0f7"), 5.5, true)
-	# 8. Glowing Belly TV Screen (breathes subtly with torso)
-	var tv_st: String = str(data.get("tv", "classic"))
+func _draw_tail(sgn: float, bob: float, tail_bob: float, sw: float) -> void:
+	_shape.p5[0] = Vector2(sgn * 22, 42 + bob)
+	_shape.p5[1] = Vector2(sgn * 62, 30 + tail_bob + sw)
+	_shape.p5[2] = Vector2(sgn * 70, 62 + tail_bob + sw)
+	_shape.p5[3] = Vector2(sgn * 44, 72 + tail_bob)
+	_shape.p5[4] = Vector2(sgn * 24, 56 + bob)
+	_shape.polygon(self, _shape.p5, _fur_b, INK, 2.4)
+
+
+func _draw_body(bob: float, breath: Vector2) -> void:
+	for sgn: float in SIDES:
+		_draw_pill(Vector2(sgn * 18, 66 + bob * 0.45), Vector2(14, 24))
+	_shape.outlined_ellipse(self, Vector2(0, 38 + bob), Vector2(34, 36) * breath, _fur, INK, 2.8, true)
+	if _pattern:
+		_draw_ellipse(Vector2(12 * breath.x, 42 + bob), Vector2(16, 26) * breath, Color(_fur2, 0.35))
+	if _bands:
+		var bx1: float = 28.0 * breath.x
+		var bx2: float = 30.0 * breath.x
+		draw_line(Vector2(-bx1, 22 + bob), Vector2(bx1, 12 + bob), Color("#f5f0f7"), 5.5, true)
+		draw_line(Vector2(-bx2, 56 + bob), Vector2(bx2, 48 + bob), Color("#f5f0f7"), 5.5, true)
 	TubbyRigDraw.draw_tv_screen(
-		self, Vector2(0, 38 + bob_body), tv_st, fur2, ol, Vector2(breath_x, breath_y)
+		self, Vector2(0, 38 + bob), _tv, _fur2, INK, breath, _extras["shine"]
 	)
-	# 9. Plush Arms (+ Claws mutation)
 	var arm_w: float = sin(t * 3.0) * 4.0
-	var arm_x: float = 36.0 * (0.5 + 0.5 * breath_x)
-	_draw_pill(Vector2(-arm_x, 28 + bob_body + arm_w), Vector2(11, 20), fur, ol)
-	_draw_pill(Vector2(arm_x, 28 + bob_body - arm_w), Vector2(11, 20), fur, ol)
-	if "claws" in muts:
-		for sgn: float in [-1.0, 1.0]:
+	var arm_x: float = 36.0 * (0.5 + 0.5 * breath.x)
+	for sgn: float in SIDES:
+		_draw_pill(Vector2(sgn * arm_x, 28 + bob - sgn * arm_w), Vector2(11, 20))
+	if "claws" in _muts:
+		for sgn: float in SIDES:
 			var cx: float = sgn * (arm_x + 2.0)
-			var cy: float = 44.0 + bob_body + (arm_w if sgn < 0 else -arm_w)
+			var cy: float = 44.0 + bob - sgn * arm_w
 			draw_line(Vector2(cx - 5, cy), Vector2(cx - 8, cy + 9), Color("#ff2a5f"), 2.8, true)
 			draw_line(Vector2(cx, cy + 2), Vector2(cx, cy + 11), Color("#ff2a5f"), 2.8, true)
 			draw_line(Vector2(cx + 5, cy), Vector2(cx + 8, cy + 9), Color("#ff2a5f"), 2.8, true)
-	# 10. Teletubby Antenna on damped spring (phase lag t - 0.22)
+
+
+func _draw_head(rig_xf: Transform2D, bob_head: float, bob_ears: float) -> void:
 	draw_set_transform_matrix(rig_xf * Transform2D(_ant_angle, Vector2(0.0, -68.0 + bob_ears)))
-	TubbyRigDraw.draw_antenna(
-		self, Vector2.ZERO, str(data.get("ant", "triangle")), fur2 if sup else fur, ol
-	)
+	TubbyRigDraw.draw_antenna(self, _ant, _ant_color, INK)
 	draw_set_transform_matrix(rig_xf)
-	# 11. Fluffy Anime Ears (phase lag t - 0.22)
 	var ear_tw: float = sin((t - 0.22) * 2.2) * 3.0
-	for sgn: float in [-1.0, 1.0]:
-		var e_pts := PackedVector2Array([
-			Vector2(sgn * 26, -42 + bob_head), Vector2(sgn * 58, -68 + bob_ears + ear_tw * sgn),
-			Vector2(sgn * 48, -22 + bob_ears), Vector2(sgn * 24, -24 + bob_head)
-		])
-		draw_colored_polygon(e_pts, fur)
-		draw_polyline(e_pts, ol, 2.5, true)
-		var e_in := PackedVector2Array([
-			Vector2(sgn * 30, -40 + bob_head), Vector2(sgn * 49, -58 + bob_ears + ear_tw * sgn),
-			Vector2(sgn * 42, -28 + bob_ears)
-		])
-		draw_colored_polygon(e_in, skin.lerp(Color("#ff8fb5"), 0.4))
-	# 12. Head Hood, Face & Lush Anime Hair (phase lag t - 0.12)
-	_draw_ellipse_ol(Vector2(0, -30 + bob_head), Vector2(44, 40), fur, ol, 2.8)
-	_draw_ellipse_ol(Vector2(0, -24 + bob_head), Vector2(34, 30), skin, ol, 2.0)
+	for sgn: float in SIDES:
+		_shape.p4[0] = Vector2(sgn * 26, -42 + bob_head)
+		_shape.p4[1] = Vector2(sgn * 58, -68 + bob_ears + ear_tw * sgn)
+		_shape.p4[2] = Vector2(sgn * 48, -22 + bob_ears)
+		_shape.p4[3] = Vector2(sgn * 24, -24 + bob_head)
+		_shape.polygon(self, _shape.p4, _fur_b, INK, 2.5)
+		_shape.p3[0] = Vector2(sgn * 30, -40 + bob_head)
+		_shape.p3[1] = Vector2(sgn * 49, -58 + bob_ears + ear_tw * sgn)
+		_shape.p3[2] = Vector2(sgn * 42, -28 + bob_ears)
+		draw_colored_polygon(_shape.p3, _inner_ear)
+	_shape.outlined_ellipse(self, Vector2(0, -30 + bob_head), Vector2(44, 40), _fur, INK, 2.8, true)
+	_shape.ellipse(self, Vector2(-34.5, -49 + bob_head), Vector2(2.9, 7.8), _highlight, 0.5)
+	_draw_ellipse_ol(Vector2(0, -24 + bob_head), Vector2(34, 30), _skin, INK, 2.0)
 	_draw_ellipse(Vector2(-20, -14 + bob_head), Vector2(6.5, 3.5), Color(1.0, 0.45, 0.65, 0.45))
 	_draw_ellipse(Vector2(20, -14 + bob_head), Vector2(6.5, 3.5), Color(1.0, 0.45, 0.65, 0.45))
-	TubbyRigDraw.draw_eyes(
-		self, Vector2(0, -26 + bob_head), eye_c, spooky, tier >= 3 or sup, _gaze_cur
-	)
-	var bangs := PackedVector2Array([
-		Vector2(-38, -32 + bob_head), Vector2(-28, -62 + bob_head), Vector2(0, -68 + bob_head),
-		Vector2(28, -62 + bob_head), Vector2(38, -32 + bob_head), Vector2(22, -46 + bob_head),
-		Vector2(12, -34 + bob_head), Vector2(0, -48 + bob_head), Vector2(-12, -34 + bob_head),
-		Vector2(-22, -46 + bob_head)
-	])
-	draw_colored_polygon(bangs, hair)
-	draw_polyline(bangs, ol, 2.2, true)
-	# 13. Cow-Print Hat
-	if bool(data.get("hat", false)):
-		var hb := Rect2(-26, -86 + bob_ears, 52, 22)
-		draw_rect(hb, Color.WHITE, true)
-		draw_rect(hb, ol, false, 2.4)
-		draw_circle(Vector2(-12, -76 + bob_ears), 6.0, ol)
-		draw_circle(Vector2(10, -79 + bob_ears), 7.0, ol)
-		draw_circle(Vector2(2, -69 + bob_ears), 5.0, ol)
-		_draw_ellipse_ol(Vector2(0, -64 + bob_ears), Vector2(34, 6), Color.WHITE, ol, 2.2)
-	# 14. Front Mutations & Supreme Crown
-	if "horns" in muts:
-		for sgn: float in [-1.0, 1.0]:
-			var hp := PackedVector2Array([
-				Vector2(sgn * 18, -60 + bob_head), Vector2(sgn * 34, -84 + bob_ears),
-				Vector2(sgn * 22, -88 + bob_ears), Vector2(sgn * 10, -64 + bob_head)
-			])
-			draw_colored_polygon(hp, Color("#24122e"))
-			draw_polyline(hp, fur2, 2.2, true)
-	if "eyes3" in muts:
-		_draw_ellipse_ol(Vector2(0, -44 + bob_head), Vector2(8, 5), Color("#140b24"), ol, 1.6)
+	TubbyRigDraw.draw_eyes(self, Vector2(0, -26 + bob_head), _eye, _spooky, _starry, _gaze_cur)
+	draw_set_transform_matrix(rig_xf.translated_local(Vector2(0, bob_head)))
+	_shape.polygon(self, _bangs, _hair, INK, 2.2)
+	draw_set_transform_matrix(rig_xf)
+	if _extras["hat"]:
+		var brim_y: float = -64.0 + bob_ears
+		_draw_box(Rect2(-26, brim_y - 22, 52, 22), Color.WHITE, INK, 2.4)
+		draw_circle(Vector2(-12, -76 + bob_ears), 6.0, INK)
+		draw_circle(Vector2(10, -79 + bob_ears), 7.0, INK)
+		draw_circle(Vector2(2, -69 + bob_ears), 5.0, INK)
+		_draw_ellipse_ol(Vector2(0, brim_y), Vector2(34, 6), Color.WHITE, INK, 2.2)
+
+
+func _draw_front(rig_xf: Transform2D, bob_head: float, bob_ears: float) -> void:
+	if "horns" in _muts:
+		for sgn: float in SIDES:
+			_shape.p4[0] = Vector2(sgn * 18, -60 + bob_head)
+			_shape.p4[1] = Vector2(sgn * 34, -84 + bob_ears)
+			_shape.p4[2] = Vector2(sgn * 22, -88 + bob_ears)
+			_shape.p4[3] = Vector2(sgn * 10, -64 + bob_head)
+			_shape.polygon(self, _shape.p4, Color("#24122e"), _fur2, 2.2)
+	if "eyes3" in _muts:
+		_draw_ellipse_ol(Vector2(0, -44 + bob_head), Vector2(8, 5), Color("#140b24"), INK, 1.6)
 		draw_circle(Vector2(0, -44 + bob_head) + _gaze_cur * 0.5, 3.2, Color("#00f0ff"))
-	if "halo_glitch" in muts:
+	if "halo_glitch" in _muts:
 		var hy: float = -92.0 + bob_ears + sin(t * 3.5) * 3.0
 		draw_arc(Vector2(0, hy), 26.0, 0.0, TAU, 32, Color("#00f0ff"), 3.2, true)
 		draw_arc(Vector2(2, hy + 2), 26.0, 0.4, TAU - 0.8, 28, Color("#ff2bd6"), 2.2, true)
-	if "pumpkin" in muts:
+	if "pumpkin" in _muts:
 		var pp := Vector2(64, -36 + bob_ears + sin(t * 3.2) * 7.0)
-		_draw_ellipse_ol(pp, Vector2(15, 13), Color("#ff7b1c"), ol, 2.2)
+		_draw_ellipse_ol(pp, Vector2(15, 13), Color("#ff7b1c"), INK, 2.2)
 		draw_line(pp + Vector2(0, -13), pp + Vector2(4, -20), Color("#2fb35a"), 3.0, true)
 		draw_circle(pp + Vector2(-5, -2), 2.5, Color("#ffe45e"))
 		draw_circle(pp + Vector2(5, -2), 2.5, Color("#ffe45e"))
 		draw_line(pp + Vector2(-6, 5), pp + Vector2(6, 5), Color("#ffe45e"), 2.2, true)
-	if "custard_aura" in muts:
-		for i in range(4):
+	if "custard_aura" in _muts:
+		for i: int in 4:
 			var a: float = t * 2.0 + float(i) * 1.57
 			draw_circle(Vector2(cos(a) * 58, 10 + sin(a) * 44), 5.0, Color("#ff74b7"))
-	if tier == 4 or sup:
-		var cy: float = -82.0 + bob_ears + sin(t * 3.0) * 3.0
-		var cr := PackedVector2Array([
-			Vector2(-14, cy), Vector2(-12, cy - 16), Vector2(-5, cy - 8),
-			Vector2(0, cy - 20), Vector2(5, cy - 8), Vector2(12, cy - 16), Vector2(14, cy)
-		])
-		draw_colored_polygon(cr, Color("#ffd23f"))
-		draw_polyline(cr, ol, 2.0, true)
-
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if _extras["crown"]:
+		var crown_pos := Vector2(19.0, -67.0 + bob_ears + sin(t * 3.0) * 1.7)
+		draw_set_transform_matrix(rig_xf * Transform2D(0.14, crown_pos))
+		_shape.polygon(self, _crown, Color("#ffd45f"), INK, 2.2)
+		draw_line(Vector2(-9, -3.5), Vector2(9, -3.5), Color("#cb792b"), 1.7, true)
+		draw_line(Vector2(0, -12), Vector2(0, -7), Color("#fff2bd"), 2.8, true)
 
 
 func _draw_ellipse(c: Vector2, rad: Vector2, col: Color) -> void:
-	for i in range(28):
-		var a: float = float(i) * TAU / 28.0
-		_ellipse_pts[i] = c + Vector2(cos(a) * rad.x, sin(a) * rad.y)
-	draw_colored_polygon(_ellipse_pts, col)
+	_shape.ellipse(self, c, rad, col)
 
 
 func _draw_ellipse_ol(c: Vector2, rad: Vector2, col: Color, ol: Color, w: float) -> void:
-	for i in range(28):
-		var a: float = float(i) * TAU / 28.0
-		var pt := c + Vector2(cos(a) * rad.x, sin(a) * rad.y)
-		_ellipse_pts[i] = pt
-		_ellipse_closed[i] = pt
-	_ellipse_closed[28] = _ellipse_pts[0]
-	draw_colored_polygon(_ellipse_pts, col)
-	draw_polyline(_ellipse_closed, ol, w, true)
+	_shape.outlined_ellipse(self, c, rad, col, ol, w)
 
 
-func _draw_pill(c: Vector2, rad: Vector2, col: Color, ol: Color) -> void:
-	_draw_ellipse_ol(c, rad, col, ol, 2.4)
+func _draw_pill(c: Vector2, rad: Vector2) -> void:
+	_shape.outlined_ellipse(self, c, rad, _fur, INK, 2.4, true)
+
+
+func _draw_box(r: Rect2, col: Color, ol: Color, w: float) -> void:
+	draw_rect(r, col)
+	_stroke_box(r, ol, w)
+
+
+func _stroke_box(r: Rect2, ol: Color, w: float) -> void:
+	_shape.p4[0] = r.position
+	_shape.p4[1] = Vector2(r.end.x, r.position.y)
+	_shape.p4[2] = r.end
+	_shape.p4[3] = Vector2(r.position.x, r.end.y)
+	_shape.outline(self, _shape.p4, ol, w)
 
 
 func _ensure_material() -> void:
