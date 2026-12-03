@@ -101,7 +101,19 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
-- 6А IN PROGRESS (user «дальше» after stage 5). Branch wip/stage6a-agents, contract .tools/stage6a_contract.md
+- 6А DONE (merge 9820139 on main + df99f21 preset code 4). APK Downloads\telepuztopia-1.0-4.apk (30.2 MB, code 4,
+  same key), zip Downloads\tubbytopia_stage6a.zip (3.8 MB / 479 entries), 28 .wav in Downloads\telepuztopia_sounds
+  for the user to listen. Full check PASS first try: 13 smoke, 184 tests (64 % / 61 %), 30 shot scenes, lint 0,
+  50 pets 6.92 ms. A: 26 sounds 65-1237 ms (peaks -16..-3 dBFS), music home 20 s / battle 15.5 s at -18.4 dBFS
+  (maybe quiet: user to judge), cold render desktop: all sfx 2.8 s, home 4.0 s, battle 1.2 s in WorkerThreadPool,
+  cached in user://audio_cache (~0.1 s). Tab sound = theme_type_variation NavButton. G: GamepadNav (412 lines)
+  intercepts input (main.set_process_input(false), forwards to main._input), releases focus on pointer input,
+  disables BattleArena input while a modal is open, adds a controller «Пропустить» button to the reveal; vibration
+  row now visible on PC (tooltip «Вибрация телефона и геймпада»). Orchestrator: smoke_10 asserts «Выйти» unfocused
+  for touch/mouse/Esc paths and «Остаться» focused for a joypad-B chain.
+  NEXT: 6Б «Живой Супердом» (spec lines 194-198: дворик, гладить, время суток, «пока тебя не было») after «дальше».
+  Feedback to ask: sounds/music by ear, vibration strength, gamepad on PC.
+- 6А history (user «дальше» after stage 5). Branch wip/stage6a-agents, contract .tools/stage6a_contract.md
   (eac3571). Audit: buses Music/SFX + Settings sound/music/vibration toggles + Settings.vibrate (mobile only) +
   VIBRATE permission existed; no sounds/music at all; battle keys go through actions (joypad events added in code
   work without touching battle_arena.gd). Agents on omniai/gpt-6.2-sol#xhigh: A sounds + music + call sites
