@@ -142,8 +142,6 @@ func sync_from_settings() -> void:
 	_models_2d_btn.set_pressed_no_signal(not Settings.graphics_3d)
 	if is_instance_valid(_fullscreen_row):
 		_fullscreen_row.visible = not is_phone
-	if is_instance_valid(_vibration_row):
-		_vibration_row.visible = is_phone
 	if is_instance_valid(quality_btn):
 		quality_btn.sync_from_settings()
 	if is_instance_valid(_quality_row):
@@ -266,7 +264,7 @@ func _build_setting_rows() -> void:
 	_vibration_chk = _make_check_btn()
 	_vibration_chk.toggled.connect(func(on: bool) -> void: Settings.set_vibration(on))
 	_vibration_row = _make_row("vibration", "Вибрация", _vibration_chk)
-	_vibration_row.visible = Platform.is_phone()
+	_vibration_chk.tooltip_text = "Вибрация телефона и геймпада"
 	_rows_box.add_child(_vibration_row)
 
 	# 6) Reduce shake

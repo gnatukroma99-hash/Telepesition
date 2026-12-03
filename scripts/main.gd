@@ -20,6 +20,7 @@ var top_bar: TopBar
 var nav_bar: NavBar
 var settings_panel: SettingsPanel
 var quit_dialog: QuitDialog
+var gamepad_nav: GamepadNav
 var quit_handler: Callable = Callable()
 var custard_lbl: Label
 var quality_btn: GraphicsSelector
@@ -60,6 +61,11 @@ var _app_paused: bool = false
 func _ready() -> void:
 	_setup_shaders()
 	_build_root_layout()
+	# The last child sees input before the screen, including battle hotkeys.
+	set_process_input(false)
+	gamepad_nav = GamepadNav.new()
+	add_child(gamepad_nav)
+	gamepad_nav.attach(self)
 	_connect_global_signals()
 	_apply_safe_margins(UiWindow.safe_margins)
 	_apply_compact(UiWindow.compact)
@@ -100,6 +106,9 @@ func _input(event: InputEvent) -> void:
 		back_pressed()
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventJoypadButton and _route_gamepad_shortcut(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("browse_prev") or event.is_action_pressed("browse_next"):
 		if _handle_browse_input(event):
 			get_viewport().set_input_as_handled()
@@ -109,6 +118,22 @@ func _input(event: InputEvent) -> void:
 		if is_instance_valid(hv):
 			var mm: InputEventMouseMotion = event
 			hv.look_at_screen_point(mm.global_position)
+
+
+func _route_gamepad_shortcut(event: InputEventJoypadButton) -> bool:
+	var overlay: Node = gamepad_nav.modal()
+	if event.is_action_pressed(&"settings_toggle"):
+		if settings_panel.visible:
+			settings_panel.close_panel()
+		elif not quit_dialog.visible and not overlay is Window:
+			open_settings()
+		return true
+	if event.is_action_pressed(&"tab_prev") or event.is_action_pressed(&"tab_next"):
+		if overlay == null:
+			var direction: int = -1 if event.is_action_pressed(&"tab_prev") else 1
+			nav_bar.press_neighbor(direction)
+		return true
+	return false
 
 
 static func can_quit_app(os_name: String = OS.get_name()) -> bool:
@@ -228,15 +253,19 @@ func _build_root_layout() -> void:
 	vbox.add_child(nav_bar)
 
 	# Settings Modal Overlay
+	var modals := CanvasLayer.new()
+	modals.name = "ShellModals"
+	modals.layer = 30
+	add_child(modals)
 	settings_panel = SETTINGS_PANEL_SCENE.instantiate() as SettingsPanel
 	settings_panel.progress_reset_confirmed.connect(_on_reset_confirmed)
-	add_child(settings_panel)
+	modals.add_child(settings_panel)
 	quality_btn = settings_panel.quality_btn
 
 	# Exit Confirmation Overlay
 	quit_dialog = QUIT_DIALOG_SCENE.instantiate() as QuitDialog
 	quit_dialog.quit_confirmed.connect(_on_quit_confirmed)
-	add_child(quit_dialog)
+	modals.add_child(quit_dialog)
 
 	# Global VFX overlay (above everything)
 	fx = FXManager.new()
@@ -320,6 +349,8 @@ func _apply_sky() -> void:
 	var active_theme: Theme = UiWindow.get_theme_for_mode(is_night)
 	if active_theme != null:
 		theme = active_theme
+		settings_panel.theme = active_theme
+		quit_dialog.theme = active_theme
 	if sky_rect and sky_rect.material is ShaderMaterial:
 		var m: ShaderMaterial = sky_rect.material
 		m.set_shader_parameter("night_mode", 1.0 if is_night else 0.0)
@@ -475,6 +506,7 @@ func _activate_tab_node(tab: String, record_history: bool = true) -> ScreenBase:
 	var next_scr: ScreenBase = _screens[tab]
 	next_scr.process_mode = Node.PROCESS_MODE_INHERIT
 	next_scr.visible = true
+	gamepad_nav.set_screen(next_scr, nav_bar.get_button(tab))
 	return next_scr
 
 
@@ -611,9 +643,7 @@ func _navigate_back_tab() -> bool:
 
 
 func _handle_browse_input(event: InputEvent) -> bool:
-	if is_instance_valid(quit_dialog) and quit_dialog.visible:
-		return false
-	if is_instance_valid(settings_panel) and settings_panel.visible:
+	if gamepad_nav.modal() != null:
 		return false
 	var focus_owner: Control = get_viewport().gui_get_focus_owner()
 	if focus_owner is LineEdit or focus_owner is TextEdit:

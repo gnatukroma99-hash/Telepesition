@@ -54,6 +54,7 @@ func _exit_tree() -> void:
 func bind(data: Dictionary) -> void:
 	_kill_tweens()
 	var won: bool = bool(data.get("won", false))
+	Sfx.play("victory" if won else "defeat")
 	var res: Dictionary = data.get("result", {})
 	var is_prac: bool = bool(data.get("is_practice", false)) or res.is_empty()
 

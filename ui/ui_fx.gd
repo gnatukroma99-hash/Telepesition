@@ -551,6 +551,7 @@ func _finish_cup_item(item: Dictionary) -> void:
 	var batch: Dictionary = item["batch"] as Dictionary
 	if not bool(batch["counted"]):
 		batch["counted"] = true
+		Sfx.play("coins")
 		if is_instance_valid(_top_bar):
 			_top_bar.set_custard(GameData.custard, true)
 	elif is_instance_valid(_top_bar):

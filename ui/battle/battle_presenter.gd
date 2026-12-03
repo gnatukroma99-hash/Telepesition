@@ -221,8 +221,9 @@ func play_kos() -> bool:
 	for side: String in ["en", "pl"]:
 		if int(_a._fighter(side)["hp"]) > 0:
 			continue
+		Sfx.play("faint")
 		if side == "pl":
-			Settings.vibrate(120)
+			Settings.vibrate(40)
 		var ko_name: String = GameData.display_name(_a._fighter(side)["p"])
 		_a._push_log("%s выбывает из боя!" % ko_name, "ko")
 		if _a._using_3d():
@@ -264,6 +265,8 @@ func play_swaps(swap_events: Array) -> bool:
 
 
 func play_victory(winner_side: String, level_ups: Array) -> float:
+	if not level_ups.is_empty():
+		Sfx.play("level_up")
 	var lu_by_uid: Dictionary = {}
 	for entry_v in level_ups:
 		var entry: Dictionary = entry_v
@@ -344,6 +347,7 @@ func _present_event(ev: Dictionary, turn_skills: Dictionary, after_hit: bool) ->
 		"thorns":
 			var a: String = str(ev.get("actor", "pl"))
 			var tdmg: int = int(ev["dmg"])
+			_play_impact(-1, false)
 			if not _a._using_3d() and is_instance_valid(_a._rig(a)):
 				_a._rig(a).play_hit(0.0)
 			add_hit_trauma(a, tdmg, false, false)
@@ -376,6 +380,7 @@ func _present_event(ev: Dictionary, turn_skills: Dictionary, after_hit: bool) ->
 			ok = await _pop_wait(s, int(ev["amount"]), "+%d" % int(ev["amount"]), "heal", d)
 		"revive":
 			var s: String = _event_side(ev)
+			Sfx.play("heal")
 			_a._set_disp_hp_revive(s)
 			_a._refresh_stage()
 			ok = await _a._wait(_a.stage_3d.play_revive(s) if _a._using_3d() else 0.3)
@@ -385,11 +390,23 @@ func _present_event(ev: Dictionary, turn_skills: Dictionary, after_hit: bool) ->
 
 
 func _pop_wait(side: String, delta: int, txt: String, kind: String, dur: float) -> bool:
+	if kind == "heal":
+		Sfx.play("heal")
 	if delta != 0:
 		_a._add_disp_hp(side, delta)
 	pop_num(side, txt, kind)
 	_a._refresh_stage()
 	return await _a._wait(dur)
+
+
+static func _play_impact(element: int, crit: bool) -> void:
+	var id: String = "hit"
+	if crit:
+		id = "crit"
+	elif element >= 0 and element < GameData.ELEMENTS.size():
+		id += "_" + str(GameData.ELEMENTS[element]["id"])
+	Sfx.play(id)
+	Settings.vibrate(40 if crit else 20)
 
 
 func _present_hit(ev: Dictionary, sk: Dictionary) -> bool:
@@ -404,6 +421,7 @@ func _present_hit(ev: Dictionary, sk: Dictionary) -> bool:
 	if _a._using_3d():
 		if not await _a._wait(_a.stage_3d.play_attack(actor, sk, "hit", crit, big)):
 			return false
+		_play_impact(int(ev.get("skill_e", sk.get("e", -1))), crit)
 		_a._add_disp_hp(target, -idmg)
 		_a._add_disp_energy(target, BattleRules.ENERGY_PER_HIT_TAKEN)
 		add_hit_trauma(target, idmg, crit, big)
@@ -435,6 +453,7 @@ func _present_hit_2d(
 
 	if is_instance_valid(target_rig):
 		target_rig.play_hit(from_dir)
+	_play_impact(sk_e, crit)
 	burst_2d_element(target, sk_e)
 	add_hit_trauma(target, idmg, crit, big)
 	_a._add_disp_hp(target, -idmg)
@@ -497,10 +516,10 @@ func _ult_dict_for(actor: String, ult_ev: Dictionary) -> Dictionary:
 
 
 func _apply_ult_hit_display(hit_ev: Dictionary, is_last: bool) -> void:
-	Settings.vibrate(55)
 	var target: String = str(hit_ev.get("target", "en"))
 	var idmg: int = int(hit_ev["dmg"])
 	var crit: bool = bool(hit_ev.get("crit", false))
+	_play_impact(int(hit_ev.get("skill_e", -1)), crit)
 	var txt: String = ("-%d!" if crit else "-%d") % idmg
 	var kind: String = hit_number_kind(hit_ev)
 	var hit_txt: String = str(hit_ev.get("text", ""))
@@ -598,6 +617,7 @@ func _present_avoid(ev: Dictionary, ev_type: String, sk: Dictionary) -> bool:
 	if _a._using_3d():
 		if not await _a._wait(_a.stage_3d.play_attack(actor, sk, ev_type, false, false)):
 			return false
+		Sfx.play("miss")
 		pop_num(target, lbl_txt, "miss")
 		return await _a._wait(_a._stage_recover_time())
 	return await _present_avoid_2d(actor, target, lbl_txt, sk)
@@ -612,12 +632,14 @@ func _present_avoid_2d(
 		)
 		if not await _a._wait(tr_t):
 			return false
+		Sfx.play("miss")
 		pop_num(target, lbl_txt, "miss")
 		return await _a._wait(0.24)
 	var actor_rig: TubbyRig = _a._rig(actor)
 	var imp_t: float = actor_rig.play_attack(false) if is_instance_valid(actor_rig) else 0.20
 	if not await _a._wait(imp_t):
 		return false
+	Sfx.play("miss")
 	pop_num(target, lbl_txt, "miss")
 	if not await _a._wait(0.05):
 		return false
@@ -658,11 +680,15 @@ func _present_mega(ev: Dictionary, sk: Dictionary) -> bool:
 		return await _a._wait(_a._stage_recover_time())
 	var mdmg: int = int(ev.get("dmg", 0))
 	if mid == "m_summon":
+		if mdmg > 0:
+			_play_impact(int(owner_p.get("e1", -1)), false)
 		_a._add_disp_hp(target, -mdmg)
 		burst_2d_element(target, int(owner_p.get("e1", 1)), 18)
 		add_hit_trauma(target, mdmg, false, false)
 		pop_num(target, "-%d" % mdmg, "damage")
 	elif mid == "m_oath" or mid == "m_mirror":
+		if mdmg > 0:
+			_play_impact(-1, false)
 		_a._add_disp_hp(actor, -mdmg)
 		add_hit_trauma(actor, mdmg, false, true)
 		pop_num(actor, "-%d" % mdmg, "damage", true)
