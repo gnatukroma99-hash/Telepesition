@@ -39,15 +39,19 @@ func _problems(t: Node3D, p: Dictionary) -> PackedStringArray:
 		bad.append("antenna for %s: %s" % [ant, str(ants)])
 	if _with_prefix(parts, "ears_").size() != 1:
 		bad.append("one pair of ears expected: %s" % str(_with_prefix(parts, "ears_")))
-	if bool(p.get("hat", false)) != ("hat" in parts):
-		bad.append("hat should be %s" % str(p.get("hat", false)))
-	for m in p.get("muts", []):
+	var look: Dictionary = CreatureLook.details(p)
+	if bool(look["hat"]) != ("hat" in parts):
+		bad.append("hat should be %s" % str(look["hat"]))
+	for m: String in look["muts"] as Array:
 		var names: Array = ["mut_claws_l", "mut_claws_r"] if str(m) == "claws" else ["mut_" + str(m)]
 		for n in names:
 			if not n in parts:
 				bad.append("mutation part %s missing" % n)
-	var wings: String = str(p.get("wings", "none"))
-	if wings != "none" and wings != "bat_flame" and not ("wings_" + wings) in parts:
+	var wings: String = look["wing_key"]
+	if (
+		look["back"] == "wings" and not ("wings_bat" in look["muts"])
+		and not ("wings_" + wings in parts)
+	):
 		bad.append("wings_%s missing" % wings)
 	return bad
 

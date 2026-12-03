@@ -104,7 +104,8 @@ func test_rename_sanitise_limit_reset_and_persistence() -> void:
 
 
 func test_rename_old_saves_load_unchanged() -> void:
-	eq(GameData.SAVE_VERSION, 2, "SAVE_VERSION stays 2")
+	# Stage 3 added nicks without a version bump; stage 5 bumped it to 3 (hybrid colour migration).
+	eq(GameData.SAVE_VERSION, 3, "SAVE_VERSION is 3 (stage 5 recolour migration)")
 	for fname: String in ["save_v0.json", "save_v1.json"]:
 		var txt: String = FileAccess.get_file_as_string("res://tests/fixtures/" + fname)
 		var f: FileAccess = FileAccess.open(GameData.save_path, FileAccess.WRITE)

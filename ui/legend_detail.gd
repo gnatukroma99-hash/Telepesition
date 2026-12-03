@@ -24,6 +24,8 @@ var _holo_mat: ShaderMaterial = null
 var _ult_base_col: Color = Color("#f472b6")
 var _has_ult: bool = false
 var _creature_view: CreatureView = null
+var _art_card: ArtCard
+var _has_art: bool = false
 var _shown_model_key: String = ""
 var _status_chip: IconChip = null
 var _tier_panels: Array[PanelContainer] = []
@@ -33,6 +35,8 @@ var _safe_pad: MarginContainer = null
 @onready var _center: CenterContainer = $Center
 @onready var _card: PanelContainer = $Center/Card
 @onready var _vbox: VBoxContainer = $Center/Card/VBox
+@onready var _header_row: HBoxContainer = $Center/Card/VBox/HeaderRow
+@onready var _actions_row: HBoxContainer = $Center/Card/VBox/ActionsRow
 @onready var _status_icon: TextureRect = $Center/Card/VBox/HeaderRow/StatusIcon
 @onready var _name_lbl: Label = $Center/Card/VBox/HeaderRow/NameLabel
 @onready var _stars: RarityStars = $Center/Card/VBox/HeaderRow/Stars
@@ -41,7 +45,6 @@ var _safe_pad: MarginContainer = null
 @onready var _body_row: HBoxContainer = $Center/Card/VBox/BodyRow
 @onready var _showcase: PanelContainer = $Center/Card/VBox/BodyRow/LeftCol/Showcase
 @onready var _holder: Control = $Center/Card/VBox/BodyRow/LeftCol/Showcase/Holder
-@onready var _art_rect: TextureRect = $Center/Card/VBox/BodyRow/LeftCol/Showcase/Holder/ArtRect
 @onready var _mode_pad: MarginContainer = (
 	$Center/Card/VBox/BodyRow/LeftCol/Showcase/Holder/ModeTogglePad
 )
@@ -106,6 +109,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_mount_safe_area()
+	_art_card = ArtCard.replace_slot(_holder.get_node("ArtRect") as TextureRect)
+	# Keep the model toggle off the printed elements, crown and name.
+	var header: Node = _close_btn.get_parent()
+	_mode_btn.reparent(header, false)
+	header.move_child(_mode_btn, _close_btn.get_index())
+	_mode_pad.hide()
 	_mega_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	_ult_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var rec_panel: Control = _recipe_formula_lbl.get_parent().get_parent() as Control
@@ -251,12 +260,9 @@ func _bind_header(demo: Dictionary) -> void:
 
 
 func _bind_showcase(demo: Dictionary) -> void:
-	var art_path: String = str(demo.get("art", ""))
-	var tex: Texture2D = null
-	if art_path != "" and ResourceLoader.exists(art_path):
-		tex = load(art_path) as Texture2D
-	_art_rect.texture = tex
-	_art_rect.material = _holo_mat if _owned else null
+	var tex: Texture2D = ArtCard.load_art(str(demo.get("art", "")))
+	_has_art = tex != null
+	_art_card.bind(demo, tex, not _owned, _holo_mat)
 
 
 func _ensure_creature_view() -> void:
@@ -271,20 +277,21 @@ func _ensure_creature_view() -> void:
 
 
 func _apply_showcase_mode() -> void:
-	_art_rect.visible = _art_mode
-	if not _art_mode and visible and _sup_key != "":
+	var showing_art: bool = _art_mode and _has_art
+	_art_card.visible = showing_art
+	_showcase.self_modulate.a = 0.0 if showing_art else 1.0
+	_mode_btn.visible = _has_art
+	if not showing_art and visible and _sup_key != "":
 		_ensure_creature_view()
 		if _shown_model_key != _sup_key:
 			_shown_model_key = _sup_key
 			_creature_view.show_creature(GameData.make_supreme_demo(_sup_key), 1.0)
 	if is_instance_valid(_creature_view):
-		_creature_view.visible = visible and not _art_mode
+		_creature_view.visible = visible and not showing_art
 	_mode_btn.icon = UltButton.sized_icon(
-		UiIcons.get_icon("model" if _art_mode else "art"), 22
+		UiIcons.get_icon("model" if showing_art else "art"), 22
 	)
-	_mode_btn.tooltip_text = (
-		"Показать живую модель" if _art_mode else "Показать коллекционный арт"
-	)
+	_mode_btn.tooltip_text = "Показать персонажа" if showing_art else "Показать карточку"
 
 
 func _bind_elements(demo: Dictionary) -> void:
@@ -493,9 +500,7 @@ func _apply_compact() -> void:
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
 	_close_btn.custom_minimum_size = Vector2(btn_h, btn_h)
 	_mode_btn.custom_minimum_size = Vector2(btn_h, btn_h)
-	var pad_sz: float = btn_h + 10.0
-	_mode_pad.offset_left = -pad_sz
-	_mode_pad.offset_top = -pad_sz
+	_art_card.set_compact(_compact)
 	_recipe_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_practice_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_practice_btn.text = (
@@ -551,7 +556,12 @@ func _update_layout_bounds() -> void:
 	var card_w: float = minf(max_w, maxf(280.0, safe_w - margin_x))
 	var max_h: float = maxf(240.0, safe_h - margin_y)
 	_card.custom_minimum_size = Vector2(card_w, 0.0)
-	var chrome_h: float = 172.0 if _compact else 168.0
+	var chrome_h: float = (
+		_card.get_theme_stylebox(&"panel").get_minimum_size().y
+		+ _header_row.get_combined_minimum_size().y + _actions_row.get_combined_minimum_size().y
+		+ 2.0 * float(_vbox.get_theme_constant(&"separation"))
+	)
+	chrome_h = maxf(chrome_h + 6.0, 172.0 if _compact else 168.0)
 	var body_h: float = maxf(160.0, max_h - chrome_h)
 	var sh_cap: float = SHOWCASE_COMPACT if _compact else SHOWCASE_NORMAL
 	var sh_w_cap: float = maxf(132.0, card_w * 0.32) if _compact else sh_cap

@@ -1,6 +1,6 @@
 class_name UltCutin
 extends Control
-## Honkai: Star Rail-style 2D ultimate cut-in overlay: slanted hero art panel,
+## 2D ultimate cut-in overlay: a collectible card over a slanted ribbon,
 ## element speed lines, diagonal energy slashes, specular sheen, and bold Russian title.
 
 const FACE_FOCUS_Y: Dictionary = {
@@ -11,8 +11,6 @@ const FACE_FOCUS_Y: Dictionary = {
 	"4_7_4": 0.33,
 }
 
-static var _art_cache: Dictionary = {}
-
 var _active: bool = false
 var _elapsed: float = 0.0
 var _duration: float = 1.05
@@ -21,11 +19,10 @@ var _ult_name: String = ""
 var _legend_name: String = ""
 var _col_main: Color = Color("#7c5cff")
 var _col_accent: Color = Color("#00e5ff")
-var _art_tex: Texture2D = null
-var _focus_y: float = 0.32
 var _streaks: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
 
+var _art_card: ArtCard
 var _title_box: VBoxContainer = null
 var _sub_lbl: Label = null
 var _title_lbl: Label = null
@@ -40,7 +37,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_build_labels()
+	_ensure_labels()
 	if not Settings.changed.is_connected(_on_settings_changed):
 		Settings.changed.connect(_on_settings_changed)
 
@@ -76,8 +73,17 @@ func play(
 	)
 	if cdiff.length() < 0.25:
 		_col_accent = _col_main.lerp(Color.WHITE, 0.55)
-	_focus_y = float(FACE_FOCUS_Y.get(legend_key, 0.32))
-	_art_tex = _load_art(str(sup.get("art", "")))
+	var tex: Texture2D = ArtCard.load_art(str(sup.get("art", "")))
+	_art_card.visible = tex != null
+	if tex != null:
+		var face: Dictionary = sup.duplicate()
+		var pair: PackedStringArray = legend_key.split("_")
+		face["supreme"] = true
+		face["e1"] = int(pair[0])
+		face["e2"] = int(pair[1])
+		_art_card.bind(face, tex)
+		_art_card.set_crop_focus(float(FACE_FOCUS_Y.get(legend_key, 0.32)))
+		_art_card.rotation_degrees = -6.0 if _side == "pl" else 6.0
 
 	_seed_streaks()
 	_apply_label_style()
@@ -147,7 +153,32 @@ func _draw() -> void:
 	# 3. Animated high-speed streaks across the ribbon
 	_draw_streaks(vis, dir_s, u)
 
-	# 4. Slanted art portrait window cleanly framed inside the top & bottom slash rails
+	# 4. The empty slash still plays if no illustration is available.
+	if not _art_card.visible:
+		_draw_art_placeholder(ribbon_pts, slide_x, vis, dir_s, u)
+
+	# 5. Crisp twin slashing energy lines framing the ribbon top & bottom
+	_draw_slash_rails(ribbon_pts, vis, enter_t, dir_s)
+
+	# 6. Geometric 4-point star sparkles around the cut-in
+	_draw_sparks(vis, u)
+
+	# 7. Title accent bar + diamond crest behind typography
+	_draw_title_accent(vis, enter_t, dir_s)
+
+	# 8. Entry / exit white slash flash burst
+	var entry_flash: float = maxf(0.0, 1.0 - u / 0.11) * 0.52
+	var exit_flash: float = clampf((u - 0.86) / 0.14, 0.0, 1.0) * 0.36
+	var f_alpha: float = maxf(entry_flash, exit_flash)
+	if f_alpha > 0.01:
+		var fc: Color = _col_accent.lerp(Color.WHITE, 0.78)
+		fc.a = f_alpha
+		draw_rect(Rect2(Vector2.ZERO, size), fc)
+
+
+func _draw_art_placeholder(
+	ribbon_pts: PackedVector2Array, slide_x: float, vis: float, dir_s: float, u: float
+) -> void:
 	var panel_w: float = size.x * 0.42
 	var x_left: float = (size.x * 0.035 if _side == "pl" else size.x * 0.545) + slide_x
 	var x_right: float = x_left + panel_w
@@ -158,7 +189,6 @@ func _draw() -> void:
 	var bot_l: float = _rail_y(ribbon_pts[3], ribbon_pts[2], x_left - shear) - 4.0
 	var top_y: float = minf(top_l, top_r)
 	var bot_y: float = maxf(bot_l, bot_r)
-	var panel_h: float = maxf(64.0, bot_y - top_y)
 
 	var art_pts := PackedVector2Array([
 		Vector2(x_left + shear, top_l),
@@ -187,25 +217,7 @@ func _draw() -> void:
 	border_col.a = 0.95 * vis
 	draw_colored_polygon(frame_pts, border_col)
 
-	# Textured canon legend portrait with Ken Burns zoom centered on eyes/face
-	if _art_tex != null:
-		var zoom: float = lerpf(1.0, 1.12, u)
-		var aspect: float = maxf(0.5, panel_w / maxf(panel_h, 1.0))
-		var uv_h: float = clampf(0.68 / (aspect * zoom), 0.28, 0.62)
-		var uv_w: float = clampf(uv_h * aspect, 0.45, 0.96)
-		var cx_uv: float = 0.50 + lerpf(-0.02, 0.02, u) * dir_s
-		var cy_uv: float = clampf(_focus_y + lerpf(0.015, -0.015, u), uv_h * 0.5, 1.0 - uv_h * 0.5)
-		var u0: float = clampf(cx_uv - uv_w * 0.5, 0.0, 1.0 - uv_w)
-		var u1: float = u0 + uv_w
-		var v0: float = clampf(cy_uv - uv_h * 0.5, 0.0, 1.0 - uv_h)
-		var v1: float = v0 + uv_h
-		var uvs := PackedVector2Array([
-			Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1),
-		])
-		var tint := Color(1.0, 1.0, 1.0, vis)
-		draw_polygon(art_pts, PackedColorArray([tint, tint, tint, tint]), uvs, _art_tex)
-	else:
-		draw_colored_polygon(art_pts, Color(_col_main.r, _col_main.g, _col_main.b, 0.92 * vis))
+	draw_colored_polygon(art_pts, Color(_col_main.r, _col_main.g, _col_main.b, 0.92 * vis))
 
 	# Specular light glint sweeping diagonally across the art
 	var sheen_u: float = clampf((u - 0.10) / 0.58, -0.2, 1.2)
@@ -219,25 +231,6 @@ func _draw() -> void:
 			Vector2(sx - shear * 0.4, bot_y),
 		])
 		draw_colored_polygon(sheen_pts, Color(1.0, 1.0, 1.0, 0.24 * vis * sin(sheen_u * PI)))
-
-	# 5. Crisp twin slashing energy lines framing the ribbon top & bottom
-	_draw_slash_rails(ribbon_pts, vis, enter_t, dir_s)
-
-	# 6. Geometric 4-point star sparkles around the cut-in
-	_draw_sparks(vis, u)
-
-	# 7. Title accent bar + diamond crest behind typography
-	_draw_title_accent(vis, enter_t, dir_s)
-
-	# 8. Entry / exit white slash flash burst
-	var entry_flash: float = maxf(0.0, 1.0 - u / 0.11) * 0.52
-	var exit_flash: float = clampf((u - 0.86) / 0.14, 0.0, 1.0) * 0.36
-	var f_alpha: float = maxf(entry_flash, exit_flash)
-	if f_alpha > 0.01:
-		var fc: Color = _col_accent.lerp(Color.WHITE, 0.78)
-		fc.a = f_alpha
-		draw_rect(Rect2(Vector2.ZERO, size), fc)
-
 
 func _draw_streaks(vis: float, dir_s: float, u: float) -> void:
 	for st: Dictionary in _streaks:
@@ -338,6 +331,13 @@ static func _rail_y(a: Vector2, b: Vector2, x: float) -> float:
 
 
 func _build_labels() -> void:
+	_art_card = ArtCard.new()
+	_art_card.name = &"ArtCard"
+	_art_card.set_interactive(false)
+	_art_card.set_compact(true)
+	_art_card.hide()
+	add_child(_art_card)
+
 	_title_box = VBoxContainer.new()
 	_title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_box.add_theme_constant_override("separation", 18)
@@ -375,9 +375,9 @@ func _apply_label_style() -> void:
 		HORIZONTAL_ALIGNMENT_LEFT if _side == "pl" else HORIZONTAL_ALIGNMENT_RIGHT
 	)
 	var big_sz: int = clampi(int(size.x * 0.036), 28, 46)
-	var sub_sz: int = clampi(int(size.x * 0.015), 14, 20)
+	var sub_sz: int = clampi(int(size.x * 0.015), 16, 20)
 
-	_sub_lbl.text = "ВЫСШАЯ УЛЬТА  //  %s" % _legend_name
+	_sub_lbl.text = "ВЫСШАЯ УЛЬТА" if _art_card.visible else "ВЫСШАЯ УЛЬТА  //  %s" % _legend_name
 	_sub_lbl.horizontal_alignment = align
 	_sub_lbl.add_theme_font_size_override("font_size", sub_sz)
 	_sub_lbl.add_theme_color_override("font_color", _col_accent.lerp(Color.WHITE, 0.45))
@@ -413,6 +413,22 @@ func _layout_labels(u: float) -> void:
 	_title_box.position = Vector2(base_x + slide, size.y * 0.305)
 	_title_box.size = Vector2(box_w, size.y * 0.46)
 	_title_box.modulate.a = vis
+	if _art_card.visible:
+		_layout_art(u, exit_t, dir_s)
+
+
+func _layout_art(u: float, exit_t: float, dir_s: float) -> void:
+	var enter_t: float = _ease_out_cubic(clampf(u / 0.14, 0.0, 1.0))
+	var slide_x: float = (1.0 - enter_t) * (-dir_s * size.x * 0.42) + exit_t * (dir_s * size.x * 0.35)
+	var h: float = minf(size.y * 0.62, size.x * 0.38)
+	var extent: Vector2 = Vector2(h * 1.07, h)
+	var center := Vector2(size.x * (0.25 if _side == "pl" else 0.75) + slide_x, size.y * 0.50)
+	_art_card.position = center - extent * 0.5
+	_art_card.size = extent
+	_art_card.pivot_offset = extent * 0.5
+	_art_card.scale = Vector2.ONE * lerpf(1.0, 1.04, u)
+	_art_card.modulate.a = enter_t * (1.0 - exit_t)
+	_art_card.set_sweep_time(_elapsed)
 
 
 func _seed_streaks() -> void:
@@ -440,20 +456,6 @@ func _seed_streaks() -> void:
 			"ph": rng.randf_range(0.0, TAU),
 			"mix": rng.randf_range(0.0, 0.75),
 		})
-
-
-static func _load_art(path: String) -> Texture2D:
-	if path == "":
-		return null
-	if _art_cache.has(path):
-		return _art_cache[path] as Texture2D
-	if not ResourceLoader.exists(path):
-		return null
-	var res: Resource = load(path)
-	var tex: Texture2D = res as Texture2D
-	if tex != null:
-		_art_cache[path] = tex
-	return tex
 
 
 static func _ease_out_cubic(t: float) -> float:

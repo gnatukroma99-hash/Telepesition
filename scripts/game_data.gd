@@ -10,7 +10,7 @@ signal night_mode_changed(is_night: bool)
 signal progress_reset
 
 const SAVE_PATH := "user://tubbytopia_save.json"
-const SAVE_VERSION: int = 2
+const SAVE_VERSION: int = 3
 const MAX_LVL: int = 60
 const TEAM_SIZE: int = 3
 const PITY_EVERY: int = 30
@@ -1376,8 +1376,6 @@ func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
 	var v: int = clampi(int(cfg["v"]), 0, VARIANTS.size() - 1)
 	var rar: int = clampi(int(cfg["rar"]), 1, 4)
 	var lvl: int = clampi(int(cfg["lvl"]), 1, MAX_LVL)
-	var f1: Dictionary = FOUNDERS[lo]
-	var f2: Dictionary = FOUNDERS[hi]
 	var ants := [
 		"triangle", "dipstick", "curly", "circle", "loop", "arrow",
 		"cross", "double", "star", "heart", "bolt", "moon", "crown", "twin"
@@ -1387,19 +1385,9 @@ func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
 	var stem: String = ELEMENTS[lo]["head"] + "-" + ELEMENTS[hi]["mid"] + suffix
 	var adj: String = VARIANTS[v]["adj"]
 	var nm: String = (adj + stem if adj.ends_with("-") else adj + " " + stem) if adj != "" else stem
-	var c1: Color = Color(f1["fur"]).lerp(Color(f2["fur"]), 0.35)
-	if v == 1:
-		c1 = c1.lerp(Color.WHITE, 0.42)
-	elif v == 5:
-		c1 = c1.darkened(0.35)
-	elif v == 6:
-		c1 = Color("#1e1538")
-	return {
+	var child: Dictionary = {
 		"uid": uid, "name": nm, "e1": lo, "e2": hi, "tier": tier, "v": v,
 		"rar": rar, "lvl": lvl, "xp": 0, "genes": cfg["genes"],
-		"fur": "#" + c1.to_html(false), "fur2": "#00f0ff" if v == 6 else f2["fur"],
-		"hair": "#00f0ff" if v == 6 else f1["hair"], "eye": "#ff2a5f" if v == 5 else f2["eye"],
-		"skin": "#e8e0f0" if v in [3, 5] else f1["skin"],
 		"ant": ants[randi() % ants.size()], "hat": randf() < 0.18, "spooky": v in [3, 5],
 		"tv": "cracked_red" if v == 5 else ("aurora" if v == 6 else tvs[randi() % tvs.size()]),
 		"wings": "cosmic" if tier >= 3 else "none",
@@ -1408,6 +1396,8 @@ func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
 		"bio": "Гибрид ступени %d (%s + %s)." % [tier, ELEMENTS[lo]["n"], ELEMENTS[hi]["n"]],
 		"show_art": false
 	}
+	child.merge(HybridPalette.palette(lo, hi, v))
+	return child
 
 func _variant_weights(mutagen: bool) -> Array:
 	var w: Array = [42, 20, 14, 10, 5, 5, 4]
@@ -1567,8 +1557,6 @@ func _normalize_creature(p: Dictionary) -> Dictionary:
 func _migrate_save(d: Dictionary) -> Dictionary:
 	var out: Dictionary = d.duplicate(true)
 	var ver: int = int(out.get("version", 0))
-	if ver < 1:
-		ver = 1
 
 	var raw_roster = out.get("roster", [])
 	var norm_roster: Array = []
@@ -1578,6 +1566,11 @@ func _migrate_save(d: Dictionary) -> Dictionary:
 		for item in raw_roster:
 			if item is Dictionary:
 				var c: Dictionary = _normalize_creature(item)
+				var e1: int = c["e1"]
+				var e2: int = c["e2"]
+				# Same-element offspring have tiers too; only tier 0 pure founders are exempt.
+				if ver < 3 and not bool(c["supreme"]) and (int(c["tier"]) > 0 or e1 != e2):
+					c.merge(HybridPalette.palette(mini(e1, e2), maxi(e1, e2), int(c["v"])), true)
 				norm_roster.append(c)
 				valid_uids[int(c["uid"])] = true
 				if c["uid"] > max_uid:

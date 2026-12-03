@@ -164,9 +164,7 @@ func _connect_global_signals() -> void:
 
 
 func _setup_shaders() -> void:
-	var holo_sh: Shader = load("res://shaders/holo_foil.gdshader")
-	holo_mat = ShaderMaterial.new()
-	holo_mat.shader = holo_sh
+	holo_mat = ArtCard.new_holo_template()
 
 
 func _build_root_layout() -> void:

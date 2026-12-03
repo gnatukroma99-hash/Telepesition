@@ -113,11 +113,10 @@ func is_supported() -> bool:
 func key_for(p: Dictionary, size_px: int = DEFAULT_SIZE) -> String:
 	var sz: int = clampi(size_px, MIN_SIZE, MAX_SIZE)
 	var mode: String = ("3d_" + Settings.quality) if Settings.graphics_3d else "2d"
-	var raw_muts: Variant = p.get("muts", [])
-	var mut_list: Array[String] = []
-	if raw_muts is Array:
-		for m in raw_muts as Array:
-			mut_list.append(str(m))
+	var small: bool = _uses_small_look(p, sz)
+	var look: Dictionary = CreatureLook.details(p, small)
+	# Resolve competing mutations in data order; canonicalize only the set actually shown.
+	var mut_list: Array[String] = look["muts"]
 	mut_list.sort()
 	var parts: PackedStringArray = PackedStringArray([
 		str(int(p.get("uid", 0))),
@@ -128,6 +127,7 @@ func key_for(p: Dictionary, size_px: int = DEFAULT_SIZE) -> String:
 		str(int(p.get("v", 0))),
 		"1" if bool(p.get("supreme", false)) else "0",
 		str(p.get("fur", "")),
+		str(p.get("fur_b", "")),
 		str(p.get("fur2", "")),
 		str(p.get("hair", "")),
 		str(p.get("eye", "")),
@@ -141,6 +141,7 @@ func key_for(p: Dictionary, size_px: int = DEFAULT_SIZE) -> String:
 		str(int(p.get("pat", 0))),
 		str(p.get("art", "")),
 		",".join(mut_list),
+		"1" if small else "0",
 		mode,
 		str(sz),
 	])
@@ -268,8 +269,18 @@ func _enqueue(key: String, p: Dictionary, sz: int) -> void:
 	if _job_stage != STAGE_IDLE and str(_active_job.get("key", "")) == key:
 		return
 	_queued_keys[key] = true
-	_queue.append({"key": key, "data": p.duplicate(true), "size_px": sz})
+	_queue.append({"key": key, "data": _bake_data(p, sz), "size_px": sz})
 	set_process(true)
+
+
+func _uses_small_look(p: Dictionary, sz: int) -> bool:
+	return sz < CreatureLook.SMALL_PORTRAIT_PX or bool(p.get(CreatureLook.SMALL_KEY, false))
+
+
+func _bake_data(p: Dictionary, sz: int) -> Dictionary:
+	var copy: Dictionary = p.duplicate(true)
+	copy[CreatureLook.SMALL_KEY] = _uses_small_look(p, sz)
+	return copy
 
 
 func _ensure_viewport() -> void:
@@ -472,16 +483,17 @@ func _trigger_post_pass() -> void:
 
 
 func _frame_tubby_camera(p: Dictionary) -> void:
-	var has_tall_top: bool = (
-		bool(p.get("hat", false))
-		or int(p.get("tier", 0)) >= 4
-		or bool(p.get("supreme", false))
-	)
-	var raw_muts: Variant = p.get("muts", [])
-	if raw_muts is Array and "halo_glitch" in (raw_muts as Array):
-		has_tall_top = true
-	var tgt: Vector3 = TUBBY_CAM_TARGET + (Vector3(0.0, 0.05, 0.0) if has_tall_top else Vector3.ZERO)
-	var pos: Vector3 = TUBBY_CAM_POS + (Vector3(0.0, 0.05, 0.22) if has_tall_top else Vector3.ZERO)
+	var look: Dictionary = CreatureLook.details(p)
+	var has_tall_top: bool = look["hat"] or look["crown"] or "halo_glitch" in look["muts"]
+	var tgt: Vector3 = TUBBY_CAM_TARGET
+	var pos: Vector3 = TUBBY_CAM_POS
+	if bool(look["ring"]):
+		# The full portrait has to fit the crown and the rune ring at the feet.
+		tgt.y = 0.62
+		pos.z = 2.55
+	elif has_tall_top:
+		tgt.y += 0.05
+		pos += Vector3(0.0, 0.05, 0.22)
 	_camera.near = 0.08
 	_camera.transform = Transform3D(Basis.looking_at(tgt - pos, Vector3.UP), pos)
 

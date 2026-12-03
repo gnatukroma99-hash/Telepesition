@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "custard": 815,
+  "team": [1, 11, 12],
+  "lab_pair": [1, 11],
+  "next_uid": 14,
+  "wins": 12,
+  "bred": 3,
+  "night_mode": false,
+  "trials_done": [0, 2],
+  "pity_count": 4,
+  "roster": [
+    {
+      "uid": 1, "name": "По", "nick": "Красная", "e1": 0, "e2": 0, "tier": 0, "v": 0,
+      "fur": "#e5253c", "fur2": "#6ec6ff", "hair": "#e5253c", "eye": "#a61c2e",
+      "skin": "#ffe8dc", "lvl": 12, "xp": 17, "genes": [18, 18, 18, 18, 18], "rar": 2,
+      "ant": "circle", "hat": false, "spooky": false, "tv": "classic", "wings": "none",
+      "ear_type": 0, "pat": 0, "art": "", "supreme": false, "muts": [],
+      "pass": {"st": ["s_mag"], "u": [], "m": ""}, "bio": "Основатель.", "show_art": false
+    },
+    {
+      "uid": 11, "name": "По-диптубби", "nick": "Алый лист", "e1": 0, "e2": 2, "tier": 3, "v": 0,
+      "fur": "#ae5e39", "fur2": "#49c932", "hair": "#e5253c", "eye": "#7c3aed",
+      "skin": "#ffe8dc", "lvl": 26, "xp": 48, "genes": [15, 22, 11, 23, 24], "rar": 3,
+      "ant": "bolt", "hat": true, "spooky": false, "tv": "heart", "wings": "cosmic",
+      "ear_type": 3, "pat": 4, "art": "", "supreme": false, "muts": ["tentacles", "s_hp"],
+      "pass": {"st": ["s_hp"], "u": ["u_s_burn"], "m": ""}, "bio": "Гибрид.", "show_art": false
+    },
+    {
+      "uid": 12, "name": "Супернова", "nick": "", "e1": 8, "e2": 9, "tier": 4, "v": 6,
+      "fur": "#281b46", "fur2": "#ffc33c", "hair": "#9f63ff", "eye": "#efcafa",
+      "skin": "#c7b2d8", "lvl": 56, "xp": 275, "genes": [29, 28, 27, 30, 31], "rar": 5,
+      "ant": "star", "hat": false, "spooky": true, "tv": "aurora", "wings": "astral",
+      "ear_type": 2, "pat": 4, "art": "", "supreme": true, "muts": ["halo_glitch"],
+      "pass": {"st": [], "u": [], "m": ""}, "bio": "Высшая лега.", "show_art": false
+    },
+    {
+      "uid": 13, "name": "Пастельный Дипси-диппуз", "nick": "", "e1": 2, "e2": 2, "tier": 1, "v": 1,
+      "fur": "#95e088", "fur2": "#49c932", "hair": "#49c932", "eye": "#7c3aed",
+      "skin": "#9e6b4f", "lvl": 13, "xp": 60, "genes": [14, 17, 18, 16, 20], "rar": 2,
+      "ant": "loop", "hat": false, "spooky": false, "tv": "classic", "wings": "none",
+      "ear_type": 1, "pat": 2, "art": "", "supreme": false, "muts": [],
+      "pass": {"st": [], "u": [], "m": ""}, "bio": "Гибрид одной стихии.", "show_art": false
+    }
+  ]
+}

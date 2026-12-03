@@ -66,7 +66,7 @@ func spawn_ko_stars(origin: Vector2, accent: Color) -> void:
 		_ko_life[i] = ml
 		_ko_max[i] = ml
 		_ko_sz[i] = randf_range(7.0, 12.5)
-		_ko_col[i] = accent.lerp(Color("#fff7b2"), randf_range(0.35, 0.82))
+		_ko_col[i] = ColorMix.mix(accent, Color("#fff7b2"), randf_range(0.35, 0.82))
 	_ko_alive = n
 	queue_redraw()
 

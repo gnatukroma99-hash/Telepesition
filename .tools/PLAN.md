@@ -26,6 +26,8 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 ## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
 - Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
 - Fallback: `claude-agent/opus#high`. So far Neon handled everything.
+- Stage 5 = TRIAL of `omniai/gpt-6.2-sol#max` instead of Neon (user added the OmniAI provider: «если результаты не
+  хуже, продолжим на Соле»). Compare quality/speed with stage 4 (Neon) in the stage 5 report; xhigh if max is slow.
 - Last session ids (may not survive): A ses_de1ed31b9ffec3fDAgLQn5EPHt (battle/game_data/main/Settings/
   CreatureView), B ses_de1ecf2d7ffepmS51ChKvNpjFy (rig/fx/UI/Tubby3D+shaders), D ses_de1d6e167ffeWAvhmHx19gJrM9
   (game_data/balance), M ses_de1a2f32fffe1beIfCm4vX5SZ6 (Blender kit). New sessions need full context.
@@ -98,6 +100,25 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
+- 5 IN PROGRESS. Branch wip/stage5-agents, contract .tools/stage5_contract.md; orchestrator commit cba107f: shared
+  scripts/creature_look.gd (CreatureLook.details: tier signal II shine / III wings|cloak by uid parity / IV crown +
+  small ring, max 3 big extras, look_small < 120 px hides ring + cloak) + scripts/color_mix.gd (OKLab) + 7 tests
+  (155 total). Agents on omniai/gpt-6.2-sol#max: R 2D rig ses_dc445380bffeMwneLGWX8RoKOY, M colours/3D/portraits/
+  2D arena backdrop ses_dc44513eaffeh5EdxrXhqE7d0H, K ArtCard + holo ses_dc444f1f4ffeucYoxbcti1uD7m.
+  Audit: «Производительность» (bake portraits) already done in stage 3; 3D arena already tinted + vignette.
+  ~14:50: all three hit «Service temporarily unavailable» on #max (R/K twice); resumed in their sessions on
+  omniai/gpt-6.2-sol#xhigh (max looks overloaded). Work so far is uncommitted in the tree (all 3 agents).
+  xhigh failed too (R, K) -> OmniAI down; nothing written since 14:45. Automation aut_23bf8c888001IAgEtMD72fGxx1
+  at 15:14 retries R first, then M/K; if it still fails -> ask the user (wait vs Neon / Opus high).
+  15:18 still down -> user chose «Ждать OmniAI». Recurring automation aut_23c18634f001ESVB3d22swi8Ln every 30 min
+  (first 15:59, expires 21:30): resume R, if alive resume M + K and delete the automation.
+  16:00 OmniAI back: R alive (wrote files), M + K resumed on #xhigh, automation deleted. Down time ~70 min.
+  All three DONE (R/M reported FAIL only for test_stage3_data SAVE_VERSION==2 -> orchestrator set it to 3).
+  Orchestrator fix in M's hybrid_palette.gd: keep the old variant looks (v5 red eyes, v3/v5 pale skin) + test.
+  172 tests OK, balance 64 % / 61 %. R: MSAA 2D does nothing in GL Compatibility 4.3 (0 intermediate pixels at
+  4x) -> AA outlines kept, no gaps; 6 rigs 16.4 -> 14.4 ms, 2D bake 1.78 -> 1.83 ms. M: 2D bake 1.04 ms, 3D warm
+  3.78 ms, 50 pets 6.91 ms. K: ArtCard in grid/profile/reveal/hero/mega + ult cut-in, 12 holo cards 1.45 ms.
+  Full check was cut by a power outage (~17:00) -> WIP commit, rerun.
 - 4 history (user «дальше» after stage 7). Branch wip/stage4-agents, contract .tools/stage4_contract.md
   (R rigs 2D+3D, E effects/UI juice, B battle integration in 2 phases). Audit: 3D beats/KO dissolve/status loops/
   victory happy/reveal (line 177) exist; missing: 2D rig items (inertia idle, antenna spring, gaze, phase jump,
