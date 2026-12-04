@@ -54,13 +54,20 @@ func test_migrate_v1() -> void:
 
 func test_migrate_v2_only_changes_hybrid_palette() -> void:
 	var old: Dictionary = _fixture("save_v2.json")
+	eq(GameData.life_state.last_seen, 0, "no known last visit in v2 saves")
+	var real_clock: Callable = GameData.life_state.read_unix
+	GameData.life_state.read_unix = func() -> int: return 50_000
 	var expected_roster: Array = old["roster"]
 	(expected_roster[1] as Dictionary).merge(HybridPalette.palette(0, 2, 0), true)
 	(expected_roster[3] as Dictionary).merge(HybridPalette.palette(2, 2, 1), true)
+	for p: Dictionary in expected_roster:
+		p["pet_day"] = ""
 	var saved: Dictionary = _written()
 	eq(int(saved["version"]), 3, "v2 fixture is written as v3")
 	old["version"] = saved["version"]
-	ok(saved == old, "only the hybrid palette keys and version differ from the fixture")
+	old["last_seen"] = 50_000.0
+	old["pending_custard"] = 0.0
+	ok(saved == old, "only the hybrid palettes, version and added life keys differ")
 	_load_text(JSON.stringify(saved))
 	eq(_written(), saved, "reload is idempotent")
 
@@ -68,6 +75,7 @@ func test_migrate_v2_only_changes_hybrid_palette() -> void:
 	current_roster[1]["fur_b"] = "#afcc5a"
 	_load_text(JSON.stringify(saved))
 	eq(_written(), saved, "a v3 save is not recoloured")
+	GameData.life_state.read_unix = real_clock
 
 
 func test_broken_team_and_lab_repaired() -> void:

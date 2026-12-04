@@ -117,7 +117,9 @@ static func draw_eyes(
 	var expr: String = rig.expr
 	for sgn: float in TubbyRig.SIDES:
 		var ec := c + Vector2(sgn * 14.0, 0)
-		if expr == "hurt":
+		if expr == "sleep":
+			rig.draw_arc(ec - Vector2(0, 5), 8.0, 0.48, PI - 0.48, 12, ol, 3.1, true)
+		elif expr == "hurt":
 			rig.draw_line(ec + Vector2(-6, -5), ec + Vector2(6, 0), ol, 3.0, true)
 			rig.draw_line(ec + Vector2(6, 0), ec + Vector2(-6, 5), ol, 3.0, true)
 		elif expr == "happy" or rig.is_blinking:
@@ -144,8 +146,46 @@ static func draw_eyes(
 		rig.draw_circle(mc, 4.0, Color("#d6405f"))
 	elif expr == "ko":
 		rig.draw_line(mc + Vector2(-5, 1), mc + Vector2(5, -1), ol, 2.4, true)
+	elif expr == "sleep":
+		rig._draw_ellipse(mc, Vector2(3.5, 4.2), ol)
 	else:
 		rig.draw_arc(mc - Vector2(0, 2), 5.0, 0.2, PI - 0.2, 12, ol, 2.2, true)
+
+
+static func draw_yard_paws(
+	rig: TubbyRig, rig_xf: Transform2D, bob: float, sit: float, arm_x: float
+) -> void:
+	for sgn: float in TubbyRig.SIDES:
+		var shoulder := Vector2(sgn * (arm_x - 4.0), 15.0 + bob)
+		var turn: float = sgn * (sit * 0.32 + rig._stride * 0.47)
+		if sgn < 0.0:
+			turn += rig._wave_angle
+			shoulder.x -= rig._wave_angle * 1.7
+		rig.draw_set_transform_matrix(rig_xf * Transform2D(turn, shoulder))
+		rig._draw_pill(Vector2(sgn * 4.0, 14.0), Vector2(11.0, 20.0))
+		if "claws" in rig._muts:
+			var claw: Color = Color("#ff2a5f")
+			rig.draw_line(Vector2(-5, 29), Vector2(-8, 38), claw, 2.8, true)
+			rig.draw_line(Vector2(0, 31), Vector2(0, 40), claw, 2.8, true)
+			rig.draw_line(Vector2(5, 29), Vector2(8, 38), claw, 2.8, true)
+		if sgn < 0.0 and rig._wave_angle > 0.85:
+			rig._draw_ellipse(Vector2(-4.0, 23.0), Vector2(4.8, 6.0), rig._inner_ear)
+	rig.draw_set_transform_matrix(rig_xf)
+	if sit > 0.0:
+		for sgn: float in TubbyRig.SIDES:
+			var center: Vector2 = yard_foot(rig, sgn, sit, bob)
+			var lift: float = maxf(0.0, sgn * rig._stride) * 8.0
+			center.y -= lift
+			rig._draw_pill(center, Vector2(14.0 + sit * 4.0, 24.0 - sit * 9.0))
+			var pad: Color = Color(rig._inner_ear, sit * 0.84)
+			rig._draw_ellipse(center + Vector2(1.0, 4.0), Vector2(9.0, 6.0) * sit, pad)
+
+
+static func yard_foot(rig: TubbyRig, side: float, sit: float, bob: float) -> Vector2:
+	return Vector2(
+		side * lerpf(18.0, 23.0, sit) + sit * 4.0 + rig._stride * 9.0,
+		lerpf(66.0 + bob * 0.45, 76.0, sit)
+	)
 
 
 static func _ant_seg(

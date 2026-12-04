@@ -26,6 +26,23 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
 ## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
 - Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
 - Fallback: `claude-agent/opus#high`. So far Neon handled everything.
+- SECURITY (user's choice after the OmniAI review, stage 6Б): every implementer on a third-party provider runs as
+  agent `worker` (~/.config/opencode/agents/worker.md): file tools only inside the project; shell = ALLOWLIST
+  (check harness, read-only git, output helpers) + deny rules for paths/env/path tricks; no web/MCP/subagents/
+  git writes; plugin ~/.config/opencode/sandbox-plugins/worker-sandbox (listed in the global opencode.jsonc
+  "plugins"; backup opencode.jsonc.before-worker-sandbox-*) rejects shell commands with `$` variables (except
+  $_ $true $false $null), backticks, `::`, type literals, non-ASCII — OpenCode's scanner never checks pure
+  expressions such as ${C:\file} or $env:X — and logs blocks to ~/.local/share/opencode/worker-sandbox.log.
+  Verified with a compliant probe model (claude-agent/haiku) in 10 rounds: everything outside is blocked, the
+  harness, git read, logs and file tools work. Contracts for worker agents: project-relative paths only, logs in
+  .tools/logs/ (gitignored), checks only via `& .tools/check.ps1 <flags> *> .tools/logs/<n>.log` (quick lint:
+  `-Lint -LintPaths a,b`, ~2 s), Godot only through the harness (experiments = probe smoke scenes), no internet:
+  they end the report with `NEED FROM INTERNET: ...` and the orchestrator downloads it.
+  Residual risk (told the user): GDScript the agents write runs in the harness with full user rights -> after
+  EVERY stage, before the merge: `python -I .tools/audit_agents.py --since "<stage start>" --project-only
+  --code <base commit> --out <scratch>` (tool calls outside / network / sensitive / guard blocks + code scan of the
+  stage diff: network classes, OS.execute/env/system dirs, dynamic code, absolute paths, new scripts/binaries,
+  autoload/plugin/export changes). Report AUDIT/CODE OK to the user; review every finding before merging.
 - Stage 5 = TRIAL of `omniai/gpt-6.2-sol` instead of Neon (user: «если результаты не хуже, продолжим на Соле»).
   Verdict: not worse -> implementers from stage 6 on = `omniai/gpt-6.2-sol#xhigh` (#max was overloaded: «Service
   temporarily unavailable»). If OmniAI is down: ask the user (last time: «Ждать OmniAI», retry timer every 30 min).
@@ -101,6 +118,18 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
+- 6Б IN PROGRESS (user «дальше» after 6А). Branch wip/stage6b-agents, contract .tools/stage6b_contract.md;
+  orchestrator commit 960e9d7: shared scripts/home_life.gd (HomeLife: day 07-17 / evening 18-21 / night 22-06, sleep
+  weights 1/2/4, offline custard 0 under 10 min, cap 8 h, 4 + 0.5 * team lvl per hour (8 h at lvl 20 = 112 vs a
+  win 135), pet XP 5 % of xp_to_next min 3 once a day) + 3 tests (187 total). Yard goes ABOVE the pet list (between
+  TeamCard and RosterSection). Agents on omniai/gpt-6.2-sol#xhigh: R poses (sit/sleep/walk/wave/facing, sleep face)
+  ses_dbffe098affeLB2nLu76KGW2Oz, Y yard + petting UI ses_dbffde4b6ffe2jV5qtTKKX4iJw, T time mode (Авто/День/Ночь,
+  evening sky) + «Пока тебя не было» + GameData.pet + Sfx "pet" ses_dbffdc72effenKUqZGKSDTXd0q.
+  After 6Б: report + APK -Bump (code 5).
+  All three PASS (202 tests). WIP aac0830. Model check (user asked): Astra is real OpenAI-class (resp_/encrypted
+  reasoning ids, 5/5 blind tasks like Sol), identity not provable; Blender drones: Sol (AERIS, 479 parts,
+  modifiers, but ~6 m scale + hidden V1) richer than Astra (Luma, 38 parts, realistic 0.44 m). Stay on Sol.
+  Then the sandbox work above (worker agent + plugin + audit); audit of 6Б: AUDIT OK / CODE OK.
 - 6А DONE (merge 9820139 on main + df99f21 preset code 4). APK Downloads\telepuztopia-1.0-4.apk (30.2 MB, code 4,
   same key), zip Downloads\tubbytopia_stage6a.zip (3.8 MB / 479 entries), 28 .wav in Downloads\telepuztopia_sounds
   for the user to listen. Full check PASS first try: 13 smoke, 184 tests (64 % / 61 %), 30 shot scenes, lint 0,

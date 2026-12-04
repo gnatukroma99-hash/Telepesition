@@ -6,6 +6,7 @@ const TOP_BAR_SCENE: PackedScene = preload("res://ui/top_bar.tscn")
 const NAV_BAR_SCENE: PackedScene = preload("res://ui/nav_bar.tscn")
 const SETTINGS_PANEL_SCENE: PackedScene = preload("res://ui/settings_panel.tscn")
 const QUIT_DIALOG_SCENE: PackedScene = preload("res://ui/quit_dialog.tscn")
+const OFFLINE_DIALOG_SCENE: PackedScene = preload("res://ui/offline_dialog.tscn")
 const HOME_SCENE: PackedScene = preload("res://screens/home.tscn")
 const LAB_SCENE: PackedScene = preload("res://screens/lab.tscn")
 const ARENA_SCENE: PackedScene = preload("res://screens/arena.tscn")
@@ -20,6 +21,7 @@ var top_bar: TopBar
 var nav_bar: NavBar
 var settings_panel: SettingsPanel
 var quit_dialog: QuitDialog
+var offline_dialog: OfflineDialog
 var gamepad_nav: GamepadNav
 var quit_handler: Callable = Callable()
 var custard_lbl: Label
@@ -56,9 +58,12 @@ var _transition_tween: Tween
 var _transition_target: ScreenBase
 var _last_back_frame: int = -1
 var _app_paused: bool = false
+var _day_clock: Timer
+var _return_retry: Timer
 
 
 func _ready() -> void:
+	_refresh_day_phase()
 	_setup_shaders()
 	_build_root_layout()
 	# The last child sees input before the screen, including battle hotkeys.
@@ -70,6 +75,10 @@ func _ready() -> void:
 	_apply_safe_margins(UiWindow.safe_margins)
 	_apply_compact(UiWindow.compact)
 	_show_tab_internal("home", false, false)
+	_day_clock = _make_timer(60.0, _refresh_day_phase)
+	_day_clock.start()
+	_return_retry = _make_timer(0.25, _show_offline_reward)
+	_record_return()
 
 
 func _exit_tree() -> void:
@@ -78,8 +87,8 @@ func _exit_tree() -> void:
 		Settings.changed.disconnect(_on_settings_changed)
 	if GameData.custard_changed.is_connected(_on_custard_changed):
 		GameData.custard_changed.disconnect(_on_custard_changed)
-	if GameData.night_mode_changed.is_connected(_on_night_mode_changed):
-		GameData.night_mode_changed.disconnect(_on_night_mode_changed)
+	if GameData.day_phase_changed.is_connected(_on_day_phase_changed):
+		GameData.day_phase_changed.disconnect(_on_day_phase_changed)
 	if GameData.progress_reset.is_connected(_on_progress_reset):
 		GameData.progress_reset.disconnect(_on_progress_reset)
 	if UiWindow.compact_changed.is_connected(_apply_compact):
@@ -125,7 +134,7 @@ func _route_gamepad_shortcut(event: InputEventJoypadButton) -> bool:
 	if event.is_action_pressed(&"settings_toggle"):
 		if settings_panel.visible:
 			settings_panel.close_panel()
-		elif not quit_dialog.visible and not overlay is Window:
+		elif not quit_dialog.visible and not offline_dialog.visible and not overlay is Window:
 			open_settings()
 		return true
 	if event.is_action_pressed(&"tab_prev") or event.is_action_pressed(&"tab_next"):
@@ -152,7 +161,7 @@ func back_pressed() -> void:
 
 
 func open_quit_dialog() -> void:
-	if not can_quit_app():
+	if not can_quit_app() or offline_dialog.visible:
 		return
 	if is_instance_valid(quit_dialog):
 		quit_dialog.open_dialog()
@@ -169,7 +178,7 @@ func is_transitioning() -> bool:
 
 
 func open_settings() -> void:
-	if is_instance_valid(settings_panel):
+	if is_instance_valid(settings_panel) and not offline_dialog.visible:
 		settings_panel.open_panel()
 
 
@@ -178,8 +187,8 @@ func _connect_global_signals() -> void:
 		Settings.changed.connect(_on_settings_changed)
 	if not GameData.custard_changed.is_connected(_on_custard_changed):
 		GameData.custard_changed.connect(_on_custard_changed)
-	if not GameData.night_mode_changed.is_connected(_on_night_mode_changed):
-		GameData.night_mode_changed.connect(_on_night_mode_changed)
+	if not GameData.day_phase_changed.is_connected(_on_day_phase_changed):
+		GameData.day_phase_changed.connect(_on_day_phase_changed)
 	if not GameData.progress_reset.is_connected(_on_progress_reset):
 		GameData.progress_reset.connect(_on_progress_reset)
 	if not UiWindow.compact_changed.is_connected(_apply_compact):
@@ -215,7 +224,7 @@ func _build_root_layout() -> void:
 
 	# Top Bar
 	top_bar = TOP_BAR_SCENE.instantiate() as TopBar
-	top_bar.night_toggle_pressed.connect(_toggle_night)
+	top_bar.time_cycle_pressed.connect(_cycle_time_mode)
 	top_bar.settings_pressed.connect(open_settings)
 	vbox.add_child(top_bar)
 	custard_lbl = top_bar.custard_lbl
@@ -266,6 +275,9 @@ func _build_root_layout() -> void:
 	quit_dialog = QUIT_DIALOG_SCENE.instantiate() as QuitDialog
 	quit_dialog.quit_confirmed.connect(_on_quit_confirmed)
 	modals.add_child(quit_dialog)
+	offline_dialog = OFFLINE_DIALOG_SCENE.instantiate() as OfflineDialog
+	offline_dialog.claimed.connect(_claim_offline_reward)
+	modals.add_child(offline_dialog)
 
 	# Global VFX overlay (above everything)
 	fx = FXManager.new()
@@ -351,13 +363,14 @@ func _apply_sky() -> void:
 		theme = active_theme
 		settings_panel.theme = active_theme
 		quit_dialog.theme = active_theme
+		offline_dialog.theme = active_theme
+		offline_dialog.refresh_art()
 	if sky_rect and sky_rect.material is ShaderMaterial:
 		var m: ShaderMaterial = sky_rect.material
 		m.set_shader_parameter("night_mode", 1.0 if is_night else 0.0)
+		m.set_shader_parameter("evening", GameData.day_phase == "evening")
 		m.set_shader_parameter("top_col", UiTokens.col("sky_top", is_night))
 		m.set_shader_parameter("bot_col", UiTokens.col("sky_bottom", is_night))
-	if is_instance_valid(top_bar):
-		top_bar.set_night_mode(is_night)
 
 
 func _apply_safe_margins(m: Vector4i) -> void:
@@ -370,6 +383,8 @@ func _apply_safe_margins(m: Vector4i) -> void:
 		settings_panel.set_safe_margins(m)
 	if is_instance_valid(quit_dialog):
 		quit_dialog.set_safe_margins(m)
+	if is_instance_valid(offline_dialog):
+		offline_dialog.set_safe_margins(m)
 	call_deferred("_sync_content_size")
 
 
@@ -382,6 +397,8 @@ func _apply_compact(on: bool) -> void:
 		settings_panel.set_compact(on)
 	if is_instance_valid(quit_dialog):
 		quit_dialog.set_compact(on)
+	if is_instance_valid(offline_dialog):
+		offline_dialog.set_compact(on)
 	if is_instance_valid(_content_pad):
 		var pad_px: int = UiTokens.SP_1 if on else UiTokens.SP_2
 		_content_pad.add_theme_constant_override("margin_left", pad_px)
@@ -404,6 +421,9 @@ func _toggle_graphics() -> void:
 func _on_settings_changed(key: String) -> void:
 	if key == "graphics_3d" and is_instance_valid(settings_panel):
 		settings_panel.sync_from_settings()
+	if key == "time_mode":
+		top_bar.set_time_mode(Settings.time_mode)
+		_refresh_day_phase()
 
 
 func _on_custard_changed(value: int) -> void:
@@ -411,12 +431,14 @@ func _on_custard_changed(value: int) -> void:
 		UiFx.notify_custard_changed(value)
 
 
-func _on_night_mode_changed(_is_night: bool) -> void:
+func _on_day_phase_changed(_phase: String) -> void:
 	_apply_sky()
 
 
 func _on_progress_reset() -> void:
 	UiFx.cancel_custard_flights()
+	offline_dialog.hide()
+	_return_retry.stop()
 	_update_hud()
 	_apply_sky()
 
@@ -426,10 +448,67 @@ func _on_reset_confirmed() -> void:
 	_show_tab_internal("home", false, false)
 
 
+## Legacy smoke/preview entry point; the actual toolbar cycles all three modes.
 func _toggle_night() -> void:
-	GameData.night_mode = not GameData.night_mode
+	Settings.set_value("time_mode", "day" if GameData.night_mode else "night")
+	_refresh_day_phase()
 	GameData.save_game()
-	_apply_sky()
+
+
+func _cycle_time_mode() -> void:
+	var modes: Array[String] = Settings.TIME_MODES
+	Settings.set_value("time_mode", modes[(modes.find(Settings.time_mode) + 1) % modes.size()])
+
+
+func _refresh_day_phase() -> void:
+	if not _app_paused:
+		GameData.day_phase = GameData.life_state.phase_for(Settings.time_mode)
+
+
+func _make_timer(seconds: float, callback: Callable) -> Timer:
+	var timer := Timer.new()
+	timer.wait_time = seconds
+	timer.timeout.connect(callback)
+	add_child(timer)
+	return timer
+
+
+func _record_return() -> void:
+	GameData.life_state.record_return(GameData.team_units())
+	GameData.save_game()
+	_show_offline_reward()
+
+
+func _show_offline_reward() -> void:
+	var amount: int = GameData.life_state.pending_custard
+	if _app_paused or amount <= 0:
+		_return_retry.stop()
+		return
+	if offline_dialog.visible:
+		offline_dialog.set_amount(amount)
+	elif _is_battle_playing() or gamepad_nav.modal() != null:
+		if _return_retry.is_stopped():
+			_return_retry.start()
+		return
+	else:
+		UiFx.hide_tooltip()
+		offline_dialog.open_dialog(amount)
+	_return_retry.stop()
+
+
+func _is_battle_playing() -> bool:
+	var battle: BattleArena = arena
+	return is_instance_valid(battle) and (battle.is_active() or battle._celebrating)
+
+
+func _claim_offline_reward(origin: Vector2) -> void:
+	var amount: int = GameData.life_state.take_pending_custard()
+	if amount <= 0:
+		return
+	UiFx.reserve_custard_flight(amount)
+	GameData.custard += amount
+	GameData.save_game()
+	UiFx.fly_custard(origin, amount)
 
 
 func _update_hud() -> void:
@@ -582,12 +661,12 @@ func _on_quit_confirmed() -> void:
 
 
 func _on_app_paused() -> void:
-	UiFx.hide_tooltip()
-	GameData.save_game()
-	Settings.save_settings()
 	if _app_paused:
 		return
 	_app_paused = true
+	UiFx.hide_tooltip()
+	GameData.save_game()
+	Settings.save_settings()
 	for tab_k in _screens:
 		var scr: ScreenBase = _screens[tab_k]
 		if is_instance_valid(scr):
@@ -597,15 +676,22 @@ func _on_app_paused() -> void:
 func _on_app_resumed() -> void:
 	UiWindow.refresh_safe_margins()
 	if not _app_paused:
+		_refresh_day_phase()
 		return
 	_app_paused = false
+	_refresh_day_phase()
+	if is_instance_valid(_day_clock):
+		_day_clock.start()
 	for tab_k in _screens:
 		var scr: ScreenBase = _screens[tab_k]
 		if is_instance_valid(scr):
 			scr.on_app_resumed()
+	_record_return()
 
 
 func _handle_back() -> bool:
+	if is_instance_valid(offline_dialog) and offline_dialog.handle_back():
+		return true
 	if UiFx.hide_tooltip():
 		return true
 	if is_instance_valid(quit_dialog) and quit_dialog.handle_back():

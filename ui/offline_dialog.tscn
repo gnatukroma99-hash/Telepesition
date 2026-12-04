@@ -1,0 +1,63 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/offline_dialog.gd" id="1_return"]
+
+[node name="OfflineDialog" type="PanelContainer"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"OverlayPanel"
+script = ExtResource("1_return")
+
+[node name="SafePad" type="MarginContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Center" type="CenterContainer" parent="SafePad"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ReturnCard" type="PanelContainer" parent="SafePad/Center"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CardPanel"
+
+[node name="Body" type="VBoxContainer" parent="SafePad/Center/ReturnCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Badge" type="CenterContainer" parent="SafePad/Center/ReturnCard/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="CustardIcon" type="TextureRect" parent="SafePad/Center/ReturnCard/Body/Badge"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 68)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="SafePad/Center/ReturnCard/Body"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Пока тебя не было"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BodyLabel" type="Label" parent="SafePad/Center/ReturnCard/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Супердом накопил 80 пузи-крема"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ClaimButton" type="Button" parent="SafePad/Center/ReturnCard/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Забрать"

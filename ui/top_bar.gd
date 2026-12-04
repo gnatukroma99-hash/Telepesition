@@ -1,18 +1,26 @@
 class_name TopBar
 extends PanelContainer
 ## Top shell bar: logo title, custard currency chip (0.5 s count-up + icon pulse),
-## day/night toggle, and settings button.
+## time-of-day selector and settings button.
 
-signal night_toggle_pressed
+signal time_cycle_pressed
 signal settings_pressed
 
 const CUSTARD_COUNT_SEC: float = 0.5
+const AUTO_ICON_SVG: String = """
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="23" fill="#d0baff" stroke="#231338" stroke-width="4"/>
+  <circle cx="32" cy="32" r="17" fill="#fff2d6"/>
+  <path d="M32 20v12l8 5" fill="none" stroke="#523b83" stroke-width="4" stroke-linecap="round"/>
+</svg>
+"""
 
 var _compact: bool = false
 var _displayed_custard: int = 0
 var _target_custard: int = 0
 var _count_tw: Tween = null
 var _icon_tw: Tween = null
+var _auto_icon: Texture2D
 
 @onready var title_lbl: Label = $Row/TitleLabel
 @onready var custard_chip: PanelContainer = $Row/CustardChip
@@ -26,12 +34,15 @@ var _icon_tw: Tween = null
 func _ready() -> void:
 	custard_icon.texture = UiIcons.get_icon("custard")
 	settings_btn.icon = UiIcons.get_icon("settings")
-	night_btn.pressed.connect(func() -> void: night_toggle_pressed.emit())
+	var clock := Image.new()
+	if clock.load_svg_from_string(AUTO_ICON_SVG.strip_edges()) == OK:
+		_auto_icon = ImageTexture.create_from_image(clock)
+	night_btn.pressed.connect(func() -> void: time_cycle_pressed.emit())
 	settings_btn.pressed.connect(func() -> void: settings_pressed.emit())
 	_displayed_custard = GameData.custard
 	_target_custard = GameData.custard
 	set_custard(GameData.custard, false)
-	set_night_mode(GameData.night_mode)
+	set_time_mode(Settings.time_mode)
 	_apply_compact()
 	UiFx.register_top_bar(self)
 
@@ -97,11 +108,19 @@ func pulse_custard_icon() -> void:
 		TweenFX.pulsate(custard_chip, 0.24, 1.12)
 
 
-func set_night_mode(is_night: bool) -> void:
+func set_time_mode(mode: String) -> void:
 	if not is_instance_valid(night_btn):
 		return
-	night_btn.icon = UiIcons.get_icon("night" if is_night else "day")
-	night_btn.tooltip_text = "Ночь" if is_night else "День"
+	match mode:
+		"day":
+			night_btn.icon = UiIcons.get_icon("day")
+			night_btn.tooltip_text = "Время суток: День"
+		"night":
+			night_btn.icon = UiIcons.get_icon("night")
+			night_btn.tooltip_text = "Время суток: Ночь"
+		_:
+			night_btn.icon = _auto_icon
+			night_btn.tooltip_text = "Время суток: Авто"
 
 
 func set_compact(on: bool) -> void:

@@ -36,6 +36,7 @@ var _team_slots: Array[TeamSlot] = []
 @onready var _team_title: Label = $Content/TeamCard/TeamVBox/TeamHeader/TeamTitle
 @onready var _team_hint: Label = $Content/TeamCard/TeamVBox/TeamHeader/TeamHint
 @onready var _team_slots_row: GridContainer = $Content/TeamCard/TeamVBox/TeamSlotsRow
+@onready var _yard: YardCard = $Content/YardCard
 @onready var _roster_icon: TextureRect = $Content/RosterSection/RosterHeader/RosterIcon
 @onready var _roster_count_lbl: Label = (
 	$Content/RosterSection/RosterHeader/RosterCountChip/RosterCountLabel
@@ -68,6 +69,7 @@ func _ready() -> void:
 	]:
 		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
 	_hero_panel.set_holo_material(holo_mat)
+	_yard.pet_rewarded.connect(_on_yard_pet_rewarded)
 	_configure_release_dialog()
 	_connect_ui_signals()
 	_connect_data_signals()
@@ -90,6 +92,7 @@ func setup_shell(fx_mgr: FXManager, holo: ShaderMaterial) -> void:
 
 func on_show() -> void:
 	_is_shown = true
+	_yard.set_home_active(true)
 	_flush_queued = false
 	_update_grid_columns()
 	if _dirty or _dirty_flags != DIRTY_NONE:
@@ -99,7 +102,21 @@ func on_show() -> void:
 
 func on_hide() -> void:
 	super.on_hide()
+	_yard.set_home_active(false)
 	_close_all_overlays()
+
+
+func on_app_paused() -> void:
+	_yard.set_app_paused(true)
+
+
+func on_app_resumed() -> void:
+	_yard.set_app_paused(false)
+
+
+func _on_yard_pet_rewarded(uid: int) -> void:
+	if uid == _selected_uid:
+		_schedule_partial(DIRTY_HERO)
 
 
 func refresh() -> void:
@@ -474,6 +491,7 @@ func _sync_card_team_marks() -> void:
 
 func _apply_compact_state() -> void:
 	_hero_panel.set_compact(_compact)
+	_yard.set_compact(_compact)
 	_team_hint.visible = not _compact
 	_sort_bar.set_compact(_compact)
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)

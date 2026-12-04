@@ -25,9 +25,10 @@ var _show_art: bool = false
 var _last_visual_sig: String = ""
 var _last_creature: Dictionary = {}
 var _nodes_bound: bool = false
-var _drag_active: bool = false
 var _drag_swiped: bool = false
-var _drag_start: Vector2 = Vector2.ZERO
+var _gesture := YardGesture.new()
+var _pressed_uid: int = -1
+var _pet_fx: YardPetFx
 
 var _main_row: HBoxContainer
 var _showcase_col: VBoxContainer
@@ -70,7 +71,10 @@ var _release_btn: Button
 
 func _ready() -> void:
 	_ensure_nodes()
+	_pet_fx = YardPetFx.new()
+	_stage_area.add_child(_pet_fx)
 	_connect_signals()
+	visibility_changed.connect(_cancel_gesture)
 
 
 func set_holo_material(mat: ShaderMaterial) -> void:
@@ -125,6 +129,8 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 	var prev_uid: int = _uid
 	_last_creature = p
 	_uid = int(p.get("uid", -1))
+	if _uid != prev_uid and _pet_fx != null:
+		_pet_fx.clear()
 	_show_art = show_art
 
 	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
@@ -486,14 +492,18 @@ func _on_mega_gui_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
 		if st.device != InputEvent.DEVICE_ID_EMULATION and not st.pressed:
-			if not _drag_active:
+			if _gesture.pointer == -1:
 				UiFx.show_tooltip(_mega_plate)
 
 
 func _on_stage_gui_input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed:
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_hero_pointer(YardGesture.MOUSE, mb.position, mb.pressed, mb.canceled)
+		elif mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_LEFT:
 				browse_requested.emit(-1)
 				_stage_area.accept_event()
@@ -505,20 +515,48 @@ func _on_stage_gui_input(event: InputEvent) -> void:
 				_stage_area.accept_event()
 	elif event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event as InputEventScreenTouch
-		if st.pressed:
-			_drag_active = true
-			_drag_swiped = false
-			_drag_start = st.position
-		else:
-			if _drag_active and not _drag_swiped:
-				_try_swipe(st.position - _drag_start)
-			_drag_active = false
-			_drag_swiped = false
+		_hero_pointer(st.index, st.position, st.pressed, st.canceled)
 	elif event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
-		if _drag_active and not _drag_swiped:
-			if _try_swipe(sd.position - _drag_start):
+		_gesture.track(sd.index, sd.position)
+		if _gesture.pointer == sd.index and not _drag_swiped:
+			if _try_swipe(sd.position - _gesture.start):
 				_stage_area.accept_event()
+	elif event is InputEventMouseMotion:
+		_gesture.track(YardGesture.MOUSE, event.position)
+
+
+func _hero_pointer(id: int, point: Vector2, pressed: bool, canceled: bool) -> void:
+	if pressed:
+		if _gesture.begin(id, point):
+			_drag_swiped = false
+			_pressed_uid = _uid
+		return
+	if _gesture.pointer != id:
+		return
+	if id != YardGesture.MOUSE and not _drag_swiped and not canceled:
+		_try_swipe(point - _gesture.start)
+	var tap: bool = _gesture.end(id, point, canceled)
+	if tap and not _drag_swiped and _pressed_uid == _uid and _creature_view.visible:
+		if Rect2(Vector2.ZERO, _stage_area.size).has_point(point):
+			_pet_hero()
+	_cancel_gesture()
+
+
+func _cancel_gesture() -> void:
+	_gesture.reset()
+	_pressed_uid = -1
+	_drag_swiped = false
+
+
+func _pet_hero() -> void:
+	var pet: Dictionary = GameData.get_by_uid(_uid)
+	if pet.is_empty() or not is_instance_valid(_creature_view.creature()):
+		return
+	_creature_view.play("happy")
+	_pet_fx.position = _stage_area.size * Vector2(0.5, 0.25)
+	_pet_fx.burst(YardPetFx.award(pet))
+	_bind_xp(pet)
 
 
 func _try_swipe(delta: Vector2) -> bool:

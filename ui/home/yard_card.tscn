@@ -1,0 +1,75 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://ui/home/yard_card.gd" id="1_card"]
+[ext_resource type="Shader" path="res://shaders/yard_sky.gdshader" id="2_sky"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+resource_local_to_scene = true
+shader = ExtResource("2_sky")
+
+[node name="YardCard" type="PanelContainer"]
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_type_variation = &"CardPanel"
+script = ExtResource("1_card")
+
+[node name="Column" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="Header" type="HBoxContainer" parent="Column"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Icon" type="TextureRect" parent="Column/Header"]
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Column/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SubtitleLabel"
+text = "Дворик"
+
+[node name="Phase" type="Label" parent="Column/Header"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Ночь"
+
+[node name="Meadow" type="Control" parent="Column"]
+custom_minimum_size = Vector2(0, 184)
+layout_mode = 2
+mouse_filter = 1
+mouse_default_cursor_shape = 2
+clip_contents = true
+tooltip_text = "Гладить персонажа"
+
+[node name="Sky" type="ColorRect" parent="Column/Meadow"]
+material = SubResource("ShaderMaterial_sky")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Shadows" type="Node2D" parent="Column/Meadow"]
+
+[node name="View3D" type="TextureRect" parent="Column/Meadow"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Actors2D" type="Node2D" parent="Column/Meadow"]
+
+[node name="Effects" type="Node2D" parent="Column/Meadow"]

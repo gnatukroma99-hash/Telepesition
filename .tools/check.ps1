@@ -3,6 +3,8 @@
 #   1) headless --import (parse errors), 2) optional headless run for N frames,
 #   3) optional smoke scenes from .tools/smoke (copied to res://__smoke/), 4) optional gdlint.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File .tools\check.ps1 [-Frames 600] [-Smoke] [-Lint]
+# Lint only (-Lint with nothing else) skips the copy and the import; -LintPaths lints just the given
+# project-relative files or folders (comma list), e.g. -Lint -LintPaths scripts/home_life.gd,ui/home
 param(
     [string]$Project = (Split-Path -Parent $PSScriptRoot),
     [int]$Frames = 0,
@@ -10,6 +12,7 @@ param(
     [switch]$Smoke,
     [string[]]$Scenes = @(),
     [switch]$Lint,
+    [string[]]$LintPaths = @(),
     [switch]$Shots,
     [string]$ShotFilter = 'shot_*',
     [switch]$Tests,
@@ -20,16 +23,21 @@ param(
 )
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'
-$runId = 'tt_check_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-$tmp = Join-Path $env:TEMP $runId
-robocopy $Project $tmp /E /XD .git .godot .tools /NFL /NDL /NJH /NJS /NP | Out-Null
-$smokeDir = Join-Path $PSScriptRoot 'smoke'
-if (Test-Path $smokeDir) { Copy-Item $smokeDir (Join-Path $tmp '__smoke') -Recurse }
-# Own user:// per check run (shared by all steps of this run) so the real save is never touched.
-$userDir = Join-Path $env:APPDATA $runId
-$pg = Join-Path $tmp 'project.godot'
-$pgText = [IO.File]::ReadAllText($pg) -replace '(?m)^\[application\]\s*$', "[application]`n`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=""$runId"""
-[IO.File]::WriteAllText($pg, $pgText, [Text.UTF8Encoding]::new($false))
+$onlyLint = $Lint -and -not ($Frames -gt 0 -or $WinFrames -gt 0 -or $Smoke -or $Tests -or $Shots)
+$tmp = ''
+$userDir = ''
+if (-not $onlyLint) {
+    $runId = 'tt_check_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $tmp = Join-Path $env:TEMP $runId
+    robocopy $Project $tmp /E /XD .git .godot .tools /NFL /NDL /NJH /NJS /NP | Out-Null
+    $smokeDir = Join-Path $PSScriptRoot 'smoke'
+    if (Test-Path $smokeDir) { Copy-Item $smokeDir (Join-Path $tmp '__smoke') -Recurse }
+    # Own user:// per check run (shared by all steps of this run) so the real save is never touched.
+    $userDir = Join-Path $env:APPDATA $runId
+    $pg = Join-Path $tmp 'project.godot'
+    $pgText = [IO.File]::ReadAllText($pg) -replace '(?m)^\[application\]\s*$', "[application]`n`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=""$runId"""
+    [IO.File]::WriteAllText($pg, $pgText, [Text.UTF8Encoding]::new($false))
+}
 $bad = 'SCRIPT ERROR|SHADER ERROR|Parse Error|TEST FAIL|TESTS FAILED|USER ERROR|^ERROR:|\bERROR:|TIMEOUT|SMOKE FAIL|Failed to load|Invalid call|Invalid get|Invalid set|Invalid access|Cannot call|Nonexistent function|null instance'
 $warn = 'WARNING:|USER WARNING'
 $script:failed = $false
@@ -71,13 +79,15 @@ function Invoke-Godot([string]$name, [string[]]$godotArgs) {
     }
 }
 
-Invoke-Godot 'import' @('--headless', '--path', $tmp, '--import')
-if ($script:lastExit -ne 0) {
-    # Godot 4.3 --import can crash silently (0xC0000005) under parallel load and leave .godot/imported
-    # half-written; later scenes then spam "Unable to open file ...ctex". Retry once, fail if it crashes again.
-    "  import exited with $($script:lastExit), retrying once"
-    Invoke-Godot 'import_retry' @('--headless', '--path', $tmp, '--import')
-    if ($script:lastExit -ne 0) { $script:failed = $true }
+if (-not $onlyLint) {
+    Invoke-Godot 'import' @('--headless', '--path', $tmp, '--import')
+    if ($script:lastExit -ne 0) {
+        # Godot 4.3 --import can crash silently (0xC0000005) under parallel load and leave .godot/imported
+        # half-written; later scenes then spam "Unable to open file ...ctex". Retry once, fail if it crashes again.
+        "  import exited with $($script:lastExit), retrying once"
+        Invoke-Godot 'import_retry' @('--headless', '--path', $tmp, '--import')
+        if ($script:lastExit -ne 0) { $script:failed = $true }
+    }
 }
 if ($Frames -gt 0) { Invoke-Godot 'run' @('--headless', '--path', $tmp, '--quit-after', "$Frames") }
 # Windowed run with the real GL Compatibility renderer: the only way to see SHADER ERROR lines.
@@ -109,6 +119,17 @@ if ($Shots) {
 }
 if ($Lint) {
     $dirs = @(@('scripts', 'tests', 'ui', 'screens') | Where-Object { Test-Path (Join-Path $Project $_) })
+    # -LintPaths: project-relative files or folders only (no rooted paths, no "..").
+    $want = @($LintPaths | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($want.Count -gt 0) {
+        $dirs = @()
+        foreach ($p in $want) {
+            if ([IO.Path]::IsPathRooted($p) -or $p -match '\.\.' -or $p -match ':') {
+                "  -LintPaths: skipped '$p' (project-relative paths only)"; $script:failed = $true; continue
+            }
+            if (Test-Path (Join-Path $Project $p)) { $dirs += $p } else { "  -LintPaths: '$p' not found"; $script:failed = $true }
+        }
+    }
     Push-Location $Project
     $ErrorActionPreference = 'Continue'
     $out = @(& $Gdlint @dirs 2>&1 | ForEach-Object { "$_" })
@@ -119,7 +140,7 @@ if ($Lint) {
     $out | Select-Object -First 60 | ForEach-Object { '  ' + $_ }
     if ($code -ne 0) { $script:failed = $true }
 }
-if ($Keep) { "kept: $tmp | user:// = $userDir" } else {
+if ($Keep) { "kept: $tmp | user:// = $userDir" } elseif ($tmp) {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item $userDir -Recurse -Force -ErrorAction SilentlyContinue
 }
