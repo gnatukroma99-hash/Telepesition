@@ -8,6 +8,7 @@ signal team_changed
 signal lab_pair_changed
 signal night_mode_changed(is_night: bool)
 signal progress_reset
+signal day_phase_changed(phase: String)
 
 const SAVE_PATH := "user://tubbytopia_save.json"
 const SAVE_VERSION: int = 3
@@ -418,13 +419,22 @@ var pity_count: int = 0
 var next_uid: int = 1
 var wins: int = 0
 var bred: int = 0
-var night_mode: bool = true:
+var day_phase: String = "night":
 	set(value):
-		if night_mode == value:
+		if day_phase == value or not value in HomeLife.PHASES:
 			return
-		night_mode = value
+		var was_night: bool = HomeLife.is_dark(day_phase)
+		day_phase = value
 		if not _suppress_signals:
-			night_mode_changed.emit(night_mode)
+			if was_night != night_mode:
+				night_mode_changed.emit(night_mode)
+			day_phase_changed.emit(day_phase)
+var night_mode: bool:
+	get:
+		return HomeLife.is_dark(day_phase)
+	set(value):
+		day_phase = "night" if value else "day"
+var life_state: HomeLifeState = HomeLifeState.new()
 var _suppress_signals: bool = false
 var _wild_uid_seq: int = -1000
 var _re_nick_bad: RegEx = null
@@ -444,6 +454,7 @@ func new_game() -> void:
 	next_uid = 1
 	wins = 0
 	bred = 0
+	life_state.pending_custard = 0
 	for f in FOUNDERS:
 		roster.append(make_founder_instance(f))
 	team = [roster[9]["uid"], roster[0]["uid"], roster[2]["uid"]]
@@ -467,7 +478,7 @@ func make_founder_instance(f: Dictionary) -> Dictionary:
 	next_uid += 1
 	return {
 		"uid": uid, "name": f["name"], "e1": f["e"], "e2": f["e"], "tier": 0, "v": 0,
-		"rar": 2, "lvl": 12, "xp": 0, "genes": [18, 18, 18, 18, 18],
+		"rar": 2, "lvl": 12, "xp": 0, "pet_day": "", "genes": [18, 18, 18, 18, 18],
 		"fur": f["fur"], "fur2": f["fur2"], "hair": f["hair"], "eye": f["eye"], "skin": f["skin"],
 		"ant": f["ant"], "hat": f["hat"], "spooky": f["e"] == 8, "tv": "classic", "wings": "none",
 		"ear_type": 0, "pat": 0, "art": "", "supreme": false, "muts": [],
@@ -670,6 +681,10 @@ func xp_to_next(lvl: int) -> int:
 	if lvl >= MAX_LVL:
 		return 0
 	return 20 + lvl * lvl * 2
+
+func pet(uid: int) -> int:
+	var p: Dictionary = get_by_uid(uid)
+	return life_state.pet(p, xp_to_next(int(p.get("lvl", 1))), add_xp, save_game)
 
 func add_xp(p: Dictionary, amount: int) -> int:
 	if p.is_empty():
@@ -1203,6 +1218,7 @@ func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 		child = _build_hybrid(next_uid, lo, hi, cfg)
 	next_uid += 1
 	bred += 1
+	child["pet_day"] = ""
 	roster.append(child)
 	save_game()
 	roster_changed.emit()
@@ -1504,6 +1520,7 @@ func _normalize_creature(p: Dictionary) -> Dictionary:
 	out["rar"] = clampi(int(out.get("rar", 1)), 1, 5)
 	out["lvl"] = clampi(int(out.get("lvl", 12)), 1, MAX_LVL)
 	out["xp"] = 0 if out["lvl"] >= MAX_LVL else maxi(0, int(out.get("xp", 0)))
+	out["pet_day"] = str(out.get("pet_day", ""))
 
 	var raw_genes = out.get("genes", [])
 	var genes: Array = []
@@ -1604,6 +1621,8 @@ func _migrate_save(d: Dictionary) -> Dictionary:
 	out["wins"] = int(out.get("wins", 0))
 	out["bred"] = int(out.get("bred", 0))
 	out["night_mode"] = bool(out.get("night_mode", true))
+	out["last_seen"] = maxi(0, int(out.get("last_seen", 0)))
+	out["pending_custard"] = maxi(0, int(out.get("pending_custard", 0)))
 	out["version"] = SAVE_VERSION
 	return out
 
@@ -1612,7 +1631,8 @@ func save_game() -> void:
 		"version": SAVE_VERSION,
 		"custard": custard, "roster": roster, "team": team, "lab_pair": lab_pair,
 		"trials_done": trials_done, "pity_count": pity_count,
-		"next_uid": next_uid, "wins": wins, "bred": bred, "night_mode": night_mode
+		"next_uid": next_uid, "wins": wins, "bred": bred, "night_mode": night_mode,
+		"last_seen": life_state.mark_seen(), "pending_custard": life_state.pending_custard,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
@@ -1621,6 +1641,8 @@ func save_game() -> void:
 func load_game() -> void:
 	if not FileAccess.file_exists(save_path):
 		new_game()
+		# The first boot has no previous session, even if startup is interrupted.
+		life_state.last_seen = 0
 		return
 	var f := FileAccess.open(save_path, FileAccess.READ)
 	if not f:
@@ -1651,9 +1673,12 @@ func load_game() -> void:
 	wins = int(data["wins"])
 	bred = int(data["bred"])
 	night_mode = bool(data["night_mode"])
+	life_state.last_seen = int(data["last_seen"])
+	life_state.pending_custard = int(data["pending_custard"])
 	_suppress_signals = false
 	custard_changed.emit(custard)
 	roster_changed.emit()
 	team_changed.emit()
 	lab_pair_changed.emit()
 	night_mode_changed.emit(night_mode)
+	day_phase_changed.emit(day_phase)

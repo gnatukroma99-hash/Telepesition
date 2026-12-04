@@ -5,7 +5,7 @@ const IDS: Array[String] = [
 	"tap", "tab", "hit", "hit_fire", "hit_water", "hit_leaf", "hit_bolt", "hit_ice",
 	"hit_wind", "hit_earth", "hit_light", "hit_shadow", "hit_star", "crit", "miss", "heal",
 	"faint", "victory", "defeat", "coins", "level_up", "reveal_1", "reveal_2", "reveal_3",
-	"reveal_4", "reveal_5",
+	"reveal_4", "reveal_5", "pet",
 ]
 
 
@@ -59,6 +59,10 @@ static func recipe(id: String) -> Dictionary:
 		"tab":
 			peak = 0.20
 			voices = [bell(0.0, 69, 0.078, 0.73), bell(0.045, 76, 0.11)]
+		"pet":
+			peak = 0.24
+			voices = [_sweep("sine", 485.0, 1550.0, 0.095, 1460.0, {"delta_slide": -6800.0}),
+				bell(0.052, 81, 0.12, 0.32)]
 		"hit":
 			voices = [_sweep("triangle", 253.0, -910.0, 0.126, 1500.0),
 				voice(0.0, 0.16, _air(0.046, 1800.0, 300.0, 41))]

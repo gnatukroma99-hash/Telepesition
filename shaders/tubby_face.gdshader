@@ -9,7 +9,7 @@ uniform vec4 mouth_color : source_color = vec4(0.84, 0.25, 0.37, 1.0);
 uniform vec4 shadow_tint : source_color = vec4(0.74, 0.65, 0.84, 1.0);
 uniform float cel_threshold : hint_range(-0.5, 0.5) = 0.06;
 uniform float cel_smoothness : hint_range(0.001, 0.2) = 0.05;
-uniform int expression : hint_range(0, 3) = 0;
+uniform int expression : hint_range(0, 4) = 0;
 uniform float blink : hint_range(0.0, 1.0) = 0.0;
 uniform vec2 gaze = vec2(0.0, 0.0);
 uniform float spooky : hint_range(0.0, 1.0) = 0.0;
@@ -137,6 +137,12 @@ vec3 draw_single_eye(vec2 uv, vec2 center, float side_sgn, vec3 col, inout float
 		float d2 = sd_segment(p, vec2(0.068, -0.068), vec2(-0.068, 0.068));
 		float stroke = smoothstep(0.024 + aa, 0.024 - aa, min(d1, d2));
 		return mix(col, outline_color.rgb, stroke);
+	}
+
+	// Expression 4: soft downward closed lids, distinct from happy and KO.
+	if (expression == 4) {
+		float d_lid = sd_arc_lower(p + vec2(0.0, 0.057), 0.097, 0.084);
+		return mix(col, outline_color.rgb, smoothstep(0.024 + aa, 0.024 - aa, d_lid));
 	}
 
 	// Expression 1: happy OR closed blink (^ ^)
@@ -364,6 +370,9 @@ void fragment() {
 		float d_w = abs(mp.y - wave_y);
 		float mask_x = smoothstep(0.088, 0.070, abs(mp.x));
 		col = mix(col, outline_color.rgb, smoothstep(0.015 + aa, 0.015 - aa, d_w) * mask_x);
+	} else if (expression == 4) {
+		float d_sleep = length(mp / vec2(0.026, 0.036));
+		col = mix(col, outline_color.rgb, smoothstep(1.23, 0.78, d_sleep));
 	} else if (fangs > 0.5) {
 		// Mischievous anime fang smirk (Inferno-Po / Cave-Dipsy)
 		vec2 sp = mp - vec2(0.0, -0.036);

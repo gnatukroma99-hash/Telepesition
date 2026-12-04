@@ -16,6 +16,8 @@ var _rows_box: VBoxContainer
 var _close_btn: Button
 var _speed_1_btn: Button
 var _speed_2_btn: Button
+var _time_row: BoxContainer
+var _time_buttons: Dictionary = {}
 var _sound_chk: CheckButton
 var _music_chk: CheckButton
 var _fullscreen_row: HBoxContainer
@@ -132,6 +134,9 @@ func sync_from_settings() -> void:
 	var is_phone: bool = Platform.is_phone()
 	_speed_1_btn.set_pressed_no_signal(Settings.battle_speed == 1)
 	_speed_2_btn.set_pressed_no_signal(Settings.battle_speed == 2)
+	for mode: String in Settings.TIME_MODES:
+		var button: Button = _time_buttons[mode]
+		button.set_pressed_no_signal(Settings.time_mode == mode)
 	_sound_chk.set_pressed_no_signal(Settings.sound)
 	_music_chk.set_pressed_no_signal(Settings.music)
 	_fullscreen_chk.set_pressed_no_signal(Settings.fullscreen)
@@ -232,6 +237,7 @@ func _build_ui() -> void:
 
 
 func _build_setting_rows() -> void:
+	_rows_box.add_child(_build_time_row())
 	# 1) Battle speed x1 / x2
 	var spd_pair := HBoxContainer.new()
 	spd_pair.add_theme_constant_override("separation", UiTokens.SP_1)
@@ -402,6 +408,27 @@ func _close_confirm() -> void:
 		_confirm_overlay.visible = false
 
 
+func _build_time_row() -> BoxContainer:
+	_time_row = BoxContainer.new()
+	_time_row.name = "TimeOfDayRow"
+	var header: HBoxContainer = _make_row("hourglass", "Время суток", null)
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_time_row.add_child(header)
+	var options := HBoxContainer.new()
+	options.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var group := ButtonGroup.new()
+	var labels: Array[String] = ["Авто", "День", "Ночь"]
+	for i: int in Settings.TIME_MODES.size():
+		var mode: String = Settings.TIME_MODES[i]
+		var button: Button = _make_segment_btn(labels[i])
+		button.button_group = group
+		button.pressed.connect(Settings.set_value.bind("time_mode", mode))
+		_time_buttons[mode] = button
+		options.add_child(button)
+	_time_row.add_child(options)
+	return _time_row
+
+
 func _make_row(icon_id: String, text: String, right_ctrl: Control) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -413,7 +440,8 @@ func _make_row(icon_id: String, text: String, right_ctrl: Control) -> HBoxContai
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(lbl)
 
-	row.add_child(right_ctrl)
+	if right_ctrl != null:
+		row.add_child(right_ctrl)
 	return row
 
 
@@ -491,6 +519,8 @@ func _apply_compact() -> void:
 	_close_btn.custom_minimum_size = Vector2(h, h)
 	_speed_1_btn.custom_minimum_size = Vector2(68.0, h)
 	_speed_2_btn.custom_minimum_size = Vector2(68.0, h)
+	for button: Button in _time_buttons.values():
+		button.custom_minimum_size = Vector2(56.0, h)
 	_models_3d_btn.custom_minimum_size = Vector2(116.0, h)
 	_models_2d_btn.custom_minimum_size = Vector2(116.0, h)
 	var chks: Array[CheckButton] = [
@@ -523,6 +553,7 @@ func _update_scroll_height() -> void:
 		return
 	var vp_sz: Vector2 = vp.get_visible_rect().size
 	var avail_w: float = vp_sz.x - float(_safe_margins.x + _safe_margins.z)
+	_time_row.vertical = avail_w < 445.0
 	var avail_vp_h: float = vp_sz.y - float(_safe_margins.y + _safe_margins.w)
 	var max_card_w: float = minf(540.0, maxf(320.0, avail_w - 32.0))
 	_card.custom_minimum_size = Vector2(max_card_w, 0.0)

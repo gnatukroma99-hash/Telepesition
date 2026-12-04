@@ -20,6 +20,7 @@ const HIT_BACK_DUR: float = 0.20
 const KO_FALL_DUR: float = 0.30
 const KO_DISSOLVE_DUR: float = 0.50
 const ENTER_DUR: float = 0.35
+const POSE_DUR: float = 0.30
 const INK: Color = Color("#231338")
 const SIDES: Array[float] = [-1.0, 1.0]
 
@@ -43,7 +44,7 @@ var data: Dictionary = {}
 var t: float = 0.0
 var blink_t: float = 2.5
 var is_blinking: bool = false
-var expr: String = "normal" # normal, happy, hurt, ko
+var expr: String = "normal"
 var expr_timer: float = 0.0
 var facing: float = 1.0
 var rig_scale: float = 1.0
@@ -56,6 +57,19 @@ var _ko_dissolve: float = 0.0
 var _anim_offset: Vector2 = Vector2.ZERO
 var _anim_scale: Vector2 = Vector2.ONE
 var _anim_rot: float = 0.0
+var _in_yard: bool = false
+var _pose: String = "stand"
+var _sit: float = 0.0
+var _doze: float = 0.0
+var _walk_speed: float = 0.0
+var _walk_weight: float = 0.0
+var _walk_phase: float = 0.0
+var _stride: float = 0.0
+var _yard_hop: float = 0.0
+var _wave_duration: float = 0.0
+var _wave_left: float = 0.0
+var _wave_delay: float = 0.0
+var _wave_angle: float = 0.0
 var _ant_angle: float = 0.0
 var _ant_vel: float = 0.0
 var _prev_head_y: float = 0.0
@@ -112,8 +126,7 @@ func setup(p: Dictionary, p_scale: float = 1.0, p_facing: float = 1.0) -> void:
 	data = p
 	_cache_look()
 	rig_scale = p_scale
-	facing = 1.0 if p_facing >= 0.0 else -1.0
-	scale = Vector2(rig_scale * facing, rig_scale)
+	_apply_facing(p_facing)
 	if not _phase_init:
 		_phase_init = true
 		t = randf() * TAU
@@ -197,13 +210,74 @@ func _update_glow_layer() -> void:
 
 func set_expression(e: String, dur: float = 0.8) -> void:
 	expr = e
-	expr_timer = dur
+	expr_timer = maxf(dur, 0.0)
 	if e != "ko":
 		_is_ko = false
 	queue_redraw()
 
 
+func set_pose(pose: String) -> void:
+	if pose not in ["stand", "sit", "sleep"]:
+		return
+	_in_yard = true
+	if _pose == pose:
+		return
+	_pose = pose
+	if pose != "stand":
+		set_walk(0.0)
+	if pose == "sleep":
+		_wave_left = 0.0
+		_wave_delay = 0.0
+		_wave_angle = 0.0
+		set_expression("sleep", 0.0)
+	elif expr == "sleep":
+		set_expression("normal", 0.0)
+
+
+func set_walk(speed: float) -> void:
+	_walk_speed = maxf(speed, 0.0)
+	if _walk_speed > 0.0:
+		_in_yard = true
+		set_pose("stand")
+
+
+func set_facing(dir: float) -> void:
+	_in_yard = true
+	_apply_facing(dir)
+
+
+func play_wave(dur: float = 1.2) -> void:
+	_in_yard = true
+	_wave_delay = _wake_for_action()
+	_wave_duration = maxf(dur, 0.10)
+	_wave_left = _wave_duration
+	set_expression("happy", _wave_duration + _wave_delay)
+
+
+## World canvas point, following the rig's facing, pose and action transforms.
+func anchor_position(kind: String = "head") -> Vector2:
+	if kind == "feet":
+		return to_global(Vector2(0.0, 90.0))
+	var point := Vector2(0.0, -108.0 + _bob_at(t - 0.22))
+	if kind == "body":
+		point.y = 38.0 + _bob_at(t)
+	elif "halo_glitch" in _muts:
+		point.y -= 14.0
+	return to_global(_rig_transform() * point)
+
+
+func _apply_facing(dir: float) -> void:
+	# Scale the basis directly: decomposing negative X scale can move the sign to Y.
+	var next: float = 1.0 if dir >= 0.0 else -1.0
+	var xf: Transform2D = transform
+	xf.x = xf.x.normalized() * (rig_scale * facing * next)
+	xf.y = xf.y.normalized() * rig_scale
+	transform = xf
+	facing = next
+
+
 func play_attack(crit: bool = false) -> float:
+	_clear_yard_motion()
 	_kill_action_tween()
 	var back_x: float = -12.0 if crit else -10.0
 	var dash_x: float = 46.0 if crit else 40.0
@@ -242,6 +316,7 @@ func finish_attack() -> float:
 
 
 func play_hit(from_dir: float = 0.0) -> void:
+	_clear_yard_motion()
 	_ensure_material()
 	set_expression("hurt", 0.55)
 	_kill_action_tween()
@@ -268,6 +343,7 @@ func play_hit(from_dir: float = 0.0) -> void:
 
 
 func play_ko() -> float:
+	_clear_yard_motion()
 	_ensure_material()
 	_ensure_overlay()
 	_is_ko = true
@@ -323,11 +399,17 @@ func play_enter(from_dir: float = 0.0) -> float:
 
 func play_happy(jumps: int = 2) -> void:
 	var count: int = clampi(jumps, 1, 5)
-	set_expression("happy", maxf(1.1, float(count) * 0.34 + 0.35))
+	var wake: float = _wake_for_action()
+	_wave_left = 0.0
+	_wave_angle = 0.0
+	set_expression("happy", wake + maxf(1.1, float(count) * 0.34 + 0.35))
 	_kill_action_tween()
 	var tw: Tween = create_tween()
 	_action_tw = tw
 	tw.set_parallel(true)
+	if wake > 0.0:
+		tw.tween_interval(wake)
+		tw.chain()
 	for i in range(count):
 		if i > 0:
 			tw.chain()
@@ -345,6 +427,8 @@ func play_happy(jumps: int = 2) -> void:
 		_tw_p(tw, "_anim_scale", Vector2(1.10, 0.90), 0.10, Tween.TRANS_QUAD, Tween.EASE_IN)
 	tw.chain()
 	_tw_rest(tw, 0.10)
+	if _in_yard and _idle_paused:
+		tw.pause()
 
 
 func set_status_look(status_id: String) -> void:
@@ -383,17 +467,22 @@ func clear_look() -> void:
 
 func set_idle_paused(on: bool) -> void:
 	_idle_paused = on
+	if _in_yard and _action_tw != null and _action_tw.is_valid():
+		if on:
+			_action_tw.pause()
+		else:
+			_action_tw.play()
 
 
 func _process(delta: float) -> void:
-	if data.is_empty():
+	if data.is_empty() or (_in_yard and _idle_paused):
 		return
 	var dt: float = minf(delta, 0.05)
 
 	if expr_timer > 0.0:
 		expr_timer -= dt
 		if expr_timer <= 0.0 and expr != "ko":
-			expr = "normal"
+			expr = "sleep" if _pose == "sleep" else "normal"
 
 	var gaze_w: float = minf(1.0, dt * 12.0)
 	_gaze_cur = _gaze_cur.lerp(_gaze_target, gaze_w)
@@ -404,6 +493,8 @@ func _process(delta: float) -> void:
 		if blink_t <= 0.0:
 			is_blinking = not is_blinking
 			blink_t = 0.13 if is_blinking else randf_range(2.4, 5.2)
+		if _in_yard:
+			_step_yard(dt)
 
 	_step_antenna_spring(dt)
 	if _overlay != null:
@@ -414,7 +505,7 @@ func _process(delta: float) -> void:
 func _step_antenna_spring(dt: float) -> void:
 	if _idle_paused and absf(_ant_vel) < 0.001 and absf(_ant_angle) < 0.001:
 		return
-	var cur_head_y: float = _bob_at(t - 0.22) + _anim_offset.y
+	var cur_head_y: float = _bob_at(t - 0.22) + _anim_offset.y + _yard_hop
 	if not _spring_primed:
 		_spring_primed = true
 		_prev_head_y = cur_head_y
@@ -440,7 +531,53 @@ func _step_antenna_spring(dt: float) -> void:
 
 
 func _bob_at(phase_t: float) -> float:
-	return sin(phase_t * 2.8) * 5.0
+	var awake: float = sin(phase_t * 2.8) * 5.0
+	if _doze > 0.0:
+		return lerpf(awake, sin(phase_t * 1.55) * 2.1, _doze)
+	return awake
+
+
+func _wake_for_action() -> float:
+	if _pose == "sleep" or _doze > 0.0 or expr == "sleep":
+		set_pose("stand")
+		return POSE_DUR if _sit > 0.0 else 0.0
+	return 0.0
+
+
+func _step_yard(dt: float) -> void:
+	_sit = move_toward(_sit, 0.0 if _pose == "stand" else 1.0, dt / POSE_DUR)
+	_doze = move_toward(_doze, 1.0 if _pose == "sleep" else 0.0, dt / POSE_DUR)
+	_walk_weight = move_toward(_walk_weight, 1.0 if _walk_speed > 0.0 else 0.0, dt * 8.0)
+	if _walk_speed > 0.0:
+		_walk_phase = fposmod(_walk_phase + dt * TAU * 1.8 * _walk_speed, TAU)
+	_stride = sin(_walk_phase) * _walk_weight
+	_yard_hop = -7.5 * _stride * _stride
+	if _wave_delay > 0.0:
+		_wave_delay = maxf(_wave_delay - dt, 0.0)
+	elif _wave_left > 0.0:
+		_wave_left = maxf(_wave_left - dt, 0.0)
+		var age: float = _wave_duration - _wave_left
+		var rise: float = smoothstep(0.0, minf(_wave_duration * 0.4, 0.16), minf(age, _wave_left))
+		_wave_angle = (1.97 + sin(age * TAU * 3.1) * 0.37) * rise
+
+
+func _clear_yard_motion() -> void:
+	if not _in_yard:
+		return
+	_in_yard = false
+	_pose = "stand"
+	_sit = 0.0
+	_doze = 0.0
+	_walk_speed = 0.0
+	_walk_weight = 0.0
+	_walk_phase = 0.0
+	_stride = 0.0
+	_yard_hop = 0.0
+	_wave_left = 0.0
+	_wave_delay = 0.0
+	_wave_angle = 0.0
+	if expr == "sleep":
+		set_expression("normal", 0.0)
 
 
 func _step_enter_arc(u: float, start_x: float) -> void:
@@ -456,25 +593,37 @@ func _draw() -> void:
 	var bob_ears: float = _bob_at(t - 0.22)
 	var bob_tail: float = _bob_at(t - 0.30)
 	var breath_y: float = 1.0 + sin(t * 2.2) * 0.03
+	if _in_yard:
+		var doze: float = smoothstep(0.0, 1.0, _doze)
+		breath_y = lerpf(breath_y, 1.0 + sin(t * 1.55) * 0.066, doze)
 	var breath := Vector2(1.0 / breath_y, breath_y)
 
-	var air_sc: float = clampf(1.0 + _anim_offset.y * 0.008, 0.65, 1.05)
+	var air_sc: float = clampf(1.0 + (_anim_offset.y + _yard_hop) * 0.008, 0.65, 1.05)
 	var sh_rad := Vector2(44.0 * air_sc, 9.0 * air_sc)
 	_draw_ellipse(Vector2(_anim_offset.x, 92.0), sh_rad, Color(0.08, 0.03, 0.15, 0.32))
-	# Whole-rig action transform pivoted at feet (0, 90)
-	var pivot := Vector2(0.0, 90.0)
-	var rig_xf: Transform2D = (
-		Transform2D(0.0, _anim_offset + pivot) * Transform2D(_anim_rot, Vector2.ZERO)
-		* Transform2D.IDENTITY.scaled(_anim_scale) * Transform2D(0.0, -pivot)
-	)
+	var rig_xf: Transform2D = _rig_transform()
 	if _glow != null:
 		_glow.pose(rig_xf, t, bob_body, _ko_dissolve)
 	draw_set_transform_matrix(rig_xf)
 	_draw_rear(bob_body, bob_tail)
-	_draw_body(bob_body, breath)
+	_draw_body(bob_body, breath, rig_xf)
 	_draw_head(rig_xf, bob_head, bob_ears)
 	_draw_front(rig_xf, bob_head, bob_ears)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _rig_transform() -> Transform2D:
+	# Action transform pivots at ground level; the yard pose is composed inside it.
+	var pivot := Vector2(0.0, 90.0)
+	var xf: Transform2D = Transform2D(_anim_rot, _anim_offset + pivot).scaled_local(_anim_scale)
+	if _in_yard:
+		var sit: float = smoothstep(0.0, 1.0, _sit)
+		var doze: float = smoothstep(0.0, 1.0, _doze)
+		var tilt: float = _stride * 0.075 + doze * 0.115
+		xf *= Transform2D(tilt, Vector2(_stride * 2.7, _yard_hop)).scaled_local(
+			Vector2(1.0 + sit * 0.06, 1.0 - sit * 0.15 - doze * 0.045)
+		)
+	return xf.translated_local(-pivot)
 
 
 func _draw_rear(bob: float, tail_bob: float) -> void:
@@ -560,9 +709,16 @@ func _draw_tail(sgn: float, bob: float, tail_bob: float, sw: float) -> void:
 	_shape.polygon(self, _shape.p5, _fur_b, INK, 2.4)
 
 
-func _draw_body(bob: float, breath: Vector2) -> void:
-	for sgn: float in SIDES:
-		_draw_pill(Vector2(sgn * 18, 66 + bob * 0.45), Vector2(14, 24))
+func _draw_body(bob: float, breath: Vector2, rig_xf: Transform2D) -> void:
+	var sit: float = smoothstep(0.0, 1.0, _sit) if _in_yard else 0.0
+	if not _in_yard:
+		for sgn: float in SIDES:
+			_draw_pill(Vector2(sgn * 18, 66 + bob * 0.45), Vector2(14, 24))
+	elif sit == 0.0:
+		for sgn: float in SIDES:
+			var lift: float = maxf(0.0, sgn * _stride)
+			var foot: Vector2 = TubbyRigDraw.yard_foot(self, sgn, sit, bob)
+			_draw_pill(foot + Vector2(0.0, -lift * 8.0), Vector2(14, 24))
 	_shape.outlined_ellipse(self, Vector2(0, 38 + bob), Vector2(34, 36) * breath, _fur, INK, 2.8, true)
 	if _pattern:
 		_draw_ellipse(Vector2(12 * breath.x, 42 + bob), Vector2(16, 26) * breath, Color(_fur2, 0.35))
@@ -576,6 +732,9 @@ func _draw_body(bob: float, breath: Vector2) -> void:
 	)
 	var arm_w: float = sin(t * 3.0) * 4.0
 	var arm_x: float = 36.0 * (0.5 + 0.5 * breath.x)
+	if _in_yard:
+		TubbyRigDraw.draw_yard_paws(self, rig_xf, bob, sit, arm_x)
+		return
 	for sgn: float in SIDES:
 		_draw_pill(Vector2(sgn * arm_x, 28 + bob - sgn * arm_w), Vector2(11, 20))
 	if "claws" in _muts:
@@ -607,7 +766,8 @@ func _draw_head(rig_xf: Transform2D, bob_head: float, bob_ears: float) -> void:
 	_draw_ellipse_ol(Vector2(0, -24 + bob_head), Vector2(34, 30), _skin, INK, 2.0)
 	_draw_ellipse(Vector2(-20, -14 + bob_head), Vector2(6.5, 3.5), Color(1.0, 0.45, 0.65, 0.45))
 	_draw_ellipse(Vector2(20, -14 + bob_head), Vector2(6.5, 3.5), Color(1.0, 0.45, 0.65, 0.45))
-	TubbyRigDraw.draw_eyes(self, Vector2(0, -26 + bob_head), _eye, _spooky, _starry, _gaze_cur)
+	var gaze: Vector2 = _gaze_cur + Vector2(1.7, 0.0) if _in_yard else _gaze_cur
+	TubbyRigDraw.draw_eyes(self, Vector2(0, -26 + bob_head), _eye, _spooky, _starry, gaze)
 	draw_set_transform_matrix(rig_xf.translated_local(Vector2(0, bob_head)))
 	_shape.polygon(self, _bangs, _hair, INK, 2.2)
 	draw_set_transform_matrix(rig_xf)
@@ -629,8 +789,12 @@ func _draw_front(rig_xf: Transform2D, bob_head: float, bob_ears: float) -> void:
 			_shape.p4[3] = Vector2(sgn * 10, -64 + bob_head)
 			_shape.polygon(self, _shape.p4, Color("#24122e"), _fur2, 2.2)
 	if "eyes3" in _muts:
-		_draw_ellipse_ol(Vector2(0, -44 + bob_head), Vector2(8, 5), Color("#140b24"), INK, 1.6)
-		draw_circle(Vector2(0, -44 + bob_head) + _gaze_cur * 0.5, 3.2, Color("#00f0ff"))
+		var eye_pos := Vector2(0, -44 + bob_head)
+		if expr == "sleep":
+			draw_arc(eye_pos, 6.0, 0.25, PI - 0.25, 10, INK, 2.0, true)
+		else:
+			_draw_ellipse_ol(eye_pos, Vector2(8, 5), Color("#140b24"), INK, 1.6)
+			draw_circle(eye_pos + _gaze_cur * 0.5, 3.2, Color("#00f0ff"))
 	if "halo_glitch" in _muts:
 		var hy: float = -92.0 + bob_ears + sin(t * 3.5) * 3.0
 		draw_arc(Vector2(0, hy), 26.0, 0.0, TAU, 32, Color("#00f0ff"), 3.2, true)
@@ -700,6 +864,7 @@ func _ensure_overlay() -> void:
 
 
 func _reset_pose_and_ko() -> void:
+	_clear_yard_motion()
 	_is_ko = false
 	_anim_offset = Vector2.ZERO
 	_anim_scale = Vector2.ONE

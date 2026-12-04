@@ -261,3 +261,52 @@ static func _collect_recursive(
 			refs[nname] = n3
 	for ch: Node in node.get_children():
 		_collect_recursive(ch, kit_root, parts, refs)
+
+
+## Material controls shared by the animated rig and its bespoke Legend3D variant.
+class Appearance extends Node3D:
+	const EXPR_IDS: Dictionary = {"normal": 0, "happy": 1, "hurt": 2, "ko": 3, "sleep": 4}
+
+	var _expr: String = "normal"
+	var _expr_timer: float = 0.0
+	var _is_ko: bool = false
+	var _look_glow: float = 0.0
+	var _base_glow: float = 0.0
+	var _cast_glow: float = 0.0
+	var _face_mat: ShaderMaterial = null
+	var _screen_mat: ShaderMaterial = null
+	var _mats: Array[ShaderMaterial] = []
+	var _n_third_eye: Node3D = null
+	var _rest_third_eye_y: float = 1.0
+
+
+	func set_expression(e: String, dur: float = 0.8) -> void:
+		var key: String = e if EXPR_IDS.has(e) else "normal"
+		_expr = key
+		_expr_timer = maxf(dur, 0.0)
+		if key != "ko":
+			_is_ko = false
+		if _face_mat != null:
+			_face_mat.set_shader_parameter("expression", int(EXPR_IDS[key]))
+		if _n_third_eye != null and (key == "sleep" or _n_third_eye.scale.y != _rest_third_eye_y):
+			_n_third_eye.scale.y = _rest_third_eye_y * (0.18 if key == "sleep" else 1.0)
+
+
+	func set_status_tint(col: Color, amount: float) -> void:
+		var clamped: float = clampf(amount, 0.0, 1.0)
+		for m: ShaderMaterial in _mats:
+			m.set_shader_parameter("tint_color", col)
+			m.set_shader_parameter("tint_amount", clamped)
+
+
+	func set_glow(amount: float) -> void:
+		_base_glow = clampf(amount, 0.0, 1.0)
+		_apply_glow()
+
+
+	func _apply_glow() -> void:
+		var total: float = clampf(_look_glow + _base_glow + _cast_glow, 0.0, 1.0)
+		for m: ShaderMaterial in _mats:
+			m.set_shader_parameter("glow_boost", total)
+		if _screen_mat != null:
+			_screen_mat.set_shader_parameter("glow_boost", clampf(total + _cast_glow * 0.25, 0.0, 1.0))

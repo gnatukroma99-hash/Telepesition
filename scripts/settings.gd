@@ -7,6 +7,7 @@ const SECTION: String = "settings"
 const QUALITY_LEVELS: Array[String] = ["low", "medium", "high", "ultra"]
 const BATTLE_SPEEDS: Array[int] = [1, 2]
 const HOME_SORTS: Array[String] = ["rarity", "level", "new"]
+const TIME_MODES: Array[String] = ["auto", "day", "night"]
 const HOME_FILTER_MAX: int = 9
 const REDUCE_SHAKE_SCALE: float = 0.35
 const FPS_NORMAL: int = 60
@@ -22,6 +23,7 @@ const DEFAULTS: Dictionary = {
 	"battery_saver": false,
 	"home_sort": "new",
 	"home_filter": -1,
+	"time_mode": "auto",
 }
 
 var settings_path: String = "user://settings.cfg"
@@ -37,6 +39,7 @@ var reduce_shake: bool = false
 var battery_saver: bool = false
 var home_sort: String = "new"
 var home_filter: int = -1
+var time_mode: String = "auto"
 var last_joypad_device: int = -1
 
 var _cfg: ConfigFile = ConfigFile.new()
@@ -72,6 +75,8 @@ func load_settings() -> void:
 	home_sort = hs if hs in HOME_SORTS else str(DEFAULTS["home_sort"])
 	var hf: int = int(_cfg.get_value(SECTION, "home_filter", DEFAULTS["home_filter"]))
 	home_filter = hf if hf >= -1 and hf <= HOME_FILTER_MAX else int(DEFAULTS["home_filter"])
+	var tm: String = str(_cfg.get_value(SECTION, "time_mode", DEFAULTS["time_mode"]))
+	time_mode = tm if tm in TIME_MODES else str(DEFAULTS["time_mode"])
 	if is_inside_tree():
 		apply_audio()
 		apply_fps()
@@ -89,6 +94,7 @@ func save_settings() -> void:
 	_cfg.set_value(SECTION, "battery_saver", battery_saver)
 	_cfg.set_value(SECTION, "home_sort", home_sort)
 	_cfg.set_value(SECTION, "home_filter", home_filter)
+	_cfg.set_value(SECTION, "time_mode", time_mode)
 	var err: Error = _cfg.save(settings_path)
 	if err != OK:
 		push_error("Settings: failed to save %s (err=%d)" % [settings_path, err])
@@ -120,6 +126,8 @@ func get_value(key: String, default_val: Variant = null) -> Variant:
 			out = home_sort
 		"home_filter":
 			out = home_filter
+		"time_mode":
+			out = time_mode
 	return out
 
 
@@ -147,10 +155,20 @@ func set_value(key: String, value: Variant) -> void:
 			_set_home_sort(str(value))
 		"home_filter":
 			_set_home_filter(int(value))
+		"time_mode":
+			_set_time_mode(str(value))
 		_:
 			_cfg.set_value(SECTION, key, value)
 			save_settings()
 			changed.emit(key)
+
+
+func _set_time_mode(mode: String) -> void:
+	if mode == time_mode or not mode in TIME_MODES:
+		return
+	time_mode = mode
+	save_settings()
+	changed.emit("time_mode")
 
 
 func _set_home_sort(sort_key: String) -> void:
