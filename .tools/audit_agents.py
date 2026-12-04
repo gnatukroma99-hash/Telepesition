@@ -10,7 +10,8 @@
    parent paths, native extensions, new script/executable files, autoload / plugin / export permission changes.
 
 Usage (any Python 3.8+, e.g. the gdtoolkit venv):
-  python -I .tools/audit_agents.py [--since "2026-12-04 09:00"] [--project-only] [--code BASE] [--out report.txt]
+  python -I .tools/audit_agents.py [--since "2026-12-04 09:00"] [--project-only] [--subagents-only]
+                                   [--code BASE] [--out report.txt]
 Prints one summary line per part (AUDIT/CODE OK or ATTENTION) and writes the details as UTF-8 to --out.
 """
 import argparse
@@ -81,6 +82,26 @@ OWN_TOOLS = {".tools/check.ps1", ".tools/build_apk.ps1", ".tools/audit_agents.py
 IGNORED_OK = (".godot/", ".tools/shots/", ".tools/logs/", "builds/", "android/", "__pycache__/")
 
 
+def _game_dir_only(line: str, file_text: str) -> bool:
+    """True when every DirAccess *_absolute call on the line targets user:// or res:// (a literal, or a constant
+    of the same file set to one), and the line has no other system call."""
+    calls = re.findall(r"\b(?:copy|rename|remove|make_dir|make_dir_recursive)_absolute\(\s*([^,)]+)", line)
+    if not calls:
+        return False
+    rest = re.sub(r"\b(?:copy|rename|remove|make_dir|make_dir_recursive)_absolute\(", "", line)
+    if re.search(CODE_RULES["programs/system"], rest):
+        return False
+    for arg in calls:
+        arg = arg.strip()
+        if re.match(r"[\"'](user|res)://", arg):
+            continue
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", arg) and re.search(
+                r"\b%s\b[^=\n]*=\s*[\"'](user|res)://" % re.escape(arg), file_text):
+            continue
+        return False
+    return True
+
+
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=PROJECT, capture_output=True, text=True, encoding="utf-8",
                           errors="replace").stdout
@@ -126,9 +147,16 @@ def code_audit(base: str) -> tuple:
                     added.append((new_no, l[1:]))
                     new_no += 1
         hook_file = os.path.basename(f) in ("project.godot", "export_presets.cfg")
+        try:
+            with open(os.path.join(PROJECT, f), encoding="utf-8", errors="replace") as fh:
+                whole = fh.read()
+        except OSError:
+            whole = ""
         for no, text in added:
             for name, pat in CODE_RULES.items():
                 if name == "project hooks" and not hook_file:
+                    continue
+                if name == "programs/system" and _game_dir_only(text, whole):
                     continue
                 if re.search(pat, text):
                     hits[name] += 1
@@ -199,6 +227,8 @@ def main() -> int:
     ap.add_argument("--project-only", action="store_true", help="only sessions that ran in this project")
     ap.add_argument("--code", default="", help="also scan the code changed since this git revision")
     ap.add_argument("--skip-title", default=r"^Probe", help="regex of session titles to skip (orchestrator tests)")
+    ap.add_argument("--subagents-only", action="store_true",
+                    help="only child sessions (the orchestrator's agents), not the user's own top-level sessions")
     args = ap.parse_args()
     if args.since:
         since = datetime.datetime.strptime(args.since, "%Y-%m-%d %H:%M")
@@ -220,8 +250,10 @@ def main() -> int:
     report = []
     totals = collections.Counter()
     for sid, models in sorted(sessions.items()):
-        row = cur.execute("select title, directory from session_v2 where id = ?", (sid,)).fetchone()
-        title, directory = (row or ("?", "?"))
+        row = cur.execute("select title, directory, parent_id from session_v2 where id = ?", (sid,)).fetchone()
+        title, directory, parent = (row or ("?", "?", None))
+        if args.subagents_only and not parent:
+            continue
         if args.project_only and not norm(str(directory)).startswith(PROJECT):
             continue
         if args.skip_title and re.search(args.skip_title, str(title)):
