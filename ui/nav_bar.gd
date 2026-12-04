@@ -1,6 +1,6 @@
 class_name NavBar
 extends PanelContainer
-## Bottom navigation bar with 4 themed NavButtons, active accent + 1.15x icon + 4 px top stripe.
+## Bottom navigation bar with 5 themed NavButtons, active accent + 1.15x icon + 4 px top stripe.
 
 signal tab_selected(tab: String)
 
@@ -9,6 +9,7 @@ const TABS: Array[Dictionary] = [
 	{"id": "lab", "icon": "tab_lab", "full": "Лаборатория", "short": "Лаба"},
 	{"id": "arena", "icon": "tab_arena", "full": "Арена", "short": "Арена"},
 	{"id": "supremes", "icon": "tab_legends", "full": "Высш. леги", "short": "Леги"},
+	{"id": "goals", "icon": "trophy", "full": "Цели", "short": "Цели"},
 ]
 const ACTIVE_ICON_SCALE: float = 1.15
 const ICON_PX: float = 24.0

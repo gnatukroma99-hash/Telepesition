@@ -40,13 +40,14 @@ func test_tabs_and_pointer_focus() -> void:
 	ok(_owner() == null, "initial pointer UI is unfocused")
 	_press(JOY_BUTTON_RIGHT_SHOULDER)
 	for pair: Array in [["lab", JOY_BUTTON_RIGHT_SHOULDER], ["arena", JOY_BUTTON_RIGHT_SHOULDER],
-		["supremes", JOY_BUTTON_RIGHT_SHOULDER], ["home", JOY_BUTTON_LEFT_SHOULDER]]:
+		["supremes", JOY_BUTTON_RIGHT_SHOULDER], ["goals", JOY_BUTTON_RIGHT_SHOULDER],
+		["home", JOY_BUTTON_LEFT_SHOULDER]]:
 		await _frames()
 		eq(main.current_tab, pair[0], "bumper selects adjacent tab")
 		_focus_inside(main.get_screen(pair[0]), "tab %s" % pair[0])
 		_press(pair[1])
 	await _frames()
-	eq(main.current_tab, "supremes", "LB moves backward and wraps")
+	eq(main.current_tab, "goals", "LB moves backward and wraps")
 	eq(Settings.last_joypad_device, 0, "controller device recorded")
 	var before: Control = _owner()
 	_press(JOY_BUTTON_DPAD_DOWN)

@@ -11,8 +11,9 @@ const HOME_SCENE: PackedScene = preload("res://screens/home.tscn")
 const LAB_SCENE: PackedScene = preload("res://screens/lab.tscn")
 const ARENA_SCENE: PackedScene = preload("res://screens/arena.tscn")
 const LEGENDS_SCENE: PackedScene = preload("res://screens/legends.tscn")
+const GOALS_SCENE: PackedScene = preload("res://screens/goals.tscn")
 
-const TAB_ORDER: Array[String] = ["home", "lab", "arena", "supremes"]
+const TAB_ORDER: Array[String] = ["home", "lab", "arena", "supremes", "goals"]
 const SLIDE_PX: float = 48.0
 
 var sky_rect: ColorRect
@@ -53,6 +54,7 @@ var _home_screen: ScreenBase
 var _lab_screen: ScreenBase
 var _arena_screen: ScreenBase
 var _legends_screen: ScreenBase
+var _goals_screen: ScreenBase
 var _tab_history: Array[String] = []
 var _transition_tween: Tween
 var _transition_target: ScreenBase
@@ -296,12 +298,14 @@ func _build_screens() -> void:
 	_lab_screen = LAB_SCENE.instantiate() as ScreenBase
 	_arena_screen = ARENA_SCENE.instantiate() as ScreenBase
 	_legends_screen = LEGENDS_SCENE.instantiate() as ScreenBase
+	_goals_screen = GOALS_SCENE.instantiate() as ScreenBase
 
 	_screens = {
 		"home": _home_screen,
 		"lab": _lab_screen,
 		"arena": _arena_screen,
 		"supremes": _legends_screen,
+		"goals": _goals_screen,
 	}
 	for tab_k in _screens:
 		var scr: ScreenBase = _screens[tab_k]

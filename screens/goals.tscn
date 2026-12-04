@@ -1,0 +1,52 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://screens/goals.gd" id="1_goals"]
+
+[node name="GoalsScreen" type="MarginContainer"]
+size_flags_horizontal = 3
+script = ExtResource("1_goals")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14
+
+[node name="HeaderRow" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Content/HeaderRow"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Цели"
+vertical_alignment = 1
+
+[node name="HeaderSpacer" type="Control" parent="Content/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Segments" type="HBoxContainer" parent="Content/HeaderRow"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="QuestsBtn" type="Button" parent="Content/HeaderRow/Segments"]
+custom_minimum_size = Vector2(124, 48)
+layout_mode = 2
+theme_type_variation = &"SegmentButton"
+toggle_mode = true
+button_pressed = true
+text = "Задания"
+
+[node name="BookBtn" type="Button" parent="Content/HeaderRow/Segments"]
+custom_minimum_size = Vector2(124, 48)
+layout_mode = 2
+theme_type_variation = &"SegmentButton"
+toggle_mode = true
+text = "Пузипедия"
+
+[node name="AchievementsBtn" type="Button" parent="Content/HeaderRow/Segments"]
+custom_minimum_size = Vector2(124, 48)
+layout_mode = 2
+theme_type_variation = &"SegmentButton"
+toggle_mode = true
+text = "Достижения"
