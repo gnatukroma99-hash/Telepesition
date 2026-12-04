@@ -101,6 +101,14 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
+- 6Б IN PROGRESS (user «дальше» after 6А). Branch wip/stage6b-agents, contract .tools/stage6b_contract.md;
+  orchestrator commit 960e9d7: shared scripts/home_life.gd (HomeLife: day 07-17 / evening 18-21 / night 22-06, sleep
+  weights 1/2/4, offline custard 0 under 10 min, cap 8 h, 4 + 0.5 * team lvl per hour (8 h at lvl 20 = 112 vs a
+  win 135), pet XP 5 % of xp_to_next min 3 once a day) + 3 tests (187 total). Yard goes ABOVE the pet list (between
+  TeamCard and RosterSection). Agents on omniai/gpt-6.2-sol#xhigh: R poses (sit/sleep/walk/wave/facing, sleep face)
+  ses_dbffe098affeLB2nLu76KGW2Oz, Y yard + petting UI ses_dbffde4b6ffe2jV5qtTKKX4iJw, T time mode (Авто/День/Ночь,
+  evening sky) + «Пока тебя не было» + GameData.pet + Sfx "pet" ses_dbffdc72effenKUqZGKSDTXd0q.
+  After 6Б: report + APK -Bump (code 5).
 - 6А DONE (merge 9820139 on main + df99f21 preset code 4). APK Downloads\telepuztopia-1.0-4.apk (30.2 MB, code 4,
   same key), zip Downloads\tubbytopia_stage6a.zip (3.8 MB / 479 entries), 28 .wav in Downloads\telepuztopia_sounds
   for the user to listen. Full check PASS first try: 13 smoke, 184 tests (64 % / 61 %), 30 shot scenes, lint 0,
