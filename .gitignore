@@ -6,3 +6,6 @@
 # Orchestration tools are tracked; screenshots are regenerated
 .tools/shots/
 __pycache__/
+# Agent and harness logs (agents write them here: relative paths only)
+.tools/logs/*
+!.tools/logs/.gitkeep
