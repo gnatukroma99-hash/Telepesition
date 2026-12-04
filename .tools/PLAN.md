@@ -118,7 +118,17 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
-- 6Б IN PROGRESS (user «дальше» after 6А). Branch wip/stage6b-agents, contract .tools/stage6b_contract.md;
+- 6Б DONE (merge 8948314 on main + 62a514c preset code 5). APK Downloads\telepuztopia-1.0-5.apk (30.3 MB, code 5,
+  same key), zip Downloads\tubbytopia_stage6b.zip (3.9 MB / 495 entries), pet.wav added to
+  Downloads\telepuztopia_sounds. Full check PASS (15 smoke incl. smoke_13_audio / 14_yard / 15_return, 202 tests,
+  64 % / 61 %, all shots, lint 0, 50 pets 6.88 ms); audit (--project-only --subagents-only --code 7365e31) AUDIT OK +
+  CODE OK. Yard frame cost (desktop, 50 pets): 2D 7.12 ms / 3D 3.83 ms visible vs 5.70 / 2.30 frozen.
+  NEXT: 6В «Коллекция и цели» (spec lines 199-203: Пузипедия, daily quests + login streak, 20-30 achievements,
+  battle stars) after «дальше»; implementers = agent `worker` on omniai/gpt-6.2-sol#xhigh (new contract rules:
+  project-relative paths, .tools/logs, harness only, NEED FROM INTERNET).
+  Carry-over: SPLIT scripts/tubby_rig.gd (918 lines) and scripts/tubby_3d.gd (939) before anything else grows them
+  (rule < 1000); the user's own top-level OmniAI sessions are NOT sandboxed (told the user); real phone checks.
+- 6Б history (user «дальше» after 6А). Branch wip/stage6b-agents, contract .tools/stage6b_contract.md;
   orchestrator commit 960e9d7: shared scripts/home_life.gd (HomeLife: day 07-17 / evening 18-21 / night 22-06, sleep
   weights 1/2/4, offline custard 0 under 10 min, cap 8 h, 4 + 0.5 * team lvl per hour (8 h at lvl 20 = 112 vs a
   win 135), pet XP 5 % of xp_to_next min 3 once a day) + 3 tests (187 total). Yard goes ABOVE the pet list (between
