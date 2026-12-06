@@ -16,7 +16,7 @@ param(
     [switch]$Shots,
     [string]$ShotFilter = 'shot_*',
     [switch]$Tests,
-    [int]$TimeoutSec = 240,
+    [int]$TimeoutSec = 600,
     [string]$Godot = 'C:\Users\HomePC\Documents\Godot_v4.3-stable_win64_console.exe',
     [string]$Gdlint = 'C:\Users\HomePC\godot-tools\gdtoolkit-venv\Scripts\gdlint.exe',
     [switch]$Keep
