@@ -3,10 +3,15 @@ extends "res://__smoke/smoke_base.gd"
 ## breeding through the Lab button, statuses in Russian, fx centering, day mode saved.
 
 var tech_re := RegEx.create_from_string("(?i)godot|shader|\\brig\\b")
+## Custard paid by achievements (stage 6В: they pay the moment they unlock) since the last reset.
+var ach_custard: int = 0
 
 
 func _ready() -> void:
 	Engine.time_scale = 6.0
+	GameData.achievement_unlocked.connect(
+		func(id: String) -> void: ach_custard += int(Achievements.by_id(id).get("custard", 0))
+	)
 	check(not GameData.roster.is_empty(), "new game has a roster")
 	var main = await spawn_main()
 	check(main.has_method("_apply_sky"), "main has _apply_sky()")
@@ -99,12 +104,16 @@ func _test_normal_battle(main) -> void:
 	)
 	var c0: int = GameData.custard
 	var w0: int = GameData.wins
+	ach_custard = 0
 	var res: Dictionary = await autoplay(main.arena)
 	print("SMOKE info: normal battle ", res)
 	check(not bool(res.get("timed_out", true)), "normal battle reaches the end")
 	check(int(res["emits"]) == 1, "battle_finished emitted exactly once (got %d)" % int(res["emits"]))
 	check(not bool(res["english_status"]), "no English status ids during battle")
-	check(GameData.custard == c0 + int(res["reward"]), "normal battle pays its reward")
+	check(
+		GameData.custard == c0 + int(res["reward"]) + ach_custard,
+		"normal battle pays its reward (+ achievements %d)" % ach_custard
+	)
 	check(GameData.wins == w0 + (1 if bool(res["won"]) else 0), "wins counter matches result")
 	check((main.custard_lbl as Label).text.find(str(GameData.custard)) != -1, "HUD custard updated after battle")
 
@@ -168,10 +177,11 @@ func _test_breeding(main) -> void:
 		return
 	var n0: int = GameData.roster.size()
 	var c0: int = GameData.custard
+	ach_custard = 0
 	btns[0].pressed.emit()
 	await frames(4)
 	check(GameData.roster.size() == n0 + 1, "breeding adds a creature (%d -> %d)" % [n0, GameData.roster.size()])
-	check(GameData.custard < c0, "breeding costs custard")
+	check(GameData.custard - ach_custard < c0, "breeding costs custard")
 	var child: Dictionary = GameData.roster[GameData.roster.size() - 1]
 	for k in ["uid", "name", "e1", "e2", "tier", "rar", "lvl", "pass"]:
 		check(child.has(k), "child has field " + k)

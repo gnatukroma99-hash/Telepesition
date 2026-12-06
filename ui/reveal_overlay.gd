@@ -662,7 +662,26 @@ func _populate_result_card() -> void:
 		mega_lbl.visible = false
 
 	name_lbl.visible = not _bind_art(is_sup)
+	_populate_discovery()
 	_update_action_buttons()
+
+
+func _populate_discovery() -> void:
+	var found: Dictionary = GameData.discovery_of(int(_child.get("uid", -1)))
+	var badge: Label = _result_card.get_node("CardVBox/HeaderRow/NewBadge") as Label
+	badge.visible = bool(found.get("combo", false))
+	var lines: PackedStringArray = []
+	if bool(found.get("tier", false)):
+		lines.append("Новая ступень!")
+	for id: String in found.get("muts", []):
+		var mutation: Dictionary = _find_by_id(GameData.MUTATIONS, id)
+		lines.append("Новая мутация: " + str(mutation.get("n", id)))
+	if bool(found.get("variant", false)):
+		var variant: int = clampi(int(_child.get("v", 0)), 0, GameData.VARIANTS.size() - 1)
+		lines.append("Новый окрас: " + str(GameData.VARIANTS[variant]["n"]))
+	var label: Label = _info_vb.get_node("DiscoveryLabel") as Label
+	label.text = "\n".join(lines)
+	label.visible = not lines.is_empty()
 
 
 func _bind_art(is_sup: bool) -> bool:

@@ -211,12 +211,17 @@ func test_battle_shortcuts_and_turn_focus() -> void:
 	_press(JOY_BUTTON_X)
 	ok(arena._cutscene_skipped or arena._fast_forward or (in_cutscene and not arena._in_cutscene),
 		"X skips cutscene or fast-forwards")
-	var deadline: int = Time.get_ticks_msec() + 10000
-	while arena.busy and Time.get_ticks_msec() < deadline:
+	# The ult turn takes ~6 s here; a loaded machine can need longer (the wait ends with the turn).
+	var t0: int = Time.get_ticks_msec()
+	while arena.busy and Time.get_ticks_msec() < t0 + 20000:
 		await get_tree().process_frame
 	await _frames()
 	if not arena.over:
-		_focus_inside(arena.moves_box, "next turn refocuses a skill")
+		var owner: Control = _owner()
+		var why: String = "busy %s after %d ms, focus %s" % [
+			arena.busy, Time.get_ticks_msec() - t0, "none" if owner == null else str(owner.get_path())
+		]
+		_focus_inside(arena.moves_box, "next turn refocuses a skill (%s)" % why)
 	main.free()
 	Settings.graphics_3d = graphics
 

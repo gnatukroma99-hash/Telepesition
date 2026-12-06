@@ -67,7 +67,8 @@ func test_migrate_v2_only_changes_hybrid_palette() -> void:
 	old["version"] = saved["version"]
 	old["last_seen"] = 50_000.0
 	old["pending_custard"] = 0.0
-	ok(saved == old, "only the hybrid palettes, version and added life keys differ")
+	old["goals"] = saved["goals"]
+	ok(saved == old, "only hybrid palettes, version and added life/goals keys differ")
 	_load_text(JSON.stringify(saved))
 	eq(_written(), saved, "reload is idempotent")
 

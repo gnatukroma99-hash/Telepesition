@@ -9,11 +9,12 @@ const TABS: Array[Dictionary] = [
 	{"id": "lab", "icon": "tab_lab", "full": "Лаборатория", "short": "Лаба"},
 	{"id": "arena", "icon": "tab_arena", "full": "Арена", "short": "Арена"},
 	{"id": "supremes", "icon": "tab_legends", "full": "Высш. леги", "short": "Леги"},
-	{"id": "goals", "icon": "trophy", "full": "Цели", "short": "Цели"},
+	{"id": "goals", "icon": "tab_goals", "full": "Цели", "short": "Цели"},
 ]
 const ACTIVE_ICON_SCALE: float = 1.15
 const ICON_PX: float = 24.0
 
+var goals_badge: GoalBadge
 var _buttons: Dictionary = {}
 var _icons: Dictionary = {}
 var _labels: Dictionary = {}
@@ -28,6 +29,19 @@ func _ready() -> void:
 	_build_buttons()
 	set_active_tab(_active_tab, false)
 	_apply_compact()
+	goals_badge = GoalBadge.new()
+	goals_badge.name = "ClaimableBadge"
+	get_button("goals").add_child(goals_badge)
+	goals_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	goals_badge.offset_left = -38
+	goals_badge.offset_top = -5
+	goals_badge.offset_right = -2
+	GameData.goals_changed.connect(_update_goals_badge)
+	_update_goals_badge()
+
+
+func _update_goals_badge() -> void:
+	goals_badge.set_count(GameData.claimable_count())
 
 
 func set_active_tab(tab: String, animate: bool = true) -> void:

@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://screens/goals.gd" id="1_goals"]
+[ext_resource type="PackedScene" path="res://ui/goals/book_detail.tscn" id="2_detail"]
 
 [node name="GoalsScreen" type="MarginContainer"]
 size_flags_horizontal = 3
@@ -50,3 +51,13 @@ layout_mode = 2
 theme_type_variation = &"SegmentButton"
 toggle_mode = true
 text = "Достижения"
+
+[node name="Body" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="DetailLayer" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="BookDetail" parent="DetailLayer" instance=ExtResource("2_detail")]

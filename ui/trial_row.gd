@@ -7,6 +7,7 @@ signal start_pressed(trial_idx: int)
 
 var _trial_idx: int = -1
 var _compact: bool = false
+var _star_icons: Array[TextureRect] = []
 
 @onready var _trophy_icon: TextureRect = $HBox/TrophyIcon
 @onready var _title_lbl: Label = $HBox/InfoVBox/TopRow/TitleLabel
@@ -20,6 +21,19 @@ var _compact: bool = false
 func _ready() -> void:
 	_trophy_icon.texture = UiIcons.get_icon("trophy")
 	_custard_icon.texture = UiIcons.get_icon("custard")
+	var stars := HBoxContainer.new()
+	stars.name = "BestStars"
+	stars.add_theme_constant_override("separation", 3)
+	$HBox/InfoVBox/MetaRow.add_child(stars)
+	for i in BattleStars.MAX_STARS:
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(22.0, 22.0)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stars.add_child(icon)
+		_star_icons.append(icon)
 	_start_btn.icon = UltButton.sized_icon(UiIcons.get_icon("swords"), 22)
 	_start_btn.pressed.connect(func() -> void:
 		if _trial_idx >= 0:
@@ -36,6 +50,11 @@ func bind(data: Dictionary) -> void:
 	var is_done: bool = bool(data.get("done", false))
 	var is_open: bool = bool(data.get("open", false))
 	var is_selected: bool = bool(data.get("selected", false))
+	var best: int = clampi(int(data.get("stars", 0)), 0, BattleStars.MAX_STARS)
+	for i in _star_icons.size():
+		_star_icons[i].texture = UiIcons.get_icon("star" if i < best else "star_empty")
+		_star_icons[i].modulate.a = 1.0 if i < best else 0.65
+	$HBox/InfoVBox/MetaRow/BestStars.tooltip_text = "Лучший результат: %d / 3" % best
 
 	_title_lbl.text = "Испытание %d: %s" % [_trial_idx + 1, leg_name]
 	_level_lbl.text = "Рек. ур. %d" % lvl if _compact else "Рекомендуемый уровень: %d" % lvl

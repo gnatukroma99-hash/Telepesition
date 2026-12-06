@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://__smoke/smoke_17_goals_tab.gd" id="1"]
+
+[node name="SmokeGoalsTab" type="Node"]
+script = ExtResource("1")

@@ -47,6 +47,15 @@ func skill(id: String) -> Dictionary:
 	return {}
 
 
+## Achievements pay custard the moment they unlock; tests that check exact custard turn that off
+## (the runner starts every test with a new game, so this never leaks into the next one).
+func without_achievement_rewards() -> void:
+	for a: Dictionary in Achievements.LIST:
+		var id: String = str(a["id"])
+		if not id in GameData.goals_state.unlocked:
+			GameData.goals_state.unlocked.append(id)
+
+
 func make_rng(s: int) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = s

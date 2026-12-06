@@ -42,6 +42,7 @@ var log_lbl: Label:
 		return battle_log.newest_label() if is_instance_valid(battle_log) else null
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _tally: BattleTally = null
 var _presenter: BattlePresenter = null
 var _platform_2d: Platform2D
 var _skill_buttons: Array[SkillButton] = []
@@ -292,6 +293,9 @@ func start_battle(
 	busy = false
 	over = false
 	is_practice = practice
+	_tally = null if practice else BattleTally.new()
+	if _tally != null:
+		_tally.begin(pl_team.size(), en_team.size())
 	restore_battle_speed()
 	_end_cutscene_state()
 	_clear_disp_hp()
@@ -659,6 +663,8 @@ func _on_player_skill(idx: int) -> void:
 	_disp_energy = {"pl": int(pl.get("energy", 0)), "en": int(en.get("energy", 0))}
 	_presenting = true
 	var events: Array = BattleRules.resolve_turn(pl, en, idx, e_idx, _rng)
+	if _tally != null:
+		_tally.note_turn(events, int(en["hp"]))
 	var events_ok: bool = await _presenter.play_events(events, turn_skills)
 	_end_cutscene_state()
 	_clear_disp_hp()
@@ -710,7 +716,8 @@ func _finish_battle(won: bool) -> void:
 			if int(f["p"].get("uid", 0)) > 0:
 				player_uids.append(int(f["p"]["uid"]))
 		var en_lvls: Array = en_team.map(func(f: Dictionary) -> int: return int(f["p"].get("lvl", 1)))
-		last_result = GameData.apply_battle_result(won, player_uids, en_lvls, trial_index)
+		var summary: Dictionary = _tally.summary(won, pl_team) if _tally != null else {}
+		last_result = GameData.apply_battle_result(won, player_uids, en_lvls, trial_index, summary)
 		rw = int(last_result.get("custard", 0))
 		var xp_g: int = int(last_result.get("xp", 0))
 		lu = last_result.get("level_ups", [])
