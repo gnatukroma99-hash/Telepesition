@@ -118,6 +118,34 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
+- 6В IN PROGRESS (user «дальше» after 6Б). Branch wip/stage6v-agents, contract .tools/stage6v_contract.md.
+  Orchestrator pre-work (FINAL, tests/test_stage6v_rules.gd, 211 tests green): RuPlural, BattleStars (3rd star =
+  <= 3 * enemies + 1 turns; calibrated by a probe: ~50 % of on-curve wins are that fast, only ~15 % of wins have no
+  losses), BattleTally (per-battle crits / ults / KO elements / losses), CollectionBook (72 entries = 55 combos + 10
+  muts + 7 variants, milestone every 10: 60*i custard + 1-2 mutagen), DailyQuests (10 kinds in 3 groups, 3 per day
+  deterministic from the day key, login streak 7-day growing gift 30..150 + mutagen), Achievements (28, custard
+  rewards ~6000 total). 5th tab "goals" «Цели» registered (main.gd TAB_ORDER/_screens, NavBar.TABS, placeholder
+  screens/goals.*). Design: mutagen becomes also free doses (rewards) used before custard; achievements credit
+  custard at once + top toast; quests/milestones/gift are claimed. Agents (worker, Sol xhigh): D data
+  (GoalsState + GameData wiring + BattleArena tally + Lab doses), C «Цели» tab (quests, Пузипедия table, achievements,
+  nav badge, RewardLine/StreakStrip widgets), S stars (result + ladder), achievement toast, daily gift dialog, reveal
+  «Новое!», main.gd flow. After 6В: report + APK -Bump (code 6).
+  Pre-work commit 7f68b50 (base for the audit: 61b9e50, stage start 2026-12-04 15:25). Agents launched 15:26 as
+  `worker` on omniai/gpt-6.2-sol#xhigh: D ses_dbec4fb6cffeLnFjK4xHyrSZtV, C ses_dbec4c539ffeeS3M66MGwsjii4,
+  S ses_dbec495bbffeo2HcQf6fTsHqA7 (follow-ups MUST pass the sessionID).
+  2026-12-05/06: OmniAI dropped the 6.2 models («Model "gpt-6.2-sol" is not supported by any configured account in
+  this group», also gpt-6.2-astra and gpt-6; openai/gpt-6.2-sol direct = 401, no account). User chose «Astra 6
+  xhigh or max» -> implementers = `omniai/gpt-6-astra#max` (probe OK, says «GPT-6 Astra"). Same three sessions
+  relaunched on it 2026-12-06 ~19:30 (audit --since stays 2026-12-04 15:25: the failed runs made no tool calls).
+  All three finished (~1 h). D: scripts/goals_state.gd (+ goals_book / goals_daily / goals_codec), GameData API +
+  hooks, save key "goals" (SAVE_VERSION 3), BattleArena tally, Lab free doses. C: screens/goals.* + ui/goals/*
+  (RewardLine, StreakStrip, quests, the 55-cell triangle with lazy portraits + silhouettes, achievements), nav
+  badge, tab_goals.svg. S: result stars + trial best/new record, ladder stars, AchievementToast (layer 40, batch
+  >= 3), DailyGiftDialog + main.gd flow (offline first, never first launch, defer battle/reveal), reveal «Новое!».
+  Orchestrator fixes: old exact-custard tests (test_case.without_achievement_rewards(), smoke_1 counts the
+  achievement custard). Full check: everything PASS except test_stage6a_gamepad battle focus (intermittent: D's
+  and my run failed, C's and S's passed; a 4-run probe always refocused SkillBtn_0 after ~5.6 s) -> diagnostics
+  added to the test message, re-running. Audit (--code 61b9e50): AUDIT OK (680 calls) + CODE OK (78 files).
 - 6Б DONE (merge 8948314 on main + 62a514c preset code 5). APK Downloads\telepuztopia-1.0-5.apk (30.3 MB, code 5,
   same key), zip Downloads\tubbytopia_stage6b.zip (3.9 MB / 495 entries), pet.wav added to
   Downloads\telepuztopia_sounds. Full check PASS (15 smoke incl. smoke_13_audio / 14_yard / 15_return, 202 tests,

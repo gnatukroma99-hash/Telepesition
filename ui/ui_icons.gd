@@ -15,7 +15,7 @@ const STAT_IDS: Array[String] = [
 
 const IDS: Array[String] = [
 	"custard",
-	"tab_home", "tab_lab", "tab_arena", "tab_legends",
+	"tab_home", "tab_lab", "tab_arena", "tab_legends", "tab_goals",
 	"el_fire", "el_water", "el_leaf", "el_bolt", "el_ice",
 	"el_wind", "el_earth", "el_light", "el_shadow", "el_star",
 	"rar_1", "rar_2", "rar_3", "rar_4", "rar_5",

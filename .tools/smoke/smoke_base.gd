@@ -2,7 +2,7 @@ extends Node
 ## Base for orchestrator smoke scenes (run by .tools/check.ps1, copied to res://__smoke/).
 ## Prints "SMOKE pass:" / "SMOKE FAIL:" lines, then "SMOKE OK" and quits with exit code.
 
-const TABS: Array[String] = ["home", "lab", "arena", "supremes"]
+const TABS: Array[String] = ["home", "lab", "arena", "supremes", "goals"]
 
 var failures: PackedStringArray = []
 

@@ -6,6 +6,7 @@ func test_cost_and_roster() -> void:
 	var a: Dictionary = GameData.roster[0]
 	var b: Dictionary = GameData.roster[1]
 	var n: int = GameData.roster.size()
+	without_achievement_rewards()
 	GameData.custard = 100
 	ok(not GameData.breed(a, b, false).is_empty(), "breeding works")
 	eq(GameData.custard, 100 - GameData.BREED_COST, "costs BREED_COST")

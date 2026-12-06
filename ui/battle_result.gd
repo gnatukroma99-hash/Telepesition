@@ -18,6 +18,14 @@ var _fighter_rows: Array[Dictionary] = []
 var _target_custard: int = 0
 var _flight_pending: bool = false
 var _last_fighters: Array = []
+var _stars_box: VBoxContainer
+var _star_icons: Array[TextureRect] = []
+var _star_labels: Array[Label] = []
+var _star_particles: Array[CPUParticles2D] = []
+var _star_flags: Array[bool] = [false, false, false]
+var _best_row: HBoxContainer
+var _best_icons: Array[TextureRect] = []
+var _record_lbl: Label
 
 @onready var _header_icon: TextureRect = $VBox/HeaderRow/HeaderIcon
 @onready var _header_lbl: Label = $VBox/HeaderRow/HeaderLabel
@@ -41,6 +49,7 @@ func _ready() -> void:
 	_home_btn.icon = UltButton.sized_icon(UiIcons.get_icon("tab_home"), 24)
 	_again_btn.pressed.connect(func() -> void: again_pressed.emit())
 	_home_btn.pressed.connect(func() -> void: home_pressed.emit())
+	_build_stars()
 	_apply_compact()
 
 
@@ -75,12 +84,14 @@ func bind(data: Dictionary) -> void:
 		_header_lbl.text = "Победа!" if won else "Поражение"
 		_status_badge.visible = false
 
+	_header_lbl.theme_type_variation = &"SubtitleLabel" if _compact else &"TitleLabel"
 	_practice_lbl.visible = is_prac
 	_reward_row.visible = not is_prac
 	_trial_row.visible = false
 	_fighters_section.visible = false
 	_target_custard = 0
 	_last_fighters = []
+	_bind_stars(res, is_prac)
 	if is_prac:
 		return
 
@@ -118,6 +129,9 @@ func bind(data: Dictionary) -> void:
 
 func finish_animations() -> void:
 	_kill_tweens()
+	for i in _star_icons.size():
+		_set_star(i, _star_flags[i])
+		_star_particles[i].emitting = false
 	if _flight_pending:
 		_flight_pending = false
 		UiFx.cancel_reserved_custard_flight()
@@ -449,3 +463,130 @@ func _apply_compact() -> void:
 	for entry: Dictionary in _fighter_rows:
 		var portrait: TextureRect = entry["portrait"]
 		portrait.custom_minimum_size = Vector2(p_sz, p_sz)
+	if not is_node_ready():
+		return
+	$VBox.move_child($VBox/ButtonsRow, 2 if _compact else 3)
+	$VBox.add_theme_constant_override("separation", 8 if _compact else 14)
+	for icon: TextureRect in _star_icons:
+		var px: float = 36.0 if _compact else 48.0
+		icon.custom_minimum_size = Vector2(px, px)
+	_header_lbl.theme_type_variation = &"SubtitleLabel" if _compact else &"TitleLabel"
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			finish_animations()
+	elif event is InputEventScreenTouch and event.pressed:
+		finish_animations()
+
+
+func _build_stars() -> void:
+	_stars_box = VBoxContainer.new()
+	_stars_box.name = "BattleStars"
+	$VBox.add_child(_stars_box)
+	$VBox.move_child(_stars_box, 1)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	_stars_box.add_child(row)
+	for i in BattleStars.MAX_STARS:
+		var cell := VBoxContainer.new()
+		cell.custom_minimum_size.x = 140.0
+		row.add_child(cell)
+		var icon: TextureRect = _star_icon(48)
+		cell.add_child(icon)
+		_star_icons.append(icon)
+		var label := Label.new()
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.theme_type_variation = &"DimLabel"
+		cell.add_child(label)
+		_star_labels.append(label)
+		var spark := CPUParticles2D.new()
+		spark.emitting = false
+		spark.one_shot = true
+		spark.explosiveness = 1.0
+		spark.lifetime = 0.38
+		spark.direction = Vector2.UP
+		spark.spread = 150.0
+		spark.gravity = Vector2(0.0, 45.0)
+		spark.initial_velocity_min = 28.0
+		spark.initial_velocity_max = 65.0
+		spark.scale_amount_min = 1.2
+		spark.scale_amount_max = 2.0
+		spark.color = Color("#eecb78")
+		icon.add_child(spark)
+		_star_particles.append(spark)
+	_best_row = HBoxContainer.new()
+	_best_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_best_row.add_theme_constant_override("separation", 8)
+	_stars_box.add_child(_best_row)
+	var best := Label.new()
+	best.text = "Лучший результат"
+	best.theme_type_variation = &"DimLabel"
+	_best_row.add_child(best)
+	for i in BattleStars.MAX_STARS:
+		var icon: TextureRect = _star_icon(20)
+		_best_row.add_child(icon)
+		_best_icons.append(icon)
+	_record_lbl = Label.new()
+	_record_lbl.text = "Новый рекорд!"
+	_record_lbl.theme_type_variation = &"GoldLabel"
+	_best_row.add_child(_record_lbl)
+
+
+func _star_icon(px: int) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(px, px)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
+
+
+func _bind_stars(res: Dictionary, practice: bool) -> void:
+	_stars_box.visible = not practice
+	var flags: Array = res.get("star_flags", [int(res.get("stars", 0)) > 0, false, false])
+	var labels: Array[String] = BattleStars.labels(int(res.get("en_count", 3)))
+	for i in BattleStars.MAX_STARS:
+		_star_flags[i] = not practice and i < flags.size() and bool(flags[i])
+		_star_labels[i].text = labels[i]
+		_set_star(i, false)
+		_star_particles[i].emitting = false
+		if _star_flags[i]:
+			var tw: Tween = create_tween()
+			tw.tween_interval(0.12 + i * 0.18)
+			tw.tween_callback(_pop_star.bind(i))
+			_tweens.append(tw)
+	var best: int = int(res.get("best_stars", -1))
+	_best_row.visible = not practice and best >= 0
+	_record_lbl.visible = bool(res.get("new_best", false))
+	for i in _best_icons.size():
+		_best_icons[i].texture = UiIcons.get_icon("star" if i < best else "star_empty")
+		_best_icons[i].modulate.a = 1.0 if i < best else 0.65
+
+
+func _set_star(i: int, earned: bool) -> void:
+	_star_icons[i].texture = UiIcons.get_icon("star" if earned else "star_empty")
+	_star_icons[i].modulate.a = 1.0 if earned else 0.65
+	_star_icons[i].scale = Vector2.ONE
+	_star_labels[i].theme_type_variation = &"GoldLabel" if earned else &"DimLabel"
+
+
+func _pop_star(i: int) -> void:
+	_set_star(i, true)
+	var icon: TextureRect = _star_icons[i]
+	icon.pivot_offset = icon.size * 0.5
+	icon.scale = Vector2(0.65, 0.65)
+	var tw: Tween = create_tween()
+	tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(icon, "scale", Vector2.ONE, 0.22)
+	_tweens.append(tw)
+	Sfx.play("tab")
+	var spark: CPUParticles2D = _star_particles[i]
+	spark.amount = GraphicsQuality.particle_count(8)
+	spark.position = icon.size * 0.5
+	spark.restart()
+	spark.emitting = true

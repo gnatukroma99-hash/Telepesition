@@ -157,6 +157,13 @@ theme_type_variation = &"TitleLabel"
 text = "Новый персонаж!"
 vertical_alignment = 1
 
+[node name="NewBadge" type="Label" parent="StageRoot/ResultCenter/RevealCard/CardVBox/HeaderRow"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"TagGoodLabel"
+text = "Новое!"
+
 [node name="CloseBtn" type="Button" parent="StageRoot/ResultCenter/RevealCard/CardVBox/HeaderRow"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
@@ -254,6 +261,12 @@ theme_override_constants/v_separation = 6
 visible = false
 layout_mode = 2
 theme_type_variation = &"GoldLabel"
+autowrap_mode = 3
+
+[node name="DiscoveryLabel" type="Label" parent="StageRoot/ResultCenter/RevealCard/CardVBox/BodyRow/InfoVBox"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"SuccessLabel"
 autowrap_mode = 3
 
 [node name="ActionsRow" type="HBoxContainer" parent="StageRoot/ResultCenter/RevealCard/CardVBox"]

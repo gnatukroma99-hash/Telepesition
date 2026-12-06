@@ -9,6 +9,8 @@ signal lab_pair_changed
 signal night_mode_changed(is_night: bool)
 signal progress_reset
 signal day_phase_changed(phase: String)
+signal goals_changed
+signal achievement_unlocked(id: String)
 
 const SAVE_PATH := "user://tubbytopia_save.json"
 const SAVE_VERSION: int = 3
@@ -411,6 +413,8 @@ var custard: int = 600:
 		custard = value
 		if not _suppress_signals:
 			custard_changed.emit(custard)
+			if goals_state != null:
+				goals_state.currency_changed(self)
 var roster: Array = []
 var team: Array = []
 var lab_pair: Array = [0, 0]
@@ -435,6 +439,10 @@ var night_mode: bool:
 	set(value):
 		day_phase = "night" if value else "day"
 var life_state: HomeLifeState = HomeLifeState.new()
+var goals_state: GoalsState = GoalsState.new()
+var mutagen_doses: int:
+	get:
+		return goals_state.mutagen_doses
 var _suppress_signals: bool = false
 var _wild_uid_seq: int = -1000
 var _re_nick_bad: RegEx = null
@@ -443,6 +451,66 @@ var _re_nick_ws: RegEx = null
 func _ready() -> void:
 	randomize()
 	load_game()
+
+func breed_cost(mutagen: bool) -> int:
+	return goals_state.breed_cost(mutagen)
+
+func refresh_day() -> bool:
+	return goals_state.refresh_day(self)
+
+func daily_quests() -> Array[Dictionary]:
+	return goals_state.daily.views()
+
+func claim_quest(i: int) -> Dictionary:
+	return goals_state.claim(self, "quest", i)
+
+func login_streak() -> int:
+	return goals_state.daily.streak
+
+func daily_gift_ready() -> bool:
+	return goals_state.daily.gift_ready()
+
+func daily_gift() -> Dictionary:
+	return goals_state.daily.gift()
+
+func claim_daily_gift() -> Dictionary:
+	return goals_state.claim(self, "gift")
+
+func collection_count() -> int:
+	return goals_state.book.seen.size()
+
+func collection_has(entry: String) -> bool:
+	return goals_state.book.seen.has(entry)
+
+func combo_tier(key: String) -> int:
+	return int(goals_state.book.tiers.get(key, -1))
+
+func combo_supreme(key: String) -> bool:
+	return goals_state.book.supremes.has(key)
+
+func milestones_ready() -> int:
+	return goals_state.book.ready()
+
+func milestones_claimed() -> int:
+	return goals_state.book.claimed
+
+func claim_milestone() -> Dictionary:
+	return goals_state.claim(self, "milestone")
+
+func discovery_of(uid: int) -> Dictionary:
+	return goals_state.book.discovery_of(uid)
+
+func unlocked_achievements() -> Array[String]:
+	return goals_state.unlocked.duplicate()
+
+func achievement_stats() -> Dictionary:
+	return goals_state.achievement_stats(self)
+
+func trial_stars(index: int) -> int:
+	return goals_state.trial_stars(index)
+
+func claimable_count() -> int:
+	return goals_state.daily.claimable_count() + goals_state.book.ready()
 
 func new_game() -> void:
 	_suppress_signals = true
@@ -459,13 +527,18 @@ func new_game() -> void:
 		roster.append(make_founder_instance(f))
 	team = [roster[9]["uid"], roster[0]["uid"], roster[2]["uid"]]
 	lab_pair = [roster[9]["uid"], roster[8]["uid"]]
+	goals_state = GoalsState.new()
+	goals_state.restore({}, roster)
 	save_game()
+	# Direct new_game/reset calls are first launches for the shell's return dialogs too.
+	life_state.last_seen = 0
 	_suppress_signals = false
 	custard_changed.emit(custard)
 	roster_changed.emit()
 	team_changed.emit()
 	lab_pair_changed.emit()
 	night_mode_changed.emit(night_mode)
+	goals_changed.emit()
 
 func reset_progress() -> void:
 	if FileAccess.file_exists(save_path):
@@ -684,7 +757,10 @@ func xp_to_next(lvl: int) -> int:
 
 func pet(uid: int) -> int:
 	var p: Dictionary = get_by_uid(uid)
-	return life_state.pet(p, xp_to_next(int(p.get("lvl", 1))), add_xp, save_game)
+	var xp: int = life_state.pet(p, xp_to_next(int(p.get("lvl", 1))), add_xp, save_game)
+	if not p.is_empty():
+		goals_state.record(self, "pet")
+	return xp
 
 func add_xp(p: Dictionary, amount: int) -> int:
 	if p.is_empty():
@@ -714,6 +790,8 @@ func add_xp(p: Dictionary, amount: int) -> int:
 		xp = 0
 	p["lvl"] = lvl
 	p["xp"] = xp
+	if gained > 0:
+		goals_state.record(self, "level_up", {"levels": gained})
 	return gained
 
 func battle_rewards(won: bool, enemy_levels: Array) -> Dictionary:
@@ -733,7 +811,8 @@ func battle_rewards(won: bool, enemy_levels: Array) -> Dictionary:
 	}
 
 func apply_battle_result(
-	won: bool, player_uids: Array, enemy_levels: Array, trial_index: int = -1
+	won: bool, player_uids: Array, enemy_levels: Array, trial_index: int = -1,
+	summary: Dictionary = {}
 ) -> Dictionary:
 	var base: Dictionary = battle_rewards(won, enemy_levels)
 	var total_custard: int = int(base["custard"])
@@ -778,7 +857,7 @@ func apply_battle_result(
 		})
 	save_game()
 	roster_changed.emit()
-	return {
+	var result: Dictionary = {
 		"won": won,
 		"custard": total_custard,
 		"xp": xp_gain,
@@ -788,6 +867,8 @@ func apply_battle_result(
 		"trial_passed": trial_passed,
 		"first_clear": first_clear,
 	}
+	result.merge(goals_state.battle(self, won, summary, enemy_levels.size(), trial_index))
+	return result
 
 func team_units() -> Array:
 	var out: Array = []
@@ -1162,9 +1243,10 @@ func apply_recipe_to_lab(key: String) -> bool:
 	return true
 
 func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
-	var cost: int = BREED_COST + (MUTAGEN_COST if mutagen else 0)
+	var cost: int = breed_cost(mutagen)
 	if custard < cost:
 		return {}
+	goals_state.use_dose(mutagen)
 	custard -= cost
 	var e1: int = int(a["e1"]) if randf() < 0.5 else int(a["e2"])
 	var e2: int = int(b["e1"]) if randf() < 0.5 else int(b["e2"])
@@ -1220,7 +1302,7 @@ func breed(a: Dictionary, b: Dictionary, mutagen: bool) -> Dictionary:
 	bred += 1
 	child["pet_day"] = ""
 	roster.append(child)
-	save_game()
+	goals_state.record(self, "breed", {"mutagen": mutagen}, child)
 	roster_changed.emit()
 	return child
 
@@ -1360,7 +1442,7 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 		var picked: String = str(pool[randi() % pool.size()])
 		cur.append(picked)
 		p["muts"] = cur
-		save_game()
+		goals_state.record(self, "mutate", {}, p)
 		roster_changed.emit()
 		return str(get_mut(picked).get("n", ""))
 	if lock_idx == 0 or lock_idx == 1:
@@ -1370,7 +1452,7 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 		var kept: String = str(cur[lock_idx])
 		var picked: String = str(pool[randi() % pool.size()])
 		p["muts"] = [kept, picked] if lock_idx == 0 else [picked, kept]
-		save_game()
+		goals_state.record(self, "mutate", {}, p)
 		roster_changed.emit()
 		return str(get_mut(picked).get("n", ""))
 	var src: Array = pool.duplicate()
@@ -1383,7 +1465,7 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 	var m1: String = str(src[0])
 	var m2: String = str(src[1])
 	p["muts"] = [m1, m2]
-	save_game()
+	goals_state.record(self, "mutate", {}, p)
 	roster_changed.emit()
 	return str(get_mut(m1).get("n", ""))
 
@@ -1633,6 +1715,7 @@ func save_game() -> void:
 		"trials_done": trials_done, "pity_count": pity_count,
 		"next_uid": next_uid, "wins": wins, "bred": bred, "night_mode": night_mode,
 		"last_seen": life_state.mark_seen(), "pending_custard": life_state.pending_custard,
+		"goals": goals_state.to_dict(),
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
@@ -1675,6 +1758,8 @@ func load_game() -> void:
 	night_mode = bool(data["night_mode"])
 	life_state.last_seen = int(data["last_seen"])
 	life_state.pending_custard = int(data["pending_custard"])
+	goals_state = GoalsState.new()
+	goals_state.restore(data.get("goals", {}), roster)
 	_suppress_signals = false
 	custard_changed.emit(custard)
 	roster_changed.emit()
@@ -1682,3 +1767,4 @@ func load_game() -> void:
 	lab_pair_changed.emit()
 	night_mode_changed.emit(night_mode)
 	day_phase_changed.emit(day_phase)
+	goals_changed.emit()

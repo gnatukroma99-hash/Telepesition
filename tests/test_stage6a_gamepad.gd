@@ -40,13 +40,14 @@ func test_tabs_and_pointer_focus() -> void:
 	ok(_owner() == null, "initial pointer UI is unfocused")
 	_press(JOY_BUTTON_RIGHT_SHOULDER)
 	for pair: Array in [["lab", JOY_BUTTON_RIGHT_SHOULDER], ["arena", JOY_BUTTON_RIGHT_SHOULDER],
-		["supremes", JOY_BUTTON_RIGHT_SHOULDER], ["home", JOY_BUTTON_LEFT_SHOULDER]]:
+		["supremes", JOY_BUTTON_RIGHT_SHOULDER], ["goals", JOY_BUTTON_RIGHT_SHOULDER],
+		["home", JOY_BUTTON_LEFT_SHOULDER]]:
 		await _frames()
 		eq(main.current_tab, pair[0], "bumper selects adjacent tab")
 		_focus_inside(main.get_screen(pair[0]), "tab %s" % pair[0])
 		_press(pair[1])
 	await _frames()
-	eq(main.current_tab, "supremes", "LB moves backward and wraps")
+	eq(main.current_tab, "goals", "LB moves backward and wraps")
 	eq(Settings.last_joypad_device, 0, "controller device recorded")
 	var before: Control = _owner()
 	_press(JOY_BUTTON_DPAD_DOWN)
@@ -210,12 +211,17 @@ func test_battle_shortcuts_and_turn_focus() -> void:
 	_press(JOY_BUTTON_X)
 	ok(arena._cutscene_skipped or arena._fast_forward or (in_cutscene and not arena._in_cutscene),
 		"X skips cutscene or fast-forwards")
-	var deadline: int = Time.get_ticks_msec() + 10000
-	while arena.busy and Time.get_ticks_msec() < deadline:
+	# The ult turn takes ~6 s here; a loaded machine can need longer (the wait ends with the turn).
+	var t0: int = Time.get_ticks_msec()
+	while arena.busy and Time.get_ticks_msec() < t0 + 20000:
 		await get_tree().process_frame
 	await _frames()
 	if not arena.over:
-		_focus_inside(arena.moves_box, "next turn refocuses a skill")
+		var owner: Control = _owner()
+		var why: String = "busy %s after %d ms, focus %s" % [
+			arena.busy, Time.get_ticks_msec() - t0, "none" if owner == null else str(owner.get_path())
+		]
+		_focus_inside(arena.moves_box, "next turn refocuses a skill (%s)" % why)
 	main.free()
 	Settings.graphics_3d = graphics
 

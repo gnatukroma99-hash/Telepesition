@@ -7,12 +7,15 @@ const NAV_BAR_SCENE: PackedScene = preload("res://ui/nav_bar.tscn")
 const SETTINGS_PANEL_SCENE: PackedScene = preload("res://ui/settings_panel.tscn")
 const QUIT_DIALOG_SCENE: PackedScene = preload("res://ui/quit_dialog.tscn")
 const OFFLINE_DIALOG_SCENE: PackedScene = preload("res://ui/offline_dialog.tscn")
+const TOAST_SCENE: PackedScene = preload("res://ui/achievement_toast.tscn")
+const DAILY_GIFT_SCENE: PackedScene = preload("res://ui/daily_gift_dialog.tscn")
 const HOME_SCENE: PackedScene = preload("res://screens/home.tscn")
 const LAB_SCENE: PackedScene = preload("res://screens/lab.tscn")
 const ARENA_SCENE: PackedScene = preload("res://screens/arena.tscn")
 const LEGENDS_SCENE: PackedScene = preload("res://screens/legends.tscn")
+const GOALS_SCENE: PackedScene = preload("res://screens/goals.tscn")
 
-const TAB_ORDER: Array[String] = ["home", "lab", "arena", "supremes"]
+const TAB_ORDER: Array[String] = ["home", "lab", "arena", "supremes", "goals"]
 const SLIDE_PX: float = 48.0
 
 var sky_rect: ColorRect
@@ -22,6 +25,8 @@ var nav_bar: NavBar
 var settings_panel: SettingsPanel
 var quit_dialog: QuitDialog
 var offline_dialog: OfflineDialog
+var achievement_toast: AchievementToast
+var daily_gift_dialog: DailyGiftDialog
 var gamepad_nav: GamepadNav
 var quit_handler: Callable = Callable()
 var custard_lbl: Label
@@ -53,6 +58,7 @@ var _home_screen: ScreenBase
 var _lab_screen: ScreenBase
 var _arena_screen: ScreenBase
 var _legends_screen: ScreenBase
+var _goals_screen: ScreenBase
 var _tab_history: Array[String] = []
 var _transition_tween: Tween
 var _transition_target: ScreenBase
@@ -60,6 +66,7 @@ var _last_back_frame: int = -1
 var _app_paused: bool = false
 var _day_clock: Timer
 var _return_retry: Timer
+var _daily_pending: bool = false
 
 
 func _ready() -> void:
@@ -75,7 +82,7 @@ func _ready() -> void:
 	_apply_safe_margins(UiWindow.safe_margins)
 	_apply_compact(UiWindow.compact)
 	_show_tab_internal("home", false, false)
-	_day_clock = _make_timer(60.0, _refresh_day_phase)
+	_day_clock = _make_timer(60.0, _on_minute)
 	_day_clock.start()
 	_return_retry = _make_timer(0.25, _show_offline_reward)
 	_record_return()
@@ -134,7 +141,7 @@ func _route_gamepad_shortcut(event: InputEventJoypadButton) -> bool:
 	if event.is_action_pressed(&"settings_toggle"):
 		if settings_panel.visible:
 			settings_panel.close_panel()
-		elif not quit_dialog.visible and not offline_dialog.visible and not overlay is Window:
+		elif not quit_dialog.visible and not _gift_visible() and not overlay is Window:
 			open_settings()
 		return true
 	if event.is_action_pressed(&"tab_prev") or event.is_action_pressed(&"tab_next"):
@@ -161,7 +168,7 @@ func back_pressed() -> void:
 
 
 func open_quit_dialog() -> void:
-	if not can_quit_app() or offline_dialog.visible:
+	if not can_quit_app() or _gift_visible():
 		return
 	if is_instance_valid(quit_dialog):
 		quit_dialog.open_dialog()
@@ -178,7 +185,7 @@ func is_transitioning() -> bool:
 
 
 func open_settings() -> void:
-	if is_instance_valid(settings_panel) and not offline_dialog.visible:
+	if is_instance_valid(settings_panel) and not _gift_visible():
 		settings_panel.open_panel()
 
 
@@ -278,6 +285,17 @@ func _build_root_layout() -> void:
 	offline_dialog = OFFLINE_DIALOG_SCENE.instantiate() as OfflineDialog
 	offline_dialog.claimed.connect(_claim_offline_reward)
 	modals.add_child(offline_dialog)
+	daily_gift_dialog = DAILY_GIFT_SCENE.instantiate() as DailyGiftDialog
+	daily_gift_dialog.claimed.connect(_claim_daily_gift)
+	modals.add_child(daily_gift_dialog)
+	var toasts := CanvasLayer.new()
+	toasts.name = "AchievementLayer"
+	toasts.layer = 40
+	add_child(toasts)
+	achievement_toast = TOAST_SCENE.instantiate() as AchievementToast
+	toasts.add_child(achievement_toast)
+	GameData.achievement_unlocked.connect(achievement_toast.enqueue)
+	top_bar.resized.connect(_sync_toast_edge)
 
 	# Global VFX overlay (above everything)
 	fx = FXManager.new()
@@ -296,12 +314,14 @@ func _build_screens() -> void:
 	_lab_screen = LAB_SCENE.instantiate() as ScreenBase
 	_arena_screen = ARENA_SCENE.instantiate() as ScreenBase
 	_legends_screen = LEGENDS_SCENE.instantiate() as ScreenBase
+	_goals_screen = GOALS_SCENE.instantiate() as ScreenBase
 
 	_screens = {
 		"home": _home_screen,
 		"lab": _lab_screen,
 		"arena": _arena_screen,
 		"supremes": _legends_screen,
+		"goals": _goals_screen,
 	}
 	for tab_k in _screens:
 		var scr: ScreenBase = _screens[tab_k]
@@ -365,6 +385,8 @@ func _apply_sky() -> void:
 		quit_dialog.theme = active_theme
 		offline_dialog.theme = active_theme
 		offline_dialog.refresh_art()
+		achievement_toast.theme = active_theme
+		daily_gift_dialog.theme = active_theme
 	if sky_rect and sky_rect.material is ShaderMaterial:
 		var m: ShaderMaterial = sky_rect.material
 		m.set_shader_parameter("night_mode", 1.0 if is_night else 0.0)
@@ -385,6 +407,11 @@ func _apply_safe_margins(m: Vector4i) -> void:
 		quit_dialog.set_safe_margins(m)
 	if is_instance_valid(offline_dialog):
 		offline_dialog.set_safe_margins(m)
+	if is_instance_valid(achievement_toast):
+		achievement_toast.set_safe_margins(m)
+		_sync_toast_edge.call_deferred()
+	if is_instance_valid(daily_gift_dialog):
+		daily_gift_dialog.set_safe_margins(m)
 	call_deferred("_sync_content_size")
 
 
@@ -399,6 +426,11 @@ func _apply_compact(on: bool) -> void:
 		quit_dialog.set_compact(on)
 	if is_instance_valid(offline_dialog):
 		offline_dialog.set_compact(on)
+	if is_instance_valid(achievement_toast):
+		achievement_toast.set_compact(on)
+		_sync_toast_edge.call_deferred()
+	if is_instance_valid(daily_gift_dialog):
+		daily_gift_dialog.set_compact(on)
 	if is_instance_valid(_content_pad):
 		var pad_px: int = UiTokens.SP_1 if on else UiTokens.SP_2
 		_content_pad.add_theme_constant_override("margin_left", pad_px)
@@ -438,6 +470,10 @@ func _on_day_phase_changed(_phase: String) -> void:
 func _on_progress_reset() -> void:
 	UiFx.cancel_custard_flights()
 	offline_dialog.hide()
+	daily_gift_dialog.hide()
+	achievement_toast.clear()
+	_daily_pending = false
+	GameData.refresh_day()
 	_return_retry.stop()
 	_update_hud()
 	_apply_sky()
@@ -465,6 +501,24 @@ func _refresh_day_phase() -> void:
 		GameData.day_phase = GameData.life_state.phase_for(Settings.time_mode)
 
 
+func _on_minute() -> void:
+	if _app_paused:
+		return
+	_refresh_day_phase()
+	_refresh_goals_day()
+	_show_offline_reward()
+
+
+func _refresh_goals_day(first_launch: bool = false) -> void:
+	if GameData.refresh_day() and not first_launch:
+		_daily_pending = true
+
+
+func _sync_toast_edge() -> void:
+	if is_instance_valid(achievement_toast) and is_instance_valid(top_bar):
+		achievement_toast.set_top_edge(top_bar.get_global_rect().end.y)
+
+
 func _make_timer(seconds: float, callback: Callable) -> Timer:
 	var timer := Timer.new()
 	timer.wait_time = seconds
@@ -474,16 +528,25 @@ func _make_timer(seconds: float, callback: Callable) -> Timer:
 
 
 func _record_return() -> void:
+	var first_launch: bool = GameData.life_state.last_seen <= 0
 	GameData.life_state.record_return(GameData.team_units())
+	_refresh_goals_day(first_launch)
 	GameData.save_game()
 	_show_offline_reward()
 
 
 func _show_offline_reward() -> void:
 	var amount: int = GameData.life_state.pending_custard
-	if _app_paused or amount <= 0:
+	if _app_paused:
 		_return_retry.stop()
 		return
+	if amount <= 0:
+		_show_daily_gift()
+		return
+	# A return can add an offline reward while yesterday's gift dialog was left open.
+	# Keep the same offline-first ordering when the application resumes.
+	if daily_gift_dialog.visible:
+		daily_gift_dialog.hide()
 	if offline_dialog.visible:
 		offline_dialog.set_amount(amount)
 	elif _is_battle_playing() or gamepad_nav.modal() != null:
@@ -496,12 +559,46 @@ func _show_offline_reward() -> void:
 	_return_retry.stop()
 
 
+func _show_daily_gift() -> void:
+	if not _daily_pending or not GameData.daily_gift_ready():
+		_daily_pending = false
+		_return_retry.stop()
+		return
+	if daily_gift_dialog.visible:
+		daily_gift_dialog.refresh()
+	elif _is_battle_playing() or gamepad_nav.modal() != null:
+		if _return_retry.is_stopped():
+			_return_retry.start()
+		return
+	else:
+		UiFx.hide_tooltip()
+		daily_gift_dialog.open_dialog()
+	_return_retry.stop()
+
+
+func _gift_visible() -> bool:
+	return offline_dialog.visible or daily_gift_dialog.visible
+
+
+func _claim_daily_gift(origin: Vector2) -> void:
+	_daily_pending = false
+	var expected: int = int(GameData.daily_gift().get("custard", 0))
+	UiFx.reserve_custard_flight(expected)
+	var reward: Dictionary = GameData.claim_daily_gift()
+	if reward.is_empty():
+		UiFx.cancel_reserved_custard_flight()
+	else:
+		UiFx.fly_custard(origin, int(reward.get("custard", 0)))
+	_show_offline_reward.call_deferred()
+
+
 func _is_battle_playing() -> bool:
 	var battle: BattleArena = arena
 	return is_instance_valid(battle) and (battle.is_active() or battle._celebrating)
 
 
 func _claim_offline_reward(origin: Vector2) -> void:
+	_show_offline_reward.call_deferred()
 	var amount: int = GameData.life_state.take_pending_custard()
 	if amount <= 0:
 		return
@@ -664,6 +761,7 @@ func _on_app_paused() -> void:
 	if _app_paused:
 		return
 	_app_paused = true
+	achievement_toast.set_paused(true)
 	UiFx.hide_tooltip()
 	GameData.save_game()
 	Settings.save_settings()
@@ -677,8 +775,11 @@ func _on_app_resumed() -> void:
 	UiWindow.refresh_safe_margins()
 	if not _app_paused:
 		_refresh_day_phase()
+		_refresh_goals_day()
+		_show_offline_reward()
 		return
 	_app_paused = false
+	achievement_toast.set_paused(false)
 	_refresh_day_phase()
 	if is_instance_valid(_day_clock):
 		_day_clock.start()
@@ -690,7 +791,7 @@ func _on_app_resumed() -> void:
 
 
 func _handle_back() -> bool:
-	if is_instance_valid(offline_dialog) and offline_dialog.handle_back():
+	if offline_dialog.handle_back() or daily_gift_dialog.handle_back():
 		return true
 	if UiFx.hide_tooltip():
 		return true

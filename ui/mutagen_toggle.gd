@@ -1,6 +1,6 @@
 class_name MutagenToggle
 extends Button
-## ToggleCardButton card for Пузи-мутаген: icon, «Мутаген», short effect line, and «+15» cost chip.
+## ToggleCardButton for Пузи-мутаген, with a free dose count or the custard surcharge.
 
 signal mutagen_toggled(enabled: bool)
 
@@ -19,8 +19,14 @@ func _ready() -> void:
 	_ensure_ui()
 	if not toggled.is_connected(_on_toggled):
 		toggled.connect(_on_toggled)
+	GameData.goals_changed.connect(_sync_labels)
 	_sync_labels()
 	_apply_compact()
+
+
+func _exit_tree() -> void:
+	if GameData.goals_changed.is_connected(_sync_labels):
+		GameData.goals_changed.disconnect(_sync_labels)
 
 
 func set_enabled(on: bool) -> void:
@@ -48,10 +54,6 @@ func _ensure_ui() -> void:
 	toggle_mode = true
 	theme_type_variation = &"ToggleCardButton"
 	text = ""
-	tooltip_text = (
-		"Пузи-мутаген (+%d пузи-крема): 78%% шанс мутации, повышенный шанс "
-		+ "следующей ступени и высокой редкости."
-	) % GameData.MUTAGEN_COST
 
 	var margin := MarginContainer.new()
 	margin.name = "ContentMargin"
@@ -154,6 +156,14 @@ func _ensure_ui() -> void:
 func _sync_labels() -> void:
 	if not _built:
 		return
+	var doses: int = GameData.mutagen_doses
+	_cost_lbl.text = "×%d" % doses if doses > 0 else "+%d" % GameData.MUTAGEN_COST
+	_cost_icon.texture = UiIcons.get_icon("mutagen" if doses > 0 else "custard")
+	var cost_text: String = (
+		"Бесплатный мутаген: %d" % doses if doses > 0
+		else "Пузи-мутаген (+%d пузи-крема)" % GameData.MUTAGEN_COST
+	)
+	tooltip_text = cost_text + ". 78% шанс мутации, выше шанс следующей ступени и высокой редкости."
 	if button_pressed:
 		_state_lbl.text = "Вкл"
 		_state_lbl.theme_type_variation = &"SuccessLabel"

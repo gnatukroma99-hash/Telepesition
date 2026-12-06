@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- A collectible star medal with two violet ribbons. -->
+  <path d="M18 34 L11 57 L23 53 L29 60 L34 36 Z" fill="#9c6bf2" stroke="#231338" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M33 36 L39 60 L45 53 L57 57 L49 33 Z" fill="#d09bff" stroke="#231338" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="33" cy="26" r="22" fill="#f6b640" stroke="#231338" stroke-width="4"/>
+  <circle cx="33" cy="26" r="16" fill="#ffe998" stroke="#231338" stroke-width="2.5"/>
+  <path d="M33 13 L37 21 L46 23 L39 29 L40 38 L33 34 L25 38 L27 29 L20 23 L29 21 Z" fill="#ffd23f" stroke="#231338" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M18 14 L21 11" fill="none" stroke="#fff6d8" stroke-width="3" stroke-linecap="round"/>
+</svg>

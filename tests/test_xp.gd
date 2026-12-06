@@ -76,6 +76,7 @@ func test_battle_rewards() -> void:
 
 
 func test_apply_battle_result() -> void:
+	without_achievement_rewards()
 	var uids: Array = _team_uids()
 	var before: Array = []
 	for u in uids:

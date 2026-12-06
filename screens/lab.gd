@@ -161,6 +161,7 @@ func _ready() -> void:
 
 	if not GameData.custard_changed.is_connected(_on_custard_changed):
 		GameData.custard_changed.connect(_on_custard_changed)
+	GameData.goals_changed.connect(_on_goals_changed)
 	if not GameData.roster_changed.is_connected(_on_roster_changed):
 		GameData.roster_changed.connect(_on_roster_changed)
 	if not GameData.team_changed.is_connected(_on_team_changed):
@@ -181,6 +182,8 @@ func _exit_tree() -> void:
 		vp.size_changed.disconnect(_sync_compact_height)
 	if GameData.custard_changed.is_connected(_on_custard_changed):
 		GameData.custard_changed.disconnect(_on_custard_changed)
+	if GameData.goals_changed.is_connected(_on_goals_changed):
+		GameData.goals_changed.disconnect(_on_goals_changed)
 	if GameData.roster_changed.is_connected(_on_roster_changed):
 		GameData.roster_changed.disconnect(_on_roster_changed)
 	if GameData.team_changed.is_connected(_on_team_changed):
@@ -535,7 +538,7 @@ func _make_pair_chip(lo: int, hi: int, pct: float, short_mode: bool) -> PanelCon
 
 
 func _current_breed_cost() -> int:
-	return GameData.BREED_COST + (GameData.MUTAGEN_COST if use_mutagen else 0)
+	return GameData.breed_cost(use_mutagen)
 
 
 func _update_breed_button() -> void:
@@ -600,6 +603,10 @@ func _on_custard_changed(_value: int) -> void:
 		_update_breed_button()
 		if is_instance_valid(_reveal) and _reveal.is_open():
 			_reveal.refresh_team_and_custard(_current_breed_cost())
+
+
+func _on_goals_changed() -> void:
+	_on_custard_changed(GameData.custard)
 
 
 func _on_team_changed() -> void:

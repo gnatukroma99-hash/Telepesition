@@ -107,6 +107,7 @@ func refresh() -> void:
 			"done": is_done,
 			"open": GameData.trial_unlocked(i),
 			"selected": i == _selected_trial_idx,
+			"stars": GameData.trial_stars(i),
 		})
 	if is_instance_valid(_progress_lbl):
 		_progress_lbl.text = "Пройдено: %d / %d" % [done_count, total]
@@ -263,5 +264,6 @@ func _sync_layout() -> void:
 	var max_card_w: float = minf(target_w, maxf(280.0, safe_w - 32.0))
 	_card.custom_minimum_size = Vector2(max_card_w, 0.0)
 	var rows_h: float = _rows_box.get_combined_minimum_size().y + 16.0
-	var avail_h: float = maxf(140.0, safe_h - (176.0 if _compact else 210.0))
+	var chrome: float = _card.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	var avail_h: float = maxf(72.0, safe_h - chrome - 32.0)
 	_scroll.custom_minimum_size = Vector2(0.0, minf(rows_h, avail_h))
