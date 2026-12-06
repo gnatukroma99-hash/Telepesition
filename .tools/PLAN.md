@@ -118,7 +118,15 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
-- 6В IN PROGRESS (user «дальше» after 6Б). Branch wip/stage6v-agents, contract .tools/stage6v_contract.md.
+- 6В DONE (merge 1f0ea5e on main + 2e4a4eb preset code 6). APK Downloads\telepuztopia-1.0-6.apk (30.4 MB, code 6,
+  same key), zip Downloads\tubbytopia_stage6v.zip (3.9 MB / 539 entries). Full check PASS (18 smoke incl.
+  smoke_16_goals_data / 17_goals_tab / 18_stars_popups, all shots, lint 0, 50 pets 6.91 ms) + tests 242/242 twice
+  (the gamepad battle-focus test is timing-sensitive: waits up to 20 s now and prints the focus owner on failure);
+  balance 64 % / 61 %; audit (--code 61b9e50) AUDIT OK + CODE OK. Implementers were omniai/gpt-6-astra#max.
+  NEXT: 6Г «Мелкие радости» (spec line 204+: заставка, обучение, реплики в бою, избранное и имена, открытка,
+  сезонные события) after «дальше». Carry-over: split scripts/tubby_rig.gd (918) and scripts/tubby_3d.gd (939)
+  before growing them; check.ps1 -Tests now takes ~5.5 min (default timeout 600 s); phone checks.
+- 6В history (user «дальше» after 6Б). Branch wip/stage6v-agents, contract .tools/stage6v_contract.md.
   Orchestrator pre-work (FINAL, tests/test_stage6v_rules.gd, 211 tests green): RuPlural, BattleStars (3rd star =
   <= 3 * enemies + 1 turns; calibrated by a probe: ~50 % of on-curve wins are that fast, only ~15 % of wins have no
   losses), BattleTally (per-battle crits / ults / KO elements / losses), CollectionBook (72 entries = 55 combos + 10
