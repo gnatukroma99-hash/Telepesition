@@ -62,13 +62,16 @@ func test_migrate_v2_only_changes_hybrid_palette() -> void:
 	(expected_roster[3] as Dictionary).merge(HybridPalette.palette(2, 2, 1), true)
 	for p: Dictionary in expected_roster:
 		p["pet_day"] = ""
+		p["fav"] = false
 	var saved: Dictionary = _written()
 	eq(int(saved["version"]), 3, "v2 fixture is written as v3")
+	eq(saved["tutorial"], {"step": float(TutorialSteps.DONE)}, "an old save skips the tutorial")
 	old["version"] = saved["version"]
 	old["last_seen"] = 50_000.0
 	old["pending_custard"] = 0.0
 	old["goals"] = saved["goals"]
-	ok(saved == old, "only hybrid palettes, version and added life/goals keys differ")
+	old["tutorial"] = saved["tutorial"]
+	ok(saved == old, "only hybrid palettes, version and added life/goals/tutorial/fav keys differ")
 	_load_text(JSON.stringify(saved))
 	eq(_written(), saved, "reload is idempotent")
 
