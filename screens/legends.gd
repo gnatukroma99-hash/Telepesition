@@ -45,6 +45,7 @@ func _ready() -> void:
 	_model_btn.toggled.connect(_on_model_toggled)
 	_art_btn.toggled.connect(_on_art_toggled)
 
+	CoachTarget.tag(_legends_grid, "legends")
 	_detail.recipe_pressed.connect(_on_detail_recipe_pressed)
 	_detail.practice_pressed.connect(_on_detail_practice_pressed)
 	_detail.mode_toggle_requested.connect(set_art_mode)

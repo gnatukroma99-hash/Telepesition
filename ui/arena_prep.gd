@@ -717,6 +717,7 @@ func _build_actions() -> void:
 	_fight_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_fight_btn.size_flags_stretch_ratio = 1.6
 	_fight_btn.pressed.connect(func() -> void: fight_pressed.emit())
+	CoachTarget.tag(_fight_btn, "fight")
 	_actions_row.add_child(_fight_btn)
 
 	_trials_btn = Button.new()

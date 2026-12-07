@@ -158,6 +158,7 @@ func _ready() -> void:
 	_slot_b.pressed.connect(open_picker.bind(1))
 	_mutagen_toggle.mutagen_toggled.connect(_on_mutagen_toggled)
 	_breed_btn.pressed.connect(_on_breed_pressed)
+	CoachTarget.tag(_breed_btn, "breed")
 
 	if not GameData.custard_changed.is_connected(_on_custard_changed):
 		GameData.custard_changed.connect(_on_custard_changed)

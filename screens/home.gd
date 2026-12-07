@@ -68,6 +68,7 @@ func _ready() -> void:
 		_clear_filter_btn,
 	]:
 		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+	CoachTarget.tag($Content/TeamCard as Control, "team")
 	_hero_panel.set_holo_material(holo_mat)
 	_yard.pet_rewarded.connect(_on_yard_pet_rewarded)
 	_configure_release_dialog()

@@ -97,6 +97,7 @@ func _build_buttons() -> void:
 		btn.custom_minimum_size = Vector2(0.0, float(UiTokens.TOUCH_MIN_COMPACT))
 		btn.tooltip_text = str(cfg["full"])
 		btn.pressed.connect(func() -> void: _on_tab_pressed(tab_id))
+		CoachTarget.tag(btn, CoachTarget.tab_id(tab_id))
 
 		var center := CenterContainer.new()
 		center.set_anchors_preset(Control.PRESET_FULL_RECT)

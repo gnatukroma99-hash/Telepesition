@@ -393,6 +393,7 @@ func _apply_sky() -> void:
 		m.set_shader_parameter("evening", GameData.day_phase == "evening")
 		m.set_shader_parameter("top_col", UiTokens.col("sky_top", is_night))
 		m.set_shader_parameter("bot_col", UiTokens.col("sky_bottom", is_night))
+		m.set_shader_parameter("snow", Season.snow_amount(Season.current()))
 
 
 func _apply_safe_margins(m: Vector4i) -> void:
