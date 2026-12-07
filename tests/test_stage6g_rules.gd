@@ -393,6 +393,40 @@ func test_tutorial_old_and_garbage_saves() -> void:
 	eq(GameData.tutorial_step, 0, "reset progress starts it again")
 
 
+func test_mirrored_2d_rigs_stay_upright() -> void:
+	var prev: bool = Settings.graphics_3d
+	Settings.graphics_3d = false
+	var view := CreatureView.new()
+	view.size = Vector2(240.0, 240.0)
+	add_child(view)
+	view.show_creature(GameData.roster[8], -1.0)
+	await get_tree().process_frame
+	view.size = Vector2(300.0, 260.0)
+	view._on_resized()
+	var rig: TubbyRig = view.creature() as TubbyRig
+	ok(rig != null, "the 2D view shows a rig")
+	if rig != null:
+		var xf: Transform2D = rig.transform
+		ok(xf.x.x < 0.0 and xf.y.y > 0.0, "a mirrored view rig stays upright after a resize")
+	view.free()
+	var main = load("res://scenes/Main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	main._start_practice("0_8_4")
+	for i in range(3):
+		await get_tree().process_frame
+	var arena: BattleArena = main.arena
+	var has_rigs: bool = is_instance_valid(arena) and is_instance_valid(arena.en_rig)
+	ok(has_rigs, "2D battle rigs")
+	if has_rigs:
+		var en_xf: Transform2D = arena.en_rig.transform
+		var pl_xf: Transform2D = arena.pl_rig.transform
+		ok(en_xf.x.x < 0.0 and en_xf.y.y > 0.0, "the enemy faces left and stands upright")
+		ok(pl_xf.x.x > 0.0 and pl_xf.y.y > 0.0, "the player faces right and stands upright")
+	main.free()
+	Settings.graphics_3d = prev
+
+
 func test_card_export() -> void:
 	var stamp: Dictionary = {"year": 2026, "month": 12, "day": 7, "hour": 9, "minute": 5, "second": 3}
 	eq(CardExport.file_name(12, stamp), "card_12_20261207_090503.png", "file name")

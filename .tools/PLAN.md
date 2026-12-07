@@ -24,6 +24,8 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   Godot window (empty logs, no timeout). Long runs: `check.ps1 ... *> <scratch log>` in the background, then filter.
 
 ## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
+- CURRENT (user 2026-12-07, stage 6Г): implementers = `google/antigravity-gemini-4-neon-xhigh` as agent `worker`
+  (sandboxed like every third-party model). OmniAI Astra/Sol only if the user asks again.
 - Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
 - Fallback: `claude-agent/opus#high`. So far Neon handled everything.
 - SECURITY (user's choice after the OmniAI review, stage 6Б): every implementer on a third-party provider runs as
@@ -130,7 +132,11 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   OK): S splash + coach + settings row, B quips + snow + lab season banner, K heart + nick/breed + postcard dialog.
   Pre-work full check: everything green except test_save v2-migration diff (fav + tutorial keys) -> fixed in
   tests/test_save.gd. Agents launched ~13:50: S ses_dafae3c1affevj93zjHAlnUS1F, B ses_dafae117fffeJUwz0BgweFIi7G,
-  K ses_dafade821ffeCbmAK5xwB2iSbU (follow-ups MUST pass the sessionID). At integration: register the new icon ids
+  K ses_dafade821ffeCbmAK5xwB2iSbU (follow-ups MUST pass the sessionID). ~14:00 all three hung on Astra HTTP 524
+  retries (most files already written). USER 14:10: «используй нейончиков дальше вместо чат гпт» -> implementers from
+  now on = `google/antigravity-gemini-4-neon-xhigh` as agent `worker` (probe OK «Gemini 4 Neon (XHigh)»). Switched
+  the SAME sessions with a follow-up + model param: OpenCode logs "model-switched" and the pending retry continues on
+  Neon with the full context (no abort tool needed). At integration: register the new icon ids
   (ui/ui_icons.gd IDS + tests/test_icons.gd) and generate their .import in the real folder (`--import`).
   After 6Г: report + APK -Bump (code 7).
 - 6В DONE (merge 1f0ea5e on main + 2e4a4eb preset code 6). APK Downloads\telepuztopia-1.0-6.apk (30.4 MB, code 6,

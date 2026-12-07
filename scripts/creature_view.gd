@@ -377,8 +377,9 @@ func _on_resized() -> void:
 		var dims: Vector2 = _effective_size()
 		var sc: float = minf(dims.x, dims.y) / 228.0
 		rig.rig_scale = sc
-		rig.scale = Vector2(sc * _facing, sc)
-		rig.position = Vector2(dims.x * 0.5, dims.y * 0.52)
+		# Set the whole basis: assigning `scale` to a mirrored rig re-composes it upside down.
+		var pos := Vector2(dims.x * 0.5, dims.y * 0.52)
+		rig.transform = Transform2D(0.0, Vector2(sc * _facing, sc), 0.0, pos)
 		_sync_platform_2d(dims, sc)
 
 

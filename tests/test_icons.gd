@@ -19,6 +19,7 @@ const REQUIRED_IDS: Array[String] = [
 	"rename", "sort", "filter", "flag", "dna",
 	"capsule", "heart", "unlock", "eye", "retry",
 	"target", "recipe", "hourglass",
+	"finger", "heart_outline", "postcard", "pumpkin",
 ]
 
 
