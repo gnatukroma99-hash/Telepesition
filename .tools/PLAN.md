@@ -120,7 +120,12 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
-- 6Г IN PROGRESS (user «дальше» 2026-12-07). Branch wip/stage6g-agents, contract .tools/stage6g_contract.md.
+- 6Г DONE (merge cebd186 on main + 5439440 preset code 7). APK Downloads\telepuztopia-1.0-7.apk (30.5 MB, code 7,
+  same key, permissions still only VIBRATE), zip Downloads\tubbytopia_stage6g.zip (4.0 MB / 570 entries). With 6Г the
+  whole spec (stages 0-7) is done. NEXT: wait for the user (phone feedback: splash/tutorial on a fresh install, the
+  gallery copy of a postcard on Android 10+, snow, quips, 2D mode pets upright now; practice energy 100 both sides is
+  still the user's call). Implementers = Neon as `worker`.
+- 6Г history (user «дальше» 2026-12-07). Branch wip/stage6g-agents, contract .tools/stage6g_contract.md.
   Orchestrator pre-work e9c8353 (base for the audit: 25534ac, stage start 2026-12-07 13:34; tests/test_stage6g_rules.gd
   17 tests green): Season (October = colour 3 «Хэллоуин» +20 weight ~25 %, Тыквенный дух weight 4 in random mutation
   picks; December = sky "snow" + Ледяные шипы weight 4; wild enemies unchanged; off-season picks bit-identical; the
