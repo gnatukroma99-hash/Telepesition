@@ -49,6 +49,7 @@ var _team_slots: Array[TeamSlot] = []
 @onready var _roster_grid: GridContainer = $Content/RosterSection/RosterGrid
 @onready var _mutate_dialog: MutateDialog = $ModalLayer/MutateDialog
 @onready var _rename_dialog: RenameDialog = $ModalLayer/RenameDialog
+@onready var _postcard_dialog: PostcardDialog = $ModalLayer/PostcardDialog
 @onready var _release_dialog: ConfirmationDialog = $ReleaseDialog
 
 
@@ -180,6 +181,16 @@ func open_rename_dialog(uid: int) -> void:
 	_rename_dialog.open_for(p)
 
 
+func open_postcard_dialog(uid: int) -> void:
+	if _postcard_dialog.state == PostcardDialog.State.RENDERING:
+		return
+	var p: Dictionary = GameData.get_by_uid(uid)
+	if p.is_empty():
+		return
+	_close_all_overlays()
+	_postcard_dialog.open_for(p, show_art_mode)
+
+
 func handle_browse(dir: int) -> bool:
 	if _has_open_overlay():
 		return false
@@ -191,6 +202,8 @@ func handle_browse(dir: int) -> bool:
 
 
 func handle_back() -> bool:
+	if is_instance_valid(_postcard_dialog) and _postcard_dialog.handle_back():
+		return true
 	if is_instance_valid(_rename_dialog) and _rename_dialog.handle_back():
 		return true
 	if is_instance_valid(_mutate_dialog) and _mutate_dialog.handle_back():
@@ -230,6 +243,8 @@ func open_release_dialog(p: Dictionary) -> void:
 
 
 func _has_open_overlay() -> bool:
+	if is_instance_valid(_postcard_dialog) and _postcard_dialog.visible:
+		return true
 	if is_instance_valid(_rename_dialog) and _rename_dialog.visible:
 		return true
 	if is_instance_valid(_mutate_dialog) and _mutate_dialog.visible:
@@ -242,6 +257,8 @@ func _has_open_overlay() -> bool:
 
 
 func _close_all_overlays() -> void:
+	if is_instance_valid(_postcard_dialog) and _postcard_dialog.visible:
+		_postcard_dialog.close_dialog()
 	if is_instance_valid(_rename_dialog) and _rename_dialog.visible:
 		_rename_dialog.close_dialog()
 	if is_instance_valid(_mutate_dialog) and _mutate_dialog.visible:
@@ -275,6 +292,8 @@ func _connect_ui_signals() -> void:
 		_hero_panel.mutate_requested.connect(_on_mutate_requested)
 	if not _hero_panel.rename_requested.is_connected(_on_rename_requested):
 		_hero_panel.rename_requested.connect(_on_rename_requested)
+	if not _hero_panel.postcard_requested.is_connected(open_postcard_dialog):
+		_hero_panel.postcard_requested.connect(open_postcard_dialog)
 	if not _hero_panel.art_mode_toggled.is_connected(_on_art_mode_toggled):
 		_hero_panel.art_mode_toggled.connect(_on_art_mode_toggled)
 	if not _hero_panel.team_action_requested.is_connected(_on_team_action_requested):
@@ -503,6 +522,7 @@ func _apply_compact_state() -> void:
 		card.set_compact(_compact)
 	_mutate_dialog.set_compact(_compact)
 	_rename_dialog.set_compact(_compact)
+	_postcard_dialog.set_compact(_compact)
 	_configure_release_dialog()
 	_update_grid_columns()
 

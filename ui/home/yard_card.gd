@@ -87,6 +87,8 @@ func set_compact(on: bool) -> void:
 
 func set_home_active(on: bool) -> void:
 	_home_active = on
+	if on and is_node_ready():
+		_material.set_shader_parameter("snow", Season.snow_amount(Season.current()))
 	_sync_running()
 	_queue_sync()
 
@@ -160,6 +162,7 @@ func _apply_phase(phase: String) -> void:
 	_phase = phase
 	_phase_label.text = str(PHASE_LABELS[phase])
 	_material.set_shader_parameter("phase", HomeLife.PHASES.find(phase))
+	_material.set_shader_parameter("snow", Season.snow_amount(Season.current()))
 	_light_stage()
 
 

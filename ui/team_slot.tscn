@@ -68,6 +68,16 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
+[node name="FavoriteBadge" type="TextureRect" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row/PortraitFrame"]
+visible = false
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Info" type="VBoxContainer" parent="VBox/OccupiedBox/MiniCardBtn/CardMargin/Row"]
 layout_mode = 2
 size_flags_horizontal = 3

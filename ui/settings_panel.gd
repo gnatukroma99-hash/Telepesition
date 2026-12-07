@@ -4,8 +4,10 @@ extends PanelContainer
 
 signal closed
 signal progress_reset_confirmed
+signal tutorial_requested
 
 var quality_btn: GraphicsSelector
+var tutorial_button: Button
 
 var _compact: bool = false
 var _safe_margins: Vector4i = Vector4i.ZERO
@@ -310,6 +312,12 @@ func _build_setting_rows() -> void:
 	_rows_box.add_child(_quality_row)
 
 	_rows_box.add_child(HSeparator.new())
+	tutorial_button = Button.new()
+	tutorial_button.name = "RestartTutorialButton"
+	tutorial_button.text = "Пройти снова"
+	tutorial_button.theme_type_variation = &"GhostButton"
+	tutorial_button.pressed.connect(_restart_tutorial)
+	_rows_box.add_child(_make_row("info", "Обучение", tutorial_button))
 
 	# 9) Reset progress
 	_reset_btn = Button.new()
@@ -322,6 +330,12 @@ func _build_setting_rows() -> void:
 	_reset_btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	_reset_btn.pressed.connect(open_reset_confirm)
 	_rows_box.add_child(_reset_btn)
+
+
+func _restart_tutorial() -> void:
+	GameData.restart_tutorial()
+	close_panel()
+	tutorial_requested.emit()
 
 
 func _build_confirm_overlay(parent_stack: Control) -> void:
@@ -529,6 +543,7 @@ func _apply_compact() -> void:
 	for chk: CheckButton in chks:
 		chk.custom_minimum_size = Vector2(68.0, h)
 	_reset_btn.custom_minimum_size = Vector2(0.0, h)
+	tutorial_button.custom_minimum_size = Vector2(160.0, h)
 	_confirm_cancel_btn.custom_minimum_size = Vector2(0.0, h)
 	_confirm_ok_btn.custom_minimum_size = Vector2(0.0, h)
 	if is_instance_valid(quality_btn):

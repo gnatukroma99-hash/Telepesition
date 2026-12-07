@@ -8,6 +8,7 @@ signal rename_requested(uid: int)
 signal art_mode_toggled(show_art: bool)
 signal team_action_requested(uid: int)
 signal release_requested(uid: int)
+signal postcard_requested(uid: int)
 
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
 const SHOWCASE_NORMAL: Vector2 = Vector2(300.0, 320.0)
@@ -43,6 +44,8 @@ var _next_btn: Button
 var _index_lbl: Label
 var _name_lbl: Label
 var _rename_icon_btn: Button
+var _favorite_btn: Button
+var _breed_lbl: Label
 var _rarity_plate: PanelContainer
 var _rarity_icon: TextureRect
 var _rarity_stars: RarityStars
@@ -67,6 +70,7 @@ var _mutate_btn: Button
 var _rename_btn: Button
 var _art_btn: Button
 var _release_btn: Button
+var _postcard_btn: Button
 
 
 func _ready() -> void:
@@ -94,6 +98,7 @@ func set_compact(on: bool) -> void:
 	_showcase_col.size_flags_stretch_ratio = 0.36 if on else 0.40
 	_details_col.size_flags_stretch_ratio = 0.64 if on else 0.60
 	_showcase_panel.custom_minimum_size = SHOWCASE_COMPACT if on else SHOWCASE_NORMAL
+	_showcase_panel.size_flags_vertical = SIZE_SHRINK_BEGIN if on else SIZE_EXPAND_FILL
 	_art_card.set_compact(on)
 	_stat_bars.set_compact(on)
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if on else UiTokens.TOUCH_MIN)
@@ -101,6 +106,15 @@ func set_compact(on: bool) -> void:
 	_prev_btn.custom_minimum_size = nav_sz
 	_next_btn.custom_minimum_size = nav_sz
 	_rename_icon_btn.custom_minimum_size = Vector2(btn_h, btn_h)
+	_favorite_btn.custom_minimum_size = Vector2(btn_h, btn_h)
+	_postcard_btn.custom_minimum_size = Vector2(btn_h, btn_h)
+	_postcard_btn.text = "" if on else "Сохранить карточку"
+	_postcard_btn.icon_alignment = (
+		HORIZONTAL_ALIGNMENT_CENTER if on else HORIZONTAL_ALIGNMENT_LEFT
+	)
+	_postcard_btn.theme_type_variation = &"IconButton" if on else &"Button"
+	var actions: Control = _details_col.get_node("ActionsRow") as Control
+	_details_col.move_child(actions, 1 if on else _details_col.get_child_count() - 1)
 	var act_sz := Vector2(btn_h, btn_h)
 	_team_btn.custom_minimum_size = act_sz
 	_mutate_btn.custom_minimum_size = act_sz
@@ -139,6 +153,12 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 	theme_type_variation = StringName("CardPanelR%d" % rar)
 	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
 	_name_lbl.text = disp_name
+	_breed_lbl.text = str(p.get("name", ""))
+	_breed_lbl.visible = not str(p.get("nick", "")).strip_edges().is_empty()
+	var favorite: bool = bool(p.get("fav", false))
+	_favorite_btn.set_pressed_no_signal(favorite)
+	_favorite_btn.icon = UiIcons.get_icon("heart" if favorite else "heart_outline")
+	_favorite_btn.tooltip_text = "Убрать из избранного" if favorite else "В избранное"
 
 	_rarity_plate.theme_type_variation = StringName("RarityPlateR%d" % rar)
 	_rarity_icon.texture = UiIcons.rarity(rar)
@@ -198,7 +218,10 @@ func update_team_and_release(p: Dictionary) -> void:
 		_release_btn.tooltip_text = "Отпустить персонажа и вернуть %d пузи-крема" % refund
 	else:
 		_release_btn.disabled = true
-		if in_team:
+		if GameData.is_favorite(p_uid):
+			_release_btn.text = "Отпустить (в избранном)"
+			_release_btn.tooltip_text = "Сними сердечко, чтобы отпустить"
+		elif in_team:
 			_release_btn.text = "Отпустить (в команде)"
 			_release_btn.tooltip_text = "Сначала убери персонажа из команды"
 		else:
@@ -373,6 +396,8 @@ func _ensure_nodes() -> void:
 	var rar_row: String = dc + "/HeaderBox/BadgesRow/RarityPlate/RarityRow"
 	_name_lbl = get_node(dc + "/HeaderBox/NameRow/NameLabel") as Label
 	_rename_icon_btn = get_node(dc + "/HeaderBox/NameRow/RenameIconBtn") as Button
+	_favorite_btn = get_node(dc + "/HeaderBox/NameRow/FavoriteBtn") as Button
+	_breed_lbl = get_node(dc + "/HeaderBox/BreedLabel") as Label
 	_rarity_plate = get_node(dc + "/HeaderBox/BadgesRow/RarityPlate") as PanelContainer
 	_rarity_icon = get_node(rar_row + "/RarityIcon") as TextureRect
 	_rarity_stars = get_node(rar_row + "/RarityStars") as RarityStars
@@ -399,6 +424,7 @@ func _ensure_nodes() -> void:
 	_rename_btn = get_node(dc + "/ActionsRow/RenameBtn") as Button
 	_art_btn = get_node(dc + "/ActionsRow/ArtToggleBtn") as Button
 	_release_btn = get_node(dc + "/ActionsRow/ReleaseBtn") as Button
+	_postcard_btn = get_node(dc + "/ActionsRow/PostcardBtn") as Button
 
 	_rarity_stars.set_star_size(18)
 	_prev_btn.icon = UiIcons.get_icon("arrow_left")
@@ -407,6 +433,10 @@ func _ensure_nodes() -> void:
 	_next_btn.tooltip_text = "Следующий персонаж"
 	_rename_icon_btn.icon = UiIcons.get_icon("rename")
 	_rename_icon_btn.tooltip_text = "Переименовать персонажа"
+	_favorite_btn.icon = UiIcons.get_icon("heart_outline")
+	_favorite_btn.tooltip_text = "В избранное"
+	_postcard_btn.icon = UiIcons.get_icon("postcard")
+	_postcard_btn.tooltip_text = "Сохранить карточку"
 	_xp_icon.texture = UiIcons.get_icon("xp")
 	_mega_icon.texture = UiIcons.get_icon("crown")
 	_mega_plate.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -419,7 +449,7 @@ func _ensure_nodes() -> void:
 	_release_btn.icon = UiIcons.get_icon("release")
 	for ctrl: Control in [
 		_showcase_panel, _stage_area, _rarity_plate, _mega_plate,
-		_prev_btn, _next_btn, _rename_icon_btn,
+		_prev_btn, _next_btn, _rename_icon_btn, _favorite_btn, _postcard_btn,
 		_team_btn, _mutate_btn, _rename_btn, _art_btn, _release_btn,
 	]:
 		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -432,6 +462,10 @@ func _connect_signals() -> void:
 		_next_btn.pressed.connect(_on_next_pressed)
 	if not _rename_icon_btn.pressed.is_connected(_on_rename_pressed):
 		_rename_icon_btn.pressed.connect(_on_rename_pressed)
+	if not _favorite_btn.toggled.is_connected(_on_favorite_toggled):
+		_favorite_btn.toggled.connect(_on_favorite_toggled)
+	if not _postcard_btn.pressed.is_connected(_on_postcard_pressed):
+		_postcard_btn.pressed.connect(_on_postcard_pressed)
 	if not _mutate_btn.pressed.is_connected(_on_mutate_pressed):
 		_mutate_btn.pressed.connect(_on_mutate_pressed)
 	if not _rename_btn.pressed.is_connected(_on_rename_pressed):
@@ -464,6 +498,21 @@ func _on_mutate_pressed() -> void:
 func _on_rename_pressed() -> void:
 	if _uid >= 0:
 		rename_requested.emit(_uid)
+
+
+func _on_favorite_toggled(on: bool) -> void:
+	if _uid >= 0:
+		GameData.set_favorite(_uid, on)
+		var favorite: bool = GameData.is_favorite(_uid)
+		_favorite_btn.set_pressed_no_signal(favorite)
+		_favorite_btn.icon = UiIcons.get_icon("heart" if favorite else "heart_outline")
+		_favorite_btn.tooltip_text = "Убрать из избранного" if favorite else "В избранное"
+		update_team_and_release(GameData.get_by_uid(_uid))
+
+
+func _on_postcard_pressed() -> void:
+	if _uid >= 0:
+		postcard_requested.emit(_uid)
 
 
 func _on_art_toggled(on: bool) -> void:

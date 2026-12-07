@@ -4,6 +4,7 @@ render_mode unshaded;
 uniform vec2 panel_size = vec2(900.0, 190.0);
 uniform int phase = 2;
 uniform float breeze = 0.0;
+uniform float snow : hint_range(0.0, 1.0) = 0.0;
 
 float hash2(vec2 p) {
 	vec3 t = fract(vec3(p.xyx) * 0.1031);
@@ -17,6 +18,14 @@ float disc(vec2 p, float radius) {
 
 float line_mask(float value, float radius) {
 	return 1.0 - smoothstep(radius, radius + 0.65, abs(value));
+}
+
+float snow_layer(vec2 p, float cell_size, float speed, float radius, float salt) {
+	p -= vec2(sin(breeze * 0.42 + p.y * 0.006 + salt) * 8.0, breeze * speed);
+	vec2 cell = floor(p / cell_size);
+	vec2 h = vec2(hash2(cell + salt), hash2(cell + salt + 17.3));
+	vec2 d = (fract(p / cell_size) - (0.2 + h * 0.6)) * cell_size;
+	return (1.0 - smoothstep(radius * 0.30, radius + 0.75, length(d))) * step(0.36, h.x);
 }
 
 void fragment() {
@@ -99,6 +108,14 @@ void fragment() {
 			float flower = disc(tuft - vec2(1.3 + wind * 6.0, -6.0), 1.25);
 			sky = mix(sky, mix(gold, vec3(0.93, 0.69, 0.82), fract(seed * 65.0)), flower * 0.86);
 		}
+	}
+	if (snow > 0.0) {
+		vec3 frost = mix(vec3(0.79, 0.86, 0.95), vec3(0.96, 0.98, 1.0), phase == 0 ? 0.8 : 0.2);
+		float rim_snow = (1.0 - smoothstep(1.0, 4.0, abs(land))) * 0.78;
+		sky = mix(sky, frost, rim_snow * snow);
+		float flakes = snow_layer(p, 62.0, 10.0, 1.1, 5.7) * 0.50;
+		flakes += snow_layer(p, 86.0, 18.0, 1.9, 19.3) * 0.86;
+		sky = mix(sky, vec3(0.95, 0.98, 1.0), min(1.0, flakes) * snow);
 	}
 	vec2 box = abs(p - panel_size * 0.5) - panel_size * 0.5 + vec2(10.0);
 	float curve = length(max(box, vec2(0.0))) + min(max(box.x, box.y), 0.0) - 10.0;

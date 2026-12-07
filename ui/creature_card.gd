@@ -25,6 +25,8 @@ var _portrait_frame: PanelContainer
 var _portrait: TextureRect
 var _info_col: VBoxContainer
 var _name_lbl: Label
+var _breed_lbl: Label
+var _favorite_badge: TextureRect
 var _team_badge: HBoxContainer
 var _team_icon: TextureRect
 var _team_num: Label
@@ -57,6 +59,11 @@ func bind(p: Dictionary) -> void:
 	theme_type_variation = StringName("CardButtonR%d" % rar)
 	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
 	_name_lbl.text = nm
+	_breed_lbl.text = str(p.get("name", ""))
+	_breed_lbl.visible = not str(p.get("nick", "")).strip_edges().is_empty()
+	_name_lbl.custom_minimum_size.y = 31.0 if _breed_lbl.visible else 62.0
+	_name_lbl.max_lines_visible = 1 if _breed_lbl.visible else 2
+	_favorite_badge.visible = bool(p.get("fav", false))
 	_stars.set_rarity(rar)
 	_level_lbl.text = "Ур. %d" % lvl
 
@@ -79,6 +86,8 @@ func bind(p: Dictionary) -> void:
 	var team_idx: int = GameData.team.find(uid)
 	set_in_team(team_idx >= 0, team_idx + 1 if team_idx >= 0 else 0)
 	_base_tooltip = "%s · %s · Ур. %d" % [nm, str(rar_cfg["n"]), lvl]
+	if _breed_lbl.visible:
+		_base_tooltip += "\n" + _breed_lbl.text
 	_apply_interaction_state()
 
 
@@ -185,6 +194,9 @@ func _ensure_nodes() -> void:
 	_portrait = get_node(row + "/PortraitFrame/Portrait") as TextureRect
 	_info_col = get_node(info) as VBoxContainer
 	_name_lbl = get_node(info + "/TopRow/NameLabel") as Label
+	_breed_lbl = get_node(info + "/BreedLabel") as Label
+	_favorite_badge = get_node(row + "/PortraitFrame/FavoriteBadge") as TextureRect
+	_favorite_badge.texture = UiIcons.get_icon("heart")
 	_team_badge = get_node(info + "/BottomRow/TeamBadge") as HBoxContainer
 	_team_icon = get_node(info + "/BottomRow/TeamBadge/TeamIcon") as TextureRect
 	_team_num = get_node(info + "/BottomRow/TeamBadge/TeamNum") as Label
