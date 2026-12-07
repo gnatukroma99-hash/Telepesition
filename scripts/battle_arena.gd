@@ -44,6 +44,7 @@ var log_lbl: Label:
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _tally: BattleTally = null
 var _presenter: BattlePresenter = null
+var _quips: BattleQuips = null
 var _platform_2d: Platform2D
 var _skill_buttons: Array[SkillButton] = []
 var _skip_lbl: Label
@@ -107,6 +108,8 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		if _presenter != null:
+			_presenter.clear_quips()
 		restore_battle_speed()
 		_end_battle_music()
 	elif what in [NOTIFICATION_EXIT_TREE, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_PREDELETE]:
@@ -206,6 +209,8 @@ func set_app_paused(paused: bool) -> void:
 	if paused:
 		if _paused or over or _aborted:
 			return
+		if _presenter != null:
+			_presenter.clear_quips()
 		if _using_3d():
 			if stage_3d._choreo != null:
 				stage_3d._choreo.end_hitstop()
@@ -278,6 +283,10 @@ func start_battle(
 	player_units: Array, enemy_units: Array, practice: bool = false, p_trial_index: int = -1
 ) -> void:
 	_rng.randomize()
+	_quips = BattleQuips.new()
+	_quips.begin(Time.get_ticks_usec())
+	if _presenter != null:
+		_presenter.prepare_quips()
 	trial_index = p_trial_index
 	last_result = {}
 	_aborted = false
@@ -619,6 +628,8 @@ func _set_hud_cutscene_hidden(hidden: bool) -> void:
 
 
 func _begin_cutscene_state() -> void:
+	if _presenter != null:
+		_presenter.clear_quips()
 	_in_cutscene = true
 	_cutscene_skipped = false
 	_cutscene_seen_active = false
@@ -663,9 +674,10 @@ func _on_player_skill(idx: int) -> void:
 	_disp_energy = {"pl": int(pl.get("energy", 0)), "en": int(en.get("energy", 0))}
 	_presenting = true
 	var events: Array = BattleRules.resolve_turn(pl, en, idx, e_idx, _rng)
+	var quip: Dictionary = _quips.next_turn(events)
 	if _tally != null:
 		_tally.note_turn(events, int(en["hp"]))
-	var events_ok: bool = await _presenter.play_events(events, turn_skills)
+	var events_ok: bool = await _presenter.play_events(events, turn_skills, quip)
 	_end_cutscene_state()
 	_clear_disp_hp()
 	if not events_ok:
@@ -698,6 +710,8 @@ func _on_player_skill(idx: int) -> void:
 
 
 func _finish_battle(won: bool) -> void:
+	if _presenter != null:
+		_presenter.clear_quips()
 	restore_battle_speed()
 	var winner_side: String = "pl" if won else "en"
 	var rw: int = 0

@@ -24,6 +24,8 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   Godot window (empty logs, no timeout). Long runs: `check.ps1 ... *> <scratch log>` in the background, then filter.
 
 ## Agents / models (user: «в основном неон, если не справляется — опус на хай»)
+- CURRENT (user 2026-12-07, stage 6Г): implementers = `google/antigravity-gemini-4-neon-xhigh` as agent `worker`
+  (sandboxed like every third-party model). OmniAI Astra/Sol only if the user asks again.
 - Implementers: `google/antigravity-gemini-4-neon-xhigh`, agent type `general`.
 - Fallback: `claude-agent/opus#high`. So far Neon handled everything.
 - SECURITY (user's choice after the OmniAI review, stage 6Б): every implementer on a third-party provider runs as
@@ -118,6 +120,35 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   NEXT: stage 5 «персонажи и арты» (spec lines 178-190) after the user's «дальше»; APK -Bump (code 3) at its end.
   Carry-over: phone checklist + possible first-use shader hitches (user to report); practice energy 100 both sides
   (user choice pending); attack-follow camera can show a cut reserve at the frame edge (minor).
+- 6Г IN PROGRESS (user «дальше» 2026-12-07). Branch wip/stage6g-agents, contract .tools/stage6g_contract.md.
+  Orchestrator pre-work e9c8353 (base for the audit: 25534ac, stage start 2026-12-07 13:34; tests/test_stage6g_rules.gd
+  17 tests green): Season (October = colour 3 «Хэллоуин» +20 weight ~25 %, Тыквенный дух weight 4 in random mutation
+  picks; December = sky "snow" + Ледяные шипы weight 4; wild enemies unchanged; off-season picks bit-identical; the
+  test runner + smoke_base pin month 6), BattleQuips (one line per turn, cooldown 3 turns, never on ult turns, own RNG,
+  SHOW_SEC 0.8), TutorialSteps (team / battle / breed / goal) + CoachTarget tags (team, fight, breed, legends, tab_*),
+  CardExport (user://cards/card_<uid>_<date>.png + Android copy to Pictures/Telepuztopia, open folder on desktop),
+  GameData: favourites ("fav", can_release false, sorted_roster favourites first), tutorial_step (save key
+  "tutorial", new game 0, old saves DONE), main._apply_sky sets "snow". Agents (worker, omniai/gpt-6-astra#max, probe
+  OK): S splash + coach + settings row, B quips + snow + lab season banner, K heart + nick/breed + postcard dialog.
+  Pre-work full check: everything green except test_save v2-migration diff (fav + tutorial keys) -> fixed in
+  tests/test_save.gd. Agents launched ~13:50: S ses_dafae3c1affevj93zjHAlnUS1F, B ses_dafae117fffeJUwz0BgweFIi7G,
+  K ses_dafade821ffeCbmAK5xwB2iSbU (follow-ups MUST pass the sessionID). ~14:00 all three hung on Astra HTTP 524
+  retries (most files already written). USER 14:10: «используй нейончиков дальше вместо чат гпт» -> implementers from
+  now on = `google/antigravity-gemini-4-neon-xhigh` as agent `worker` (probe OK «Gemini 4 Neon (XHigh)»). Switched
+  the SAME sessions with a follow-up + model param: OpenCode logs "model-switched" and the pending retry continues on
+  Neon with the full context (no abort tool needed). All three PASS on Neon (S 283 tests, B 283, K 7/7 own).
+  Integration: registered icons finger / heart_outline / postcard / pumpkin (+ .import); postcard wording «Ступень» /
+  «Основатель» / «Пассивки»; FOUND + FIXED an old 2D bug (since 6Б): a mirrored TubbyRig (Lab right parent, 2D
+  battle enemy) stood upside down because CreatureView._on_resized and BattleArenaView set `scale` on a rig whose
+  basis _apply_facing had mirrored (Godot re-composes rotation PI + scale (s,-s)) -> both set the whole Transform2D
+  now + test_mirrored_2d_rigs_stay_upright. Full check (40 min): import retry, run, winrun, all smoke (smoke_8 0
+  issues, 50 pets 6.91 ms), tests 284/284 (64 % / 61 %), lint 0, shots all PASS except shot_stage6a_focus first set
+  (normal_night: 9 focus-owner checks) -> alone PASS + windowed/headless probes keep the focus on MutateBtn: the real
+  mouse moving over the shot window releases the gamepad focus (environmental). Audit (--code 25534ac): AUDIT OK
+  (595 calls, 0 outside/network/sensitive/blocks); CODE: 6 findings, all in orchestrator code (card_export gallery
+  dir + open folder, rules-test PNG cleanup) - reviewed, intended. Old note: at integration register the new icon ids
+  (ui/ui_icons.gd IDS + tests/test_icons.gd) and generate their .import in the real folder (`--import`).
+  After 6Г: report + APK -Bump (code 7).
 - 6В DONE (merge 1f0ea5e on main + 2e4a4eb preset code 6). APK Downloads\telepuztopia-1.0-6.apk (30.4 MB, code 6,
   same key), zip Downloads\tubbytopia_stage6v.zip (3.9 MB / 539 entries). Full check PASS (18 smoke incl.
   smoke_16_goals_data / 17_goals_tab / 18_stars_popups, all shots, lint 0, 50 pets 6.91 ms) + tests 242/242 twice

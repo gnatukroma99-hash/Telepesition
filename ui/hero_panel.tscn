@@ -112,6 +112,21 @@ size_flags_vertical = 4
 theme_type_variation = &"IconButton"
 icon_alignment = 1
 
+[node name="FavoriteBtn" type="Button" parent="MainRow/DetailsCol/HeaderBox/NameRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"IconButton"
+toggle_mode = true
+icon_alignment = 1
+
+[node name="BreedLabel" type="Label" parent="MainRow/DetailsCol/HeaderBox"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+clip_text = true
+text_overrun_behavior = 3
+
 [node name="BadgesRow" type="HFlowContainer" parent="MainRow/DetailsCol/HeaderBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 8
@@ -255,6 +270,12 @@ custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 theme_override_constants/icon_max_width = 24
+
+[node name="PostcardBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+theme_override_constants/icon_max_width = 24
+text = "Сохранить карточку"
 
 [node name="RenameBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
 custom_minimum_size = Vector2(48, 48)

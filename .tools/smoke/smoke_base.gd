@@ -7,6 +7,11 @@ const TABS: Array[String] = ["home", "lab", "arena", "supremes", "goals"]
 var failures: PackedStringArray = []
 
 
+func _enter_tree() -> void:
+	# Results never depend on the real month; season checks set Season.month_override themselves.
+	Season.month_override = Season.NEUTRAL_MONTH
+
+
 func check(cond: bool, what: String) -> void:
 	if cond:
 		print("SMOKE pass: ", what)

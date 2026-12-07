@@ -196,14 +196,15 @@ static func layout_2d_rigs(a: BattleArena) -> void:
 	var lay: Dictionary = BattleHudLayout.compute_2d_layout(a.stage.size, fallback_h)
 	a._pl_rig_scale = float(lay["pl_scale"])
 	a._en_rig_scale = float(lay["en_scale"])
+	# Set the whole basis: assigning `scale` to a mirrored rig re-composes it upside down.
 	if is_instance_valid(a.pl_rig):
-		a.pl_rig.position = lay["pl_pos"] as Vector2
 		a.pl_rig.rig_scale = a._pl_rig_scale
-		a.pl_rig.scale = Vector2(a._pl_rig_scale * a.pl_rig.facing, a._pl_rig_scale)
+		var pl_sc := Vector2(a._pl_rig_scale * a.pl_rig.facing, a._pl_rig_scale)
+		a.pl_rig.transform = Transform2D(0.0, pl_sc, 0.0, lay["pl_pos"] as Vector2)
 	if is_instance_valid(a.en_rig):
-		a.en_rig.position = lay["en_pos"] as Vector2
 		a.en_rig.rig_scale = a._en_rig_scale
-		a.en_rig.scale = Vector2(a._en_rig_scale * a.en_rig.facing, a._en_rig_scale)
+		var en_sc := Vector2(a._en_rig_scale * a.en_rig.facing, a._en_rig_scale)
+		a.en_rig.transform = Transform2D(0.0, en_sc, 0.0, lay["en_pos"] as Vector2)
 	if is_instance_valid(a._platform_2d):
 		a._platform_2d.set_platforms(
 			lay["pl_foot"] as Vector2, lay["en_foot"] as Vector2, a._pl_rig_scale, a._en_rig_scale

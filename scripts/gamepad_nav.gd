@@ -5,9 +5,10 @@ extends Node
 const AXIS_PRESS: float = 0.55
 const AXIS_RELEASE: float = 0.35
 const BUTTON_ACTIONS: Dictionary = {
-	&"ui_back": JOY_BUTTON_B, &"tab_prev": JOY_BUTTON_LEFT_SHOULDER,
-	&"tab_next": JOY_BUTTON_RIGHT_SHOULDER, &"battle_ult": JOY_BUTTON_Y,
-	&"battle_fast": JOY_BUTTON_X, &"settings_toggle": JOY_BUTTON_START,
+	&"ui_accept": JOY_BUTTON_A, &"ui_back": JOY_BUTTON_B,
+	&"tab_prev": JOY_BUTTON_LEFT_SHOULDER, &"tab_next": JOY_BUTTON_RIGHT_SHOULDER,
+	&"battle_ult": JOY_BUTTON_Y, &"battle_fast": JOY_BUTTON_X,
+	&"settings_toggle": JOY_BUTTON_START,
 }
 
 var active: bool = false
@@ -192,7 +193,9 @@ func _watch(node: Node) -> void:
 		scroll.follow_focus = active
 	elif node is BattleArena:
 		_battle = node
-	elif node is Window:
+	elif node is SplashScreen:
+		_layers.append(node)
+	elif node is Window and not (node as Window).unfocusable:
 		var window: Window = node
 		_layers.append(window)
 		window.gui_focus_changed.connect(_focus_changed)

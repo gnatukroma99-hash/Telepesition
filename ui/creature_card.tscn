@@ -74,6 +74,14 @@ clip_text = true
 text_overrun_behavior = 3
 max_lines_visible = 2
 
+[node name="BreedLabel" type="Label" parent="Margin/RootVBox/MainRow/InfoCol"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"DimLabel"
+clip_text = true
+text_overrun_behavior = 3
+
 [node name="MidRow" type="HBoxContainer" parent="Margin/RootVBox/MainRow/InfoCol"]
 layout_mode = 2
 mouse_filter = 2
@@ -178,6 +186,16 @@ theme_type_variation = &"DimLabel"
 horizontal_alignment = 1
 clip_text = true
 text_overrun_behavior = 3
+
+[node name="FavoriteBadge" type="TextureRect" parent="Margin/RootVBox/MainRow/PortraitFrame"]
+visible = false
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="SelectionFrame" type="Panel" parent="."]
 visible = false

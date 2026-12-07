@@ -26,6 +26,7 @@ var _overlay_layer: CanvasLayer
 var _picker: CreaturePicker
 var _reveal: RevealOverlay
 var _host_scroll: ScrollContainer
+var _season_banner: SeasonBanner
 
 @onready var _main_vbox: VBoxContainer = $Card/MainVBox
 @onready var _header_row: HBoxContainer = $Card/MainVBox/HeaderRow
@@ -153,11 +154,15 @@ func _ready() -> void:
 	_view_b = _create_creature_view(_holder_b)
 	_build_overlays()
 	_bind_host_scroll()
+	_season_banner = SeasonBanner.new()
+	_season_banner.name = "SeasonBanner"
+	_preview_vb.add_child(_season_banner)
 
 	_slot_a.pressed.connect(open_picker.bind(0))
 	_slot_b.pressed.connect(open_picker.bind(1))
 	_mutagen_toggle.mutagen_toggled.connect(_on_mutagen_toggled)
 	_breed_btn.pressed.connect(_on_breed_pressed)
+	CoachTarget.tag(_breed_btn, "breed")
 
 	if not GameData.custard_changed.is_connected(_on_custard_changed):
 		GameData.custard_changed.connect(_on_custard_changed)
@@ -202,6 +207,8 @@ func setup_shell(fx_mgr: FXManager, holo: ShaderMaterial) -> void:
 
 func on_show() -> void:
 	super.on_show()
+	_season_banner.refresh()
+	_preview_title.visible = not (_compact and _season_banner.visible)
 	if _compact and is_instance_valid(_compact_scroll):
 		_compact_scroll.scroll_vertical = 0
 		_sync_compact_height()
@@ -305,6 +312,8 @@ func refresh() -> void:
 	_empty_warn.visible = not _can_pair
 	if _can_pair:
 		_update_preview()
+	_season_banner.refresh()
+	_preview_title.visible = not (_compact and _season_banner.visible)
 	_update_breed_button()
 	if _compact:
 		_sync_compact_height()
@@ -709,6 +718,15 @@ func _apply_compact() -> void:
 	_sep1.visible = not _compact
 	_rarity_title.visible = not _compact
 	_preview_title.theme_type_variation = &"ChipLabel" if _compact else &"SubtitleLabel"
+	_season_banner.set_compact(_compact)
+	_season_banner.refresh()
+	_preview_title.visible = not (_compact and _season_banner.visible)
+	var season_host: Node = _preview_title.get_parent() if _compact else _preview_vb
+	if _season_banner.get_parent() != season_host:
+		_season_banner.reparent(season_host, false)
+	if _compact:
+		season_host.move_child(_season_banner, 1)
+	_season_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	if _compact:
 		_compact_scroll.visible = true

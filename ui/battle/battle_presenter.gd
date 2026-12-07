@@ -3,6 +3,8 @@ extends RefCounted
 ## Presents BattleRules turn events, KOs, swaps, Mega-Passive cut-ins, and Supreme Legend
 ## ult cutscenes on behalf of BattleArena (3D BattleStage3D or 2D TubbyRig + FXManager).
 
+signal quip_shown(side: String, text: String)
+
 const MEGA_COLORS: Dictionary = {
 	"m_immortal": "#9333ea", "m_summon": "#3b82f6", "m_oath": "#f59e0b",
 	"m_eclipse": "#7c3aed", "m_mirror": "#00e5ff", "m_time": "#22d3ee",
@@ -10,6 +12,8 @@ const MEGA_COLORS: Dictionary = {
 const BEAM_SKILLS: Array[String] = ["bolt_hit", "light_hit"]
 
 var last_2d_hitstop_dur: float = 0.0
+var quip_count: int = 0
+var quip_bubbles: Dictionary = {}
 
 var _a: BattleArena
 var _magic_fx_2d: MagicProjectile2D = null
@@ -146,6 +150,7 @@ func burst_2d_plain(side: String, col: Color, amount: int, speed: float) -> void
 
 
 func clear_2d_fx() -> void:
+	clear_quips()
 	if is_instance_valid(_magic_fx_2d):
 		_magic_fx_2d.stop()
 		if _magic_fx_2d.get_parent() != null:
@@ -161,7 +166,61 @@ func update_2d_gaze() -> void:
 	_a.en_rig.look_at_point(_a.pl_rig.global_position)
 
 
-func play_events(events: Array, turn_skills: Dictionary) -> bool:
+func prepare_quips() -> void:
+	clear_quips()
+	quip_count = 0
+	if not is_instance_valid(_a.stage):
+		return
+	for side: String in ["pl", "en"]:
+		if is_instance_valid(quip_bubbles.get(side)):
+			continue
+		var bubble: QuipBubble = QuipBubble.new()
+		bubble.name = "Quip_" + side
+		_a.stage.add_child(bubble)
+		quip_bubbles[side] = bubble
+
+
+func clear_quips() -> void:
+	for bubble: QuipBubble in quip_bubbles.values():
+		if is_instance_valid(bubble):
+			bubble.clear()
+
+
+func show_quip(quip: Dictionary) -> bool:
+	var side: String = str(quip.get("side", ""))
+	if side not in ["pl", "en"] or not _a.is_active() or not _a.is_visible_in_tree():
+		return false
+	if _a.is_paused() or _a._in_cutscene or _a._shown_hp(side) <= 0:
+		return false
+	var bubble: QuipBubble = quip_bubbles.get(side)
+	if not is_instance_valid(bubble):
+		return false
+	var active_index: int = _a.pi if side == "pl" else _a.ei
+	var avoid: Array[Control] = [_a.pl_plate, _a.en_plate, _a.turn_indicator]
+	bubble.say(str(quip.get("text", "")), _a._compact,
+		_quip_anchor.bind(side, active_index), avoid)
+	quip_count += 1
+	quip_shown.emit(side, bubble.text)
+	return true
+
+
+func _quip_anchor(side: String, active_index: int) -> Variant:
+	if not is_instance_valid(_a) or not _a._alive_in_tree() or not _a.is_active():
+		return null
+	if active_index != (_a.pi if side == "pl" else _a.ei) or _a._shown_hp(side) <= 0:
+		return null
+	if _a._using_3d():
+		var lift: float = 12.0 if _a._compact else 24.0
+		return _a.stage_3d.screen_point(side, "head") - Vector2(0.0, lift)
+	if not is_instance_valid(_a._rig(side)):
+		return null
+	var point: Vector2 = _a._rig(side).anchor_position("head")
+	var top: float = _a.stage.global_position.y + _a.fighter_stage_rect(side).position.y
+	point.y = minf(point.y, top)
+	return point
+
+
+func play_events(events: Array, turn_skills: Dictionary, quip: Dictionary = {}) -> bool:
 	var last_actor: String = ""
 	var last_phase: String = ""
 	var did_hit: bool = false
@@ -205,6 +264,8 @@ func play_events(events: Array, turn_skills: Dictionary) -> bool:
 			continue
 		if not await _present_event(ev, turn_skills, did_hit):
 			return false
+		if i == int(quip.get("index", -1)):
+			show_quip(quip)
 		if ev_type == "hit":
 			did_hit = true
 		elif ev_type == "skip":
@@ -221,6 +282,9 @@ func play_kos() -> bool:
 	for side: String in ["en", "pl"]:
 		if int(_a._fighter(side)["hp"]) > 0:
 			continue
+		var bubble: QuipBubble = quip_bubbles.get(side)
+		if is_instance_valid(bubble):
+			bubble.clear()
 		Sfx.play("faint")
 		if side == "pl":
 			Settings.vibrate(40)

@@ -34,6 +34,10 @@ var quality_btn: GraphicsSelector
 var content_box: Control
 var current_tab: String = ""
 var holo_mat: ShaderMaterial
+## -1 = real running scene only, 0 = disabled, 1 = explicit preview/test launch.
+var intro_autostart: int = -1
+var splash: SplashScreen
+var coach: CoachOverlay
 
 var arena: BattleArena:
 	get:
@@ -67,6 +71,7 @@ var _app_paused: bool = false
 var _day_clock: Timer
 var _return_retry: Timer
 var _daily_pending: bool = false
+var _intro: IntroFlow
 
 
 func _ready() -> void:
@@ -85,7 +90,18 @@ func _ready() -> void:
 	_day_clock = _make_timer(60.0, _on_minute)
 	_day_clock.start()
 	_return_retry = _make_timer(0.25, _show_offline_reward)
+	_intro = IntroFlow.new()
+	add_child(_intro)
+	_intro.attach(self)
 	_record_return()
+
+
+func show_splash() -> void:
+	_intro.show_splash()
+
+
+func start_coach() -> void:
+	_intro.start_coach()
 
 
 func _exit_tree() -> void:
@@ -118,6 +134,9 @@ func _notification(what: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(splash):
+		splash.capture(event)
+		return
 	if event.is_action_pressed("ui_back"):
 		back_pressed()
 		get_viewport().set_input_as_handled()
@@ -275,6 +294,7 @@ func _build_root_layout() -> void:
 	add_child(modals)
 	settings_panel = SETTINGS_PANEL_SCENE.instantiate() as SettingsPanel
 	settings_panel.progress_reset_confirmed.connect(_on_reset_confirmed)
+	settings_panel.tutorial_requested.connect(start_coach)
 	modals.add_child(settings_panel)
 	quality_btn = settings_panel.quality_btn
 
@@ -393,6 +413,7 @@ func _apply_sky() -> void:
 		m.set_shader_parameter("evening", GameData.day_phase == "evening")
 		m.set_shader_parameter("top_col", UiTokens.col("sky_top", is_night))
 		m.set_shader_parameter("bot_col", UiTokens.col("sky_bottom", is_night))
+		m.set_shader_parameter("snow", Season.snow_amount(Season.current()))
 
 
 func _apply_safe_margins(m: Vector4i) -> void:
@@ -477,6 +498,8 @@ func _on_progress_reset() -> void:
 	_return_retry.stop()
 	_update_hud()
 	_apply_sky()
+	if is_instance_valid(_intro):
+		_intro.on_progress_reset.call_deferred()
 
 
 func _on_reset_confirmed() -> void:
@@ -762,6 +785,10 @@ func _on_app_paused() -> void:
 		return
 	_app_paused = true
 	achievement_toast.set_paused(true)
+	if is_instance_valid(splash):
+		splash.set_app_paused(true)
+	if is_instance_valid(coach):
+		coach.refresh()
 	UiFx.hide_tooltip()
 	GameData.save_game()
 	Settings.save_settings()
@@ -779,7 +806,9 @@ func _on_app_resumed() -> void:
 		_show_offline_reward()
 		return
 	_app_paused = false
-	achievement_toast.set_paused(false)
+	achievement_toast.set_paused(is_instance_valid(splash))
+	if is_instance_valid(splash):
+		splash.set_app_paused(false)
 	_refresh_day_phase()
 	if is_instance_valid(_day_clock):
 		_day_clock.start()
@@ -791,11 +820,12 @@ func _on_app_resumed() -> void:
 
 
 func _handle_back() -> bool:
+	if is_instance_valid(splash):
+		splash.dismiss()
+		return true
 	if offline_dialog.handle_back() or daily_gift_dialog.handle_back():
 		return true
-	if UiFx.hide_tooltip():
-		return true
-	if is_instance_valid(quit_dialog) and quit_dialog.handle_back():
+	if UiFx.hide_tooltip() or (is_instance_valid(quit_dialog) and quit_dialog.handle_back()):
 		return true
 	if is_instance_valid(settings_panel) and settings_panel.handle_back():
 		return true

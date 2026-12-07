@@ -11,6 +11,7 @@ signal progress_reset
 signal day_phase_changed(phase: String)
 signal goals_changed
 signal achievement_unlocked(id: String)
+signal tutorial_changed
 
 const SAVE_PATH := "user://tubbytopia_save.json"
 const SAVE_VERSION: int = 3
@@ -443,6 +444,8 @@ var goals_state: GoalsState = GoalsState.new()
 var mutagen_doses: int:
 	get:
 		return goals_state.mutagen_doses
+## First-launch tutorial progress (TutorialSteps.DONE = finished or skipped; old saves = DONE).
+var tutorial_step: int = TutorialSteps.DONE
 var _suppress_signals: bool = false
 var _wild_uid_seq: int = -1000
 var _re_nick_bad: RegEx = null
@@ -529,6 +532,7 @@ func new_game() -> void:
 	lab_pair = [roster[9]["uid"], roster[8]["uid"]]
 	goals_state = GoalsState.new()
 	goals_state.restore({}, roster)
+	tutorial_step = 0
 	save_game()
 	# Direct new_game/reset calls are first launches for the shell's return dialogs too.
 	life_state.last_seen = 0
@@ -539,6 +543,7 @@ func new_game() -> void:
 	lab_pair_changed.emit()
 	night_mode_changed.emit(night_mode)
 	goals_changed.emit()
+	tutorial_changed.emit()
 
 func reset_progress() -> void:
 	if FileAccess.file_exists(save_path):
@@ -638,6 +643,45 @@ func rename(uid: int, nick: String) -> bool:
 	return true
 
 
+func is_favorite(uid: int) -> bool:
+	return bool(get_by_uid(uid).get("fav", false))
+
+
+## The heart on a pet card: favourites cannot be released and come first in the lists.
+func set_favorite(uid: int, on: bool) -> bool:
+	var p: Dictionary = get_by_uid(uid)
+	if p.is_empty() or bool(p.get("fav", false)) == on:
+		return false
+	p["fav"] = on
+	save_game()
+	roster_changed.emit()
+	return true
+
+
+func tutorial_active() -> bool:
+	return tutorial_step < TutorialSteps.DONE
+
+
+func set_tutorial_step(step: int) -> void:
+	var s: int = clampi(step, 0, TutorialSteps.DONE)
+	if s == tutorial_step:
+		return
+	tutorial_step = s
+	save_game()
+	tutorial_changed.emit()
+
+
+func skip_tutorial() -> void:
+	set_tutorial_step(TutorialSteps.DONE)
+
+
+## Settings «Пройти обучение снова»: back to the first step (always emits).
+func restart_tutorial() -> void:
+	tutorial_step = 0
+	save_game()
+	tutorial_changed.emit()
+
+
 func sorted_roster(sort_key: String, el_filter: int = -1) -> Array:
 	var out: Array = []
 	for p_v in roster:
@@ -667,7 +711,16 @@ func sorted_roster(sort_key: String, el_filter: int = -1) -> Array:
 			out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 				return int(a["uid"]) > int(b["uid"])
 			)
-	return out
+	# Favourites first; both groups keep the chosen order.
+	var favs: Array = []
+	var rest: Array = []
+	for p_s in out:
+		if bool(p_s.get("fav", false)):
+			favs.append(p_s)
+		else:
+			rest.append(p_s)
+	favs.append_array(rest)
+	return favs
 
 func get_mut(id: String) -> Dictionary:
 	for m in MUTATIONS:
@@ -919,7 +972,7 @@ func team_move(uid: int, delta: int) -> bool:
 	return true
 
 func can_release(uid: int) -> bool:
-	if roster.size() <= 1 or is_in_team(uid):
+	if roster.size() <= 1 or is_in_team(uid) or is_favorite(uid):
 		return false
 	return not get_by_uid(uid).is_empty()
 
@@ -1315,7 +1368,7 @@ func make_wild(lvl: int, tier: int) -> Dictionary:
 	var lo: int = mini(e1, e2)
 	var hi: int = maxi(e1, e2)
 	var v_cap: int = int(WILD_VARIANT_CAP[c_tier])
-	var vw: Array = _variant_weights(false).slice(0, v_cap + 1)
+	var vw: Array = _variant_weights(false, false).slice(0, v_cap + 1)
 	var v: int = _weighted_pick(vw)
 	var rar: int = _weighted_pick(WILD_RARITY_WEIGHTS[c_tier]) + 1
 	var g_rng: Array = WILD_GENE_RANGES[c_tier]
@@ -1439,7 +1492,7 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 		if pool.is_empty():
 			return ""
 		custard -= MUTATE_COST
-		var picked: String = str(pool[randi() % pool.size()])
+		var picked: String = _pick_mut_id(pool)
 		cur.append(picked)
 		p["muts"] = cur
 		goals_state.record(self, "mutate", {}, p)
@@ -1450,7 +1503,7 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 			return ""
 		custard -= MUTATE_COST
 		var kept: String = str(cur[lock_idx])
-		var picked: String = str(pool[randi() % pool.size()])
+		var picked: String = _pick_mut_id(pool)
 		p["muts"] = [kept, picked] if lock_idx == 0 else [picked, kept]
 		goals_state.record(self, "mutate", {}, p)
 		roster_changed.emit()
@@ -1460,10 +1513,17 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 		src.clear()
 		for m in MUTATIONS:
 			src.append(str(m["id"]))
-	src.shuffle()
 	custard -= MUTATE_COST
-	var m1: String = str(src[0])
-	var m2: String = str(src[1])
+	var m1: String
+	var m2: String
+	if Season.featured_mutation(Season.current()) == "":
+		src.shuffle()
+		m1 = str(src[0])
+		m2 = str(src[1])
+	else:
+		m1 = _pick_mut_id(src)
+		src.erase(m1)
+		m2 = _pick_mut_id(src)
 	p["muts"] = [m1, m2]
 	goals_state.record(self, "mutate", {}, p)
 	roster_changed.emit()
@@ -1497,13 +1557,13 @@ func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
 	child.merge(HybridPalette.palette(lo, hi, v))
 	return child
 
-func _variant_weights(mutagen: bool) -> Array:
+func _variant_weights(mutagen: bool, seasonal: bool = true) -> Array:
 	var w: Array = [42, 20, 14, 10, 5, 5, 4]
 	if mutagen:
 		w[3] += 8
 		w[5] += 12
 		w[6] += 12
-	return w
+	return Season.variant_weights(w, Season.current()) if seasonal else w
 
 func _rarity_weights(tier: int, v: int, mutagen: bool) -> Array:
 	var w: Array = [55, 33, 10, 2]
@@ -1549,15 +1609,27 @@ func _roll_muts(a: Dictionary, b: Dictionary, mutagen: bool) -> Array:
 		if not (m in out) and out.size() < 2 and randf() < (0.45 if mutagen else 0.25):
 			out.append(m)
 	if out.is_empty() and randf() < (0.78 if mutagen else 0.28):
-		out.append(MUTATIONS[randi() % MUTATIONS.size()]["id"])
+		var all_ids: Array = []
+		for m in MUTATIONS:
+			all_ids.append(str(m["id"]))
+		out.append(_pick_mut_id(all_ids))
 	if out.size() == 1 and randf() < (0.35 if mutagen else 0.08):
 		var pool := []
 		for m in MUTATIONS:
 			if not (m["id"] in out):
 				pool.append(m["id"])
 		if not pool.is_empty():
-			out.append(pool[randi() % pool.size()])
+			out.append(_pick_mut_id(pool))
 	return out
+
+
+## One random mutation id: uniform outside the seasons (the same single randi() as before),
+## the season's mutation weighs Season.MUTATION_WEIGHT during an event.
+func _pick_mut_id(pool: Array) -> String:
+	var season: String = Season.current()
+	if Season.featured_mutation(season) == "":
+		return str(pool[randi() % pool.size()])
+	return str(pool[_weighted_pick(Season.mutation_weights(pool, season))])
 
 func _normalize_lab_pair(raw_pair: Variant, roster_list: Array) -> Array:
 	var uids: Array = []
@@ -1651,6 +1723,8 @@ func _normalize_creature(p: Dictionary) -> Dictionary:
 
 	out["bio"] = str(out.get("bio", ""))
 	out["show_art"] = bool(out.get("show_art", false))
+	var raw_fav: Variant = out.get("fav", false)
+	out["fav"] = raw_fav is bool and raw_fav
 	return out
 
 func _migrate_save(d: Dictionary) -> Dictionary:
@@ -1716,6 +1790,7 @@ func save_game() -> void:
 		"next_uid": next_uid, "wins": wins, "bred": bred, "night_mode": night_mode,
 		"last_seen": life_state.mark_seen(), "pending_custard": life_state.pending_custard,
 		"goals": goals_state.to_dict(),
+		"tutorial": {"step": tutorial_step},
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
@@ -1760,6 +1835,14 @@ func load_game() -> void:
 	life_state.pending_custard = int(data["pending_custard"])
 	goals_state = GoalsState.new()
 	goals_state.restore(data.get("goals", {}), roster)
+	# A save without the key is an old player's save: no tutorial for them.
+	var raw_tut: Variant = data.get("tutorial", {})
+	var tut_step: int = TutorialSteps.DONE
+	if raw_tut is Dictionary:
+		var raw_step: Variant = (raw_tut as Dictionary).get("step", TutorialSteps.DONE)
+		if raw_step is int or raw_step is float:
+			tut_step = int(raw_step)
+	tutorial_step = clampi(tut_step, 0, TutorialSteps.DONE)
 	_suppress_signals = false
 	custard_changed.emit(custard)
 	roster_changed.emit()
@@ -1768,3 +1851,4 @@ func load_game() -> void:
 	night_mode_changed.emit(night_mode)
 	day_phase_changed.emit(day_phase)
 	goals_changed.emit()
+	tutorial_changed.emit()
