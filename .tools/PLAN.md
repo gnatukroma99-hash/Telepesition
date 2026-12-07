@@ -136,7 +136,17 @@ review -> commits (logic and formatting separate) -> push -> zip to Downloads ->
   retries (most files already written). USER 14:10: «используй нейончиков дальше вместо чат гпт» -> implementers from
   now on = `google/antigravity-gemini-4-neon-xhigh` as agent `worker` (probe OK «Gemini 4 Neon (XHigh)»). Switched
   the SAME sessions with a follow-up + model param: OpenCode logs "model-switched" and the pending retry continues on
-  Neon with the full context (no abort tool needed). At integration: register the new icon ids
+  Neon with the full context (no abort tool needed). All three PASS on Neon (S 283 tests, B 283, K 7/7 own).
+  Integration: registered icons finger / heart_outline / postcard / pumpkin (+ .import); postcard wording «Ступень» /
+  «Основатель» / «Пассивки»; FOUND + FIXED an old 2D bug (since 6Б): a mirrored TubbyRig (Lab right parent, 2D
+  battle enemy) stood upside down because CreatureView._on_resized and BattleArenaView set `scale` on a rig whose
+  basis _apply_facing had mirrored (Godot re-composes rotation PI + scale (s,-s)) -> both set the whole Transform2D
+  now + test_mirrored_2d_rigs_stay_upright. Full check (40 min): import retry, run, winrun, all smoke (smoke_8 0
+  issues, 50 pets 6.91 ms), tests 284/284 (64 % / 61 %), lint 0, shots all PASS except shot_stage6a_focus first set
+  (normal_night: 9 focus-owner checks) -> alone PASS + windowed/headless probes keep the focus on MutateBtn: the real
+  mouse moving over the shot window releases the gamepad focus (environmental). Audit (--code 25534ac): AUDIT OK
+  (595 calls, 0 outside/network/sensitive/blocks); CODE: 6 findings, all in orchestrator code (card_export gallery
+  dir + open folder, rules-test PNG cleanup) - reviewed, intended. Old note: at integration register the new icon ids
   (ui/ui_icons.gd IDS + tests/test_icons.gd) and generate their .import in the real folder (`--import`).
   After 6Г: report + APK -Bump (code 7).
 - 6В DONE (merge 1f0ea5e on main + 2e4a4eb preset code 6). APK Downloads\telepuztopia-1.0-6.apk (30.4 MB, code 6,
