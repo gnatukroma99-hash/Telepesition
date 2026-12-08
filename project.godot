@@ -5,8 +5,8 @@ config_version=5
 
 [application]
 
-config/name="Телепузтопия"
-config/description="Аниме-пони телепузики: Высшие легенды, 4 уровня редкости, мега-пассивки и мутации."
+config/name="Телепузтопия AFK"
+config/description="Idle-версия Телепузтопии: призыв питомцев, поход с автобоем и сундук наград."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"

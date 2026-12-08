@@ -1,5 +1,20 @@
 # HANDOFF / PLAN — Телепузтопия (read this first when continuing)
 
+## AFK VERSION (this folder) — «Телепузтопия AFK», user 2026-12-08
+- User: «сделай визуальный стиль цепляющим как в мобильных гача-играх (AFK Arena)… делай это как отдельная версия игры
+  telepuzition:AFK… там будет не размножение, а призыв как в idle играх… буквально переделай в idle игру».
+- Separate version: git worktree C:\Users\HomePC\telepuzishion-afk on branch `afk` (same repo; main game stays in
+  C:\Users\HomePC\telepuzishion on `main`). project name «Телепузтопия AFK» (own user:// save on PC), Android package
+  com.telepuztopia.afk, «Телепузтопия AFK», version 0.1 (code 1), same release key -> installs NEXT TO the main game.
+  APKs: Downloads\telepuztopia-afk-0.1-<code>.apk. Fresh start (Android apps cannot read each other's saves).
+- Concept art from the user (Gemini, Nano Banana Pro): Downloads\Gemini_Generated_Image_wekhqcwekhqcwekh.jpg (summon
+  result: gold ornate card with gems + holo, radial rays, rune circle, ribbon «Новое!», 4 stars, gold name scroll,
+  lab background) and ...(1).jpg (Ranhorn-like valley hub: Супердом hill house, Лаборатория tower, Храм Высших лег,
+  Арена colosseum, Доска заданий, Поход path, cupcake chest with a timer, red dots, avatar + level, currency pill).
+  Asset prompts for clean plates: Downloads\telepuztopia_gacha\prompts_assets.txt (valley day/winter/night, lab room,
+  rune circle on black, card frame / ribbon / chest on #00FF00 for keying). Nano Banana is NOT reachable from
+  OpenCode: opencode-antigravity-auth 2.1.2 disables every antigravity-* image model (tried, reverted, backup kept).
+
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
 Workflow per stage: contract -> parallel implementers on DISJOINT files -> orchestrator tests/screenshots/
