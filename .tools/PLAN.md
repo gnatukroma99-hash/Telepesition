@@ -14,6 +14,14 @@
   Asset prompts for clean plates: Downloads\telepuztopia_gacha\prompts_assets.txt (valley day/winter/night, lab room,
   rune circle on black, card frame / ribbon / chest on #00FF00 for keying). Nano Banana is NOT reachable from
   OpenCode: opencode-antigravity-auth 2.1.2 disables every antigravity-* image model (tried, reverted, backup kept).
+- SPEC: .tools/spec_afk_ru.md (= Downloads\telepuztopia_gacha\TZ_Telepuztopia_AFK.md), commit 4fa4d91. Decisions taken
+  there (user may still change): team stays 3; summon 50/32/14/3.5/0.5 %, x10 >= Epic, Legendary pity 30; star summon
+  60/36/4, Supreme pity 50; level caps by stars 20..200; 12 chapters x 20 stages, Supremes = bosses of ch. 4/6/8/10/12;
+  chest 12 h + fast loot 2 h (1 free/day); tower 300; tournament vs 20 ghosts. Stages AFK-1 idle core, AFK-2 summon
+  ceremony + stars, AFK-3 valley + AFK UI kit (needs the clean plates), AFK-4 tower + tournament, AFK-5 chapters +
+  bosses (R18 backdrops), AFK-6 polish + 1.0. References R01-R18: prompts in Downloads\telepuztopia_gacha\prompts_ref.txt
+  (R01 + R04 done), user generates them in Gemini; copy finished ones to .tools/refs/afk/ for the agents.
+  NEXT: user reviews the ТЗ / makes references; AFK-1 can start right away (needs no new art).
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
