@@ -35,6 +35,20 @@ func founder(e: int) -> Dictionary:
 	return GameData.make_founder_instance(GameData.FOUNDERS[0])
 
 
+## The AFK new game has three founders; a test that needs more pets adds the other founders
+## (level 1, in FOUNDERS order) until the roster has `n` pets. They are not in the team.
+func fill_roster(n: int = 10) -> void:
+	for f: Dictionary in GameData.FOUNDERS:
+		if GameData.roster.size() >= n:
+			return
+		if int(f["e"]) in GameData.START_FOUNDERS:
+			continue
+		var p: Dictionary = GameData.make_founder_instance(f)
+		p["lvl"] = 1
+		p["stars"] = AfkRules.start_stars(int(p["rar"]))
+		GameData.roster.append(p)
+
+
 func with_passives(p: Dictionary, st: Array = [], u: Array = [], m: String = "") -> Dictionary:
 	p["pass"] = {"st": st, "u": u, "m": m}
 	return p

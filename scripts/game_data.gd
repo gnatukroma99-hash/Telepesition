@@ -12,17 +12,29 @@ signal day_phase_changed(phase: String)
 signal goals_changed
 signal achievement_unlocked(id: String)
 signal tutorial_changed
+## AFK: any currency changed (custard too, after custard_changed).
+signal currency_changed(id: String, value: int)
+## AFK: a Поход stage was cleared (or the progress was reset/loaded).
+signal campaign_changed
+## AFK: the chest was claimed or a fast loot was used.
+signal chest_changed
 
-const SAVE_PATH := "user://tubbytopia_save.json"
+const SAVE_PATH := "user://afk_save.json"
 const SAVE_VERSION: int = 3
-const MAX_LVL: int = 60
+## Version of the AFK save layout ("afk_version"; the save without it is not an AFK save).
+const AFK_VERSION: int = 1
+const MAX_LVL: int = 200
 const TEAM_SIZE: int = 3
 const PITY_EVERY: int = 30
 const BREED_COST := 10
 const MUTAGEN_COST := 15
+## «Мутировать» costs crystals in the AFK version (custard pays for levels).
 const MUTATE_COST := 30
+const MUTATE_CURRENCY: String = "crystal"
 const NICK_MAX: int = 16
 const SORT_KEYS: Array = ["rarity", "level", "new"]
+## AFK new game team: founders of these elements (Тинки-Винки, По, Дипси).
+const START_FOUNDERS: Array[int] = [9, 0, 2]
 
 const WILD_ELEMENT_CHANCE: float = 0.07
 const WILD_ELEMENT_CHANCE_MUTAGEN: float = 0.16
@@ -414,6 +426,7 @@ var custard: int = 600:
 		custard = value
 		if not _suppress_signals:
 			custard_changed.emit(custard)
+			currency_changed.emit("custard", custard)
 			if goals_state != null:
 				goals_state.currency_changed(self)
 var roster: Array = []
@@ -441,6 +454,8 @@ var night_mode: bool:
 		day_phase = "night" if value else "day"
 var life_state: HomeLifeState = HomeLifeState.new()
 var goals_state: GoalsState = GoalsState.new()
+## AFK: wallet (all currencies but custard), Поход progress, chest, fast loot, summon pity.
+var afk: AfkState = AfkState.new()
 var mutagen_doses: int:
 	get:
 		return goals_state.mutagen_doses
@@ -461,8 +476,13 @@ func breed_cost(mutagen: bool) -> int:
 func refresh_day() -> bool:
 	return goals_state.refresh_day(self)
 
+## Today's quests: {"kind", "el", "goal", "progress", "claimed", "text", "done", "reward"}; "reward"
+## is resolved at the current rates (custard/exp/scroll/star_scroll/crystal, only > 0).
 func daily_quests() -> Array[Dictionary]:
-	return goals_state.daily.views()
+	var out: Array[Dictionary] = goals_state.daily.views()
+	for view in out:
+		view["reward"] = resolve_reward(view["reward"])
+	return out
 
 func claim_quest(i: int) -> Dictionary:
 	return goals_state.claim(self, "quest", i)
@@ -473,8 +493,12 @@ func login_streak() -> int:
 func daily_gift_ready() -> bool:
 	return goals_state.daily.gift_ready()
 
+## Today's login gift resolved at the current rates, plus "day" (1..7 of the streak week).
 func daily_gift() -> Dictionary:
-	return goals_state.daily.gift()
+	var raw: Dictionary = goals_state.daily.gift()
+	var out: Dictionary = resolve_reward(raw)
+	out["day"] = int(raw.get("day", 1))
+	return out
 
 func claim_daily_gift() -> Dictionary:
 	return goals_state.claim(self, "gift")
@@ -515,9 +539,271 @@ func trial_stars(index: int) -> int:
 func claimable_count() -> int:
 	return goals_state.daily.claimable_count() + goals_state.book.ready()
 
+# --- AFK: wallet (AfkRules.CURRENCIES; custard lives here, the rest in afk.wallet) ---
+
+func currency(id: String) -> int:
+	return custard if id == "custard" else afk.currency(id)
+
+func can_afford(cost: Dictionary) -> bool:
+	for id in cost:
+		if int(cost[id]) > 0 and currency(str(id)) < int(cost[id]):
+			return false
+	return true
+
+## Takes the whole cost or nothing (no save: the calling transaction saves).
+func spend(cost: Dictionary) -> bool:
+	if not can_afford(cost):
+		return false
+	for id in cost:
+		_add_currency(str(id), -int(cost[id]))
+	return true
+
+## Adds a raw reward ("loot_min" resolves at the current rates); returns what was added.
+func grant(raw: Dictionary) -> Dictionary:
+	var got: Dictionary = resolve_reward(raw)
+	for id in got:
+		_add_currency(str(id), int(got[id]))
+	return got
+
+## A raw reward as whole currencies at the current Поход progress (what grant() would add).
+func resolve_reward(raw: Dictionary) -> Dictionary:
+	return AfkRules.resolve(raw, afk.cleared)
+
+## 300 crystals -> 1 summon scroll each; false when the crystals are short.
+func buy_scrolls(count: int) -> bool:
+	if count <= 0 or not spend({"crystal": count * AfkRules.CRYSTALS_PER_SCROLL}):
+		return false
+	_add_currency("scroll", count)
+	save_game()
+	return true
+
+func _add_currency(id: String, amount: int) -> void:
+	if amount == 0 or not AfkRules.is_currency(id):
+		return
+	if id == "custard":
+		custard = maxi(0, custard + amount)
+		return
+	afk.add(id, amount)
+	if not _suppress_signals:
+		currency_changed.emit(id, afk.currency(id))
+
+# --- AFK: levels for resources (caps by stars) and power ---
+
+func level_cap(p: Dictionary) -> int:
+	return AfkRules.level_cap(p)
+
+func power(p: Dictionary) -> int:
+	return 0 if p.is_empty() else AfkRules.power_of_stats(calc_stats(p))
+
+func team_power() -> int:
+	var total: int = 0
+	for p: Dictionary in team_units():
+		total += power(p)
+	return total
+
+## Cost of up to `times` levels from the pet's level, stopping at its cap:
+## {"exp", "custard", "levels"} ("levels" 0 = already at the cap).
+func level_up_cost(p: Dictionary, times: int = 1) -> Dictionary:
+	var lvl: int = clampi(int(p.get("lvl", 1)), 1, MAX_LVL)
+	var to_lvl: int = mini(level_cap(p), lvl + maxi(0, times))
+	var out: Dictionary = AfkRules.cost_range(lvl, to_lvl)
+	out["levels"] = maxi(0, to_lvl - lvl)
+	return out
+
+## How many of up to `times` levels the wallet pays for right now (stops at the cap).
+func affordable_levels(p: Dictionary, times: int) -> int:
+	var lvl: int = clampi(int(p.get("lvl", 1)), 1, MAX_LVL)
+	var cap: int = level_cap(p)
+	var exp_left: int = currency("exp")
+	var custard_left: int = custard
+	var n: int = 0
+	while n < times and lvl + n < cap:
+		var step: Dictionary = AfkRules.level_cost(lvl + n)
+		if exp_left < int(step["exp"]) or custard_left < int(step["custard"]):
+			break
+		exp_left -= int(step["exp"])
+		custard_left -= int(step["custard"])
+		n += 1
+	return n
+
+## Raises a pet by up to `times` levels it can afford (exp + custard); returns the levels gained
+## (0 = at the cap or not enough). Emits creature_leveled_up (not roster_changed) and saves.
+func level_up(uid: int, times: int = 1) -> int:
+	var p: Dictionary = get_by_uid(uid)
+	if p.is_empty():
+		return 0
+	var n: int = affordable_levels(p, times)
+	if n <= 0:
+		return 0
+	var lvl: int = int(p["lvl"])
+	spend(AfkRules.cost_range(lvl, lvl + n))
+	p["lvl"] = lvl + n
+	p["xp"] = 0
+	creature_leveled_up.emit(uid, lvl + n)
+	goals_state.record(self, "level_up", {"levels": n})
+	return n
+
+# --- AFK: summon (SummonRules) ---
+
+func summon_cost(kind: String, count: int) -> Dictionary:
+	return SummonRules.cost(kind, count)
+
+func can_summon(kind: String, count: int) -> bool:
+	var cost: Dictionary = summon_cost(kind, count)
+	return not cost.is_empty() and can_afford(cost)
+
+## Summons left until the guarantee (Legendary for "normal", Supreme for "star").
+func pity_left(kind: String) -> int:
+	return SummonRules.pity_left(kind, int(afk.pity.get(kind, 0)))
+
+## Spends the scrolls and adds `count` new level-1 pets to the roster (returned in order);
+## [] when the kind/count is wrong or the scrolls are short.
+func summon(kind: String, count: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not can_summon(kind, count):
+		return out
+	spend(summon_cost(kind, count))
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var res: Dictionary = SummonRules.roll(kind, count, int(afk.pity.get(kind, 0)), rng)
+	afk.pity[kind] = int(res["pity"])
+	afk.summons += count
+	for r in res["rars"]:
+		var p: Dictionary = make_summoned(int(r), rng)
+		roster.append(p)
+		out.append(p)
+	goals_state.summoned(self, out)
+	roster_changed.emit()
+	return out
+
+## A new level-1 pet of rarity 1..5 (not added to the roster).
+func make_summoned(rar: int, rng: RandomNumberGenerator) -> Dictionary:
+	var r: int = clampi(rar, 1, 5)
+	var uid: int = next_uid
+	next_uid += 1
+	var genes: Array[int] = SummonRules.genes(r, rng)
+	var p: Dictionary
+	if r >= 5:
+		p = _build_supreme(uid, SummonRules.pick_supreme(rng), genes, [])
+	else:
+		var pair: Array[int] = SummonRules.pick_pair(r, rng)
+		var muts: Array = []
+		if rng.randf() < SummonRules.mutation_chance(r):
+			muts.append(_pick_mut_id(_all_mut_ids()))
+		var cfg: Dictionary = {
+			"tier": r, "v": _pick_variant(false), "rar": r, "lvl": 1, "genes": genes, "muts": muts,
+		}
+		p = _build_hybrid(uid, pair[0], pair[1], cfg)
+	p["stars"] = AfkRules.start_stars(r)
+	p["pet_day"] = ""
+	return p
+
+# --- AFK: Поход (CampaignRules) ---
+
+func campaign_cleared() -> int:
+	return afk.cleared
+
+## The next stage to fight (the last one once everything is cleared).
+func campaign_next() -> int:
+	return mini(afk.cleared, CampaignRules.TOTAL - 1)
+
+func campaign_done() -> bool:
+	return afk.cleared >= CampaignRules.TOTAL
+
+## The stage's enemy team, boss last (default: the next stage). Same stage = same team.
+func campaign_enemies(stage: int = -1) -> Array:
+	var s: int = campaign_next() if stage < 0 else CampaignRules.clamp_stage(stage)
+	var out: Array = []
+	for spec: Dictionary in CampaignRules.enemy_specs(s):
+		out.append(build_enemy(spec))
+	return out
+
+## An enemy from CampaignRules.enemy_specs (its looks are seeded: the same spec, the same pet).
+func build_enemy(spec: Dictionary) -> Dictionary:
+	seed(int(spec.get("seed", 0)))
+	_wild_uid_seq -= 1
+	var p: Dictionary
+	var sup: String = str(spec.get("sup", ""))
+	if sup != "" and SUPREME_LEGENDS.has(sup):
+		p = _build_supreme(_wild_uid_seq, sup, spec["genes"], spec["muts"])
+	else:
+		var cfg: Dictionary = {
+			"tier": spec["tier"], "v": spec["v"], "rar": spec["rar"], "lvl": spec["lvl"],
+			"genes": spec["genes"], "muts": spec["muts"],
+		}
+		p = _build_hybrid(_wild_uid_seq, int(spec["e1"]), int(spec["e2"]), cfg)
+	randomize()
+	p["lvl"] = clampi(int(spec["lvl"]), 1, MAX_LVL)
+	p["boss"] = bool(spec.get("boss", false))
+	p["stars"] = AfkRules.start_stars(AfkRules.rarity_of(p))
+	return p
+
+## A finished Поход battle on the next stage. A win clears it: first-clear reward (resolved at the
+## new rates), the chest banks at the old rate. A loss changes nothing but the goals counters.
+## {"won", "stage", "label", "first_clear", "reward", "chapter_done", "next_label"} + goals data.
+func apply_stage_result(won: bool, summary: Dictionary = {}) -> Dictionary:
+	var stage: int = campaign_next()
+	var result: Dictionary = {
+		"won": won, "stage": stage, "label": CampaignRules.label(stage), "first_clear": false,
+		"reward": {}, "chapter_done": false,
+	}
+	if won and not campaign_done():
+		afk.clear_stage()
+		wins += 1
+		result["first_clear"] = true
+		result["reward"] = grant(CampaignRules.first_clear_reward(stage))
+		result["chapter_done"] = CampaignRules.index_in_chapter(stage) == CampaignRules.FINAL_INDEX
+	result["next_label"] = "" if campaign_done() else CampaignRules.label(campaign_next())
+	result.merge(goals_state.battle(self, won, summary, CampaignRules.ENEMY_COUNT, -1))
+	campaign_changed.emit()
+	return result
+
+# --- AFK: idle chest and fast loot ---
+
+## {"custard", "exp", "scroll", "crystal": whole amounts waiting, "minutes", "full"}.
+func chest_pending() -> Dictionary:
+	return afk.chest_pending()
+
+## Per hour: {"custard", "exp", "crystal", "scroll_minutes"}.
+func chest_rates() -> Dictionary:
+	return AfkRules.rates_per_hour(afk.cleared)
+
+## Empties the chest into the wallet; returns what was added ({} = nothing yet).
+func claim_chest() -> Dictionary:
+	var got: Dictionary = afk.claim_chest()
+	for id in got:
+		_add_currency(str(id), int(got[id]))
+	if not got.is_empty():
+		goals_state.record(self, "chest")
+	else:
+		save_game()
+	chest_changed.emit()
+	return got
+
+## {"free_left", "paid_left", "cost" (crystals; 0 free, -1 none left), "loot"}.
+func fast_loot_info() -> Dictionary:
+	return afk.fast_info()
+
+## Two hours of loot at once (free once a day, then crystals); {} when not possible.
+func fast_loot() -> Dictionary:
+	var crystals: int = afk.currency("crystal")
+	var loot: Dictionary = afk.use_fast()
+	if loot.is_empty():
+		return {}
+	if afk.currency("crystal") != crystals and not _suppress_signals:
+		currency_changed.emit("crystal", afk.currency("crystal"))
+	for id in loot:
+		_add_currency(str(id), int(loot[id]))
+	goals_state.record(self, "fast")
+	chest_changed.emit()
+	return loot
+
+## AFK start: three founders at level 1 in the team (Тинки-Винки, По, Дипси), the starting wallet,
+## an hour of loot in the chest and the tutorial from its first step.
 func new_game() -> void:
 	_suppress_signals = true
-	custard = 600
+	afk.start_new()
+	custard = int(AfkRules.START_WALLET["custard"])
 	roster.clear()
 	team.clear()
 	trials_done.clear()
@@ -526,10 +812,14 @@ func new_game() -> void:
 	wins = 0
 	bred = 0
 	life_state.pending_custard = 0
-	for f in FOUNDERS:
-		roster.append(make_founder_instance(f))
-	team = [roster[9]["uid"], roster[0]["uid"], roster[2]["uid"]]
-	lab_pair = [roster[9]["uid"], roster[8]["uid"]]
+	for e in START_FOUNDERS:
+		var f: Dictionary = make_founder_instance(FOUNDERS[e])
+		f["lvl"] = 1
+		f["stars"] = AfkRules.start_stars(int(f["rar"]))
+		roster.append(f)
+	for p: Dictionary in roster:
+		team.append(int(p["uid"]))
+	lab_pair = [roster[0]["uid"], roster[1]["uid"]]
 	goals_state = GoalsState.new()
 	goals_state.restore({}, roster)
 	tutorial_step = 0
@@ -537,13 +827,20 @@ func new_game() -> void:
 	# Direct new_game/reset calls are first launches for the shell's return dialogs too.
 	life_state.last_seen = 0
 	_suppress_signals = false
-	custard_changed.emit(custard)
+	_emit_all_currencies()
 	roster_changed.emit()
 	team_changed.emit()
 	lab_pair_changed.emit()
 	night_mode_changed.emit(night_mode)
 	goals_changed.emit()
 	tutorial_changed.emit()
+	campaign_changed.emit()
+	chest_changed.emit()
+
+func _emit_all_currencies() -> void:
+	custard_changed.emit(custard)
+	for id in AfkRules.CURRENCIES:
+		currency_changed.emit(id, currency(id))
 
 func reset_progress() -> void:
 	if FileAccess.file_exists(save_path):
@@ -796,11 +1093,12 @@ func calc_stats(p: Dictionary) -> Array:
 	var out := []
 	var lvl: int = int(p["lvl"])
 	var genes: Array = p["genes"]
+	var star_m: float = AfkRules.star_mult(p)
 	for k in range(5):
 		var b := (float(f1["base"][k]) + float(f2["base"][k])) * 0.5 * tier_m * vm
 		var base_v := int(floor((2.0 * b + float(genes[k])) * float(lvl) / 100.0))
 		var v := base_v + (lvl + 12 if k == 0 else 6)
-		out.append(int(round(v * mult[k])))
+		out.append(int(round(v * mult[k] * star_m)))
 	return out
 
 func xp_to_next(lvl: int) -> int:
@@ -808,12 +1106,18 @@ func xp_to_next(lvl: int) -> int:
 		return 0
 	return 20 + lvl * lvl * 2
 
+## Petting: the first time a day per pet gives exp to the wallet (HomeLife.pet_xp of the pet's next
+## level exp cost); returns the exp given (0 = already petted today).
 func pet(uid: int) -> int:
 	var p: Dictionary = get_by_uid(uid)
-	var xp: int = life_state.pet(p, xp_to_next(int(p.get("lvl", 1))), add_xp, save_game)
+	var lvl_cost: int = AfkRules.exp_cost(int(p.get("lvl", 1)))
+	var got: int = life_state.pet(p, lvl_cost, _grant_pet_exp, save_game)
 	if not p.is_empty():
 		goals_state.record(self, "pet")
-	return xp
+	return got
+
+func _grant_pet_exp(_p: Dictionary, amount: int) -> void:
+	_add_currency("exp", amount)
 
 func add_xp(p: Dictionary, amount: int) -> int:
 	if p.is_empty():
@@ -976,26 +1280,28 @@ func can_release(uid: int) -> bool:
 		return false
 	return not get_by_uid(uid).is_empty()
 
-func release_refund(p: Dictionary) -> int:
-	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
-	return int(RELEASE_REFUNDS[rar])
+## What releasing gives back: every exp and custard spent on its levels + crystals by rarity.
+func release_refund(p: Dictionary) -> Dictionary:
+	return AfkRules.release_refund(p)
 
-func release(uid: int) -> int:
+## Releases a pet (not in the team, not a favourite, not the last one); returns the refund that was
+## added to the wallet, {} when refused.
+func release(uid: int) -> Dictionary:
 	if not can_release(uid):
-		return 0
+		return {}
 	for i in range(roster.size()):
 		if int(roster[i]["uid"]) == uid:
-			var refund: int = release_refund(roster[i])
+			var refund: Dictionary = release_refund(roster[i])
 			roster.remove_at(i)
 			var old_lab: Array = lab_pair.duplicate()
 			lab_pair = _normalize_lab_pair(lab_pair, roster)
-			custard += refund
+			var got: Dictionary = grant(refund)
 			save_game()
 			roster_changed.emit()
 			if lab_pair != old_lab:
 				lab_pair_changed.emit()
-			return refund
-	return 0
+			return got
+	return {}
 
 func set_lab_slot(slot: int, uid: int) -> bool:
 	if (slot != 0 and slot != 1) or get_by_uid(uid).is_empty():
@@ -1458,15 +1764,15 @@ func trial_enemies(index: int) -> Array:
 
 func mutate_preview(p: Dictionary, lock_idx: int = -1) -> Dictionary:
 	var muts: Array = p.get("muts", [])
-	var can_afford: bool = custard >= MUTATE_COST
+	var can_afford: bool = currency(MUTATE_CURRENCY) >= MUTATE_COST
 	if muts.size() < 2:
 		return {
-			"cost": MUTATE_COST, "can_afford": can_afford,
+			"cost": MUTATE_COST, "currency": MUTATE_CURRENCY, "can_afford": can_afford,
 			"mode": "add", "keep": "", "replace": [],
 		}
 	if lock_idx == 0 or lock_idx == 1:
 		return {
-			"cost": MUTATE_COST, "can_afford": can_afford,
+			"cost": MUTATE_COST, "currency": MUTATE_CURRENCY, "can_afford": can_afford,
 			"mode": "reroll_one", "keep": str(muts[lock_idx]),
 			"replace": [str(muts[1 - lock_idx])],
 		}
@@ -1474,13 +1780,13 @@ func mutate_preview(p: Dictionary, lock_idx: int = -1) -> Dictionary:
 	for m_v in muts:
 		repl.append(str(m_v))
 	return {
-		"cost": MUTATE_COST, "can_afford": can_afford,
+		"cost": MUTATE_COST, "currency": MUTATE_CURRENCY, "can_afford": can_afford,
 		"mode": "reroll_both", "keep": "", "replace": repl,
 	}
 
 
 func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
-	if p.is_empty() or custard < MUTATE_COST:
+	if p.is_empty() or currency(MUTATE_CURRENCY) < MUTATE_COST:
 		return ""
 	var cur: Array = p.get("muts", [])
 	var pool: Array = []
@@ -1491,7 +1797,7 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 	if cur.size() < 2:
 		if pool.is_empty():
 			return ""
-		custard -= MUTATE_COST
+		_add_currency(MUTATE_CURRENCY, -MUTATE_COST)
 		var picked: String = _pick_mut_id(pool)
 		cur.append(picked)
 		p["muts"] = cur
@@ -1501,7 +1807,7 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 	if lock_idx == 0 or lock_idx == 1:
 		if pool.is_empty():
 			return ""
-		custard -= MUTATE_COST
+		_add_currency(MUTATE_CURRENCY, -MUTATE_COST)
 		var kept: String = str(cur[lock_idx])
 		var picked: String = _pick_mut_id(pool)
 		p["muts"] = [kept, picked] if lock_idx == 0 else [picked, kept]
@@ -1513,7 +1819,7 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 		src.clear()
 		for m in MUTATIONS:
 			src.append(str(m["id"]))
-	custard -= MUTATE_COST
+	_add_currency(MUTATE_CURRENCY, -MUTATE_COST)
 	var m1: String
 	var m2: String
 	if Season.featured_mutation(Season.current()) == "":
@@ -1528,6 +1834,27 @@ func mutate_existing(p: Dictionary, lock_idx: int = -1) -> String:
 	goals_state.record(self, "mutate", {}, p)
 	roster_changed.emit()
 	return str(get_mut(m1).get("n", ""))
+
+## A Supreme Legend pet of `key` at level 1 (its default mutations fill up to two).
+func _build_supreme(uid: int, key: String, genes: Array, muts: Array) -> Dictionary:
+	var sd: Dictionary = SUPREME_LEGENDS[key]
+	var parts: PackedStringArray = key.split("_")
+	var all_muts: Array = muts.duplicate()
+	for dm in sd["default_muts"]:
+		if not (dm in all_muts) and all_muts.size() < 2:
+			all_muts.append(dm)
+	return {
+		"uid": uid, "name": sd["name"], "e1": int(parts[0]), "e2": int(parts[1]), "tier": 4,
+		"v": _pick_variant(false), "rar": 5, "lvl": 1, "xp": 0, "genes": genes.duplicate(),
+		"fur": sd["fur"], "fur2": sd["fur2"], "hair": sd["hair"], "eye": sd["eye"],
+		"skin": sd["skin"], "ant": sd["ant"], "hat": sd["hat"], "spooky": sd["spooky"],
+		"tv": sd["tv"], "wings": sd["wings"], "ear_type": 2, "pat": 4, "art": sd["art"],
+		"supreme": true, "muts": all_muts, "pass": roll_passives(5, sd["mega"]),
+		"bio": sd["bio"], "show_art": false,
+	}
+
+func _all_mut_ids() -> Array:
+	return MUTATIONS.map(func(m: Dictionary) -> String: return str(m["id"]))
 
 func _build_hybrid(uid: int, lo: int, hi: int, cfg: Dictionary) -> Dictionary:
 	var tier: int = clampi(int(cfg["tier"]), 0, 4)
@@ -1699,6 +2026,7 @@ func _normalize_creature(p: Dictionary) -> Dictionary:
 	out["pat"] = int(out.get("pat", 0))
 	out["art"] = str(out.get("art", ""))
 	out["supreme"] = bool(out.get("supreme", false))
+	out["stars"] = AfkRules.stars_of(out)
 
 	var raw_muts = out.get("muts", [])
 	var muts: Array = []
@@ -1784,7 +2112,7 @@ func _migrate_save(d: Dictionary) -> Dictionary:
 
 func save_game() -> void:
 	var data := {
-		"version": SAVE_VERSION,
+		"version": SAVE_VERSION, "afk_version": AFK_VERSION, "afk": afk.to_dict(),
 		"custard": custard, "roster": roster, "team": team, "lab_pair": lab_pair,
 		"trials_done": trials_done, "pity_count": pity_count,
 		"next_uid": next_uid, "wins": wins, "bred": bred, "night_mode": night_mode,
@@ -1807,8 +2135,10 @@ func load_game() -> void:
 		new_game()
 		return
 	var parsed = JSON.parse_string(f.get_as_text())
+	# A save without "afk_version" is not an AFK save (the AFK version starts fresh).
 	var bad_save: bool = (
 		typeof(parsed) != TYPE_DICTIONARY
+		or not parsed.has("afk_version")
 		or not parsed.has("roster")
 		or not (parsed["roster"] is Array)
 		or parsed["roster"].is_empty()
@@ -1833,6 +2163,8 @@ func load_game() -> void:
 	night_mode = bool(data["night_mode"])
 	life_state.last_seen = int(data["last_seen"])
 	life_state.pending_custard = int(data["pending_custard"])
+	afk = AfkState.new()
+	afk.from_dict(GoalsCodec.object(data.get("afk")))
 	goals_state = GoalsState.new()
 	goals_state.restore(data.get("goals", {}), roster)
 	# A save without the key is an old player's save: no tutorial for them.
@@ -1844,7 +2176,7 @@ func load_game() -> void:
 			tut_step = int(raw_step)
 	tutorial_step = clampi(tut_step, 0, TutorialSteps.DONE)
 	_suppress_signals = false
-	custard_changed.emit(custard)
+	_emit_all_currencies()
 	roster_changed.emit()
 	team_changed.emit()
 	lab_pair_changed.emit()
@@ -1852,3 +2184,5 @@ func load_game() -> void:
 	day_phase_changed.emit(day_phase)
 	goals_changed.emit()
 	tutorial_changed.emit()
+	campaign_changed.emit()
+	chest_changed.emit()

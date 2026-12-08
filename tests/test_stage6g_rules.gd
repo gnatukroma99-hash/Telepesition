@@ -140,7 +140,8 @@ func test_season_wild_enemies_unchanged() -> void:
 
 func test_season_mutate_existing() -> void:
 	Season.month_override = 10
-	GameData.custard = 100000
+	GameData.grant({"crystal": 100000})
+	fill_roster()
 	var p: Dictionary = GameData.roster[3]
 	var pumpkin: int = 0
 	var n: int = 150
@@ -239,7 +240,7 @@ func test_quips_cooldown_and_rng() -> void:
 
 
 func test_tutorial_steps() -> void:
-	eq(TutorialSteps.count(), 4, "four steps")
+	eq(TutorialSteps.count(), 5, "five steps")
 	eq(TutorialSteps.DONE, TutorialSteps.count(), "DONE follows the last step")
 	var tabs: Array = []
 	for cfg in NavBar.TABS:
@@ -250,14 +251,17 @@ func test_tutorial_steps() -> void:
 		ids.append(str(s["id"]))
 		ok(str(s["tab"]) in tabs, "step %d tab exists" % i)
 		ok(str(s["title"]) != "" and str(s["text"]) != "", "step %d texts" % i)
-	eq(ids, ["team", "battle", "breed", "goal"], "spec order")
-	eq(TutorialSteps.header(1), "Шаг 2 из 4", "header")
-	eq(TutorialSteps.route_target(1, "home"), "tab_arena", "points at the Arena tab first")
-	eq(TutorialSteps.route_target(1, "arena"), "fight", "then at «В бой»")
-	eq(TutorialSteps.route_target(3, "lab"), "tab_supremes", "goal step tab")
+	eq(ids, ["battle", "chest", "summon", "level", "goal"], "AFK order")
+	eq(TutorialSteps.header(1), "Шаг 2 из 5", "header")
+	eq(TutorialSteps.route_target(0, "home"), "tab_arena", "points at the Поход tab first")
+	eq(TutorialSteps.route_target(0, "arena"), "fight", "then at «В бой»")
+	eq(TutorialSteps.route_target(1, "arena"), "chest", "the chest on the Поход screen")
+	eq(TutorialSteps.route_target(2, "arena"), "tab_lab", "the summon tab")
+	eq(TutorialSteps.route_target(2, "lab"), "summon", "then the x10 button")
+	eq(TutorialSteps.route_target(3, "home"), "level_up", "«Улучшить» on the home screen")
+	eq(TutorialSteps.route_target(4, "lab"), "tab_supremes", "goal step tab")
 	eq(TutorialSteps.route_target(9, "home"), "", "no target after the end")
-	ok(TutorialSteps.step(-1).is_empty() and TutorialSteps.step(4).is_empty(), "out of range")
-
+	ok(TutorialSteps.step(-1).is_empty() and TutorialSteps.step(5).is_empty(), "out of range")
 
 func test_coach_target_find() -> void:
 	var box := Control.new()
@@ -279,6 +283,7 @@ func test_coach_target_find() -> void:
 
 
 func test_favorites() -> void:
+	fill_roster()
 	var team_uids: Array = GameData.team.duplicate()
 	var pet: Dictionary = {}
 	for p in GameData.roster:
@@ -297,7 +302,7 @@ func test_favorites() -> void:
 	eq(hits[0], 1, "roster_changed once")
 	ok(GameData.is_favorite(uid), "favourite now")
 	ok(not GameData.can_release(uid), "favourites cannot be released")
-	eq(GameData.release(uid), 0, "release refuses a favourite")
+	eq(GameData.release(uid), {}, "release refuses a favourite")
 	ok(not GameData.get_by_uid(uid).is_empty(), "the favourite stays")
 	ok(not GameData.set_favorite(-5, true), "unknown uid")
 	ok(GameData.set_favorite(uid, false), "heart off")
@@ -305,6 +310,7 @@ func test_favorites() -> void:
 
 
 func test_favorites_come_first() -> void:
+	fill_roster()
 	var uids: Array = []
 	for p in GameData.roster:
 		uids.append(int(p["uid"]))
@@ -329,6 +335,7 @@ func test_favorites_come_first() -> void:
 
 
 func test_favorites_save_roundtrip() -> void:
+	fill_roster()
 	var uid: int = int(GameData.roster[5]["uid"])
 	GameData.set_favorite(uid, true)
 	GameData.save_game()

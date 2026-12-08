@@ -67,7 +67,7 @@ func refresh() -> void:
 	if claimed >= CollectionBook.MILESTONE_COUNT:
 		_next.text = "Все награды получены"
 	reward_line.visible = claimed < CollectionBook.MILESTONE_COUNT
-	reward_line.set_reward(int(reward["custard"]), int(reward["mutagen"]))
+	reward_line.set_reward(int(reward.get("custard", 0)), int(reward.get("mutagen", 0)))
 	claim_button.visible = GameData.milestones_ready() > 0
 	claim_button.disabled = not claim_button.visible
 	for i in _track.size():

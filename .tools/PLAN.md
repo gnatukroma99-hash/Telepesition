@@ -22,6 +22,23 @@
   bosses (R18 backdrops), AFK-6 polish + 1.0. References R01-R18: prompts in Downloads\telepuztopia_gacha\prompts_ref.txt
   (R01 + R04 done), user generates them in Gemini; copy finished ones to .tools/refs/afk/ for the agents.
   NEXT: user reviews the ТЗ / makes references; AFK-1 can start right away (needs no new art).
+- REFS (user 2026-12-08, Downloads\afk_referance, 33 Gemini pictures): renamed copies (1280 px) in .tools/refs/afk/
+  (R01-R10, R12-R18_glava_01..08 + plate_* clean plates; .tools/refs/.gdignore), full-size named originals in
+  Downloads\telepuztopia_gacha\originals. Missing: R11 (victory) and R18_glava_09..12 (user: «лимит закончился»).
+- AFK-1 «Idle-ядро» IN PROGRESS. Phase 1 (orchestrator) done: scripts/afk/{afk_rules,campaign_rules,summon_rules,
+  afk_state}.gd + GameData AFK API (wallet/levels/summon/Поход/chest/release; save user://afk_save.json with
+  "afk_version" 1 + "afk" block; a save without afk_version = fresh AFK game), goals rules reworked (DailyQuests AFK pool,
+  raw rewards with "loot_min", Achievements 35 with reward dicts, CollectionBook milestones in crystals/scrolls,
+  GoalsState.summoned, GoalsBook.begin_reveal), TutorialSteps 5 AFK steps + IntroFlow watchers, mutate costs 30
+  crystals, CurrencyRow widget (ui/currency_row.gd), icons exp/scroll/star_scroll/crystal/chest, assets/afk/chapters/
+  ch01-08.jpg + assets/afk/summon/{lab_room,rune_circle}.jpg (lossy import), nav labels «Призыв» (id lab) / «Поход»
+  (id arena) — tab ids kept on purpose (≈200 references; rename with the AFK-3 navigation). Balance by simulation
+  (tests/test_afk_balance.gd, 5 seeds, 4 visits/day): ch4 on day 2-4, ch6 day 4-8, worst stall before 5-1 ≤ 24 h;
+  AFK-1 tops out around ch7-8 because of the 4★ level cap 80 (stars come in AFK-2). Old tests fixed (team, signals,
+  save, stage3 data, 6v rules/goals, 6g rules); test_xp + test_balance deleted. Contract: .tools/afk1_contract.md
+  (agents P Поход+battle+chest, S summon+legends, E economy+goals UI). Phase 3 (orchestrator): main.gd return flow ->
+  ChestDialog, delete breeding/trials/mutagen/xp code + dead files, rewrite test_stage6g_intro + the integration smokes
+  (smoke_2/3/4/8/9/10/12/19), full check, audit, merge into afk, APK telepuztopia-afk-0.1-<code>.apk.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.

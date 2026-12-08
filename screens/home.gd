@@ -231,7 +231,7 @@ func open_release_dialog(p: Dictionary) -> void:
 		return
 	_close_all_overlays()
 	_pending_release_uid = uid
-	var refund: int = GameData.release_refund(p)
+	var refund: int = int(GameData.release_refund(p).get("custard", 0))
 	_release_dialog.title = "Отпустить персонажа"
 	_release_dialog.dialog_text = (
 		"%s уйдёт из Супердома. Вернётся %d пузи-крема."
@@ -669,7 +669,7 @@ func _on_release_confirmed() -> void:
 		if is_instance_valid(_hero_panel)
 		else get_viewport_rect().size * 0.5
 	)
-	var got: int = GameData.release(uid)
+	var got: int = int(GameData.release(uid).get("custard", 0))
 	if got > 0:
 		UiFx.fly_custard(origin, got)
 		if is_instance_valid(fx):

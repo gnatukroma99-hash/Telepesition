@@ -29,7 +29,7 @@ func views() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for q in quests:
 		var view: Dictionary = q.duplicate(true)
-		view.merge(DailyQuests.reward(q), true)
+		view["reward"] = DailyQuests.reward(q)
 		view["text"] = DailyQuests.text(q)
 		view["done"] = DailyQuests.is_complete(q)
 		out.append(view)

@@ -59,7 +59,7 @@ func bind(index: int, quest: Dictionary) -> void:
 	progress_bar.value = current
 	_count.text = "%d / %d" % [current, goal]
 	var reward: Dictionary = DailyQuests.reward(quest)
-	reward_line.set_reward(int(reward["custard"]), int(reward["mutagen"]))
+	reward_line.set_reward(int(reward.get("custard", 0)), int(reward.get("mutagen", 0)))
 	claim_button.visible = ready
 	claim_button.disabled = not ready
 	_check.visible = claimed

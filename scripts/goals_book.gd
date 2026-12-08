@@ -6,8 +6,13 @@ var seen: Dictionary = {}
 var tiers: Dictionary = {}
 var supremes: Dictionary = {}
 var claimed: int = 0
-var _last_uid: int = 0
-var _discovery: Dictionary = {}
+## uid -> discovery of the pets revealed since the last begin_reveal() (one breed or one summon).
+var _discoveries: Dictionary = {}
+
+
+## Starts a new reveal (a summon of 1 or 10): earlier discoveries are forgotten.
+func begin_reveal() -> void:
+	_discoveries.clear()
 
 
 func record(p: Dictionary, reveal: bool = false) -> void:
@@ -31,18 +36,18 @@ func record(p: Dictionary, reveal: bool = false) -> void:
 		tiers[key] = maxi(before, tier)
 		if bool(p.get("supreme", false)) and CollectionBook.has_supreme(key):
 			supremes[key] = true
-	if reveal:
-		_last_uid = int(p.get("uid", 0))
-		_discovery = {}
-		if before < 0 or tier > before or not muts.is_empty() or variant:
-			_discovery = {
-				"combo": before < 0, "tier": before >= 0 and tier > before,
-				"muts": muts, "variant": variant,
-			}
+	if reveal and (before < 0 or tier > before or not muts.is_empty() or variant):
+		_discoveries[int(p.get("uid", 0))] = {
+			"combo": before < 0, "tier": before >= 0 and tier > before,
+			"muts": muts, "variant": variant,
+		}
 
 
+## What a pet of the latest reveal discovered ({} = nothing new or not in the latest reveal).
 func discovery_of(uid: int) -> Dictionary:
-	return _discovery.duplicate(true) if uid == _last_uid and uid > 0 else {}
+	if uid <= 0:
+		return {}
+	return (_discoveries.get(uid, {}) as Dictionary).duplicate(true)
 
 
 func ready() -> int:
@@ -81,8 +86,7 @@ func from_dict(raw: Dictionary) -> void:
 	seen.clear()
 	tiers.clear()
 	supremes.clear()
-	_last_uid = 0
-	_discovery = {}
+	_discoveries.clear()
 	var allowed: Array[String] = CollectionBook.all_entries()
 	for entry in GoalsCodec.array(raw.get("seen")):
 		if entry is String and entry in allowed:

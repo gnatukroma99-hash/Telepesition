@@ -6,8 +6,8 @@ signal tab_selected(tab: String)
 
 const TABS: Array[Dictionary] = [
 	{"id": "home", "icon": "tab_home", "full": "Супердом", "short": "Дом"},
-	{"id": "lab", "icon": "tab_lab", "full": "Лаборатория", "short": "Лаба"},
-	{"id": "arena", "icon": "tab_arena", "full": "Арена", "short": "Арена"},
+	{"id": "lab", "icon": "scroll", "full": "Призыв", "short": "Призыв"},
+	{"id": "arena", "icon": "flag", "full": "Поход", "short": "Поход"},
 	{"id": "supremes", "icon": "tab_legends", "full": "Высш. леги", "short": "Леги"},
 	{"id": "goals", "icon": "tab_goals", "full": "Цели", "short": "Цели"},
 ]

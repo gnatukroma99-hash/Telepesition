@@ -51,14 +51,29 @@ func use_dose(mutagen: bool) -> void:
 
 func record(game: Node, kind: String, data: Dictionary = {}, p: Dictionary = {}) -> void:
 	_refresh(game)
+	if kind == "breed":
+		book.begin_reveal()
 	if kind == "breed" or kind == "mutate":
 		book.record(p, kind == "breed")
 	if kind == "breed":
-		_increment("legends", 1 if int(p.get("rar", 1)) >= 4 else 0)
-		_increment("supremes", 1 if bool(p.get("supreme", false)) else 0)
+		_count_pet(p)
 	elif kind == "pet":
 		_increment("pets", 1)
+	elif kind == "chest":
+		_increment("chests", 1)
 	_increment("quests_done", daily.event(kind, data))
+	publish(game)
+
+
+## New pets from one summon: Pedia discoveries (GameData.discovery_of(uid) for each of them),
+## legend counters and the «Призови» quest; publishes once.
+func summoned(game: Node, pets: Array[Dictionary]) -> void:
+	_refresh(game)
+	book.begin_reveal()
+	for p in pets:
+		book.record(p, true)
+		_count_pet(p)
+	_increment("quests_done", daily.event("summon", {"count": pets.size()}))
 	publish(game)
 
 
@@ -82,8 +97,6 @@ func battle(game: Node, won: bool, summary: Dictionary, enemy_count: int, trial:
 		if won:
 			_increment("flawless_wins", 1 if flags[1] else 0)
 			_increment("three_star_wins", 1 if stars == BattleStars.MAX_STARS else 0)
-			var solo: bool = int(data.get("pl_count", 0)) == 1 and int(data["en_count"]) >= 3
-			_increment("solo_wins", 1 if solo else 0)
 		_increment("quests_done", daily.event("battle", data))
 	else:
 		# Old callers know only the win: no inferred flawless win, KO, crit or quest stars.
@@ -101,21 +114,25 @@ func battle(game: Node, won: bool, summary: Dictionary, enemy_count: int, trial:
 	}
 
 
+## Claims a quest, the login gift or a Pedia milestone; returns what was added to the wallet
+## ({} = nothing to claim; the gift also has "day").
 func claim(game: Node, kind: String, index: int = -1) -> Dictionary:
 	var rolled: bool = _refresh(game)
-	var reward: Dictionary = {}
+	var raw: Dictionary = {}
 	match kind:
-		"quest": reward = daily.claim_quest(index)
+		"quest": raw = daily.claim_quest(index)
 		"gift":
-			reward = daily.claim_gift()
+			raw = daily.claim_gift()
 			_gift_notice_pending = false
-		"milestone": reward = book.claim()
-	if not reward.is_empty():
-		mutagen_doses += int(reward.get("mutagen", 0))
-		game.custard += int(reward.get("custard", 0))
-	if not reward.is_empty() or rolled or _needs_check:
+		"milestone": raw = book.claim()
+	var got: Dictionary = {}
+	if not raw.is_empty():
+		got = game.grant(raw)
+		if raw.has("day"):
+			got["day"] = int(raw["day"])
+	if not raw.is_empty() or rolled or _needs_check:
 		publish(game)
-	return reward
+	return got
 
 
 func currency_changed(game: Node) -> void:
@@ -133,14 +150,13 @@ func achievement_stats(game: Node) -> Dictionary:
 	for key in Achievements.STAT_KEYS:
 		out[key] = int(counters.get(key, 0))
 	out.merge(book.stats(), true)
-	out["bred"] = maxi(0, int(game.bred))
+	var afk: AfkState = game.afk
+	out["summons"] = afk.summons
+	out["stages"] = afk.cleared
+	out["chapters"] = floori(float(afk.cleared) / float(CampaignRules.PER_CHAPTER))
 	out["wins"] = maxi(0, int(game.wins))
 	out["custard"] = maxi(0, int(game.custard))
-	out["trials"] = game.trials_done.size()
-	out["trial_stars"] = 0
 	out["best_login_streak"] = daily.best_streak
-	for stars in best_stars:
-		out["trial_stars"] += stars
 	for p: Dictionary in game.roster:
 		out["max_lvl"] = maxi(int(out["max_lvl"]), int(p.get("lvl", 1)))
 	return out
@@ -155,7 +171,7 @@ func publish(game: Node) -> void:
 	while not ids.is_empty():
 		for id in ids:
 			unlocked.append(id)
-			game.custard += int(Achievements.by_id(id)["custard"])
+			game.grant(Achievements.reward(id))
 			game.achievement_unlocked.emit(id)
 		ids = Achievements.newly_unlocked(achievement_stats(game), unlocked)
 	_awarding = false
@@ -204,3 +220,8 @@ func _refresh(game: Node) -> bool:
 
 func _increment(key: String, amount: int) -> void:
 	counters[key] = int(counters.get(key, 0)) + amount
+
+
+func _count_pet(p: Dictionary) -> void:
+	_increment("legends", 1 if int(p.get("rar", 1)) >= 4 else 0)
+	_increment("supremes", 1 if bool(p.get("supreme", false)) else 0)

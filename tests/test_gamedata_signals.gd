@@ -75,28 +75,30 @@ func test_custard_and_night_setters() -> void:
 	_disconnect_all()
 
 
-func test_breed_release_mutate_emit() -> void:
+func test_summon_release_mutate_emit() -> void:
 	_connect_all()
-	var a: Dictionary = GameData.roster[0]
-	var b: Dictionary = GameData.roster[1]
-	var child: Dictionary = GameData.breed(a, b, false)
-	ok(not child.is_empty(), "breed succeeded")
-	ok(_custard_events.size() >= 1, "breed emits custard_changed")
-	eq(_roster_count, 1, "breed emits roster_changed")
+	var pets: Array[Dictionary] = GameData.summon("normal", 1)
+	ok(not pets.is_empty(), "summon succeeded")
+	eq(_roster_count, 1, "summon emits roster_changed")
+	var child: Dictionary = pets[0]
 
 	_clear_counts()
+	GameData.grant({"crystal": GameData.MUTATE_COST})
 	var mn: String = GameData.mutate_existing(child)
 	ok(mn != "", "mutate_existing succeeded")
-	ok(_custard_events.size() >= 1, "mutate_existing emits custard_changed")
 	eq(_roster_count, 1, "mutate_existing emits roster_changed")
 
 	_clear_counts()
-	var refund: int = GameData.release(int(child["uid"]))
-	ok(refund > 0, "release succeeded")
+	GameData.grant({"exp": 5000, "custard": 5000})
+	_clear_counts()
+	GameData.level_up(int(child["uid"]), 3)
+	ok(_custard_events.size() >= 1, "level_up spends custard (custard_changed)")
+	_clear_counts()
+	var refund: Dictionary = GameData.release(int(child["uid"]))
+	ok(not refund.is_empty(), "release succeeded")
 	ok(_custard_events.size() >= 1, "release emits custard_changed")
 	eq(_roster_count, 1, "release emits roster_changed")
 	_disconnect_all()
-
 
 func test_team_mutators_emit() -> void:
 	_connect_all()
@@ -118,15 +120,18 @@ func test_team_mutators_emit() -> void:
 	_disconnect_all()
 
 
-func test_apply_battle_result_emits() -> void:
+func test_apply_stage_result_emits() -> void:
 	_connect_all()
-	var uids: Array = [int(GameData.team[0])]
-	var res: Dictionary = GameData.apply_battle_result(true, uids, [12, 12], -1)
-	ok(int(res["custard"]) > 0, "battle paid custard")
-	ok(_custard_events.size() >= 1, "apply_battle_result emits custard_changed")
-	eq(_roster_count, 1, "apply_battle_result emits roster_changed")
+	var campaign: Array = [0]
+	var cb: Callable = func() -> void: campaign[0] += 1
+	GameData.campaign_changed.connect(cb)
+	var res: Dictionary = GameData.apply_stage_result(true, {})
+	ok(bool(res["first_clear"]), "stage cleared")
+	ok(int(res["reward"].get("custard", 0)) > 0, "the first clear pays custard")
+	ok(_custard_events.size() >= 1, "apply_stage_result emits custard_changed")
+	eq(int(campaign[0]), 1, "apply_stage_result emits campaign_changed")
+	GameData.campaign_changed.disconnect(cb)
 	_disconnect_all()
-
 
 func test_new_game_and_load_game_emit() -> void:
 	_connect_all()
@@ -148,22 +153,20 @@ func test_new_game_and_load_game_emit() -> void:
 func test_reset_progress_resets_and_emits_all() -> void:
 	GameData.custard = 999
 	GameData.wins = 7
-	GameData.bred = 4
-	GameData.trials_done = [0, 1]
-	GameData.pity_count = 12
-	GameData.breed(GameData.roster[0], GameData.roster[1], false)
+	GameData.summon("normal", 10)
+	GameData.apply_stage_result(true, {})
 	var roster_before: int = GameData.roster.size()
-	ok(roster_before > GameData.FOUNDERS.size(), "progress modified before reset")
+	ok(roster_before > GameData.START_FOUNDERS.size(), "progress modified before reset")
 
 	_connect_all()
 	GameData.reset_progress()
-	eq(GameData.custard, 600, "reset_progress restores custard")
-	eq(GameData.roster.size(), GameData.FOUNDERS.size(), "reset_progress restores founders roster")
+	eq(GameData.custard, int(AfkRules.START_WALLET["custard"]), "reset_progress restores custard")
+	eq(GameData.roster.size(), GameData.START_FOUNDERS.size(), "reset_progress: starting roster")
 	eq(GameData.team.size(), GameData.TEAM_SIZE, "reset_progress restores default team")
 	eq(GameData.wins, 0, "reset_progress clears wins")
-	eq(GameData.bred, 0, "reset_progress clears bred")
-	eq(GameData.trials_done.size(), 0, "reset_progress clears trials_done")
-	eq(GameData.pity_count, 0, "reset_progress clears pity_count")
+	eq(GameData.campaign_cleared(), 0, "reset_progress clears the Поход")
+	eq(GameData.afk.summons, 0, "reset_progress clears summons")
+	eq(GameData.currency("scroll"), int(AfkRules.START_WALLET["scroll"]), "starting scrolls")
 	ok(FileAccess.file_exists(GameData.save_path), "reset_progress writes fresh save")
 
 	eq(_custard_events.size(), 1, "reset_progress emits custard_changed")

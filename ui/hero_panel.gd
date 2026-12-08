@@ -212,7 +212,7 @@ func update_team_and_release(p: Dictionary) -> void:
 		_team_btn.tooltip_text = "Добавить персонажа в боевую команду"
 
 	if GameData.can_release(p_uid):
-		var refund: int = GameData.release_refund(p)
+		var refund: int = int(GameData.release_refund(p).get("custard", 0))
 		_release_btn.disabled = false
 		_release_btn.text = "Отпустить (+%d)" % refund
 		_release_btn.tooltip_text = "Отпустить персонажа и вернуть %d пузи-крема" % refund

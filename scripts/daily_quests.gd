@@ -1,44 +1,43 @@
 class_name DailyQuests
 extends RefCounted
-## Stage 6В shared rules (orchestrator): three daily quests from a pool and the login-streak gift.
-## Pure functions; the state (today's quests, the streak) lives in GoalsState. A day's quests are
-## picked once, deterministically from the local day key and the team's elements, then stored.
-## Practice battles never count.
+## Shared rules (orchestrator; stage 6В, AFK-1 pool): three daily quests from a pool and the
+## login-streak gift. Pure functions; the state (today's quests, the streak) lives in GoalsState.
+## A day's quests are picked once, deterministically from the local day key and the team's
+## elements, then stored. Only Поход battles count (practice never does), won or lost, so a quest
+## never needs progress the player cannot make. Rewards are raw (AfkRules.resolve: "loot_min" =
+## minutes of chest loot at the current rates).
 
 const PER_DAY: int = 3
 ## At most this many quests of one group per day.
 const MAX_PER_GROUP: int = 2
-## kind -> goal, reward and group. Rewards are custard plus free mutagen doses.
+## kind -> goal, raw reward and group.
 const POOL: Dictionary = {
-	"win": {"goal": 3, "custard": 50, "mutagen": 0, "group": "battle"},
-	"win_element": {"goal": 1, "custard": 60, "mutagen": 1, "group": "battle"},
-	"flawless": {"goal": 1, "custard": 70, "mutagen": 1, "group": "battle"},
-	"stars": {"goal": 6, "custard": 60, "mutagen": 1, "group": "battle"},
-	"crit": {"goal": 3, "custard": 50, "mutagen": 0, "group": "battle"},
-	"breed": {"goal": 2, "custard": 40, "mutagen": 1, "group": "lab"},
-	"breed_mutagen": {"goal": 1, "custard": 50, "mutagen": 1, "group": "lab"},
-	"mutate": {"goal": 1, "custard": 60, "mutagen": 0, "group": "lab"},
-	"pet": {"goal": 5, "custard": 40, "mutagen": 0, "group": "home"},
-	"level_up": {"goal": 1, "custard": 50, "mutagen": 0, "group": "home"},
+	"battle": {"goal": 3, "reward": {"loot_min": 30, "crystal": 20}, "group": "campaign"},
+	"win_element": {"goal": 1, "reward": {"loot_min": 30, "crystal": 20}, "group": "campaign"},
+	"crit": {"goal": 3, "reward": {"loot_min": 30, "crystal": 20}, "group": "campaign"},
+	"chest": {"goal": 1, "reward": {"loot_min": 20, "crystal": 20}, "group": "idle"},
+	"fast": {"goal": 1, "reward": {"crystal": 40}, "group": "idle"},
+	"summon": {"goal": 2, "reward": {"loot_min": 20, "crystal": 50}, "group": "summon"},
+	"level_up": {"goal": 5, "reward": {"loot_min": 40, "crystal": 10}, "group": "home"},
+	"pet": {"goal": 3, "reward": {"loot_min": 20, "crystal": 10}, "group": "home"},
 }
 ## Fixed order for the deterministic shuffle (Dictionary order must not matter).
 const KINDS: Array[String] = [
-	"win", "win_element", "flawless", "stars", "crit",
-	"breed", "breed_mutagen", "mutate", "pet", "level_up",
+	"battle", "win_element", "crit", "chest", "fast", "summon", "level_up", "pet",
 ]
 ## «навыком Тени»: element names (GameData.ELEMENTS order) in the instrumental phrase.
 const ELEMENT_GEN: Array[String] = [
 	"Пламени", "Воды", "Флоры", "Молнии", "Льда", "Ветра", "Земли", "Света", "Тени", "Космоса",
 ]
-## Login streak: day n of the streak gets STREAK_GIFTS[(n - 1) % 7], growing to a big 7th day.
+## Login streak: day n of the streak gets STREAK_GIFTS[(n - 1) % 7] (raw), growing to a big 7th day.
 const STREAK_GIFTS: Array[Dictionary] = [
-	{"custard": 30, "mutagen": 0},
-	{"custard": 40, "mutagen": 0},
-	{"custard": 50, "mutagen": 1},
-	{"custard": 60, "mutagen": 0},
-	{"custard": 80, "mutagen": 1},
-	{"custard": 100, "mutagen": 1},
-	{"custard": 150, "mutagen": 2},
+	{"crystal": 50},
+	{"scroll": 1},
+	{"loot_min": 60, "crystal": 80},
+	{"scroll": 1, "crystal": 50},
+	{"loot_min": 120, "crystal": 100},
+	{"scroll": 2},
+	{"scroll": 3, "star_scroll": 1},
 ]
 
 
@@ -74,8 +73,8 @@ static func generate(day_key: String, team_elements: Array[int]) -> Array[Dictio
 
 
 ## Adds an event to the quests (changes them in place) and returns the indices that became complete.
-## Events: "battle" (a BattleTally summary + "stars"), "breed" ({"mutagen": bool}), "mutate", "pet",
-## "level_up" ({} or {"levels": n}).
+## Events: "battle" (a BattleTally summary + "won"), "chest", "fast", "summon" ({"count": n}),
+## "level_up" ({} or {"levels": n}), "pet".
 static func add_event(quests: Array, event: String, data: Dictionary) -> Array[int]:
 	var done_now: Array[int] = []
 	for i in quests.size():
@@ -101,37 +100,34 @@ static func can_claim(q: Dictionary) -> bool:
 	return is_complete(q) and not bool(q.get("claimed", false))
 
 
+## The raw reward of a quest (AfkRules.resolve turns it into currencies).
 static func reward(q: Dictionary) -> Dictionary:
 	var cfg: Dictionary = POOL.get(str(q.get("kind", "")), {})
-	return {"custard": int(cfg.get("custard", 0)), "mutagen": int(cfg.get("mutagen", 0))}
+	return (cfg.get("reward", {}) as Dictionary).duplicate()
 
 
-## The quest line shown to the player, e.g. «Выведи 2 гибрида», «Победи соперника навыком Тени».
+## The quest line shown to the player, e.g. «Проведи 3 боя в Походе», «Призови 2 питомцев».
 static func text(q: Dictionary) -> String:
 	var goal: int = int(q.get("goal", 1))
 	var out: String = ""
 	match str(q.get("kind", "")):
-		"win":
-			out = "Победи в %d %s" % [goal, RuPlural.pick(goal, "бою", "боях", "боях")]
+		"battle":
+			out = "Проведи %d %s в Походе" % [goal, RuPlural.pick(goal, "бой", "боя", "боёв")]
 		"win_element":
 			var el: int = clampi(int(q.get("el", 0)), 0, ELEMENT_GEN.size() - 1)
 			out = "Победи соперника навыком " + ELEMENT_GEN[el]
-		"flawless":
-			out = "Победи, не потеряв ни одного бойца"
-		"stars":
-			out = "Собери в боях " + RuPlural.count(goal, "звезду", "звезды", "звёзд")
 		"crit":
 			out = "Нанеси " + RuPlural.count(goal, "крит", "крита", "критов")
-		"breed":
-			out = "Выведи " + RuPlural.count(goal, "гибрида", "гибрида", "гибридов")
-		"breed_mutagen":
-			out = "Скрести питомцев с мутагеном"
-		"mutate":
-			out = "Добавь или измени мутацию питомцу"
+		"chest":
+			out = "Забери добычу из сундука"
+		"fast":
+			out = "Сходи в быстрый поход"
+		"summon":
+			out = "Призови " + RuPlural.count(goal, "питомца", "питомцев", "питомцев")
+		"level_up":
+			out = "Повысь уровень питомцам " + RuPlural.count(goal, "раз", "раза", "раз")
 		"pet":
 			out = "Погладь питомцев " + RuPlural.count(goal, "раз", "раза", "раз")
-		"level_up":
-			out = "Повысь уровень любому питомцу"
 	return out
 
 
@@ -166,25 +162,16 @@ static func previous_day(day_key: String) -> String:
 
 static func _increment(q: Dictionary, event: String, data: Dictionary) -> int:
 	var kind: String = str(q.get("kind", ""))
-	var won: bool = bool(data.get("won", false))
 	var inc: int = 0
 	match [event, kind]:
-		["battle", "win"]:
-			inc = 1 if won else 0
-		["battle", "flawless"]:
-			inc = 1 if won and int(data.get("pl_lost", 0)) <= 0 else 0
-		["battle", "stars"]:
-			inc = int(data.get("stars", 0))
+		["battle", "battle"], ["chest", "chest"], ["fast", "fast"], ["pet", "pet"]:
+			inc = 1
 		["battle", "crit"]:
 			inc = int(data.get("crits", 0))
 		["battle", "win_element"]:
 			inc = (data.get("ko_elements", []) as Array).count(int(q.get("el", -1)))
-		["breed", "breed"]:
-			inc = 1
-		["breed", "breed_mutagen"]:
-			inc = 1 if bool(data.get("mutagen", false)) else 0
-		["mutate", "mutate"], ["pet", "pet"]:
-			inc = 1
+		["summon", "summon"]:
+			inc = maxi(1, int(data.get("count", 1)))
 		["level_up", "level_up"]:
 			inc = maxi(1, int(data.get("levels", 1)))
 	return inc

@@ -13,8 +13,8 @@ const VARIANT_COUNT: int = 7
 const TOTAL: int = 72
 const MILESTONE_EVERY: int = 10
 const MILESTONE_COUNT: int = 7
-## Milestone i (1-7, at 10, 20 ... 70 discoveries): custard i * this, mutagen 1 (2 from the 4th).
-const MILESTONE_CUSTARD_STEP: int = 60
+## Milestone i (1-7, at 10, 20 ... 70 discoveries): crystals i * this (see milestone_reward).
+const MILESTONE_CRYSTAL_STEP: int = 40
 const MAX_TIER: int = 4
 
 
@@ -96,11 +96,13 @@ static func milestones_reached(discovered: int) -> int:
 	return clampi(floori(float(discovered) / float(MILESTONE_EVERY)), 0, MILESTONE_COUNT)
 
 
-## Reward of milestone i (1-7): {"custard": int, "mutagen": int, "at": discoveries needed}.
+## Raw reward of milestone i (1-7) + "at" (discoveries needed): crystals growing with i, a summon
+## scroll on even milestones, a star scroll for the last one (AfkRules.resolve drops "at").
 static func milestone_reward(i: int) -> Dictionary:
 	var n: int = clampi(i, 1, MILESTONE_COUNT)
-	return {
-		"custard": MILESTONE_CUSTARD_STEP * n,
-		"mutagen": 1 if n < 4 else 2,
-		"at": MILESTONE_EVERY * n,
-	}
+	var out: Dictionary = {"crystal": MILESTONE_CRYSTAL_STEP * n, "at": MILESTONE_EVERY * n}
+	if n % 2 == 0:
+		out["scroll"] = 1
+	if n == MILESTONE_COUNT:
+		out["star_scroll"] = 1
+	return out

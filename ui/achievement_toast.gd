@@ -86,7 +86,7 @@ func _flush() -> void:
 	if _pending.size() >= 3:
 		var total: int = 0
 		for id in _pending:
-			total += int(Achievements.by_id(id)["custard"])
+			total += int(Achievements.by_id(id).get("custard", 0))
 		_queue.append({"count": _pending.size(), "custard": total, "icon": "trophy"})
 	else:
 		for id in _pending:

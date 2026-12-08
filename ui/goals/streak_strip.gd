@@ -70,7 +70,7 @@ func _apply() -> void:
 		_labels[i].theme_type_variation = &"GoldLabel" if current else &"DimLabel"
 		_checks[i].visible = claimed
 		var reward: Dictionary = DailyQuests.gift_for(i + 1)
-		_rewards[i].set_reward(int(reward["custard"]), int(reward["mutagen"]))
+		_rewards[i].set_reward(int(reward.get("custard", 0)), int(reward.get("mutagen", 0)))
 		_rewards[i].set_compact(_compact)
 		_days[i].tooltip_text = "Сегодня" if current else "День %d" % (week + i)
 		# The reward theme's soft shadow gives today a static, inexpensive glow.

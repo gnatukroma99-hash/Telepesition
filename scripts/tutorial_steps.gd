@@ -1,35 +1,42 @@
 class_name TutorialSteps
 extends RefCounted
-## The first-launch tutorial: four steps, each pointing at one control (tagged with CoachTarget).
-## While the step's tab is not open, the finger points at that tab's button instead.
-## GameData.tutorial_step keeps the progress (DONE = finished or skipped).
+## The first-launch tutorial (AFK-1): five steps, each pointing at one control (tagged with
+## CoachTarget). While the step's tab is not open, the finger points at that tab's button instead.
+## GameData.tutorial_step keeps the progress (DONE = finished or skipped). IntroFlow advances the
+## steps: a Поход battle starts, the chest is claimed, a summon happens, a pet levels up, the
+## Supreme Legend card opens.
 
-const DONE: int = 4
+const DONE: int = 5
 const SKIP_TEXT: String = "Пропустить обучение"
 const STEPS: Array[Dictionary] = [
 	{
-		"id": "team", "tab": "home", "target": "team", "button": "Дальше",
-		"title": "Твоя команда",
-		"text": "Эти трое выходят в бой по очереди. Нажми на питомца в списке ниже, "
-			+ "чтобы рассмотреть его или поставить в команду.",
-	},
-	{
 		"id": "battle", "tab": "arena", "target": "fight", "button": "",
-		"title": "Первый бой",
-		"text": "Пора проверить команду! Открой Арену и нажми «В бой», "
-			+ "а в бою выбирай навык на каждый ход.",
+		"title": "Первый поход",
+		"text": "Открой Поход и нажми «В бой». Питомцы сражаются сами, "
+			+ "а бой можно ускорить.",
 	},
 	{
-		"id": "breed", "tab": "lab", "target": "breed", "button": "",
-		"title": "Первое скрещивание",
-		"text": "Два питомца дают нового гибрида со стихиями родителей. "
-			+ "Открой Лабораторию и нажми «Скрестить».",
+		"id": "chest", "tab": "arena", "target": "chest", "button": "",
+		"title": "Сундук с добычей",
+		"text": "Пока ты в походе или отдыхаешь, сундук копит пузи-крем, опыт и свитки. "
+			+ "Нажми на него и забери добычу.",
+	},
+	{
+		"id": "summon", "tab": "lab", "target": "summon", "button": "",
+		"title": "Призыв",
+		"text": "Свитки призывают новых питомцев. Призови десять сразу: "
+			+ "среди них точно будет Эпический.",
+	},
+	{
+		"id": "level", "tab": "home", "target": "level_up", "button": "",
+		"title": "Улучшение",
+		"text": "Опыт и пузи-крем поднимают уровень. Выбери питомца и нажми «Улучшить».",
 	},
 	{
 		"id": "goal", "tab": "supremes", "target": "legends", "button": "Понятно",
 		"title": "Главная цель",
-		"text": "Собери Высших лег, самых сильных Телепузиков. У каждой свой рецепт: "
-			+ "две стихии и нужная ступень. Нажми на карточку, чтобы его увидеть.",
+		"text": "Собери Высших лег: они редко выпадают в призыве и охраняют главы Похода. "
+			+ "Нажми на карточку, чтобы узнать больше.",
 	},
 ]
 
@@ -44,7 +51,7 @@ static func step(i: int) -> Dictionary:
 	return STEPS[i]
 
 
-## «Шаг 2 из 4».
+## «Шаг 2 из 5».
 static func header(i: int) -> String:
 	return "Шаг %d из %d" % [clampi(i + 1, 1, STEPS.size()), STEPS.size()]
 

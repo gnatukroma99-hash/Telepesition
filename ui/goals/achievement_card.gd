@@ -46,5 +46,5 @@ func bind(achievement: Dictionary, stats: Dictionary, is_unlocked: bool) -> void
 	progress_bar.max_value = progress[1]
 	progress_bar.value = progress[1] if unlocked else progress[0]
 	_count.text = "%d / %d" % [int(progress_bar.value), progress[1]]
-	_reward.set_reward(int(achievement["custard"]), 0)
+	_reward.set_reward(int(achievement.get("custard", 0)), 0)
 	tooltip_text = "Награда уже получена" if unlocked else "Награда придёт сразу после открытия"

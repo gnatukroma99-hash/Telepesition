@@ -6,16 +6,16 @@ var _shell: Control
 var _splash_layer: CanvasLayer
 var _coach_layer: CanvasLayer
 var _enabled: bool = false
-var _bred: int = 0
-var _team: Array = []
+var _summons: int = 0
 var _clock: float = 0.0
 
 
 func attach(shell: Control) -> void:
 	_shell = shell
 	GameData.tutorial_changed.connect(_tutorial_changed)
-	GameData.team_changed.connect(_team_changed, CONNECT_DEFERRED)
+	GameData.chest_changed.connect(_chest_changed, CONNECT_DEFERRED)
 	GameData.roster_changed.connect(_roster_changed, CONNECT_DEFERRED)
+	GameData.creature_leveled_up.connect(_leveled_up, CONNECT_DEFERRED)
 	var auto: bool = shell.intro_autostart == 1 or (shell.intro_autostart == -1 \
 		and get_tree().current_scene == shell)
 	if auto:
@@ -71,31 +71,44 @@ func _splash_done() -> void:
 func _exit_tree() -> void:
 	if GameData.tutorial_changed.is_connected(_tutorial_changed):
 		GameData.tutorial_changed.disconnect(_tutorial_changed)
-	if GameData.team_changed.is_connected(_team_changed):
-		GameData.team_changed.disconnect(_team_changed)
+	if GameData.chest_changed.is_connected(_chest_changed):
+		GameData.chest_changed.disconnect(_chest_changed)
 	if GameData.roster_changed.is_connected(_roster_changed):
 		GameData.roster_changed.disconnect(_roster_changed)
+	if GameData.creature_leveled_up.is_connected(_leveled_up):
+		GameData.creature_leveled_up.disconnect(_leveled_up)
 
 
 func _tutorial_changed() -> void:
-	_bred = GameData.bred
-	_team = GameData.team.duplicate()
+	_summons = GameData.afk.summons
 	if is_instance_valid(_shell.coach):
 		_shell.coach.set_step(GameData.tutorial_step)
 	set_process(_enabled and GameData.tutorial_active())
 
 
-func _team_changed() -> void:
-	if _enabled and GameData.tutorial_step == 0 and GameData.life_state.last_seen > 0 \
-		and GameData.team != _team and is_instance_valid(_shell.coach):
-		GameData.set_tutorial_step(1)
-	_team = GameData.team.duplicate()
+## Step ids by index (TutorialSteps.STEPS): battle, chest, summon, level, goal.
+func _at(step_id: String) -> bool:
+	return _enabled and str(TutorialSteps.step(GameData.tutorial_step).get("id", "")) == step_id
+
+
+func _advance() -> void:
+	GameData.set_tutorial_step(GameData.tutorial_step + 1)
+
+
+func _chest_changed() -> void:
+	if _at("chest"):
+		_advance()
 
 
 func _roster_changed() -> void:
-	if _enabled and GameData.tutorial_step == 2 and GameData.bred > _bred:
-		GameData.set_tutorial_step(3)
-	_bred = GameData.bred
+	if _at("summon") and GameData.afk.summons > _summons:
+		_advance()
+	_summons = GameData.afk.summons
+
+
+func _leveled_up(_uid: int, _lvl: int) -> void:
+	if _at("level"):
+		_advance()
 
 
 func _process(delta: float) -> void:
@@ -103,11 +116,11 @@ func _process(delta: float) -> void:
 	if _clock < 0.15 or _shell._app_paused:
 		return
 	_clock = 0.0
-	if GameData.tutorial_step == 1:
+	if _at("battle"):
 		var battle: BattleArena = _shell.arena
 		if is_instance_valid(battle) and battle.is_active() and not battle.is_practice:
-			GameData.set_tutorial_step(2)
-	elif GameData.tutorial_step == 3:
+			_advance()
+	elif _at("goal"):
 		var legends: ScreenBase = _shell.get_screen("supremes")
 		if legends.is_detail_open():
 			GameData.set_tutorial_step(TutorialSteps.DONE)

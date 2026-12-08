@@ -1,12 +1,15 @@
 extends "res://tests/test_case.gd"
-## Team slots (3, order = who fights first) and releasing creatures.
+## Team slots (3, order = who fights first) and releasing creatures (AFK: the refund is every exp
+## and custard spent on levels plus crystals by rarity).
 
 
+## A pet outside the team (a new game has only the team: summon one).
 func _outsider() -> Dictionary:
 	for p in GameData.roster:
 		if not GameData.is_in_team(int(p["uid"])):
 			return p
-	return {}
+	var pets: Array[Dictionary] = GameData.summon("normal", 1)
+	return pets[0] if not pets.is_empty() else {}
 
 
 func test_team_slots() -> void:
@@ -32,40 +35,35 @@ func test_team_slots() -> void:
 		eq(int(units[i]["uid"]), int(GameData.team[i]), "team_units order %d" % i)
 
 
-func test_hybrids_can_join() -> void:
-	GameData.custard = 1000
-	var child: Dictionary = GameData.breed(GameData.roster[0], GameData.roster[1], false)
+func test_summoned_can_join() -> void:
+	var pet: Dictionary = _outsider()
 	GameData.team_remove(int(GameData.team[0]))
-	ok(GameData.team_add(int(child["uid"])), "a bred hybrid can join the team")
+	ok(GameData.team_add(int(pet["uid"])), "a summoned pet can join the team")
 
 
 func test_release_rules() -> void:
 	var member: int = int(GameData.team[0])
 	ok(not GameData.can_release(member), "a team member can't be released")
-	eq(GameData.release(member), 0, "release refused")
+	eq(GameData.release(member), {}, "release refused")
 	var outsider: Dictionary = _outsider()
 	var uid: int = int(outsider["uid"])
+	GameData.grant({"exp": 20000, "custard": 20000})
+	GameData.level_up(uid, 5)
 	ok(GameData.can_release(uid), "an outsider can be released")
-	var refund: int = GameData.release_refund(outsider)
+	var refund: Dictionary = GameData.release_refund(outsider)
+	var e0: int = GameData.currency("exp")
 	var c0: int = GameData.custard
 	var n: int = GameData.roster.size()
 	eq(GameData.release(uid), refund, "release returns the refund")
-	eq(GameData.custard, c0 + refund, "refund paid")
+	eq(GameData.currency("exp"), e0 + int(refund["exp"]), "exp paid back")
+	eq(GameData.custard, c0 + int(refund["custard"]), "custard paid back")
 	eq(GameData.roster.size(), n - 1, "creature removed")
 	ok(GameData.get_by_uid(uid).is_empty(), "uid gone")
 
 
-func test_release_repairs_lab_and_keeps_last() -> void:
-	var lab_uid: int = -1
-	for u in GameData.lab_pair:
-		if not GameData.is_in_team(int(u)):
-			lab_uid = int(u)
-	ok(lab_uid != -1, "a lab creature outside the team exists")
-	if lab_uid != -1:
-		ok(GameData.release(lab_uid) > 0, "lab creature released")
-		ok(int(GameData.lab_pair[0]) != int(GameData.lab_pair[1]), "lab pair distinct")
-		for u in GameData.lab_pair:
-			ok(not GameData.get_by_uid(int(u)).is_empty(), "lab slot points to a creature")
+func test_release_keeps_the_last() -> void:
+	var outsider: Dictionary = _outsider()
+	ok(not GameData.release(int(outsider["uid"])).is_empty(), "an outsider released")
 	GameData.team.clear()
 	while GameData.roster.size() > 1:
 		GameData.roster.pop_back()
@@ -77,6 +75,6 @@ func test_refund_grows_with_rarity() -> void:
 	for r: int in [1, 2, 3, 4, 5]:
 		var p: Dictionary = (GameData.roster[0] as Dictionary).duplicate(true)
 		p["rar"] = r
-		var refund: int = GameData.release_refund(p)
-		ok(refund > last, "refund for rarity %d (%d) > %d" % [r, refund, last])
-		last = refund
+		var crystals: int = int(GameData.release_refund(p)["crystal"])
+		ok(crystals > last, "crystals for rarity %d (%d) > %d" % [r, crystals, last])
+		last = crystals

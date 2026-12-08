@@ -32,6 +32,7 @@ const IDS: Array[String] = [
 	"capsule", "heart", "unlock", "eye", "retry",
 	"target", "recipe", "hourglass",
 	"finger", "heart_outline", "postcard", "pumpkin",
+	"exp", "scroll", "star_scroll", "crystal", "chest",
 ]
 
 static var _cache: Dictionary = {}

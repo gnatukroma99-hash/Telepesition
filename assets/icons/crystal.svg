@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Faceted blue crystal -->
+  <path d="M20 8 L44 8 L56 24 L32 58 L8 24 Z" fill="#38bdf8" stroke="#231338" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M8 24 L56 24" fill="none" stroke="#231338" stroke-width="3"/>
+  <path d="M20 8 L26 24 L32 58 L38 24 L44 8" fill="none" stroke="#0e7490" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M12.5 24 L20.5 10 L24.5 24 Z" fill="#bae6fd"/>
+  <path d="M26 24 L32 52 L38 24 Z" fill="#7dd3fc"/>
+  <path d="M40 24 L46 11 L53 24 Z" fill="#0ea5e9"/>
+  <!-- Shine -->
+  <path d="M16 30 L24 42" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M50 6 L51.3 9.7 L55 11 L51.3 12.3 L50 16 L48.7 12.3 L45 11 L48.7 9.7 Z" fill="#fef08a" stroke="#231338" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M20 8 L44 8 L56 24 L32 58 L8 24 Z" fill="none" stroke="#231338" stroke-width="4" stroke-linejoin="round"/>
+</svg>

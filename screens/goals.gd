@@ -138,7 +138,7 @@ func _claim_quest(index: int, origin: Vector2) -> void:
 	if index < 0 or index >= quests.size() or not DailyQuests.can_claim(quests[index]):
 		request_refresh()
 		return
-	UiFx.reserve_custard_flight(int(quests[index]["custard"]))
+	UiFx.reserve_custard_flight(int(quests[index].get("custard", 0)))
 	_finish_claim(GameData.claim_quest(index), origin)
 
 
@@ -146,7 +146,7 @@ func _claim_gift(origin: Vector2) -> void:
 	if not GameData.daily_gift_ready():
 		request_refresh()
 		return
-	UiFx.reserve_custard_flight(int(GameData.daily_gift()["custard"]))
+	UiFx.reserve_custard_flight(int(GameData.daily_gift().get("custard", 0)))
 	_finish_claim(GameData.claim_daily_gift(), origin)
 
 
@@ -155,7 +155,7 @@ func _claim_milestone(origin: Vector2) -> void:
 		request_refresh()
 		return
 	var reward: Dictionary = CollectionBook.milestone_reward(GameData.milestones_claimed() + 1)
-	UiFx.reserve_custard_flight(int(reward["custard"]))
+	UiFx.reserve_custard_flight(int(reward.get("custard", 0)))
 	_finish_claim(GameData.claim_milestone(), origin)
 
 

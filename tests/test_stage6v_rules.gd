@@ -99,8 +99,8 @@ func test_collection_book() -> void:
 		"hybrid entries"
 	)
 	eq(CollectionBook.tier_of(h), 3, "tier")
-	for t: Dictionary in GameData.TRIALS:
-		var k: String = str(t["key"]).trim_suffix("_4")
+	for key: String in GameData.SUPREME_LEGENDS:
+		var k: String = key.trim_suffix("_4")
 		ok(CollectionBook.has_supreme(k), "supreme combination " + k)
 	ok(not CollectionBook.has_supreme("0_0"), "no supreme for a pure combination")
 	eq(CollectionBook.percent(0), 0, "0 %")
@@ -109,8 +109,9 @@ func test_collection_book() -> void:
 	eq(CollectionBook.milestones_reached(9), 0, "9 discoveries: no milestone")
 	eq(CollectionBook.milestones_reached(10), 1, "10: first milestone")
 	eq(CollectionBook.milestones_reached(72), 7, "72: all seven")
-	eq(CollectionBook.milestone_reward(1), {"custard": 60, "mutagen": 1, "at": 10}, "first reward")
-	eq(CollectionBook.milestone_reward(4)["mutagen"], 2, "two doses from the 4th")
+	eq(CollectionBook.milestone_reward(1), {"crystal": 40, "at": 10}, "first reward")
+	eq(int(CollectionBook.milestone_reward(2)["scroll"]), 1, "a scroll on even milestones")
+	eq(int(CollectionBook.milestone_reward(7)["star_scroll"]), 1, "a star scroll for the last")
 
 
 func test_daily_quest_generation() -> void:
@@ -146,29 +147,30 @@ func test_daily_quest_generation() -> void:
 
 func test_daily_quest_progress_and_texts() -> void:
 	var qs: Array = [
-		{"kind": "win", "el": -1, "goal": 3, "progress": 2, "claimed": false},
+		{"kind": "battle", "el": -1, "goal": 3, "progress": 2, "claimed": false},
 		{"kind": "win_element", "el": 8, "goal": 1, "progress": 0, "claimed": false},
 		{"kind": "crit", "el": -1, "goal": 3, "progress": 0, "claimed": false},
 	]
-	var battle: Dictionary = {"won": true, "pl_lost": 1, "crits": 5, "ko_elements": [2, 8], "stars": 2}
-	same(DailyQuests.add_event(qs, "battle", battle), [0, 1, 2], "all three complete")
+	var battle: Dictionary = {"won": false, "pl_lost": 3, "crits": 5, "ko_elements": [2, 8]}
+	same(DailyQuests.add_event(qs, "battle", battle), [0, 1, 2], "a lost battle counts too")
 	eq(int(qs[2]["progress"]), 3, "progress is capped at the goal")
 	same(DailyQuests.add_event(qs, "battle", battle), [], "complete only once")
 	ok(DailyQuests.can_claim(qs[0]), "claimable")
 	qs[0]["claimed"] = true
 	ok(not DailyQuests.can_claim(qs[0]), "claimed once")
-	var lab: Array = [
-		{"kind": "breed", "el": -1, "goal": 2, "progress": 0, "claimed": false},
-		{"kind": "breed_mutagen", "el": -1, "goal": 1, "progress": 0, "claimed": false},
+	var idle: Array = [
+		{"kind": "chest", "el": -1, "goal": 1, "progress": 0, "claimed": false},
+		{"kind": "summon", "el": -1, "goal": 2, "progress": 0, "claimed": false},
+		{"kind": "level_up", "el": -1, "goal": 5, "progress": 0, "claimed": false},
 	]
-	same(DailyQuests.add_event(lab, "breed", {"mutagen": false}), [], "plain breed")
-	eq(int(lab[1]["progress"]), 0, "plain breed is not a mutagen breed")
-	same(DailyQuests.add_event(lab, "breed", {"mutagen": true}), [0, 1], "mutagen breed")
-	var lost: Array = [{"kind": "win", "el": -1, "goal": 1, "progress": 0, "claimed": false}]
-	same(DailyQuests.add_event(lost, "battle", {"won": false}), [], "a loss is no win")
+	same(DailyQuests.add_event(idle, "summon", {"count": 1}), [], "one summon of two")
+	same(DailyQuests.add_event(idle, "summon", {"count": 10}), [1], "a x10 finishes it")
+	same(DailyQuests.add_event(idle, "level_up", {"levels": 10}), [2], "ten levels at once")
+	same(DailyQuests.add_event(idle, "chest", {}), [0], "the chest")
 	var want: Dictionary = {
-		"win": "Победи в 3 боях", "breed": "Выведи 2 гибрида", "crit": "Нанеси 3 крита",
-		"pet": "Погладь питомцев 5 раз", "stars": "Собери в боях 6 звёзд",
+		"battle": "Проведи 3 боя в Походе", "summon": "Призови 2 питомцев",
+		"crit": "Нанеси 3 крита", "pet": "Погладь питомцев 3 раза",
+		"level_up": "Повысь уровень питомцам 5 раз", "chest": "Забери добычу из сундука",
 	}
 	for kind: String in DailyQuests.KINDS:
 		var q: Dictionary = {"kind": kind, "el": 8, "goal": int(DailyQuests.POOL[kind]["goal"])}
@@ -176,11 +178,10 @@ func test_daily_quest_progress_and_texts() -> void:
 		ok(not line.is_empty() and not "%" in line, "text for " + kind)
 		if want.has(kind):
 			eq(line, want[kind], "text of " + kind)
-		var r: Dictionary = DailyQuests.reward(q)
-		ok(int(r["custard"]) > 0, "custard reward for " + kind)
+		var r: Dictionary = AfkRules.resolve(DailyQuests.reward(q), 0)
+		ok(int(r.get("crystal", 0)) > 0, "crystal reward for " + kind)
 	var shadow: Dictionary = {"kind": "win_element", "el": 8, "goal": 1}
 	eq(DailyQuests.text(shadow), "Победи соперника навыком Тени", "the spec example")
-
 
 func test_login_streak() -> void:
 	eq(DailyQuests.next_streak("", "2026-12-04", 0), 1, "first login")
@@ -192,24 +193,19 @@ func test_login_streak() -> void:
 	eq(DailyQuests.next_streak("2026-12-31", "2027-01-01", 6), 7, "year boundary")
 	eq(DailyQuests.previous_day("2028-03-01"), "2028-02-29", "leap year")
 	eq(DailyQuests.previous_day("2027-03-01"), "2027-02-28", "common year")
-	eq(DailyQuests.gift_for(1), {"custard": 30, "mutagen": 0}, "day 1 gift")
-	eq(DailyQuests.gift_for(7), {"custard": 150, "mutagen": 2}, "day 7 gift")
+	eq(DailyQuests.gift_for(1), {"crystal": 50}, "day 1 gift")
+	eq(DailyQuests.gift_for(7), {"scroll": 3, "star_scroll": 1}, "day 7 gift")
 	eq(DailyQuests.gift_for(8), DailyQuests.gift_for(1), "the week repeats")
-	var week: int = 0
+	var scrolls: int = 0
 	for d in range(1, 8):
-		week += int(DailyQuests.gift_for(d)["custard"])
-		if d > 1:
-			ok(
-				int(DailyQuests.gift_for(d)["custard"]) > int(DailyQuests.gift_for(d - 1)["custard"]),
-				"the gift grows on day %d" % d
-			)
-	var win_lvl20: int = GameData.battle_rewards(true, [20, 20, 20])["custard"]
-	ok(week <= win_lvl20 * 5, "a week of gifts is a bonus, not an income (%d)" % week)
-
+		var g: Dictionary = AfkRules.resolve(DailyQuests.gift_for(d), 0)
+		ok(not g.is_empty(), "a gift on day %d" % d)
+		scrolls += int(g.get("scroll", 0))
+	ok(scrolls >= 5 and scrolls <= 12, "a week of gifts is a nice bonus (%d scrolls)" % scrolls)
 
 func test_achievements_catalogue() -> void:
 	var n: int = Achievements.LIST.size()
-	ok(n >= 20 and n <= 30, "20-30 achievements (%d)" % n)
+	ok(n >= 30 and n <= 40, "30-40 achievements (%d)" % n)
 	var ids: Dictionary = {}
 	for a: Dictionary in Achievements.LIST:
 		var id: String = str(a["id"])
@@ -218,12 +214,13 @@ func test_achievements_catalogue() -> void:
 		ok(str(a["stat"]) in Achievements.STAT_KEYS, "known stat for " + id)
 		ok(str(a["icon"]) in UiIcons.IDS, "known icon for " + id)
 		ok(not str(a["n"]).is_empty() and not str(a["d"]).is_empty(), "texts for " + id)
-		ok(int(a["goal"]) > 0 and int(a["custard"]) > 0, "goal and reward for " + id)
-	for id: String in ["first_legend", "streak_10", "all_muts", "solo_vs_three"]:
+		var r: Dictionary = AfkRules.resolve(Achievements.reward(id), 0)
+		ok(int(a["goal"]) > 0 and not r.is_empty(), "goal and reward for " + id)
+	for id: String in ["first_legend", "streak_10", "all_muts", "chapter_4", "first_summon"]:
 		ok(ids.has(id), "spec example " + id)
-	same(Achievements.newly_unlocked({"wins": 1}, []), ["first_win"], "first win")
-	same(Achievements.newly_unlocked({"wins": 1}, ["first_win"]), [], "only once")
-	var a50: Dictionary = Achievements.by_id("wins_50")
-	same(Achievements.progress(a50, {"wins": 70}), [50, 50], "progress is capped")
+	same(Achievements.newly_unlocked({"stages": 1}, []), ["first_win"], "first win")
+	same(Achievements.newly_unlocked({"stages": 1}, ["first_win"]), [], "only once")
+	var a50: Dictionary = Achievements.by_id("summons_50")
+	same(Achievements.progress(a50, {"summons": 70}), [50, 50], "progress is capped")
 	same(Achievements.progress(a50, {}), [0, 50], "missing stat is 0")
 	eq(Achievements.by_id("nope"), {}, "unknown id")
