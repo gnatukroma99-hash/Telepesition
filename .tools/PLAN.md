@@ -124,7 +124,19 @@
   content scrolls under the NavBar and the tap went to the card centre, which a drag stopping 30 px lower put under
   the bar (the coach was not involved: no tutorial in that run). Fix: smoke_12 taps the card part above the NavBar
   (_tap_view/_tap_spot). Season banner compact/phone: title + days only (hint cut). Commit e2b1f8c; full check
-  AFK-2 #2 started on it.
+  AFK-2 #2 on it: 77 steps, 323 tests, gdlint 0, all smokes and shots green except (a) smoke_12 legends tap again -
+  an achievement toast (the full run's richer save unlocks one) covered the top of the list where the tap went;
+  fix: clear the toast, tap the most visible card (commit 686258e; smoke_1..12 in order PASS); (b)
+  shot_stage6v_goals: 1 of 14 «visible portraits settled» waits timed out once, the shot passed on the rerun
+  (flaky; P's file). No game code changed after the full check, so no third full run.
+- AFK-2 delivery: final audit AUDIT OK (3 sessions, 258 calls), CODE OK (55 files); APK
+  Downloads\telepuztopia-afk-0.2-2.apk; zip Downloads\telepuztopia_afk2.zip; screens
+  Downloads\telepuztopia_afk_0.2_screens (39). NEXT: user plays 0.2 and says «дальше» -> AFK-3 «Долина и стиль AFK»
+  (R01 + assets prompts, R16 UI kit, new navigation and the tab-id rename lab/arena, all screens restyled, icon R17).
+  Watch: shot_stage6v_goals portrait wait flake; late-chapter stalls up to 2.5 days (spec «сутки» only to ch5).
+  APK built first try (v1-v3, signer 74420b32..., versionCode 2 / 0.2, 32.5 MB); zip 7.1 MB, fresh import + 120
+  frames clean with a custom user dir. Caution: quick tests via t.ps1 in the real folder rewrite the PC AFK
+  settings.cfg (Settings saves); prefer check.ps1 -Tests when that matters.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
