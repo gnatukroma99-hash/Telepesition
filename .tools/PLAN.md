@@ -25,7 +25,7 @@
 - REFS (user 2026-12-08, Downloads\afk_referance, 33 Gemini pictures): renamed copies (1280 px) in .tools/refs/afk/
   (R01-R10, R12-R18_glava_01..08 + plate_* clean plates; .tools/refs/.gdignore), full-size named originals in
   Downloads\telepuztopia_gacha\originals. Missing: R11 (victory) and R18_glava_09..12 (user: «лимит закончился»).
-- AFK-1 «Idle-ядро» IN PROGRESS. Phase 1 (orchestrator) done: scripts/afk/{afk_rules,campaign_rules,summon_rules,
+- AFK-1 «Idle-ядро» DONE 2026-12-09 (delivery at the end of this block). Phase 1 (orchestrator) done: scripts/afk/{afk_rules,campaign_rules,summon_rules,
   afk_state}.gd + GameData AFK API (wallet/levels/summon/Поход/chest/release; save user://afk_save.json with
   "afk_version" 1 + "afk" block; a save without afk_version = fresh AFK game), goals rules reworked (DailyQuests AFK pool,
   raw rewards with "loot_min", Achievements 35 with reward dicts, CollectionBook milestones in crystals/scrolls,
@@ -72,7 +72,24 @@
   before the compact check; a hidden finished arena keeps its old layout) now start with
   GameData.new_game(); smoke_6 asserts the battle is live; shot_stage6g_intro waits up to 1.5 s for
   the coach; test_stage4_rig skips the first-draw hitch (passed alone, failed in the long suite).
-  Commit 9762787; full check 3 started on it.
+  Commit 9762787; full check 3 on it: all green (301 tests, every smoke, gdlint 0, shots) except
+  shot_stage6a_focus - my probe windows took the OS focus mid-shot; it passes alone.
+- Check harness (user: the shot windows pop up over everything): windowed runs (winrun, shots) use a
+  project.godot variant with window/size/no_focus=true + initial_position (100000,100000) + the
+  first autoload __smoke/offscreen_window.gd and "--resolution 1x1": Godot clamps the 1x1 window into
+  the bottom-right corner, the autoload parks it at (-20000,-20000) and gives it the project size
+  before any other script. Verified: 0 foreground samples of 1576, viewport PNGs intact. Commit
+  2330be2. Headless steps keep the plain project.godot.
+- AFK-1 delivery: all shots with the off-screen harness 46/46 PASS; final audit AUDIT OK (4 sessions,
+  786 calls, 0 outside/network/sensitive), CODE OK (166 files); afk-1 merged into afk and pushed;
+  APK Downloads\telepuztopia-afk-0.1-1.apk (32.4 MB, com.telepuztopia.afk 0.1 code 1, v1-v3 signed,
+  signer 74420b32...; first export failed under my parallel zip check, the build's retry passed);
+  zip Downloads\telepuztopia_afk1.zip (git archive without .tools, fresh import + 120 frames clean);
+  screens Downloads\telepuztopia_afk_0.1_screens (37 afk1_* + afk1_tutorial_step5_legends).
+  NEXT: user plays the APK and says «дальше» -> AFK-2. Carry into AFK-2: stars/fodder rethink
+  (exact-species dupes too rare), level cap 80 until stars, missing refs R11 + R18_glava_09..12,
+  tab ids lab/arena kept until the AFK-3 navigation. Never run the project directly in the real folder
+  (its user:// save is the PC AFK save): use check.ps1.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
