@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://screens/lab.gd" id="1_lab"]
 [ext_resource type="Script" path="res://ui/summon/portal_backdrop.gd" id="2_bg"]
+[ext_resource type="Script" path="res://ui/summon/banner_card.gd" id="3_bcard"]
 
 [node name="LabScreen" type="Control"]
 layout_mode = 3
@@ -144,10 +145,27 @@ custom_minimum_size = Vector2(316, 0)
 layout_mode = 2
 size_flags_vertical = 4
 theme_type_variation = &"HudPanel"
+script = ExtResource("3_bcard")
 
 [node name="InfoVBox" type="VBoxContainer" parent="PortalFrame/ContentPad/MainVBox/StageRow/InfoCard"]
 layout_mode = 2
 theme_override_constants/separation = 8
+
+[node name="HeroWrap" type="CenterContainer" parent="PortalFrame/ContentPad/MainVBox/StageRow/InfoCard/InfoVBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HeroFrame" type="PanelContainer" parent="PortalFrame/ContentPad/MainVBox/StageRow/InfoCard/InfoVBox/HeroWrap"]
+custom_minimum_size = Vector2(118, 118)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"CardPanelR4"
+
+[node name="Portrait" type="TextureRect" parent="PortalFrame/ContentPad/MainVBox/StageRow/InfoCard/InfoVBox/HeroWrap/HeroFrame"]
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
 [node name="BannerTitleRow" type="HBoxContainer" parent="PortalFrame/ContentPad/MainVBox/StageRow/InfoCard/InfoVBox"]
 layout_mode = 2

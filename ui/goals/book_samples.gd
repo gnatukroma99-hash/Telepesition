@@ -11,7 +11,8 @@ static func creature(key: String, tier: int, supreme: bool = false, variant: int
 	var hi: int = elements[1]
 	var founder: Dictionary = GameData.FOUNDERS[lo]
 	var p: Dictionary = {
-		"uid": -50000 - lo * 100 - hi * 7 - variant, "name": pair_name(key),
+		"uid": -50000 - lo * 100 - hi * 7 - variant - (10000 if supreme else 0),
+		"name": pair_name(key),
 		"e1": lo, "e2": hi, "tier": maxi(0, tier), "v": variant, "rar": 2,
 		"lvl": 12, "xp": 0, "genes": [18, 18, 18, 18, 18],
 		"ant": founder["ant"], "hat": founder["hat"], "spooky": lo == 8 or hi == 8,
@@ -41,20 +42,22 @@ static func creature(key: String, tier: int, supreme: bool = false, variant: int
 	return p
 
 
+static func supreme_creature(sup_key: String) -> Dictionary:
+	var key: String = SpeciesInfo.combo_key_of("s:" + sup_key)
+	return creature(key, 4, true)
+
+
 static func pair_name(key: String) -> String:
 	var e: Array[int] = CollectionBook.combo_elements(key)
+	if e[0] == e[1]:
+		return str(GameData.ELEMENTS[e[0]]["n"])
 	return "%s + %s" % [GameData.ELEMENTS[e[0]]["n"], GameData.ELEMENTS[e[1]]["n"]]
 
 
 static func recipe(key: String) -> String:
 	var e: Array[int] = CollectionBook.combo_elements(key)
-	var base: String = (
-		"Встречается в призыве (%s)" % GameData.ELEMENTS[e[0]]["n"]
-		if e[0] == e[1]
-		else "Встречается в призыве (%s и %s)" % [
-			GameData.ELEMENTS[e[0]]["n"], GameData.ELEMENTS[e[1]]["n"],
-		]
-	)
-	if CollectionBook.has_supreme(key):
-		return base + "\nЕсть Высшая лега (обычный и звёздный призыв)"
-	return base
+	if e[0] == e[1]:
+		return "Обычный и звёздный призыв (%s)" % GameData.ELEMENTS[e[0]]["n"]
+	return "Обычный и звёздный призыв (%s и %s)" % [
+		GameData.ELEMENTS[e[0]]["n"], GameData.ELEMENTS[e[1]]["n"],
+	]

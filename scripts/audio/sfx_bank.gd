@@ -5,7 +5,7 @@ const IDS: Array[String] = [
 	"tap", "tab", "hit", "hit_fire", "hit_water", "hit_leaf", "hit_bolt", "hit_ice",
 	"hit_wind", "hit_earth", "hit_light", "hit_shadow", "hit_star", "crit", "miss", "heal",
 	"faint", "victory", "defeat", "coins", "level_up", "reveal_1", "reveal_2", "reveal_3",
-	"reveal_4", "reveal_5", "pet",
+	"reveal_4", "reveal_5", "pet", "capsule_jump", "capsule_crack", "card_flip", "star_stamp",
 ]
 
 
@@ -147,6 +147,29 @@ static func recipe(id: String) -> Dictionary:
 			voices.append(bell(0.833, 79, 0.34, 0.60))
 			voices.append(bell(0.833, 84, 0.37, 0.49))
 			voices.append(bell(0.0, 60, 0.40, 0.45))
+		"capsule_jump":
+			peak = 0.48
+			voices = [
+				_sweep("sine", 340.0, 2400.0, 0.14, 2100.0, {"attack": 0.010}),
+				bell(0.045, 76, 0.13, 0.68),
+				bell(0.095, 83, 0.16, 0.85),
+			]
+		"capsule_crack":
+			peak = 0.50
+			voices = [
+				voice(0.0, 0.82, _air(0.11, 2700.0, 620.0, 77)),
+				_sweep("triangle", 460.0, -1800.0, 0.095, 2100.0, {"punch": 0.28}),
+				bell(0.035, 86, 0.135, 0.58),
+			]
+		"card_flip":
+			peak = 0.36
+			voices = [
+				voice(0.0, 0.72, _air(0.085, 2200.0, 520.0, 91)),
+				bell(0.032, 79, 0.095, 0.58),
+			]
+		"star_stamp":
+			peak = 0.44
+			voices = [bell(0.0, 84, 0.14, 0.90), bell(0.022, 91, 0.15, 0.52)]
 	var length: float = 0.0
 	for v in voices:
 		var t: Dictionary = v["tone"]

@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/creature_card.gd" id="1_card"]
-[ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="2_stars"]
+[ext_resource type="Script" path="res://ui/ascend/star_strip.gd" id="2_stars"]
 
 [node name="CreatureCard" type="Button"]
 custom_minimum_size = Vector2(220, 140)
@@ -87,10 +87,11 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="RarityStars" parent="Margin/RootVBox/MainRow/InfoCol/MidRow" instance=ExtResource("2_stars")]
+[node name="RarityStars" type="HBoxContainer" parent="Margin/RootVBox/MainRow/InfoCol/MidRow"]
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
+script = ExtResource("2_stars")
 
 [node name="Spacer" type="Control" parent="Margin/RootVBox/MainRow/InfoCol/MidRow"]
 layout_mode = 2

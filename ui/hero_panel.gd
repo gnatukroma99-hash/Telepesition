@@ -9,6 +9,7 @@ signal art_mode_toggled(show_art: bool)
 signal team_action_requested(uid: int)
 signal release_requested(uid: int)
 signal postcard_requested(uid: int)
+signal ascend_requested(uid: int)
 
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
 const SHOWCASE_NORMAL: Vector2 = Vector2(300.0, 320.0)
@@ -22,6 +23,7 @@ var hero_view: CreatureView:
 
 var _uid: int = -1
 var _shown_lvl: int = 1
+var _ascend_ready: bool = false
 var _compact: bool = false
 var _show_art: bool = false
 var _last_visual_sig: String = ""
@@ -55,6 +57,7 @@ var _rarity_icon: TextureRect
 var _stars_row: HBoxContainer
 var _star_icons: Array[TextureRect] = []
 var _rarity_lbl: Label
+var _ascend_btn: AscendEntryBtn
 var _el1_chip: IconChip
 var _el2_chip: IconChip
 var _level_panel: PanelContainer
@@ -68,6 +71,7 @@ var _cost_row: CurrencyRow
 var _level_up_btn: Button
 var _level_up_multi_btn: Button
 var _cap_box: VBoxContainer
+var _cap_hint: Label
 var _stat_bars: StatBars
 var _bio_lbl: Label
 var _mega_plate: PanelContainer
@@ -137,6 +141,7 @@ func set_compact(on: bool) -> void:
 	_postcard_btn.theme_type_variation = &"IconButton" if on else &"Button"
 	_level_up_btn.custom_minimum_size = Vector2(128.0 if on else 140.0, btn_h)
 	_level_up_multi_btn.custom_minimum_size = Vector2(144.0 if on else 156.0, btn_h)
+	_ascend_btn.custom_minimum_size = Vector2(118.0 if on else 124.0, btn_h)
 	_cost_row.set_icon_px(18.0 if on else 22.0)
 	_cost_row.set_short(on or Platform.is_phone())
 	var star_px: float = 16.0 if on else 18.0
@@ -202,12 +207,24 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 
 	_bind_showcase(p, show_art)
 	_bind_elements(p)
+	refresh_ascend_entry(p)
 	_bind_level_section(p)
 	_stat_bars.bind(GameData.calc_stats(p), prev_uid >= 0 and prev_uid != _uid)
 	_bind_bio(p)
 	_bind_passives(p)
 	update_currencies()
 	update_team_and_release(p)
+
+
+func refresh_ascend_entry(p: Dictionary) -> void:
+	_ensure_nodes()
+	if p.is_empty():
+		return
+	var p_uid: int = int(p.get("uid", -1))
+	_ascend_ready = (
+		AscendRules.can_gain_star(p) and not GameData.ascend_auto_pick(p_uid).is_empty()
+	)
+	_apply_ascend_entry_state(p)
 
 
 func update_custard(_custard: int) -> void:
@@ -318,7 +335,13 @@ func _bind_level_section(p: Dictionary) -> void:
 	var at_cap: bool = lvl >= cap
 	_upgrade_row.visible = not at_cap
 	_cap_box.visible = at_cap
+	_apply_ascend_entry_state(p)
 	if at_cap:
+		_cap_hint.text = (
+			"Вознеси, чтобы поднять предел"
+			if AscendRules.can_gain_star(p)
+			else "Высшая звезда — максимальный уровень"
+		)
 		return
 	var cost1: Dictionary = GameData.level_up_cost(p, 1)
 	_cost_row.set_price(cost1)
@@ -498,6 +521,7 @@ func _ensure_nodes() -> void:
 	_rarity_icon = get_node(rar_row + "/RarityIcon") as TextureRect
 	_stars_row = get_node(rar_row + "/StarsRow") as HBoxContainer
 	_rarity_lbl = get_node(rar_row + "/RarityLabel") as Label
+	_ascend_btn = get_node(dc + "/HeaderBox/BadgesRow/AscendBtn") as AscendEntryBtn
 	_el1_chip = get_node(dc + "/HeaderBox/BadgesRow/El1Chip") as IconChip
 	_el2_chip = get_node(dc + "/HeaderBox/BadgesRow/El2Chip") as IconChip
 
@@ -513,6 +537,7 @@ func _ensure_nodes() -> void:
 	_level_up_btn = get_node(lv + "/UpgradeRow/LevelUpBtn") as Button
 	_level_up_multi_btn = get_node(lv + "/UpgradeRow/LevelUpMultiBtn") as Button
 	_cap_box = get_node(lv + "/CapBox") as VBoxContainer
+	_cap_hint = get_node(lv + "/CapBox/CapHint") as Label
 	_stat_bars = get_node(dc + "/StatsBox/StatBars") as StatBars
 
 	_bio_lbl = get_node(dc + "/BioLabel") as Label
@@ -596,6 +621,8 @@ func _connect_signals() -> void:
 		_favorite_btn.toggled.connect(_on_favorite_toggled)
 	if not _postcard_btn.pressed.is_connected(_on_postcard_pressed):
 		_postcard_btn.pressed.connect(_on_postcard_pressed)
+	if not _ascend_btn.pressed.is_connected(_on_ascend_pressed):
+		_ascend_btn.pressed.connect(_on_ascend_pressed)
 	if not _level_up_btn.pressed.is_connected(_on_level_up_one):
 		_level_up_btn.pressed.connect(_on_level_up_one)
 	if not _level_up_multi_btn.pressed.is_connected(_on_level_up_multi):
@@ -724,12 +751,27 @@ func _on_favorite_toggled(on: bool) -> void:
 		_favorite_btn.set_pressed_no_signal(favorite)
 		_favorite_btn.icon = UiIcons.get_icon("heart" if favorite else "heart_outline")
 		_favorite_btn.tooltip_text = "Убрать из избранного" if favorite else "В избранное"
-		update_team_and_release(GameData.get_by_uid(_uid))
+		var updated: Dictionary = GameData.get_by_uid(_uid)
+		update_team_and_release(updated)
+		refresh_ascend_entry(updated)
 
 
 func _on_postcard_pressed() -> void:
 	if _uid >= 0:
 		postcard_requested.emit(_uid)
+
+
+func _on_ascend_pressed() -> void:
+	if _uid >= 0:
+		ascend_requested.emit(_uid)
+
+
+func _apply_ascend_entry_state(p: Dictionary) -> void:
+	if not is_instance_valid(_ascend_btn) or p.is_empty():
+		return
+	var can_gain: bool = AscendRules.can_gain_star(p)
+	var at_cap: bool = int(p.get("lvl", 1)) >= GameData.level_cap(p)
+	_ascend_btn.set_ascend_state(can_gain, _ascend_ready, can_gain and at_cap)
 
 
 func _on_art_toggled(on: bool) -> void:

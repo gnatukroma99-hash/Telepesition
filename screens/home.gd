@@ -56,6 +56,7 @@ var _team_slots: Array[TeamSlot] = []
 @onready var _mutate_dialog: MutateDialog = $ModalLayer/MutateDialog
 @onready var _rename_dialog: RenameDialog = $ModalLayer/RenameDialog
 @onready var _postcard_dialog: PostcardDialog = $ModalLayer/PostcardDialog
+@onready var _ascend_overlay: AscendOverlay = $ModalLayer/AscendOverlay
 @onready var _release_dialog: ConfirmationDialog = $ReleaseDialog
 
 
@@ -199,6 +200,14 @@ func open_postcard_dialog(uid: int) -> void:
 	_postcard_dialog.open_for(p, show_art_mode)
 
 
+func open_ascend_overlay(uid: int) -> void:
+	var p: Dictionary = GameData.get_by_uid(uid)
+	if p.is_empty() or not is_instance_valid(_ascend_overlay):
+		return
+	_close_all_overlays()
+	_ascend_overlay.open_for(uid)
+
+
 func handle_browse(dir: int) -> bool:
 	if _has_open_overlay():
 		return false
@@ -210,14 +219,9 @@ func handle_browse(dir: int) -> bool:
 
 
 func handle_back() -> bool:
-	if is_instance_valid(_postcard_dialog) and _postcard_dialog.handle_back():
-		return true
-	if is_instance_valid(_rename_dialog) and _rename_dialog.handle_back():
-		return true
-	if is_instance_valid(_mutate_dialog) and _mutate_dialog.handle_back():
-		return true
-	if is_instance_valid(_sort_bar) and _sort_bar.handle_back():
-		return true
+	for dlg: Node in [_ascend_overlay, _postcard_dialog, _rename_dialog, _mutate_dialog, _sort_bar]:
+		if is_instance_valid(dlg) and bool(dlg.call("handle_back")):
+			return true
 	if is_instance_valid(_release_dialog) and _release_dialog.visible:
 		_release_dialog.hide()
 		_pending_release_uid = -1
@@ -250,20 +254,17 @@ func open_release_dialog(p: Dictionary) -> void:
 
 
 func _has_open_overlay() -> bool:
-	if is_instance_valid(_postcard_dialog) and _postcard_dialog.visible:
-		return true
-	if is_instance_valid(_rename_dialog) and _rename_dialog.visible:
-		return true
-	if is_instance_valid(_mutate_dialog) and _mutate_dialog.visible:
-		return true
+	for dlg: Control in [_ascend_overlay, _postcard_dialog, _rename_dialog, _mutate_dialog]:
+		if is_instance_valid(dlg) and dlg.visible:
+			return true
 	if is_instance_valid(_sort_bar) and _sort_bar.is_popup_open():
 		return true
-	if is_instance_valid(_release_dialog) and _release_dialog.visible:
-		return true
-	return false
+	return is_instance_valid(_release_dialog) and _release_dialog.visible
 
 
 func _close_all_overlays() -> void:
+	if is_instance_valid(_ascend_overlay) and _ascend_overlay.visible:
+		_ascend_overlay.close_overlay()
 	if is_instance_valid(_postcard_dialog) and _postcard_dialog.visible:
 		_postcard_dialog.close_dialog()
 	if is_instance_valid(_rename_dialog) and _rename_dialog.visible:
@@ -301,6 +302,8 @@ func _connect_ui_signals() -> void:
 		_hero_panel.rename_requested.connect(_on_rename_requested)
 	if not _hero_panel.postcard_requested.is_connected(open_postcard_dialog):
 		_hero_panel.postcard_requested.connect(open_postcard_dialog)
+	if not _hero_panel.ascend_requested.is_connected(open_ascend_overlay):
+		_hero_panel.ascend_requested.connect(open_ascend_overlay)
 	if not _hero_panel.art_mode_toggled.is_connected(_on_art_mode_toggled):
 		_hero_panel.art_mode_toggled.connect(_on_art_mode_toggled)
 	if not _hero_panel.team_action_requested.is_connected(_on_team_action_requested):
@@ -447,6 +450,7 @@ func _apply_dirty_updates() -> void:
 			var cur_p: Dictionary = _current_hero()
 			if not cur_p.is_empty():
 				_hero_panel.update_team_and_release(cur_p)
+				_hero_panel.refresh_ascend_entry(cur_p)
 		if (flags & DIRTY_ROSTER) == 0:
 			_sync_card_team_marks()
 	if (flags & DIRTY_CUSTARD) != 0 and (flags & DIRTY_HERO) == 0:
@@ -540,6 +544,7 @@ func _apply_compact_state() -> void:
 	_mutate_dialog.set_compact(_compact)
 	_rename_dialog.set_compact(_compact)
 	_postcard_dialog.set_compact(_compact)
+	_ascend_overlay.set_compact(_compact)
 	_configure_release_dialog()
 	_update_grid_columns()
 

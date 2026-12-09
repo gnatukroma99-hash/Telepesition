@@ -1,30 +1,25 @@
 class_name SummonResults
 extends PanelContainer
-## ×10 summon results overlay (2 rows of 5 cards):
-## cards pop in one by one (~0.08 s, tap or A/Space reveals all immediately),
-## Legendary & Supreme cards pulse gold/pink, tapping any card opens RevealOverlay.
-## Fits 1600x720 phone landscape and 853x547 compact without scrolling.
+## ×10 summon results overlay (R05, 2 rows of 5 cards):
+## opens with ten face-down cards glowing in their rarity colour; tap a card to flip it,
+## «Открыть все» flips the rest with a short stagger, then «Ещё ×10» (when affordable) + «Готово».
+## Tapping a flipped card opens the ×1 view (no capsule). Fits 853 (safe 96), 1600x720, 1280x820.
 
 signal card_pressed(pet: Dictionary)
 signal summon_again_requested(kind: String, count: int)
 signal closed
 
 const CARD_COUNT: int = 10
-const STAGGER_SEC: float = 0.08
-const POP_DUR: float = 0.18
-const SKIP_ARM_SEC: float = 0.06
+const BULK_STAGGER_SEC: float = 0.045
 const CARD_SCRIPT: GDScript = preload("res://ui/summon/summon_result_card.gd")
 const BTN_SCRIPT: GDScript = preload("res://ui/summon/summon_button.gd")
 
 var _kind: String = "normal"
 var _pets: Array[Dictionary] = []
 var _cards: Array[SummonResultCard] = []
-var _revealed: int = 0
-var _stagger_t: float = 0.0
-var _elapsed: float = 0.0
+var _bulk_queue: Array[int] = []
+var _bulk_t: float = 0.0
 var _glow_t: float = 0.0
-var _pop_progress: PackedFloat32Array = PackedFloat32Array()
-var _has_high_rar: bool = false
 var _compact: bool = false
 var _app_paused: bool = false
 
@@ -32,13 +27,11 @@ var _again_btn: SummonActionButton
 
 @onready var _safe_pad: MarginContainer = $SafePad
 @onready var _main_vbox: VBoxContainer = $SafePad/MainVBox
-@onready var _header_row: HBoxContainer = $SafePad/MainVBox/HeaderRow
 @onready var _title_lbl: Label = $SafePad/MainVBox/HeaderRow/TitleLabel
 @onready var _banner_lbl: Label = $SafePad/MainVBox/HeaderRow/BannerLabel
-@onready var _skip_btn: Button = $SafePad/MainVBox/HeaderRow/SkipAllBtn
-@onready var _grid_center: CenterContainer = $SafePad/MainVBox/GridCenter
 @onready var _grid: GridContainer = $SafePad/MainVBox/GridCenter/CardsGrid
 @onready var _actions_row: HBoxContainer = $SafePad/MainVBox/ActionsRow
+@onready var _open_all_btn: Button = $SafePad/MainVBox/ActionsRow/OpenAllBtn
 @onready var _done_btn: Button = $SafePad/MainVBox/ActionsRow/DoneBtn
 
 
@@ -46,12 +39,10 @@ func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_process(false)
-	_pop_progress.resize(CARD_COUNT)
-	_pop_progress.fill(1.0)
 	_build_cards()
 	_build_again_button()
 
-	_skip_btn.pressed.connect(reveal_all)
+	_open_all_btn.pressed.connect(_on_open_all_pressed)
 	_done_btn.pressed.connect(close)
 	if not GameData.night_mode_changed.is_connected(_on_night_changed):
 		GameData.night_mode_changed.connect(_on_night_changed)
@@ -82,66 +73,44 @@ func _exit_tree() -> void:
 		vp_node.size_changed.disconnect(_sync_layout)
 
 
-func _input(event: InputEvent) -> void:
-	if not visible or _app_paused or not is_revealing() or _elapsed < SKIP_ARM_SEC:
-		return
-	var skip: bool = false
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event
-		skip = mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
-	elif event is InputEventScreenTouch:
-		var st: InputEventScreenTouch = event
-		skip = st.pressed and st.device != InputEvent.DEVICE_ID_EMULATION
-	elif event is InputEventKey:
-		var ke: InputEventKey = event
-		skip = ke.pressed and not ke.echo and (
-			ke.keycode == KEY_SPACE or event.is_action_pressed("ui_accept")
-		)
-	if skip:
-		reveal_all()
-		get_viewport().set_input_as_handled()
-
-
 func _process(delta: float) -> void:
 	if not visible or _app_paused:
 		set_process(false)
 		return
 	var dt: float = minf(delta, 0.05)
-	_elapsed += dt
 	_glow_t += dt
 
-	if _revealed < _pets.size():
-		_stagger_t += dt
-		while _stagger_t >= STAGGER_SEC and _revealed < _pets.size():
-			_stagger_t -= STAGGER_SEC
-			_reveal_card(_revealed, false)
-			_revealed += 1
-		if _revealed >= _pets.size():
-			_on_all_revealed()
+	if not _bulk_queue.is_empty():
+		_bulk_t += dt
+		while _bulk_t >= BULK_STAGGER_SEC and not _bulk_queue.is_empty():
+			_bulk_t -= BULK_STAGGER_SEC
+			var idx: int = _bulk_queue.pop_front()
+			_cards[idx].flip_open(false)
 
-	var any_popping: bool = false
+	var any_anim: bool = not _bulk_queue.is_empty()
+	var any_glow: bool = false
 	for i in range(_pets.size()):
-		if _pop_progress[i] < 1.0:
-			any_popping = true
-			_pop_progress[i] = minf(1.0, _pop_progress[i] + dt / POP_DUR)
-			_apply_card_pop(i, _pop_progress[i])
-		if _has_high_rar and _cards[i].is_high_rarity() and _cards[i].visible:
-			_cards[i].set_glow_phase(_glow_t)
+		var card: SummonResultCard = _cards[i]
+		if card.step_flip(dt):
+			any_anim = true
+		if not card.is_face_up() or card.is_high_rarity():
+			any_glow = true
+			card.set_glow_phase(_glow_t)
 
-	if not is_revealing() and not any_popping and not _has_high_rar:
+	if _open_all_btn.visible and not is_revealing():
+		_refresh_actions()
+	if not any_anim and not any_glow:
 		set_process(false)
 
 
 func show_results(pets: Array[Dictionary], kind: String, instant: bool = false) -> void:
 	_kind = kind if SummonRules.is_kind(kind) else "normal"
 	_pets = pets.duplicate()
-	_sync_theme()
-	_app_paused = false
-	_elapsed = 0.0
-	_stagger_t = 0.0
+	_bulk_queue.clear()
+	_bulk_t = 0.0
 	_glow_t = 0.0
-	_revealed = 0
-	_has_high_rar = false
+	_app_paused = false
+	_sync_theme()
 
 	_title_lbl.text = "Призыв ×%d" % _pets.size()
 	_banner_lbl.text = str(SummonRules.KIND_NAMES.get(_kind, "Обычный призыв"))
@@ -152,18 +121,10 @@ func show_results(pets: Array[Dictionary], kind: String, instant: bool = false) 
 		if i < _pets.size():
 			var p: Dictionary = _pets[i]
 			var uid: int = int(p.get("uid", -1))
-			var disc: Dictionary = GameData.discovery_of(uid)
-			var is_new: bool = bool(disc.get("combo", false))
-			card.bind_pet(p, is_new)
-			var r: int = AfkRules.rarity_of(p)
-			best_rar = maxi(best_rar, r)
-			if r >= 4:
-				_has_high_rar = true
+			var is_new: bool = bool(GameData.discovery_of(uid).get("combo", false))
+			card.bind_pet(p, is_new, instant)
+			best_rar = maxi(best_rar, AfkRules.rarity_of(p))
 			card.visible = true
-			card.disabled = not instant
-			_pop_progress[i] = 1.0 if instant else 0.0
-			card.modulate = Color.WHITE if instant else Color(1.0, 1.0, 1.0, 0.0)
-			card.scale = Vector2.ONE if instant else Vector2(0.76, 0.76)
 		else:
 			card.visible = false
 
@@ -171,33 +132,65 @@ func show_results(pets: Array[Dictionary], kind: String, instant: bool = false) 
 	_refresh_actions()
 	_apply_safe_margins(UiWindow.safe_margins)
 	_sync_layout()
+	set_process(true)
 	if instant:
-		_revealed = _pets.size()
-		_skip_btn.visible = false
-		set_process(_has_high_rar)
+		Sfx.play("reveal_%d" % best_rar)
 	else:
-		_skip_btn.visible = _pets.size() > 1
-		if not _pets.is_empty():
-			_reveal_card(0, false)
-			_revealed = 1
-			if _revealed >= _pets.size():
-				_on_all_revealed()
-		set_process(true)
-	Sfx.play("reveal_%d" % best_rar)
+		Sfx.play("card_flip")
+
+
+func flip_all(instant: bool = false) -> void:
+	if not visible:
+		return
+	if instant:
+		reveal_all()
+		return
+	if not _bulk_queue.is_empty():
+		reveal_all()
+		return
+	_bulk_queue.clear()
+	for i in range(_pets.size()):
+		if not _cards[i].is_face_up() and not _cards[i].is_flipping():
+			_bulk_queue.append(i)
+	if _bulk_queue.is_empty():
+		reveal_all()
+		return
+	var first_i: int = _bulk_queue.pop_front()
+	_cards[first_i].flip_open(false)
+	_bulk_t = 0.0
+	set_process(true)
 
 
 func reveal_all() -> void:
 	if not visible:
 		return
+	_bulk_queue.clear()
 	for i in range(_pets.size()):
-		_reveal_card(i, true)
-	_revealed = _pets.size()
-	_on_all_revealed()
+		_cards[i].flip_open(true)
+	_refresh_actions()
+
+
+func set_shot_state(mode: String) -> void:
+	if not visible:
+		return
+	_bulk_queue.clear()
+	for i in range(_pets.size()):
+		if mode == "backs":
+			_cards[i].set_face_down()
+		elif mode == "half":
+			if i in [0, 2, 3, 6, 8]:
+				_cards[i].flip_open(true)
+			else:
+				_cards[i].set_face_down()
+		else:
+			_cards[i].flip_open(true)
+	_refresh_actions()
 
 
 func close() -> void:
 	if not visible:
 		return
+	_bulk_queue.clear()
 	set_process(false)
 	visible = false
 	closed.emit()
@@ -208,7 +201,16 @@ func is_open() -> bool:
 
 
 func is_revealing() -> bool:
-	return visible and _revealed < _pets.size()
+	if not visible:
+		return false
+	for i in range(_pets.size()):
+		if not _cards[i].is_face_up():
+			return true
+	return false
+
+
+func is_bulk_flipping() -> bool:
+	return visible and not _bulk_queue.is_empty()
 
 
 func get_cards() -> Array[SummonResultCard]:
@@ -232,7 +234,7 @@ func on_app_paused() -> void:
 
 func on_app_resumed() -> void:
 	_app_paused = false
-	if visible and (is_revealing() or _has_high_rar):
+	if visible:
 		set_process(true)
 
 
@@ -250,6 +252,7 @@ func _build_cards() -> void:
 		var card: SummonResultCard = CARD_SCRIPT.new() as SummonResultCard
 		card.name = "Card%d" % (i + 1)
 		card.pet_chosen.connect(_on_card_chosen)
+		card.card_flipped.connect(_on_card_flipped)
 		_grid.add_child(card)
 		_cards.append(card)
 
@@ -259,46 +262,19 @@ func _build_again_button() -> void:
 	_again_btn.name = "SummonAgain10Btn"
 	_again_btn.pressed.connect(_on_again_pressed)
 	_actions_row.add_child(_again_btn)
-	_actions_row.move_child(_again_btn, 0)
-
-
-func _reveal_card(idx: int, instant: bool) -> void:
-	if idx < 0 or idx >= _cards.size():
-		return
-	var card: SummonResultCard = _cards[idx]
-	card.disabled = false
-	if instant:
-		_pop_progress[idx] = 1.0
-		card.scale = Vector2.ONE
-		card.modulate = Color.WHITE
-	else:
-		_pop_progress[idx] = 0.01
-		_apply_card_pop(idx, 0.01)
-
-
-func _apply_card_pop(idx: int, u: float) -> void:
-	var card: SummonResultCard = _cards[idx]
-	card.pivot_offset = card.size * 0.5
-	var c1: float = 1.70158
-	var ease_v: float = 1.0 + (c1 + 1.0) * pow(u - 1.0, 3.0) + c1 * pow(u - 1.0, 2.0)
-	var sc: float = lerpf(0.76, 1.0, ease_v)
-	card.scale = Vector2(sc, sc)
-	card.modulate = Color(1.0, 1.0, 1.0, clampf(u * 1.6, 0.0, 1.0))
-
-
-func _on_all_revealed() -> void:
-	_skip_btn.visible = false
-	for i in range(_pets.size()):
-		_cards[i].disabled = false
+	_actions_row.move_child(_again_btn, 1)
 
 
 func _refresh_actions() -> void:
 	if not is_node_ready():
 		return
-	var can_again: bool = GameData.can_summon(_kind, 10)
+	var unflipped: bool = is_revealing()
+	_open_all_btn.visible = unflipped
+	var can_again: bool = (not unflipped) and GameData.can_summon(_kind, 10)
 	_again_btn.visible = can_again
 	if can_again:
 		_again_btn.setup("Ещё ×10", GameData.summon_cost(_kind, 10), _kind == "star")
+	_done_btn.visible = not unflipped
 	_done_btn.theme_type_variation = &"Button" if can_again else &"PrimaryButton"
 
 
@@ -353,9 +329,9 @@ func _apply_safe_margins(m: Vector4i) -> void:
 func _apply_compact() -> void:
 	if not is_node_ready():
 		return
-	var bh: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
-	_skip_btn.custom_minimum_size = Vector2(148.0, bh)
-	_done_btn.custom_minimum_size = Vector2(156.0, 64.0 if _compact else 74.0)
+	var bh: float = 68.0 if _compact else 78.0
+	_open_all_btn.custom_minimum_size = Vector2(188.0, bh)
+	_done_btn.custom_minimum_size = Vector2(156.0, bh)
 	_again_btn.set_compact(_compact)
 	_main_vbox.add_theme_constant_override("separation", 8 if _compact else 14)
 	for card: SummonResultCard in _cards:
@@ -378,10 +354,16 @@ func _on_currency_changed(_id: String, _val: int) -> void:
 		_refresh_actions()
 
 
+func _on_open_all_pressed() -> void:
+	flip_all(false)
+
+
+func _on_card_flipped(_card: SummonResultCard) -> void:
+	_refresh_actions()
+	set_process(true)
+
+
 func _on_card_chosen(pet: Dictionary) -> void:
-	if is_revealing():
-		reveal_all()
-		return
 	card_pressed.emit(pet)
 
 

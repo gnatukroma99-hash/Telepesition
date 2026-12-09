@@ -23,7 +23,7 @@ var _portrait_frame: PanelContainer
 var _portrait: TextureRect
 var _name_lbl: Label
 var _favorite_badge: TextureRect
-var _stars: RarityStars
+var _stars: StarStrip
 var _lvl_lbl: Label
 var _el1_icon: TextureRect
 var _el2_icon: TextureRect
@@ -69,7 +69,7 @@ func bind(index: int, p: Dictionary, can_prev: bool, can_next: bool) -> void:
 	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
 	_name_lbl.text = nm
 	_favorite_badge.visible = bool(p.get("fav", false))
-	_stars.set_rarity(rar)
+	_stars.set_stars(AfkRules.stars_of(p))
 	_lvl_lbl.text = "Ур. %d" % lvl
 	Portraits.bind_portrait(_portrait, p, PORTRAIT_PX)
 
@@ -119,7 +119,7 @@ func _ensure_nodes() -> void:
 	_name_lbl = get_node(row + "/Info/NameLabel") as Label
 	_favorite_badge = get_node(row + "/PortraitFrame/FavoriteBadge") as TextureRect
 	_favorite_badge.texture = UiIcons.get_icon("heart")
-	_stars = get_node(row + "/Info/MetaRow/RarityStars") as RarityStars
+	_stars = get_node(row + "/Info/MetaRow/RarityStars") as StarStrip
 	_lvl_lbl = get_node(row + "/Info/MetaRow/LvlLabel") as Label
 	_el1_icon = get_node(row + "/ElBox/El1Icon") as TextureRect
 	_el2_icon = get_node(row + "/ElBox/El2Icon") as TextureRect

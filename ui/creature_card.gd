@@ -30,7 +30,7 @@ var _favorite_badge: TextureRect
 var _team_badge: HBoxContainer
 var _team_icon: TextureRect
 var _team_num: Label
-var _stars: RarityStars
+var _stars: StarStrip
 var _level_lbl: Label
 var _el1_icon: TextureRect
 var _el2_icon: TextureRect
@@ -64,7 +64,7 @@ func bind(p: Dictionary) -> void:
 	_name_lbl.custom_minimum_size.y = 31.0 if _breed_lbl.visible else 62.0
 	_name_lbl.max_lines_visible = 1 if _breed_lbl.visible else 2
 	_favorite_badge.visible = bool(p.get("fav", false))
-	_stars.set_rarity(rar)
+	_stars.set_stars(AfkRules.stars_of(p))
 	_level_lbl.text = "Ур. %d" % lvl
 
 	Portraits.bind_portrait(_portrait, p, PORTRAIT_PX)
@@ -214,7 +214,7 @@ func _ensure_nodes() -> void:
 	_team_badge = get_node(info + "/BottomRow/TeamBadge") as HBoxContainer
 	_team_icon = get_node(info + "/BottomRow/TeamBadge/TeamIcon") as TextureRect
 	_team_num = get_node(info + "/BottomRow/TeamBadge/TeamNum") as Label
-	_stars = get_node(info + "/MidRow/RarityStars") as RarityStars
+	_stars = get_node(info + "/MidRow/RarityStars") as StarStrip
 	_level_lbl = get_node(info + "/MidRow/LevelLabel") as Label
 	_el1_icon = get_node(info + "/BottomRow/ElementsBox/El1Icon") as TextureRect
 	_el2_icon = get_node(info + "/BottomRow/ElementsBox/El2Icon") as TextureRect

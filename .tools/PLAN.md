@@ -106,6 +106,11 @@
   AFK-1 sim (test_afk_balance) still passes. Tests tests/test_afk2_ascend.gd (+ test_stage6v_goals/rules updated
   for the 77-entry Pedia: a Supreme no longer sets its pair's hybrid tier). Contract
   .tools/afk2_contract.md: S summon ceremony (R02-R05 + season banner), E ascension (R08), P Pedia 60 species.
+  Phase 1 commit 5a82056. Agents launched 2026-12-09 16:34 on google/antigravity-gemini-4-neon-xhigh in their AFK-1
+  sessions (S ses_daa63c505ffeUf7e7aheXqRkcb, E ses_daa6398f7ffeeGnwxHnGNIb4s0, P ses_daa63ed9fffeqfO2IdRegrvm1T).
+  Audit: python -I .tools/audit_agents.py --since "2026-12-09 16:30" --project-only --subagents-only --code 5a82056
+  --out <scratch>\audit_afk2.txt. NEXT: review reports + PNGs, integration (smokes 4/8/12 may need the ceremony and
+  the ascension overlay), full check, audit, version 0.2 code 2, APK/zip/screens, report.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.

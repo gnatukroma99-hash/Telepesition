@@ -28,6 +28,8 @@ var rune_angle: float = 0.0
 var screen_glow: float = 0.35
 var crack_progress: float = 0.0
 var rarity_col: Color = Color.WHITE
+var prev_rarity_col: Color = Color.WHITE
+var jump_ring_t: float = 0.0
 var compact: bool = false
 var show_ring: bool = false
 var fx_center: Vector2 = Vector2(-1.0, -1.0)
@@ -70,6 +72,8 @@ func reset() -> void:
 	aura_strength = 0.0
 	screen_glow = 0.35
 	crack_progress = 0.0
+	jump_ring_t = 0.0
+	prev_rarity_col = rarity_col
 	show_ring = false
 
 
@@ -220,9 +224,29 @@ func _draw_fx(canvas: Control) -> void:
 		if show_ring:
 			var ring_col: Color = rarity_col.lerp(Color.WHITE, 0.42)
 			ring_col.a = aura_strength * 0.55
-			canvas.draw_arc(
-				center, (84.0 if compact else 104.0) * pulse, 0.0, TAU, 48, ring_col, 2.5, true
-			)
+			var base_r: float = (84.0 if compact else 104.0) * pulse
+			canvas.draw_arc(center, base_r, 0.0, TAU, 48, ring_col, 2.5, true)
+			# Swirling orbital energy ribbons (R03 motif)
+			var orb_r: float = base_r * 1.38
+			var a0: float = fx_time * 1.9
+			var arc_hi: Color = rarity_col.lerp(Color.WHITE, 0.50)
+			arc_hi.a = aura_strength * 0.62
+			canvas.draw_arc(center, orb_r, a0, a0 + 2.1, 28, arc_hi, 4.0, true)
+			var arc_prev: Color = prev_rarity_col.lerp(Color.WHITE, 0.35)
+			arc_prev.a = aura_strength * (0.58 if jump_ring_t > 0.01 else 0.30)
+			canvas.draw_arc(center, orb_r * 1.12, -a0 + 1.2, -a0 + 3.4, 28, arc_prev, 3.2, true)
+
+	if jump_ring_t > 0.01:
+		var exp_u: float = 1.0 - jump_ring_t
+		var wave_r: float = lerpf(62.0 if compact else 78.0, 220.0 if compact else 290.0, exp_u)
+		var wave_col: Color = rarity_col.lerp(Color.WHITE, 0.45)
+		wave_col.a = jump_ring_t * 0.85
+		canvas.draw_arc(center, wave_r, 0.0, TAU, 48, wave_col, 6.0 * jump_ring_t + 1.5, true)
+		var prev_wave: Color = prev_rarity_col.lerp(Color.WHITE, 0.25)
+		prev_wave.a = jump_ring_t * 0.55
+		canvas.draw_arc(
+			center, wave_r * 0.78, fx_time * 2.5, fx_time * 2.5 + 3.8, 36, prev_wave, 4.0, true
+		)
 
 	if _particles_alive > 0:
 		for i in range(PARTICLE_POOL_CAP):
@@ -283,9 +307,9 @@ func _draw_tv_egg_capsule(canvas: Control) -> void:
 		canvas.draw_circle(ep, ear_r, Color("#d7c4ff"))
 		canvas.draw_circle(ep + Vector2(-side * ear_r * 0.15, 0.0), ear_r * 0.55, Color("#f2d0e6"))
 
-	# Rounded egg shell with cel shade + specular highlight + outline
-	var shell_col: Color = Color("#efe5ff").lerp(rarity_col, 0.12 + 0.14 * screen_glow)
-	var shade_col: Color = shell_col.darkened(0.18)
+	# Rounded egg shell with cel shade + jump split glow + specular highlight + outline
+	var shell_col: Color = Color("#efe5ff").lerp(rarity_col, 0.36 + 0.26 * screen_glow)
+	var shade_col: Color = shell_col.darkened(0.20)
 	for i in range(EGG_PTS):
 		var a: float = TAU * float(i) / float(EGG_PTS)
 		var sy: float = sin(a)
@@ -294,6 +318,13 @@ func _draw_tv_egg_capsule(canvas: Control) -> void:
 		_egg_outline[i] = pt
 	_egg_outline[EGG_PTS] = _egg_poly[0]
 	canvas.draw_colored_polygon(_egg_poly, shell_col)
+	if jump_ring_t > 0.04 and prev_rarity_col != rarity_col:
+		var prev_c: Color = prev_rarity_col
+		prev_c.a = clampf(jump_ring_t * 0.78, 0.0, 0.78)
+		canvas.draw_arc(
+			Vector2(cx - rx * 0.14, cy), rx * 0.62, PI * 0.55, PI * 1.48, 18,
+			prev_c, rx * 0.42, true
+		)
 	canvas.draw_arc(
 		Vector2(cx + rx * 0.04, cy + ry * 0.05), rx * 0.80, 0.15, 2.35, 20,
 		Color(shade_col.r, shade_col.g, shade_col.b, 0.45), rx * 0.22, true

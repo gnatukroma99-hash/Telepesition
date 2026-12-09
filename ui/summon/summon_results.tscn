@@ -48,13 +48,6 @@ vertical_alignment = 1
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="SkipAllBtn" type="Button" parent="SafePad/MainVBox/HeaderRow"]
-visible = false
-custom_minimum_size = Vector2(148, 48)
-layout_mode = 2
-theme_type_variation = &"GhostButton"
-text = "Показать все"
-
 [node name="GridCenter" type="CenterContainer" parent="SafePad/MainVBox"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -71,6 +64,13 @@ columns = 5
 layout_mode = 2
 theme_override_constants/separation = 16
 alignment = 1
+
+[node name="OpenAllBtn" type="Button" parent="SafePad/MainVBox/ActionsRow"]
+visible = false
+custom_minimum_size = Vector2(188, 74)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Открыть все"
 
 [node name="DoneBtn" type="Button" parent="SafePad/MainVBox/ActionsRow"]
 custom_minimum_size = Vector2(156, 74)

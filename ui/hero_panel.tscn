@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://ui/hero_panel.gd" id="1_hero"]
 [ext_resource type="Script" path="res://scripts/creature_view.gd" id="2_cview"]
 [ext_resource type="Script" path="res://ui/currency_row.gd" id="3_crow"]
 [ext_resource type="PackedScene" path="res://ui/icon_chip.tscn" id="4_chip"]
 [ext_resource type="PackedScene" path="res://ui/stat_bars.tscn" id="5_stats"]
+[ext_resource type="Script" path="res://ui/ascend/ascend_entry_btn.gd" id="6_ascbtn"]
 
 [node name="HeroPanel" type="PanelContainer"]
 size_flags_horizontal = 3
@@ -162,6 +163,15 @@ mouse_filter = 2
 theme_type_variation = &"ChipLabel"
 vertical_alignment = 1
 
+[node name="AscendBtn" type="Button" parent="MainRow/DetailsCol/HeaderBox/BadgesRow"]
+custom_minimum_size = Vector2(124, 48)
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"ChipButton"
+theme_override_constants/icon_max_width = 20
+text = "Вознести"
+script = ExtResource("6_ascbtn")
+
 [node name="El1Chip" parent="MainRow/DetailsCol/HeaderBox/BadgesRow" instance=ExtResource("4_chip")]
 layout_mode = 2
 
@@ -260,7 +270,7 @@ text = "Предел уровня"
 [node name="CapHint" type="Label" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/CapBox"]
 layout_mode = 2
 theme_type_variation = &"DimLabel"
-text = "Звёзды поднимут предел"
+text = "Вознеси, чтобы поднять предел"
 autowrap_mode = 3
 
 [node name="StatsBox" type="PanelContainer" parent="MainRow/DetailsCol"]

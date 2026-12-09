@@ -1,6 +1,8 @@
 class_name GoalsBookPanel
 extends VBoxContainer
-## Header stays fixed while the collection scrolls. The portrait timer runs only on demand.
+## AFK-2 Пузипедия on 60 species (55 element combinations + 5 Supreme Legends) + 10 mutations +
+## 7 colours = 77 entries. Fixed progress & milestones header above a finger-scrollable grid.
+## Lazy portrait baking runs only for visible cells.
 
 signal milestone_claim_requested(origin: Vector2)
 signal cell_selected(cell: BookCell)
@@ -8,17 +10,29 @@ signal cell_selected(cell: BookCell)
 const CELL: PackedScene = preload("res://ui/goals/book_cell.tscn")
 
 var cells: Array[BookCell] = []
+var hybrid_cells: Array[BookCell] = []
+var supreme_cells: Array[BookCell] = []
 var claim_button: Button
 var table: GridContainer
+var supreme_grid: GridContainer
 var scroll: ScrollContainer
 var reward_line: CurrencyRow
+
+var _compact: bool = false
 var _count: Label
+var _species_counter: Label
+var _mut_counter: Label
+var _var_counter: Label
 var _progress: ProgressBar
 var _next: Label
 var _track: Array[Label] = []
-var _layout: GridContainer
+var _header_row: HBoxContainer
+var _counters_row: HBoxContainer
 var _scroll_content: VBoxContainer
-var _extras: VBoxContainer
+var _sup_title: Label
+var _hyb_title: Label
+var _mut_title: Label
+var _var_title: Label
 var _mut_grid: GridContainer
 var _var_grid: GridContainer
 var _mutations: Array[Label] = []
@@ -29,22 +43,19 @@ var _variant_pending: Array[bool] = []
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 8)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_build_header()
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
+	scroll.scroll_deadzone = 12
 	add_child(scroll)
 	_scroll_content = GoalsUi.column(scroll, 12)
-	_layout = GridContainer.new()
-	_layout.mouse_filter = Control.MOUSE_FILTER_PASS
-	_layout.columns = 2
-	_layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_layout.add_theme_constant_override("h_separation", 16)
-	_layout.add_theme_constant_override("v_separation", 16)
-	_scroll_content.add_child(_layout)
-	_build_table()
+	_build_supremes_section()
+	_build_hybrids_section()
 	_build_extras()
 	_lazy = Timer.new()
 	_lazy.wait_time = 0.05
@@ -52,15 +63,23 @@ func _ready() -> void:
 	add_child(_lazy)
 	visibility_changed.connect(_schedule_bakes)
 	scroll.get_v_scroll_bar().value_changed.connect(_scroll_changed)
-	scroll.get_h_scroll_bar().value_changed.connect(_scroll_changed)
-	scroll.resized.connect(_schedule_bakes)
+	scroll.resized.connect(_on_scroll_resized)
 	resized.connect(_fit_columns)
 
 
 func refresh() -> void:
-	var n: int = GameData.collection_count()
-	_count.text = "Открыто %d из 72 · %d %%" % [n, CollectionBook.percent(n)]
+	var counts: Dictionary = SpeciesInfo.category_counts()
+	var n: int = int(counts["total"])
+	var sp_n: int = int(counts["species"])
+	var mut_n: int = int(counts["mutations"])
+	var var_n: int = int(counts["variants"])
+
+	_count.text = "Открыто %d из %d · %d %%" % [n, CollectionBook.TOTAL, CollectionBook.percent(n)]
+	_species_counter.text = "Виды %d / %d" % [sp_n, CollectionBook.SPECIES_COUNT]
+	_mut_counter.text = "Мутации %d / %d" % [mut_n, CollectionBook.MUTATION_COUNT]
+	_var_counter.text = "Окрасы %d / %d" % [var_n, CollectionBook.VARIANT_COUNT]
 	_progress.value = n
+
 	var claimed: int = GameData.milestones_claimed()
 	var reward: Dictionary = CollectionBook.milestone_reward(claimed + 1)
 	_next.text = "За " + RuPlural.count(int(reward["at"]), "открытие", "открытия", "открытий")
@@ -70,100 +89,162 @@ func refresh() -> void:
 	reward_line.set_reward(GameData.resolve_reward(reward))
 	claim_button.visible = GameData.milestones_ready() > 0
 	claim_button.disabled = not claim_button.visible
+
 	for i in _track.size():
 		_track[i].theme_type_variation = &"GoldLabel" if n >= (i + 1) * 10 else &"DimLabel"
 		_track[i].text = str((i + 1) * 10)
 		_track[i].modulate.a = 1.0 if i >= claimed else 0.5
-	for cell in cells:
-		cell.bind(cell.combo_key, GameData.combo_tier(cell.combo_key),
-			GameData.combo_supreme(cell.combo_key))
+
+	var sup_found: int = 0
+	for cell in supreme_cells:
+		var found: bool = GameData.collection_has(cell.entry_id)
+		if found:
+			sup_found += 1
+		cell.bind_species(cell.entry_id, found, 4 if found else -1)
+	_sup_title.text = "Высшие леги · %d / %d" % [sup_found, CollectionBook.SUPREME_COUNT]
+
+	var hyb_found: int = 0
+	for cell in hybrid_cells:
+		var found: bool = GameData.collection_has(cell.entry_id)
+		if found:
+			hyb_found += 1
+		var tier: int = GameData.combo_tier(cell.combo_key) if found else -1
+		cell.bind_species(cell.entry_id, found, tier)
+	_hyb_title.text = "Виды стихий · %d / %d" % [hyb_found, CollectionBook.COMBO_COUNT]
+
+	_mut_title.text = "Мутации · %d / %d" % [mut_n, CollectionBook.MUTATION_COUNT]
+	_var_title.text = "Окрасы · %d / %d" % [var_n, CollectionBook.VARIANT_COUNT]
 	_refresh_extras()
 	_fit_columns()
 	_schedule_bakes()
 
 
 func set_compact(on: bool) -> void:
-	claim_button.custom_minimum_size.y = 56 if on else 48
+	_compact = on
+	if not is_node_ready():
+		return
+	add_theme_constant_override("separation", 6 if on else 10)
+	claim_button.custom_minimum_size.y = 56.0 if on else 48.0
 	reward_line.set_icon_px(18.0 if on else 22.0)
 	reward_line.set_short(on or Platform.is_phone())
+	_header_row.add_theme_constant_override("separation", 10 if on else 16)
+	_counters_row.add_theme_constant_override("separation", 8 if on else 14)
+	_fit_columns()
 
 
 func _build_header() -> void:
 	var panel: PanelContainer = GoalsUi.panel(self, &"InnerPanel")
-	var row: HBoxContainer = GoalsUi.row(panel, 16)
-	var info: VBoxContainer = GoalsUi.column(row, 3)
-	_count = GoalsUi.label(info, "", &"SubtitleLabel")
+	var vbox: VBoxContainer = GoalsUi.column(panel, 6)
+
+	var top_line: HBoxContainer = GoalsUi.row(vbox, 12)
+	_count = GoalsUi.label(top_line, "", &"SubtitleLabel")
+	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	_counters_row = GoalsUi.row(top_line, 12)
+	_counters_row.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_species_counter = GoalsUi.label(_counters_row, "Виды 0 / 60", &"GoldLabel")
+	_mut_counter = GoalsUi.label(_counters_row, "Мутации 0 / 10", &"ChipLabel")
+	_var_counter = GoalsUi.label(_counters_row, "Окрасы 0 / 7", &"ChipLabel")
+
+	_header_row = GoalsUi.row(vbox, 14)
+	var info: VBoxContainer = GoalsUi.column(_header_row, 2)
 	_progress = GoalsUi.bar(info)
 	_progress.max_value = CollectionBook.TOTAL
-	var track: HBoxContainer = GoalsUi.row(info)
+	var track: HBoxContainer = GoalsUi.row(info, 4)
 	for i in CollectionBook.MILESTONE_COUNT:
 		var point: Label = GoalsUi.label(track, str((i + 1) * 10))
 		point.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_track.append(point)
-	var reward_info: VBoxContainer = GoalsUi.column(row, 3)
+	var reward_info: VBoxContainer = GoalsUi.column(_header_row, 2)
 	reward_info.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_next = GoalsUi.label(reward_info, "", &"DimLabel")
 	reward_line = GoalsUi.reward(reward_info)
-	claim_button = GoalsUi.button(row, "Забрать награду")
+	claim_button = GoalsUi.button(_header_row, "Забрать награду")
 	claim_button.pressed.connect(_claim)
 
 
-func _build_table() -> void:
-	var panel: PanelContainer = GoalsUi.panel(_layout, &"ShowcasePanel")
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var column: VBoxContainer = GoalsUi.column(panel)
-	GoalsUi.label(column, "Сочетания стихий", &"SubtitleLabel")
+func _build_supremes_section() -> void:
+	var panel: PanelContainer = GoalsUi.panel(_scroll_content, &"CardPanelR4")
+	var col: VBoxContainer = GoalsUi.column(panel, 6)
+	var hdr: HBoxContainer = GoalsUi.row(col, 6)
+	GoalsUi.icon(hdr, UiIcons.get_icon("crown"), 22.0)
+	_sup_title = GoalsUi.label(hdr, "Высшие леги · 0 / 5", &"GoldLabel")
+
+	var sup_center := CenterContainer.new()
+	sup_center.mouse_filter = Control.MOUSE_FILTER_PASS
+	sup_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(sup_center)
+
+	supreme_grid = GridContainer.new()
+	supreme_grid.name = "SupremeGrid"
+	supreme_grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	supreme_grid.columns = CollectionBook.SUPREME_COUNT
+	supreme_grid.add_theme_constant_override("h_separation", 10)
+	supreme_grid.add_theme_constant_override("v_separation", 8)
+	sup_center.add_child(supreme_grid)
+
+	for sup_key: String in CollectionBook.supreme_keys():
+		var cell: BookCell = CELL.instantiate() as BookCell
+		cell.entry_id = CollectionBook.supreme_entry(sup_key)
+		cell.combo_key = SpeciesInfo.combo_key_of(cell.entry_id)
+		cell.supreme_key = sup_key
+		cell.is_supreme_species = true
+		cell.supreme = true
+		cell.name = "Supreme_" + sup_key
+		supreme_grid.add_child(cell)
+		cell.pressed.connect(_select.bind(cell))
+		supreme_cells.append(cell)
+
+
+func _build_hybrids_section() -> void:
+	var panel: PanelContainer = GoalsUi.panel(_scroll_content, &"ShowcasePanel")
+	var col: VBoxContainer = GoalsUi.column(panel, 6)
+	var hdr: HBoxContainer = GoalsUi.row(col, 8)
+	_hyb_title = GoalsUi.label(hdr, "Виды стихий · 0 / 55", &"SubtitleLabel")
+	_hyb_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tip: Label = GoalsUi.label(hdr, "Нажми на портрет", &"DimLabel")
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
 	table = GridContainer.new()
+	table.name = "SpeciesGrid"
 	table.mouse_filter = Control.MOUSE_FILTER_PASS
 	table.columns = 11
-	table.add_theme_constant_override("h_separation", 3)
-	table.add_theme_constant_override("v_separation", 3)
-	column.add_child(table)
-	for row in 11:
-		for col in 11:
-			if row > 0 and col >= row:
-				var cell: BookCell = CELL.instantiate()
-				cell.combo_key = CollectionBook.combo_key(row - 1, col - 1)
-				cell.name = "Pair_" + cell.combo_key
-				table.add_child(cell)
-				cell.pressed.connect(_select.bind(cell))
-				cells.append(cell)
-			else:
-				var holder := CenterContainer.new()
-				holder.custom_minimum_size = Vector2(56, 56)
-				table.add_child(holder)
-				var el: int = col - 1 if row == 0 else row - 1
-				if (row == 0 or col == 0) and el >= 0:
-					GoalsUi.icon(holder, UiIcons.element(el), 26)
-					holder.tooltip_text = str(GameData.ELEMENTS[el]["n"])
-	GoalsUi.label(column, "Нажми на портрет, чтобы узнать сочетание")
+	table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table.add_theme_constant_override("h_separation", 6)
+	table.add_theme_constant_override("v_separation", 6)
+	col.add_child(table)
+
+	for key: String in CollectionBook.combo_keys():
+		var cell: BookCell = CELL.instantiate() as BookCell
+		cell.entry_id = CollectionBook.combo_entry(key)
+		cell.combo_key = key
+		cell.name = "Pair_" + key
+		table.add_child(cell)
+		cell.pressed.connect(_select.bind(cell))
+		hybrid_cells.append(cell)
+
+	# Visual top-to-bottom order (5 Supreme Legends + 55 hybrids = 60 species) so cells[0] is
+	# always visible at scroll_vertical == 0 for touch-scroll and gamepad entry.
+	cells.clear()
+	cells.append_array(supreme_cells)
+	cells.append_array(hybrid_cells)
 
 
 func _build_extras() -> void:
-	_extras = GoalsUi.column(_layout, 12)
-	var column: VBoxContainer = _extras
-	column.custom_minimum_size.x = 240
-	var note: PanelContainer = GoalsUi.panel(column, &"InnerPanel")
-	var text: VBoxContainer = GoalsUi.column(note, 4)
-	GoalsUi.label(text, "Каждое открытие остаётся", &"GoldLabel")
-	var hint: Label = GoalsUi.label(
-		text, "Призывай питомцев, открывай сочетания стихий, мутации и новые окрасы."
-	)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	GoalsUi.label(column, "Мутации · 10", &"SubtitleLabel")
-	_mut_grid = _extra_grid(column)
-	for mutation: Dictionary in GameData.MUTATIONS:
+	_mut_title = GoalsUi.label(_scroll_content, "Мутации · 0 / 10", &"SubtitleLabel")
+	_mut_grid = _extra_grid(_scroll_content)
+	for _mutation: Dictionary in GameData.MUTATIONS:
 		var chip: PanelContainer = GoalsUi.panel(_mut_grid, &"ChipPanel", true)
 		var label: Label = GoalsUi.label(chip, "")
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_mutations.append(label)
-	GoalsUi.label(_scroll_content, "Окрасы · 7", &"SubtitleLabel")
+
+	_var_title = GoalsUi.label(_scroll_content, "Окрасы · 0 / 7", &"SubtitleLabel")
 	_var_grid = _extra_grid(_scroll_content)
-	for i in CollectionBook.VARIANT_COUNT:
+	for _i in CollectionBook.VARIANT_COUNT:
 		var panel: PanelContainer = GoalsUi.panel(_var_grid, &"InnerPanel", true)
 		var sample: VBoxContainer = GoalsUi.column(panel, 4)
-		var portrait: TextureRect = GoalsUi.icon(sample, null, 48)
+		var portrait: TextureRect = GoalsUi.icon(sample, null, 48.0)
 		portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_swatches.append(portrait)
 		var label: Label = GoalsUi.label(sample, "")
@@ -171,7 +252,6 @@ func _build_extras() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_variants.append(label)
 		_variant_pending.append(true)
-	_extras.resized.connect(_fit_extras)
 
 
 func _extra_grid(parent: Node) -> GridContainer:
@@ -195,27 +275,47 @@ func _refresh_extras() -> void:
 		var known: bool = GameData.collection_has(CollectionBook.variant_entry(i))
 		_variants[i].text = str(GameData.VARIANTS[i]["n"]) if known else "?"
 		_variants[i].theme_type_variation = &"GoldLabel" if known else &"DimLabel"
-		var material := ShaderMaterial.new()
-		material.shader = BookCell.SILHOUETTE
-		_swatches[i].material = null if known else material
+		_swatches[i].material = null if known else BookCell._silhouette_material()
 		_variant_pending[i] = true
 
 
+func _on_scroll_resized() -> void:
+	_fit_columns()
+	_schedule_bakes()
+
+
 func _fit_columns() -> void:
-	var columns: int = 2 if size.x >= 960 else 1
-	if _layout.columns != columns:
-		_layout.columns = columns
-	_fit_extras()
+	if not is_instance_valid(table) or not is_instance_valid(scroll):
+		return
+	var avail_w: float = scroll.size.x if scroll.size.x > 80.0 else size.x
+	if avail_w <= 80.0:
+		avail_w = 780.0
+	var inner_w: float = maxf(240.0, avail_w - 44.0)
+	var gap: float = 6.0 if _compact else 8.0
+	var target_px: float = 66.0 if _compact else 78.0
+	var cols: int = clampi(int(floor((inner_w + gap) / (target_px + gap))), 4, 14)
+	var cell_px: float = clampf(
+		floorf((inner_w - gap * float(cols - 1)) / float(cols)),
+		56.0, 92.0
+	)
+	if table.columns != cols:
+		table.columns = cols
+	table.add_theme_constant_override("h_separation", int(gap))
+	table.add_theme_constant_override("v_separation", int(gap))
+	for cell in hybrid_cells:
+		cell.set_cell_size(cell_px)
 
+	var sup_h: float = 64.0 if _compact else 92.0
+	var sup_w: float = minf(124.0 if not _compact else 92.0, floorf((inner_w - 40.0) / 5.0))
+	sup_w = maxf(56.0, sup_w)
+	for cell in supreme_cells:
+		cell.custom_minimum_size = Vector2(sup_w, sup_h)
+	_scroll_content.add_theme_constant_override("separation", 8 if _compact else 12)
 
-func _fit_extras() -> void:
-	var available: float = size.x
-	if _layout.columns == 2:
-		available -= table.get_combined_minimum_size().x + 32.0
-	var columns: int = 2 if available >= 340 else 1
-	if _mut_grid.columns != columns:
-		_mut_grid.columns = columns
-	var swatches: int = 7 if size.x >= 840 else 4
+	var mut_cols: int = 3 if avail_w >= 1020.0 else (2 if avail_w >= 540.0 else 1)
+	if _mut_grid.columns != mut_cols:
+		_mut_grid.columns = mut_cols
+	var swatches: int = 7 if avail_w >= 760.0 else 4
 	if _var_grid.columns != swatches:
 		_var_grid.columns = swatches
 
@@ -240,7 +340,11 @@ func _bake_next_visible() -> void:
 	if Portraits.pending_count() > 0:
 		return
 	var area: Rect2 = scroll.get_global_rect()
-	for cell in cells:
+	for cell in supreme_cells:
+		if cell.needs_portrait() and area.intersects(cell.get_global_rect()):
+			cell.bake_visible()
+			return
+	for cell in hybrid_cells:
 		if cell.needs_portrait() and area.intersects(cell.get_global_rect()):
 			cell.bake_visible()
 			return

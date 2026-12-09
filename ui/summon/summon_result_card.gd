@@ -1,13 +1,17 @@
 class_name SummonResultCard
 extends Button
-## Single collectible card inside the 2x5 SummonResults grid:
-## rarity-coloured frame, portrait from Portraits, AfkRules stars, name, «Новое!» badge,
-## and animated gold/pink radiant glow for Legendary (4) and Supreme (5) pets.
+## Single collectible card inside the 2x5 SummonResults grid (R05):
+## starts face down with an ornate Teletubby medallion back glowing in the pet's rarity colour;
+## tapping flips it open (bigger flash for Legendary/Supreme); tapping a flipped card inspects it.
 
 signal pet_chosen(pet: Dictionary)
+signal card_flipped(card: SummonResultCard)
 
 const PORTRAIT_PX: int = 128
+const FLIP_DUR: float = 0.22
 const RARITY_STARS_SCENE: PackedScene = preload("res://ui/rarity_stars.tscn")
+const GOLD_TRIM: Color = Color("#f5c451")
+const BACK_BG: Color = Color("#241c4a")
 
 static var _halo_tex: GradientTexture2D = null
 
@@ -17,6 +21,10 @@ var _rar_col: Color = Color("#64748b")
 var _is_new: bool = false
 var _compact: bool = false
 var _glow_phase: float = 0.0
+var _face_up: bool = true
+var _flipping: bool = false
+var _flip_t: float = 0.0
+var _flip_flash: float = 0.0
 
 var _margin: MarginContainer
 var _vbox: VBoxContainer
@@ -30,7 +38,9 @@ var _new_lbl: Label
 var _sb_bg: StyleBoxFlat = StyleBoxFlat.new()
 var _sb_glow: StyleBoxFlat = StyleBoxFlat.new()
 var _sb_inner: StyleBoxFlat = StyleBoxFlat.new()
+var _sb_flash: StyleBoxFlat = StyleBoxFlat.new()
 var _sb_focus: StyleBoxFlat = StyleBoxFlat.new()
+var _star_pts: PackedVector2Array = PackedVector2Array()
 
 
 func _ready() -> void:
@@ -47,16 +57,85 @@ func _ready() -> void:
 	_apply_compact()
 
 
-func bind_pet(pet: Dictionary, is_new: bool) -> void:
+func bind_pet(pet: Dictionary, is_new: bool, face_up: bool = false) -> void:
 	_pet = pet
 	_is_new = is_new
 	_rar = AfkRules.rarity_of(pet)
-	var rcfg: Dictionary = GameData.RARITIES.get(_rar, GameData.RARITIES[1])
-	_rar_col = Color(str(rcfg["c"]))
+	_rar_col = SummonCeremony.rarity_color(_rar)
+	_face_up = face_up
+	_flipping = false
+	_flip_t = 1.0 if face_up else 0.0
+	_flip_flash = 0.0
+	scale = Vector2.ONE
 	theme_type_variation = StringName("CardButtonR%d" % _rar)
-
 	if is_node_ready():
 		_apply_pet()
+
+
+func flip_open(instant: bool = false) -> void:
+	if _face_up and not _flipping:
+		return
+	if instant:
+		_face_up = true
+		_flipping = false
+		_flip_t = 1.0
+		_flip_flash = 0.0
+		scale = Vector2.ONE
+		_sync_face_vis()
+		queue_redraw()
+		card_flipped.emit(self)
+		return
+	if _flipping:
+		return
+	_flipping = true
+	_flip_t = 0.0
+	Sfx.play("card_flip", {"pitch": 0.94 + float(_rar) * 0.04})
+
+
+func set_face_down() -> void:
+	_face_up = false
+	_flipping = false
+	_flip_t = 0.0
+	_flip_flash = 0.0
+	scale = Vector2.ONE
+	_sync_face_vis()
+	queue_redraw()
+
+
+func step_flip(dt: float) -> bool:
+	var active: bool = false
+	if _flipping:
+		active = true
+		_flip_t = minf(1.0, _flip_t + dt / FLIP_DUR)
+		pivot_offset = size * 0.5
+		if _flip_t < 0.5:
+			scale = Vector2(maxf(0.05, 1.0 - _flip_t * 2.0), 1.0)
+		else:
+			if not _face_up:
+				_face_up = true
+				_sync_face_vis()
+				_flip_flash = 1.0 if _rar >= 4 else 0.48
+				if _rar >= 4:
+					Sfx.play("reveal_%d" % _rar)
+				card_flipped.emit(self)
+			scale = Vector2(clampf((_flip_t - 0.5) * 2.0, 0.05, 1.0), 1.0)
+		if _flip_t >= 1.0:
+			_flipping = false
+			scale = Vector2.ONE
+		queue_redraw()
+	if _flip_flash > 0.005:
+		active = true
+		_flip_flash = maxf(0.0, _flip_flash - dt * 3.0)
+		queue_redraw()
+	return active
+
+
+func is_face_up() -> bool:
+	return _face_up and not _flipping
+
+
+func is_flipping() -> bool:
+	return _flipping
 
 
 func get_pet() -> Dictionary:
@@ -69,7 +148,7 @@ func is_high_rarity() -> bool:
 
 func set_glow_phase(t: float) -> void:
 	_glow_phase = t
-	if _rar >= 4 and visible:
+	if visible and (not _face_up or _rar >= 4):
 		queue_redraw()
 
 
@@ -88,10 +167,12 @@ func _init_styles() -> void:
 	_sb_inner.bg_color = Color(0.0, 0.0, 0.0, 0.0)
 	_sb_inner.set_border_width_all(1)
 	_sb_inner.set_corner_radius_all(10)
+	_sb_flash.set_corner_radius_all(14)
 	_sb_focus.bg_color = Color(0.0, 0.0, 0.0, 0.0)
 	_sb_focus.border_color = Color("#67e8f9")
 	_sb_focus.set_border_width_all(3)
 	_sb_focus.set_corner_radius_all(16)
+	_star_pts.resize(16)
 
 
 func _build_ui() -> void:
@@ -156,12 +237,21 @@ func _apply_pet() -> void:
 	_stars.set_rarity(AfkRules.stars_of(_pet))
 	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % _rar)
 	_name_lbl.text = GameData.display_name(_pet)
-	_new_plate.visible = _is_new
-	tooltip_text = "%s (%s)" % [
-		GameData.display_name(_pet),
-		str(GameData.RARITIES[_rar]["n"]),
-	]
+	_sync_face_vis()
 	queue_redraw()
+
+
+func _sync_face_vis() -> void:
+	if not is_node_ready():
+		return
+	_margin.visible = _face_up
+	_new_plate.visible = _face_up and _is_new
+	if _face_up and not _pet.is_empty():
+		tooltip_text = "%s (%s)" % [
+			GameData.display_name(_pet), str(GameData.RARITIES[_rar]["n"]),
+		]
+	else:
+		tooltip_text = "Нажми, чтобы открыть карточку"
 
 
 func _apply_compact() -> void:
@@ -182,6 +272,70 @@ func _draw() -> void:
 	var hovered: bool = is_hovered()
 	var pulse: float = 0.5 + 0.5 * sin(_glow_phase * 3.8)
 
+	if not _face_up:
+		_draw_card_back(r, hovered, pulse)
+	else:
+		_draw_card_front(r, hovered, pulse)
+
+	if _flip_flash > 0.01:
+		var fc: Color = _rar_col.lerp(Color.WHITE, 0.55 if _rar >= 4 else 0.72)
+		fc.a = clampf(_flip_flash * (0.82 if _rar >= 4 else 0.55), 0.0, 0.85)
+		_sb_flash.bg_color = fc
+		draw_style_box(_sb_flash, r.grow(-2.0))
+
+	if has_focus():
+		draw_style_box(_sb_focus, r.grow(-1.0))
+
+
+func _draw_card_back(r: Rect2, hovered: bool, pulse: float) -> void:
+	# Rarity glow hint around every card back (stronger for Epic / Legendary / Supreme)
+	var glow_strength: float = 0.25 if _rar <= 1 else (0.45 if _rar == 2 else 0.72)
+	var glow_col: Color = _rar_col.lightened(0.28)
+	glow_col.a = glow_strength * (0.65 + 0.35 * pulse)
+	_sb_glow.border_color = glow_col
+	_sb_glow.shadow_color = Color(_rar_col.r, _rar_col.g, _rar_col.b, glow_col.a * 0.85)
+	_sb_glow.shadow_size = 14 if _rar >= 5 else (11 if _rar == 4 else (7 if _rar == 3 else 4))
+	draw_style_box(_sb_glow, r.grow(-1.0))
+
+	var fill: Color = BACK_BG.lerp(_rar_col, 0.16 + (0.08 if hovered else 0.0))
+	_sb_bg.bg_color = fill
+	_sb_bg.border_color = _rar_col.lerp(GOLD_TRIM, 0.45 if _rar < 4 else 0.20)
+	draw_style_box(_sb_bg, r.grow(-2.0))
+
+	var halo_t: GradientTexture2D = _get_halo_tex()
+	var ctr: Vector2 = r.get_center()
+	var rad: float = minf(r.size.x, r.size.y) * (0.46 if _rar >= 4 else 0.36)
+	var halo_c: Color = _rar_col.lightened(0.30)
+	halo_c.a = (0.34 if _rar >= 4 else 0.20) + 0.14 * pulse
+	draw_texture_rect(
+		halo_t, Rect2(ctr - Vector2(rad, rad), Vector2(rad * 2.0, rad * 2.0)), false, halo_c
+	)
+
+	_sb_inner.border_color = GOLD_TRIM.lerp(_rar_col, 0.35)
+	_sb_inner.border_color.a = 0.65
+	draw_style_box(_sb_inner, r.grow(-6.5))
+
+	# Centered 8-point starburst + cute Teletubby antenna crest (R05 motif)
+	var emb_r: float = minf(r.size.x, r.size.y) * 0.26
+	for k in range(16):
+		var ang: float = float(k) * PI * 0.125
+		var dist: float = emb_r if k % 2 == 0 else emb_r * 0.56
+		_star_pts[k] = ctr + Vector2(cos(ang), sin(ang)) * dist
+	var emb_col: Color = GOLD_TRIM.lerp(_rar_col, 0.25 if _rar >= 3 else 0.10)
+	emb_col.a = 0.85
+	draw_colored_polygon(_star_pts, emb_col)
+	draw_circle(ctr, emb_r * 0.54, BACK_BG.lerp(_rar_col, 0.22))
+	draw_arc(ctr, emb_r * 0.54, 0.0, TAU, 28, GOLD_TRIM, 2.0, true)
+	var crest_r: float = emb_r * 0.28
+	draw_arc(ctr + Vector2(0.0, crest_r * 0.35), crest_r, 0.0, TAU, 20, GOLD_TRIM, 2.2, true)
+	draw_circle(ctr + Vector2(0.0, -crest_r * 1.15), crest_r * 0.42, GOLD_TRIM)
+	draw_line(
+		ctr + Vector2(0.0, -crest_r * 0.65), ctr + Vector2(0.0, -crest_r * 0.85),
+		GOLD_TRIM, 2.2, true
+	)
+
+
+func _draw_card_front(r: Rect2, hovered: bool, pulse: float) -> void:
 	if _rar >= 4:
 		var glow_col: Color = _rar_col.lightened(0.28)
 		glow_col.a = 0.45 + 0.35 * pulse
@@ -211,12 +365,15 @@ func _draw() -> void:
 	_sb_inner.border_color.a = 0.55 if _rar >= 4 else 0.28
 	draw_style_box(_sb_inner, r.grow(-5.5))
 
-	if has_focus():
-		draw_style_box(_sb_focus, r.grow(-1.0))
-
 
 func _on_pressed() -> void:
-	if not _pet.is_empty():
+	if _pet.is_empty():
+		return
+	if not _face_up:
+		if not _flipping:
+			flip_open(false)
+		return
+	if not _flipping:
 		pet_chosen.emit(_pet)
 
 

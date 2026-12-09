@@ -44,7 +44,7 @@ var _reveal: RevealOverlay
 	$PortalFrame/ContentPad/MainVBox/TopRow/BalancePlate/BalanceBox/ZeroCrystalBox/Icon
 )
 @onready var _rates_btn: Button = $PortalFrame/ContentPad/MainVBox/TopRow/RatesBtn
-@onready var _info_card: PanelContainer = $PortalFrame/ContentPad/MainVBox/StageRow/InfoCard
+@onready var _info_card: SummonBannerCard = $PortalFrame/ContentPad/MainVBox/StageRow/InfoCard
 @onready var _info_vbox: VBoxContainer = (
 	$PortalFrame/ContentPad/MainVBox/StageRow/InfoCard/InfoVBox
 )
@@ -204,7 +204,8 @@ func refresh() -> void:
 	_btn_x1.disabled = not GameData.can_summon(_kind, 1)
 	_btn_x10.setup("Призыв ×10", GameData.summon_cost(_kind, 10), is_star)
 	_btn_x10.disabled = not GameData.can_summon(_kind, 10)
-	_season_banner.refresh()
+	_season_banner.set_allowed(not is_star)
+	_info_card.set_banner(_kind, Season.current())
 
 
 func show_reveal(pet: Dictionary, instant: bool = false) -> void:
@@ -250,7 +251,7 @@ func _setup_controls() -> void:
 	_season_banner = SeasonBanner.new()
 	_season_banner.name = "SeasonBanner"
 	_info_vbox.add_child(_season_banner)
-	_info_vbox.move_child(_season_banner, 2)
+	_info_vbox.move_child(_season_banner, 3)
 
 	_btn_x1 = ACTION_BTN_SCRIPT.new() as SummonActionButton
 	_btn_x1.name = "Summon1Btn"
@@ -392,6 +393,7 @@ func _apply_compact() -> void:
 	_rates_btn.custom_minimum_size = Vector2(108.0 if _compact else 118.0, bh)
 	_buy_btn.custom_minimum_size = Vector2(0.0, bh)
 	_info_card.custom_minimum_size = Vector2(308.0 if _compact else 368.0, 0.0)
+	_info_card.set_compact(_compact)
 	_info_vbox.add_theme_constant_override("separation", 5 if _compact else 10)
 	_main_vbox.add_theme_constant_override("separation", 6 if _compact else 12)
 	var px: int = 12 if _compact else 20

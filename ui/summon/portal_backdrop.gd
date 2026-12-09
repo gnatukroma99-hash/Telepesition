@@ -186,6 +186,26 @@ func _draw_additive(canvas: Control) -> void:
 	)
 
 	if RUNE_TEX != null:
+		# Soft vertical portal shimmer column rising from the runes (R02 living portal)
+		var col_w: float = d * 0.42
+		var col_h: float = d * 0.56
+		var beam_c: Color = aura_col.lerp(core_col, 0.45)
+		beam_c.a = (0.14 + 0.04 * sin(_time * 2.1) + 0.16 * _flash)
+		canvas.draw_texture_rect(
+			_bloom_tex,
+			Rect2(ctr.x - col_w * 0.5, ctr.y - col_h * 0.92, col_w, col_h),
+			false, beam_c
+		)
+		# Swirling energy vortex arcs inside the portal
+		var v_r: float = d * 0.28 * pulse
+		var sw1: Color = core_col.lerp(Color.WHITE, 0.35)
+		sw1.a = 0.42 + 0.18 * _flash
+		var a1: float = _angle * 2.1
+		canvas.draw_arc(ctr, v_r, a1, a1 + 2.3, 28, sw1, 3.2, true)
+		var sw2: Color = aura_col.lerp(Color.WHITE, 0.25)
+		sw2.a = 0.34 + 0.16 * _flash
+		canvas.draw_arc(ctr, v_r * 0.72, -a1 + 1.0, -a1 + 3.5, 24, sw2, 2.6, true)
+
 		var r1: float = d * 0.5
 		var col1: Color = Color("#e8b8ff", 0.92) if is_star else Color("#ffe082", 0.90)
 		canvas.draw_set_transform(ctr, _angle, Vector2.ONE)

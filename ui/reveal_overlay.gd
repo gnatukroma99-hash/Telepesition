@@ -1,10 +1,10 @@
 class_name RevealOverlay
 extends PanelContainer
-## Summon reveal sequence (click/Space/A skips to the final card):
-## 1) glowing Teletubby capsule over the rotating rune circle wobbles;
-## 2) rarity glow + cracks + additive rays & bloom (+ flash for R4/R5);
-## 3) final pet card with CreatureView or Supreme holo art, stars (AfkRules.stars_of),
-##    «Новое!» badge, and «Рассмотреть» / «Ещё раз» (when affordable) / «Готово».
+## ×1 summon ceremony (AFK-2, R03 + R04):
+## 1) glowing TV-egg capsule over the rotating rune circle may «jump» up through rarity colours
+##    (seeded by uid, never above real rarity, Common never jumps): flash + shake + rising sound;
+## 2) capsule cracks with rarity rays & bloom (+ flash for Legendary / Supreme);
+## 3) R04 ornate gold hologram card with stars stamped one by one, «Новое!» ribbon, and actions.
 ## Pure _process state machine: zero Tweens, zero coroutines, zero per-frame allocations.
 
 signal view_creature_requested(uid: int)
@@ -14,12 +14,14 @@ signal closed
 enum Phase { IDLE, WOBBLE, GLOW, FINAL }
 
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
+const FRAME_SCRIPT: GDScript = preload("res://ui/summon/card_frame_overlay.gd")
 const SKIP_ARM_SEC: float = 0.08
-const WOBBLE_POP_DUR: float = 0.22
-const WOBBLE_BEAT_DUR: float = 0.30
+const SKIP_GUARD_SEC: float = 0.26
 const FLASH_IN_DUR: float = 0.10
 const FLASH_OUT_DUR: float = 0.36
 const CARD_POP_DUR: float = 0.24
+const STAR_STAMP_STEP: float = 0.11
+const STAR_STAMP_DUR: float = 0.16
 const RESUME_SKIP_FRAMES: int = 2
 
 var holo_mat: ShaderMaterial
@@ -27,10 +29,17 @@ var holo_mat: ShaderMaterial
 var _phase: int = Phase.IDLE
 var _phase_t: float = 0.0
 var _seq_elapsed: float = 0.0
-var _last_wobble_beat: int = -1
+var _skip_guard_t: float = 0.0
+var _last_step: int = -1
+var _jump_seq: Array[int] = [1]
+var _shown_rar: int = 1
 var _flash_alpha: float = 0.0
 var _flash_fading: bool = false
 var _card_pop_t: float = 1.0
+var _star_target: int = 1
+var _star_stamped: int = 0
+var _star_timer: float = 0.0
+var _star_anim: PackedFloat32Array = PackedFloat32Array()
 var _shake_trauma: float = 0.0
 var _pet: Dictionary = {}
 var _summon_kind: String = ""
@@ -46,6 +55,7 @@ var _was_processing_before_pause: bool = false
 var _fx: RevealFx
 var _pet_view: CreatureView
 var _art_card: ArtCard
+var _card_frame: SummonCardFrame
 
 @onready var _stage_root: Control = $StageRoot
 @onready var _stage_backdrop: ColorRect = $StageRoot/StageBackdrop
@@ -64,6 +74,7 @@ var _art_card: ArtCard
 )
 @onready var _close_btn: Button = _result_card.get_node("CardVBox/HeaderRow/CloseBtn") as Button
 @onready var _info_vb: VBoxContainer = _body_row.get_node("InfoVBox") as VBoxContainer
+@onready var _stars: RarityStars = _info_vb.get_node("RarityRow/Stars") as RarityStars
 @onready var _view_btn: Button = _result_card.get_node("CardVBox/ActionsRow/ViewBtn") as Button
 @onready var _again_btn: Button = _result_card.get_node("CardVBox/ActionsRow/AgainBtn") as Button
 @onready var _done_btn: Button = _result_card.get_node("CardVBox/ActionsRow/DoneBtn") as Button
@@ -73,6 +84,8 @@ func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_process(false)
+	_star_anim.resize(RarityStars.MAX_STARS)
+	_star_anim.fill(1.0)
 
 	_fx = RevealFx.new()
 	_fx.attach(_stage_root.get_node("FxHost"), _capsule_pivot)
@@ -83,6 +96,10 @@ func _ready() -> void:
 	_pet_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.add_child(_pet_view)
 	holder.move_child(_pet_view, 0)
+
+	_card_frame = FRAME_SCRIPT.new() as SummonCardFrame
+	_card_frame.name = "GoldCardFrame"
+	_result_card.add_child(_card_frame)
 
 	_close_btn.icon = UltButton.sized_icon(UiIcons.get_icon("close"), 22)
 	_view_btn.icon = UltButton.sized_icon(UiIcons.get_icon("eye"), 22)
@@ -116,9 +133,13 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or _app_paused or _seq_elapsed < SKIP_ARM_SEC:
+	if not visible or _app_paused:
 		return
-	if _phase != Phase.WOBBLE and _phase != Phase.GLOW:
+	if _phase == Phase.FINAL and _skip_guard_t > 0.0:
+		if event is InputEventMouseButton or event is InputEventScreenTouch:
+			get_viewport().set_input_as_handled()
+		return
+	if _seq_elapsed < SKIP_ARM_SEC or (_phase != Phase.WOBBLE and _phase != Phase.GLOW):
 		return
 	var do_skip: bool = false
 	if event is InputEventKey:
@@ -133,6 +154,7 @@ func _input(event: InputEvent) -> void:
 		var st: InputEventScreenTouch = event
 		do_skip = st.pressed and st.device != InputEvent.DEVICE_ID_EMULATION
 	if do_skip:
+		_skip_guard_t = SKIP_GUARD_SEC
 		skip_to_result()
 		get_viewport().set_input_as_handled()
 
@@ -148,8 +170,15 @@ func _process(delta: float) -> void:
 	_fx.fx_time += dt
 	_seq_elapsed += dt
 	_phase_t += dt
+	if _skip_guard_t > 0.0:
+		_skip_guard_t = maxf(0.0, _skip_guard_t - dt)
 	var need_fx: bool = false
 	var need_cap: bool = false
+
+	if _fx.jump_ring_t > 0.001:
+		_fx.jump_ring_t = maxf(0.0, _fx.jump_ring_t - dt * 2.5)
+		need_fx = true
+		need_cap = true
 
 	if _phase == Phase.WOBBLE:
 		_tick_wobble()
@@ -159,12 +188,8 @@ func _process(delta: float) -> void:
 		_tick_glow()
 		need_fx = true
 		need_cap = true
-	elif _phase == Phase.FINAL and _card_pop_t < 1.0:
-		_card_pop_t = minf(1.0, _card_pop_t + dt / CARD_POP_DUR)
-		var sc: float = _ease_back_out(_card_pop_t, 0.86, 1.0)
-		_result_card.pivot_offset = _result_card.size * 0.5
-		_result_card.scale = Vector2(sc, sc)
-		_result_card.modulate = Color(1.0, 1.0, 1.0, clampf(_card_pop_t / 0.72, 0.0, 1.0))
+	elif _phase == Phase.FINAL:
+		_tick_final(dt)
 
 	if _flash_fading and _flash_alpha > 0.001:
 		_flash_alpha = maxf(0.0, _flash_alpha - dt / FLASH_OUT_DUR)
@@ -195,9 +220,10 @@ func _process(delta: float) -> void:
 		need_fx = true
 	_fx.queue_redraw(need_fx, need_cap)
 
+	var stars_done: bool = _star_stamped >= _star_target and not _any_star_animating()
 	if (
-		_phase == Phase.FINAL and _card_pop_t >= 1.0 and not _flash_fading
-		and not _fx.has_particles() and _fx.rays_alpha <= 0.005
+		_phase == Phase.FINAL and _card_pop_t >= 1.0 and stars_done and _skip_guard_t <= 0.0
+		and not _flash_fading and not _fx.has_particles() and _fx.rays_alpha <= 0.005
 		and _fx.rune_alpha <= 0.005 and _shake_trauma <= 0.001
 	):
 		set_process(false)
@@ -212,8 +238,9 @@ func show_summon(
 	_summon_count = maxi(1, count)
 	_allow_again = allow_again and SummonRules.is_kind(kind)
 	_rarity = AfkRules.rarity_of(pet)
-	_rarity_col = Color(str(GameData.RARITIES[_rarity]["c"]))
-	_fx.rarity_col = _rarity_col
+	_rarity_col = SummonCeremony.rarity_color(_rarity)
+	_jump_seq = SummonCeremony.jump_sequence(int(pet.get("uid", 0)), _rarity)
+	_shown_rar = _jump_seq[0]
 
 	_app_paused = false
 	_resume_skip_frames = 0
@@ -225,16 +252,21 @@ func show_summon(
 	_sync_layout()
 
 	if instant:
+		_fx.rarity_col = _rarity_col
+		_fx.prev_rarity_col = _rarity_col
 		_play_reveal_sound()
 		_enter_final(true)
 		return
-	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.62)
+	var start_col: Color = SummonCeremony.rarity_color(_shown_rar)
+	_fx.rarity_col = start_col
+	_fx.prev_rarity_col = start_col
+	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.66)
 	_set_stage_vis(true, true)
 	_capsule_pivot.scale = Vector2(0.2, 0.2)
 	_capsule_pivot.rotation_degrees = 0.0
 	_phase = Phase.WOBBLE
 	_fx.show_ring = true
-	_fx.rune_alpha = 0.56
+	_fx.rune_alpha = 0.62
 	_fx.screen_glow = 0.45
 	_fx.crack_progress = 0.0
 	_fx.spawn_burst(_safe_center(), 12, 135.0)
@@ -252,7 +284,9 @@ func show_reveal(
 
 func skip_to_result() -> void:
 	if visible and _phase != Phase.FINAL and _phase != Phase.IDLE:
-		_enter_final(false)
+		_fx.rarity_col = _rarity_col
+		_fx.prev_rarity_col = _rarity_col
+		_enter_final(false, true)
 
 
 func set_shot_phase(phase_name: String) -> void:
@@ -261,12 +295,35 @@ func set_shot_phase(phase_name: String) -> void:
 	_sync_layout()
 	var center: Vector2 = _safe_center()
 	_reset_fx_state()
-	if phase_name == "wobble" or phase_name == "glow":
+	if phase_name == "jump":
+		_phase = Phase.WOBBLE
+		var prev_r: int = maxi(1, _rarity - 1)
+		_fx.prev_rarity_col = SummonCeremony.rarity_color(prev_r)
+		_fx.rarity_col = _rarity_col
+		_fx.jump_ring_t = 0.72
+		_fx.show_ring = true
+		_fx.rune_alpha = 0.76
+		_stage_backdrop.color = Color(0.025, 0.012, 0.07, 0.68)
+		_set_stage_vis(true, true)
+		_capsule_pivot.scale = Vector2(1.16, 1.06)
+		_capsule_pivot.rotation_degrees = -6.0
+		_fx.screen_glow = 0.92
+		_fx.crack_progress = 0.42
+		_fx.aura_strength = 0.90
+		_fx.aura_radius = 275.0
+		_fx.rays_alpha = 0.56 if _rarity >= 4 else 0.25
+		_fx.rays_angle = 0.28
+		_fx.spawn_burst(center, 28, 220.0)
+		for _step in range(8):
+			_fx.step_particles(0.03)
+	elif phase_name == "wobble" or phase_name == "glow":
 		var is_glow: bool = phase_name == "glow"
 		var soft: float = 0.62 if Settings.reduce_shake else 1.0
 		_phase = Phase.GLOW if is_glow else Phase.WOBBLE
+		_fx.rarity_col = _rarity_col
+		_fx.prev_rarity_col = _rarity_col
 		_fx.show_ring = true
-		_fx.rune_alpha = 0.72 if is_glow else 0.56
+		_fx.rune_alpha = 0.74 if is_glow else 0.58
 		_stage_backdrop.color = Color(0.025, 0.012, 0.07, 0.70 if is_glow else 0.60)
 		_set_stage_vis(true, true)
 		_capsule_pivot.scale = Vector2(1.14, 1.14) if is_glow else Vector2(1.06, 0.95)
@@ -282,8 +339,10 @@ func set_shot_phase(phase_name: String) -> void:
 		for _step in range(10 if is_glow else 8):
 			_fx.step_particles(0.03)
 	else:
+		_fx.rarity_col = _rarity_col
+		_fx.prev_rarity_col = _rarity_col
 		_enter_final(true)
-		_fx.spawn_burst(center, 22, 240.0)
+		_fx.spawn_burst(center, 24, 240.0)
 		for _step in range(10):
 			_fx.step_particles(0.03)
 	_fx.queue_redraw(true, true)
@@ -298,6 +357,8 @@ func close() -> void:
 	_resume_skip_frames = 0
 	_was_processing_before_pause = false
 	_reset_fx_state()
+	if is_instance_valid(_card_frame):
+		_card_frame.set_paused(true)
 	set_process(false)
 	visible = false
 	closed.emit()
@@ -325,6 +386,8 @@ func on_app_paused() -> void:
 	_app_paused = true
 	_was_processing_before_pause = is_processing()
 	set_process(false)
+	if is_instance_valid(_card_frame):
+		_card_frame.set_paused(true)
 
 
 func on_app_resumed() -> void:
@@ -334,6 +397,8 @@ func on_app_resumed() -> void:
 	_resume_skip_frames = RESUME_SKIP_FRAMES
 	if visible and _was_processing_before_pause:
 		set_process(true)
+	if is_instance_valid(_card_frame) and visible and _phase == Phase.FINAL:
+		_card_frame.set_paused(false)
 	_was_processing_before_pause = false
 
 
@@ -367,8 +432,9 @@ func _reset_fx_state() -> void:
 	_flash_rect.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_shake_trauma = 0.0
 	_seq_elapsed = 0.0
+	_skip_guard_t = 0.0
 	_phase_t = 0.0
-	_last_wobble_beat = -1
+	_last_step = -1
 
 
 func _set_stage_vis(anim_on: bool, capsule_on: bool) -> void:
@@ -379,77 +445,111 @@ func _set_stage_vis(anim_on: bool, capsule_on: bool) -> void:
 
 func _tick_wobble() -> void:
 	var center: Vector2 = _safe_center()
-	var beat_dur: float = WOBBLE_BEAT_DUR if _rarity <= 2 else (WOBBLE_BEAT_DUR + 0.05)
-	var total_dur: float = WOBBLE_POP_DUR + beat_dur * 3.0
+	var step_dur: float = SummonCeremony.step_duration(_jump_seq)
+	var total_dur: float = SummonCeremony.total_wobble_duration(_jump_seq)
 	var t: float = _phase_t
-	if t < WOBBLE_POP_DUR:
-		var u: float = clampf(t / WOBBLE_POP_DUR, 0.0, 1.0)
+	if t < SummonCeremony.POP_DUR:
+		var u: float = clampf(t / SummonCeremony.POP_DUR, 0.0, 1.0)
 		var sc: float = _ease_back_out(u, 0.2, 1.0)
 		_capsule_pivot.scale = Vector2(sc, sc)
 		_capsule_pivot.rotation_degrees = 0.0
-		_fx.aura_strength = lerpf(0.32, 0.45, u)
-		_fx.aura_radius = 170.0
+		_fx.aura_strength = lerpf(0.32, 0.48, u)
+		_fx.aura_radius = 175.0
 		return
 	if t >= total_dur:
-		_capsule_pivot.rotation_degrees = 0.0
-		_capsule_pivot.scale = Vector2.ONE
-		_phase = Phase.GLOW
-		_fx.show_ring = true
-		_phase_t = 0.0
-		var hi_rar: bool = _rarity >= 4
-		_flash_rect.color = _rarity_col.lerp(Color.WHITE, 0.65 if hi_rar else 0.45)
-		if hi_rar:
-			_shake_trauma = 0.68 * Settings.shake_scale()
-		_fx.spawn_burst(
-			center, RevealFx.BASE_MAX_PARTICLES if hi_rar else 18, 220.0 if hi_rar else 160.0
-		)
+		_enter_glow(center)
 		return
 
-	var wt: float = t - WOBBLE_POP_DUR
-	var beat: int = mini(2, int(wt / beat_dur))
-	var local_u: float = clampf((wt - float(beat) * beat_dur) / beat_dur, 0.0, 1.0)
-	if beat != _last_wobble_beat:
-		_last_wobble_beat = beat
-		if _rarity >= 4:
-			_shake_trauma = minf(1.0, (0.26 + float(beat) * 0.14) * Settings.shake_scale())
-		_fx.spawn_burst(center, 6 + _rarity * 2, 125.0 + float(beat) * 32.0)
+	var wt: float = t - SummonCeremony.POP_DUR
+	var max_beats: int = maxi(2, _jump_seq.size())
+	var step: int = mini(max_beats - 1, int(wt / step_dur))
+	var local_u: float = clampf((wt - float(step) * step_dur) / step_dur, 0.0, 1.0)
+	if step != _last_step:
+		_last_step = step
+		_on_wobble_step(step, center)
 
-	var mult: float = 0.82 + float(beat) * 0.22
+	var mult: float = 0.85 + float(step) * 0.22
 	var deg: float = (
-		(8.0 + float(_rarity - 1) * 4.2) * mult * (0.62 if Settings.reduce_shake else 1.0)
+		(8.0 + float(_shown_rar - 1) * 4.0) * mult * (0.62 if Settings.reduce_shake else 1.0)
 	)
 	var env: float = sin(local_u * PI)
 	var wave: float = sin(local_u * TAU)
 	_capsule_pivot.rotation_degrees = -deg * wave * env
-	var sx: float = 1.0 + (0.035 + float(_rarity - 1) * 0.028) * mult * absf(wave) * env
-	_capsule_pivot.scale = Vector2(sx, 1.0 / sx)
-	_fx.screen_glow = 0.48 + float(beat) * 0.14 + 0.10 * env
-	_fx.crack_progress = 0.14 * float(beat) if _rarity >= 3 else 0.0
-	_fx.aura_strength = (0.42 + float(beat + 1) * 0.12) * (0.62 if Settings.reduce_shake else 1.0)
-	_fx.aura_radius = 180.0 + float(beat) * 24.0
+	var pop_jump: float = 0.16 * _fx.jump_ring_t
+	var sx: float = (
+		1.0 + pop_jump + (0.035 + float(_shown_rar - 1) * 0.025) * mult * absf(wave) * env
+	)
+	_capsule_pivot.scale = Vector2(sx, (1.0 + pop_jump) / maxf(0.5, sx - pop_jump))
+	_fx.screen_glow = 0.50 + float(step) * 0.15 + 0.10 * env
+	_fx.crack_progress = 0.16 * float(step) if _shown_rar >= 3 else 0.0
+	_fx.aura_strength = (
+		(0.45 + float(step + 1) * 0.14) * (0.62 if Settings.reduce_shake else 1.0)
+	)
+	_fx.aura_radius = 185.0 + float(step) * 28.0
+
+
+func _on_wobble_step(step: int, center: Vector2) -> void:
+	if _jump_seq.size() > 1 and step > 0 and step < _jump_seq.size():
+		var prev_col: Color = _fx.rarity_col
+		_shown_rar = _jump_seq[step]
+		var next_col: Color = SummonCeremony.rarity_color(_shown_rar)
+		_fx.prev_rarity_col = prev_col
+		_fx.rarity_col = next_col
+		_fx.jump_ring_t = 1.0
+		_flash_rect.color = next_col.lerp(Color.WHITE, 0.55)
+		_flash_alpha = (0.48 if _shown_rar >= 4 else 0.32) * (
+			Settings.shake_scale() if Settings.reduce_shake else 1.0
+		)
+		_flash_rect.modulate = Color(1.0, 1.0, 1.0, _flash_alpha)
+		_flash_fading = true
+		_shake_trauma = minf(1.0, (0.36 + float(step) * 0.16) * Settings.shake_scale())
+		_fx.spawn_burst(center, 12 + _shown_rar * 4, 170.0 + float(step) * 40.0)
+		Sfx.play("capsule_jump", {"pitch": 0.90 + float(step) * 0.16})
+	else:
+		if _shown_rar >= 4:
+			_shake_trauma = minf(1.0, (0.26 + float(step) * 0.12) * Settings.shake_scale())
+		_fx.spawn_burst(center, 6 + _shown_rar * 2, 125.0 + float(step) * 32.0)
+
+
+func _enter_glow(center: Vector2) -> void:
+	_shown_rar = _rarity
+	_fx.rarity_col = _rarity_col
+	_capsule_pivot.rotation_degrees = 0.0
+	_capsule_pivot.scale = Vector2.ONE
+	_phase = Phase.GLOW
+	_fx.show_ring = true
+	_phase_t = 0.0
+	var hi_rar: bool = _rarity >= 4
+	_flash_rect.color = _rarity_col.lerp(Color.WHITE, 0.65 if hi_rar else 0.45)
+	if hi_rar:
+		_shake_trauma = 0.68 * Settings.shake_scale()
+	_fx.spawn_burst(
+		center, RevealFx.BASE_MAX_PARTICLES if hi_rar else 18, 220.0 if hi_rar else 160.0
+	)
+	Sfx.play("capsule_crack")
 
 
 func _tick_glow() -> void:
 	var hi_rar: bool = _rarity >= 4
-	var glow_dur: float = 0.72 if hi_rar else 0.46
+	var glow_dur: float = 0.72 if hi_rar else 0.44
 	var soft: float = 0.62 if Settings.reduce_shake else 1.0
 	var t: float = _phase_t
 	if t < glow_dur:
 		var u: float = clampf(t / glow_dur, 0.0, 1.0)
-		var sc: float = lerpf(1.0, 1.22 if hi_rar else 1.14, u * u)
+		var sc: float = lerpf(1.0, 1.24 if hi_rar else 1.14, u * u)
 		_capsule_pivot.scale = Vector2(sc, sc)
 		_capsule_pivot.rotation_degrees = sin(t * 42.0) * (3.5 if hi_rar else 1.5) * u * soft
 		_fx.screen_glow = lerpf(0.75, 1.0, u)
-		_fx.crack_progress = lerpf(0.20, 1.0, u)
-		_fx.aura_strength = lerpf(0.65, 1.0 if hi_rar else 0.82, u) * soft
-		_fx.aura_radius = lerpf(210.0, 310.0 if hi_rar else 240.0, u)
-		_fx.rune_alpha = lerpf(0.56, 0.84, u) * soft
+		_fx.crack_progress = lerpf(0.24, 1.0, u)
+		_fx.aura_strength = lerpf(0.68, 1.0 if hi_rar else 0.84, u) * soft
+		_fx.aura_radius = lerpf(215.0, 320.0 if hi_rar else 245.0, u)
+		_fx.rune_alpha = lerpf(0.62, 0.86, u) * soft
 		if hi_rar:
-			_fx.rays_alpha = lerpf(0.0, 0.72, clampf(u * 1.3, 0.0, 1.0)) * soft
+			_fx.rays_alpha = lerpf(0.0, 0.78, clampf(u * 1.3, 0.0, 1.0)) * soft
 		return
 
 	var ft: float = t - glow_dur
-	var flash_peak: float = (0.82 if hi_rar else 0.34) * (
+	var flash_peak: float = (0.85 if hi_rar else 0.34) * (
 		Settings.shake_scale() if Settings.reduce_shake else 1.0
 	)
 	if ft < FLASH_IN_DUR:
@@ -458,27 +558,52 @@ func _tick_glow() -> void:
 		return
 	_flash_alpha = flash_peak
 	_flash_rect.modulate = Color(1.0, 1.0, 1.0, _flash_alpha)
-	_enter_final(false)
+	_enter_final(false, false)
 
 
-func _enter_final(instant: bool) -> void:
+func _tick_final(dt: float) -> void:
+	if _card_pop_t < 1.0:
+		_card_pop_t = minf(1.0, _card_pop_t + dt / CARD_POP_DUR)
+		var sc: float = _ease_back_out(_card_pop_t, 0.86, 1.0)
+		_result_card.pivot_offset = _result_card.size * 0.5
+		_result_card.scale = Vector2(sc, sc)
+		_result_card.modulate = Color(1.0, 1.0, 1.0, clampf(_card_pop_t / 0.72, 0.0, 1.0))
+	if _card_pop_t >= 0.70 and _star_stamped < _star_target:
+		_star_timer += dt
+		if _star_timer >= STAR_STAMP_STEP:
+			_star_timer -= STAR_STAMP_STEP
+			_stamp_star(_star_stamped)
+			_star_stamped += 1
+	for i in range(_star_target):
+		if _star_anim[i] < 1.0:
+			_star_anim[i] = minf(1.0, _star_anim[i] + dt / STAR_STAMP_DUR)
+			_apply_star_scale(i, _star_anim[i])
+
+
+func _enter_final(instant: bool, skipped: bool = false) -> void:
 	_phase = Phase.FINAL
 	_fx.show_ring = false
+	_fx.jump_ring_t = 0.0
+	_fx.rarity_col = _rarity_col
+	_fx.prev_rarity_col = _rarity_col
 	_phase_t = 0.0
 	_set_stage_vis(false, false)
 	_stage_root.position = Vector2.ZERO
-	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.48)
+	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.50)
 	var soft: float = 0.62 if Settings.reduce_shake else 1.0
-	_fx.aura_strength = (0.54 if _rarity >= 4 else 0.30) * soft
-	_fx.aura_radius = 275.0 if _rarity >= 4 else 210.0
-	_fx.rays_alpha = (0.30 if _rarity >= 5 else (0.22 if _rarity == 4 else 0.0)) * soft
-	_fx.rune_alpha = (0.42 if _rarity >= 4 else 0.24) * soft
+	_fx.aura_strength = (0.58 if _rarity >= 4 else 0.30) * soft
+	_fx.aura_radius = 285.0 if _rarity >= 4 else 210.0
+	_fx.rays_alpha = (0.34 if _rarity >= 5 else (0.24 if _rarity == 4 else 0.0)) * soft
+	_fx.rune_alpha = (0.46 if _rarity >= 4 else 0.24) * soft
+
+	if is_instance_valid(_card_frame):
+		_card_frame.set_rarity(_rarity, not instant)
 
 	if _pet_view.visible:
 		_pet_view.show_creature(_pet, 1.0)
 		_pet_view.play("happy")
 
-	if not instant:
+	if not instant and not skipped:
 		_play_reveal_sound()
 		if bool(_pet.get("supreme", false)) or _rarity >= 5:
 			Settings.vibrate(40)
@@ -490,17 +615,78 @@ func _enter_final(instant: bool) -> void:
 		_result_card.pivot_offset = _result_card.size * 0.5
 		_result_card.scale = Vector2(0.86, 0.86)
 		_result_card.modulate = Color(1.0, 1.0, 1.0, 0.0)
+		_reset_stars_for_stamp()
 		set_process(not _app_paused)
 	else:
+		if skipped:
+			_play_reveal_sound()
+			_fx.spawn_burst(_safe_center(), 20, 220.0)
 		_flash_alpha = 0.0
 		_flash_fading = false
 		_flash_rect.modulate = Color(1.0, 1.0, 1.0, 0.0)
 		_card_pop_t = 1.0
 		_result_card.scale = Vector2.ONE
 		_result_card.modulate = Color.WHITE
-		var keep_anim: bool = _fx.rays_alpha > 0.005 or _fx.rune_alpha > 0.005
-		set_process(not _app_paused and (keep_anim or _fx.has_particles()))
+		_finish_all_stars()
+		var keep_anim: bool = (
+			_fx.rays_alpha > 0.005 or _fx.rune_alpha > 0.005
+			or _fx.has_particles() or _skip_guard_t > 0.0
+		)
+		set_process(not _app_paused and keep_anim)
 	_fx.queue_redraw(true, false)
+
+
+func _reset_stars_for_stamp() -> void:
+	_star_stamped = 0
+	_star_timer = STAR_STAMP_STEP
+	for i in range(RarityStars.MAX_STARS):
+		_star_anim[i] = 0.0 if i < _star_target else 1.0
+		var tr: Control = _stars.get_child(i) as Control
+		if tr == null:
+			continue
+		if i < _star_target:
+			tr.modulate = Color(1.0, 1.0, 1.0, 0.0)
+			tr.scale = Vector2(1.9, 1.9)
+		else:
+			tr.modulate = Color.WHITE
+			tr.scale = Vector2.ONE
+
+
+func _stamp_star(idx: int) -> void:
+	if idx < 0 or idx >= _stars.get_child_count():
+		return
+	_star_anim[idx] = 0.01
+	_apply_star_scale(idx, 0.01)
+	Sfx.play("star_stamp", {"pitch": 0.92 + float(idx) * 0.08})
+
+
+func _apply_star_scale(idx: int, u: float) -> void:
+	if idx < 0 or idx >= _stars.get_child_count():
+		return
+	var tr: Control = _stars.get_child(idx) as Control
+	if tr == null:
+		return
+	tr.pivot_offset = tr.size * 0.5
+	var sc: float = lerpf(1.85, 1.0, 1.0 - pow(1.0 - u, 3.0))
+	tr.scale = Vector2(sc, sc)
+	tr.modulate = Color(1.0, 1.0, 1.0, clampf(u * 2.2, 0.0, 1.0))
+
+
+func _finish_all_stars() -> void:
+	_star_stamped = _star_target
+	_star_anim.fill(1.0)
+	for i in range(_stars.get_child_count()):
+		var tr: Control = _stars.get_child(i) as Control
+		if tr != null:
+			tr.scale = Vector2.ONE
+			tr.modulate = Color.WHITE
+
+
+func _any_star_animating() -> bool:
+	for i in range(_star_target):
+		if _star_anim[i] < 1.0:
+			return true
+	return false
 
 
 func _play_reveal_sound() -> void:
@@ -520,7 +706,6 @@ func _populate_result_card() -> void:
 
 	var name_lbl: Label = _info_vb.get_node("ChildName") as Label
 	var rar_plate: PanelContainer = _info_vb.get_node("RarityRow/RarityPlate") as PanelContainer
-	var stars: RarityStars = _info_vb.get_node("RarityRow/Stars") as RarityStars
 	var els_flow: HFlowContainer = _info_vb.get_node("ElementsFlow") as HFlowContainer
 	var muts_title: Label = _info_vb.get_node("MutationsTitle") as Label
 	var muts_flow: HFlowContainer = _info_vb.get_node("MutationsFlow") as HFlowContainer
@@ -531,8 +716,9 @@ func _populate_result_card() -> void:
 	rar_plate.theme_type_variation = StringName("RarityPlateR%d" % rar)
 	(rar_plate.get_node("HBox/Icon") as TextureRect).texture = UiIcons.rarity(rar)
 	(rar_plate.get_node("HBox/Label") as Label).text = str(rar_cfg["n"])
-	stars.set_rarity(AfkRules.stars_of(_pet))
-	stars.set_star_size(18 if _compact else 20)
+	_star_target = clampi(AfkRules.stars_of(_pet), 1, RarityStars.MAX_STARS)
+	_stars.set_rarity(_star_target)
+	_stars.set_star_size(18 if _compact else 20)
 	var pwr: String = CurrencyRow.format_amount(GameData.power(_pet))
 	(_info_vb.get_node("MetaLabel") as Label).text = (
 		"Ур. %d · Сила %s" % [int(_pet.get("lvl", 1)), pwr]

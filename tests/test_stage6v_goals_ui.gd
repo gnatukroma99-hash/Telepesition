@@ -15,6 +15,7 @@ static func seed_fixture(rich: bool = false, empty: bool = false) -> void:
 				seen.append(CollectionBook.combo_entry(key))
 				tiers[key] = 0 if e[0] == e[1] else (e[0] + e[1]) % 4 + 1
 				if rich and CollectionBook.has_supreme(key):
+					seen.append(CollectionBook.supreme_entry(key + "_4"))
 					supremes.append(key)
 					tiers[key] = 4
 		for i in (6 if rich else 0):
@@ -102,16 +103,17 @@ func test_book_triangle_tiers_and_milestone() -> void:
 	screen.select_segment(1)
 	await _frames()
 	var book: GoalsBookPanel = screen.book_panel
-	eq(book.cells.size(), 55, "55 combination cells")
+	eq(book.cells.size(), CollectionBook.SPECIES_COUNT, "60 species cells")
+	eq(book.hybrid_cells.size(), CollectionBook.COMBO_COUNT, "55 hybrid cells")
+	eq(book.supreme_cells.size(), CollectionBook.SUPREME_COUNT, "5 supreme cells")
 	for cell in book.cells:
-		var e: Array[int] = CollectionBook.combo_elements(cell.combo_key)
-		eq(cell.get_index(), (e[0] + 1) * 11 + e[1] + 1, "triangle " + cell.combo_key)
-		ok(cell.custom_minimum_size.x >= 56, "touch width " + cell.combo_key)
+		ok(cell.custom_minimum_size.x >= 56 and cell.custom_minimum_size.y >= 56,
+			"touch size " + cell.entry_id)
 		if cell.discovered:
-			ok(cell.portrait.material == null, "discovered portrait " + cell.combo_key)
+			ok(cell.portrait.material == null, "discovered portrait " + cell.entry_id)
 		else:
-			ok(cell.portrait.material != null, "silhouette " + cell.combo_key)
-		if cell.best_tier > 0 and not cell.supreme:
+			ok(cell.portrait.material != null, "silhouette " + cell.entry_id)
+		if cell.best_tier > 0 and not cell.is_supreme_species:
 			eq(cell.tier_label.text, BookSamples.ROMAN[cell.best_tier], "best tier")
 	var previous: int = GameData.milestones_claimed()
 	var expected_ms: Dictionary = GameData.resolve_reward(

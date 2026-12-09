@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://screens/home.gd" id="1_home"]
 [ext_resource type="PackedScene" path="res://ui/hero_panel.tscn" id="2_hero"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://ui/rename_dialog.tscn" id="6_ren"]
 [ext_resource type="PackedScene" path="res://ui/home/yard_card.tscn" id="7_yard"]
 [ext_resource type="PackedScene" path="res://ui/postcard/postcard_dialog.tscn" id="8_card"]
+[ext_resource type="PackedScene" path="res://ui/ascend/ascend_overlay.tscn" id="9_asc"]
 
 [node name="HomeScreen" type="MarginContainer"]
 size_flags_horizontal = 3
@@ -174,6 +175,8 @@ layer = 20
 [node name="RenameDialog" parent="ModalLayer" instance=ExtResource("6_ren")]
 
 [node name="PostcardDialog" parent="ModalLayer" instance=ExtResource("8_card")]
+
+[node name="AscendOverlay" parent="ModalLayer" instance=ExtResource("9_asc")]
 
 [node name="ReleaseDialog" type="ConfirmationDialog" parent="."]
 title = "Отпустить персонажа"
