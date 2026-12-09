@@ -119,7 +119,12 @@
   showcase + 55-species grid with silhouettes, detail with where to find + owned count). Agents' runs: 323 tests
   green. Audit: AUDIT OK (3 sessions, 258 calls, 0 outside/network/sensitive), CODE OK (52 files). Review: the
   compact/phone season banner line is cut after «· Чаще» (S fix after the full check). Version 0.2 code 2 in
-  export_presets.cfg. Full check AFK-2 #1 started on 9e09361.
+  export_presets.cfg. Full check AFK-2 #1 on 9e09361 was cut by a server restart after 45 steps: all green
+  (323 tests, smokes, first shots) except smoke_12 «finger tap on LegendCard opens detail» - harness: in compact the
+  content scrolls under the NavBar and the tap went to the card centre, which a drag stopping 30 px lower put under
+  the bar (the coach was not involved: no tutorial in that run). Fix: smoke_12 taps the card part above the NavBar
+  (_tap_view/_tap_spot). Season banner compact/phone: title + days only (hint cut). Commit e2b1f8c; full check
+  AFK-2 #2 started on it.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.

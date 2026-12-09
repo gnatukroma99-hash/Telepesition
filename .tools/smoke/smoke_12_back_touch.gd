@@ -277,6 +277,10 @@ func _test_touch_scroll_and_tap(main) -> void:
 		var tap_leg: LegendCard = _find_visible_legend_card(leg_grid, leg_view)
 		check(tap_leg != null, "Legends: a LegendCard is tappable after the drag")
 		if tap_leg != null:
+			# A toast for an achievement this smoke unlocked (a full check's richer save) can cover
+			# the top of the list and take the tap.
+			main.achievement_toast.clear()
+			await frames(2)
 			await _touch_tap(_tap_spot(tap_leg, leg_view))
 			await frames(3)
 			check(
@@ -440,13 +444,17 @@ func _find_visible_unselected_card(
 	return null
 
 
+## The LegendCard with the most of it in view (its middle is the safest place for a finger).
 func _find_visible_legend_card(grid: GridContainer, view: Rect2) -> LegendCard:
+	var best: LegendCard = null
+	var best_h: float = 80.0
 	for c in grid.get_children():
-		if c is LegendCard:
-			var card: LegendCard = c as LegendCard
-			if card.visible and card.get_global_rect().intersection(view).size.y >= 80.0:
-				return card
-	return null
+		if c is LegendCard and (c as LegendCard).visible:
+			var h: float = (c as LegendCard).get_global_rect().intersection(view).size.y
+			if h >= best_h:
+				best = c as LegendCard
+				best_h = h
+	return best
 
 
 func _to_screen(vp_pos: Vector2) -> Vector2:
