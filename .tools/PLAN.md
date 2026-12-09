@@ -64,7 +64,15 @@
   LegendCard; E = StreakStrip compact (smaller cells, 3-currency days in 2 rows). Orchestrator: smoke_4 uses
   lab.get_summon_button(1), smoke_8 short nav labels + get_summon_button(10) + grouped scan issues. Commit f442b8b.
   Audit after the fix round: AUDIT OK (4 sessions, 786 calls, 0 outside/network/sensitive), CODE OK (162 files).
-  Full check 2 started 2026-12-09 on f442b8b.
+  Full check 2 (f442b8b): 4 failures, 1 real. REAL: tutorial step 5 «legends» on the first visit of
+  «Высш. леги» - the coach scrolled before the grid was laid out and the screen stayed at the bottom
+  (no bubble, no «Понятно»); fix in CoachOverlay (skip zero-rect targets, retry scroll for
+  SCROLL_TICKS=5 refreshes after a tab/target change). Harness: a check run shares user:// between
+  steps, so smoke_4 (no scrolls left by smoke_2/3) and smoke_6 (the level-30 team from smoke_4 won
+  before the compact check; a hidden finished arena keeps its old layout) now start with
+  GameData.new_game(); smoke_6 asserts the battle is live; shot_stage6g_intro waits up to 1.5 s for
+  the coach; test_stage4_rig skips the first-draw hitch (passed alone, failed in the long suite).
+  Commit 9762787; full check 3 started on it.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.

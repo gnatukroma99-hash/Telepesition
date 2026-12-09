@@ -37,7 +37,13 @@ if (-not $onlyLint) {
     $pg = Join-Path $tmp 'project.godot'
     $pgText = [IO.File]::ReadAllText($pg) -replace '(?m)^\[application\]\s*$', "[application]`n`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=""$runId"""
     [IO.File]::WriteAllText($pg, $pgText, [Text.UTF8Encoding]::new($false))
+    # Windowed runs (winrun, shots) start as a 1x1 no-focus window that Godot clamps into the bottom-right
+    # corner; their first autoload (__smoke/offscreen_window.gd) gives it the project size and parks it
+    # off-screen, so shots never cover the desktop, take the user's focus or catch the cursor.
+    $pgWin = $pgText -replace '(?m)^\[autoload\]\s*$', "[autoload]`n`nOffscreenWindow=""*res://__smoke/offscreen_window.gd"""
+    $pgWin = $pgWin -replace '(?m)^\[display\]\s*$', "[display]`n`nwindow/size/no_focus=true`nwindow/size/initial_position_type=0`nwindow/size/initial_position=Vector2i(100000, 100000)"
 }
+function Set-ProjectText([string]$text) { [IO.File]::WriteAllText($pg, $text, [Text.UTF8Encoding]::new($false)) }
 $bad = 'SCRIPT ERROR|SHADER ERROR|Parse Error|TEST FAIL|TESTS FAILED|USER ERROR|^ERROR:|\bERROR:|TIMEOUT|SMOKE FAIL|Failed to load|Invalid call|Invalid get|Invalid set|Invalid access|Cannot call|Nonexistent function|null instance'
 $warn = 'WARNING:|USER WARNING'
 $script:failed = $false
@@ -91,7 +97,11 @@ if (-not $onlyLint) {
 }
 if ($Frames -gt 0) { Invoke-Godot 'run' @('--headless', '--path', $tmp, '--quit-after', "$Frames") }
 # Windowed run with the real GL Compatibility renderer: the only way to see SHADER ERROR lines.
-if ($WinFrames -gt 0) { Invoke-Godot 'winrun' @('--path', $tmp, '--windowed', '--resolution', '1280x820', '--quit-after', "$WinFrames") }
+if ($WinFrames -gt 0) {
+    Set-ProjectText $pgWin
+    Invoke-Godot 'winrun' @('--path', $tmp, '--windowed', '--resolution', '1x1', '--quit-after', "$WinFrames")
+    Set-ProjectText $pgText
+}
 if ($Smoke) {
     # Via -File a list arrives as one string "a.tscn,b.tscn": split it; ".tscn" is optional.
     $Scenes = @($Scenes | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } |
@@ -112,10 +122,12 @@ if ($Shots) {
     New-Item -ItemType Directory -Force $shotDir | Out-Null
     # -ShotFilter takes one wildcard or a comma list ("shot_legends,shot_ui").
     $filters = @($ShotFilter -split ',' | ForEach-Object { $_.Trim() -replace '\.tscn$', '' } | Where-Object { $_ })
+    Set-ProjectText $pgWin
     $filters | ForEach-Object { Get-ChildItem (Join-Path $tmp '__smoke') -Filter "$_.tscn" } |
         Sort-Object Name -Unique | ForEach-Object {
-        Invoke-Godot $_.BaseName @('--path', $tmp, '--windowed', "res://__smoke/$($_.Name)", '--', "--shots=$shotDir")
+        Invoke-Godot $_.BaseName @('--path', $tmp, '--windowed', '--resolution', '1x1', "res://__smoke/$($_.Name)", '--', "--shots=$shotDir")
     }
+    Set-ProjectText $pgText
 }
 if ($Lint) {
     $dirs = @(@('scripts', 'tests', 'ui', 'screens') | Where-Object { Test-Path (Join-Path $Project $_) })
