@@ -3,7 +3,8 @@ extends PanelContainer
 ## Seasonal event banner for the normal summon tab in October (Halloween) and December (Winter):
 ## shows Season.title, Season.hint, «Ещё N дн.» (Season.days_left()), pumpkin-orange / icy-blue
 ## custom-drawn styling and small drawn autumn leaves or snowflakes. Hidden outside Oct/Dec.
-## Compact mode stays single-line and slim (<= 48 px) with full hint in tooltip_text.
+## Compact mode stays single-line and slim (<= 48 px): the title and «Ещё N дн.» only (the hint does
+## not fit on a phone line; the full hint stays in tooltip_text and in the normal layout).
 
 const HALLOWEEN_BG_NIGHT: Color = Color("#3a190d")
 const HALLOWEEN_BG_DAY: Color = Color("#fff0db")
@@ -19,7 +20,6 @@ var hint_label: Label
 var _icon: TextureRect
 var _words: BoxContainer
 var _head_row: HBoxContainer
-var _sep: Label
 var _compact: bool = false
 var _allowed: bool = true
 
@@ -68,13 +68,6 @@ func _ready() -> void:
 	days_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	days_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_head_row.add_child(days_label)
-
-	_sep = Label.new()
-	_sep.theme_type_variation = &"DimLabel"
-	_sep.text = "·"
-	_sep.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_words.add_child(_sep)
 
 	hint_label = Label.new()
 	hint_label.theme_type_variation = &"DimLabel"
@@ -137,8 +130,7 @@ func _apply_layout() -> void:
 	title_label.text_overrun_behavior = (
 		TextServer.OVERRUN_NO_TRIMMING if _compact else TextServer.OVERRUN_TRIM_ELLIPSIS
 	)
-	_sep.visible = _compact
-	hint_label.visible = true
+	hint_label.visible = not _compact
 	hint_label.autowrap_mode = (
 		TextServer.AUTOWRAP_OFF if _compact else TextServer.AUTOWRAP_WORD_SMART
 	)

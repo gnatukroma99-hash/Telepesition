@@ -267,6 +267,7 @@ func test_season_sky_yard_banner_refresh_and_compact_fold() -> void:
 					banner.hint_label.autowrap_mode, TextServer.AUTOWRAP_OFF,
 					"compact season stays single-line"
 				)
+				ok(not banner.hint_label.visible, "compact season shows the title and the days only")
 				if month != 6:
 					ok(banner.size.y <= 48.0, "compact season stays slim (%.1f)" % banner.size.y)
 				var btn: Control = lab._btn_x10

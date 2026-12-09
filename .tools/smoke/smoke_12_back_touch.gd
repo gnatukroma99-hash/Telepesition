@@ -221,10 +221,11 @@ func _test_touch_scroll_and_tap(main) -> void:
 		await frames(3)
 
 	var sel_before: int = int(home_scr.get("_selected_uid"))
-	var target_card: CreatureCard = _find_visible_unselected_card(grid, main_scroll, sel_before)
+	var view: Rect2 = _tap_view(main, main_scroll)
+	var target_card: CreatureCard = _find_visible_unselected_card(grid, view, sel_before)
 	check(target_card != null, "Home: found visible unselected CreatureCard")
 	if target_card != null:
-		var start_pos: Vector2 = target_card.get_global_rect().get_center()
+		var start_pos: Vector2 = _tap_spot(target_card, view)
 		var scroll_before: int = main_scroll.scroll_vertical
 		await _touch_drag(start_pos, start_pos + Vector2(0.0, -180.0), 12)
 		await frames(3)
@@ -237,10 +238,10 @@ func _test_touch_scroll_and_tap(main) -> void:
 			"Home: finger drag on CreatureCard does NOT press card"
 		)
 
-		var tap_card: CreatureCard = _find_visible_unselected_card(grid, main_scroll, sel_before)
+		var tap_card: CreatureCard = _find_visible_unselected_card(grid, view, sel_before)
 		if tap_card != null:
 			var tap_uid: int = tap_card.uid
-			await _touch_tap(tap_card.get_global_rect().get_center())
+			await _touch_tap(_tap_spot(tap_card, view))
 			await frames(3)
 			check(
 				int(home_scr.get("_selected_uid")) == tap_uid,
@@ -256,10 +257,11 @@ func _test_touch_scroll_and_tap(main) -> void:
 	main_scroll.scroll_vertical = 0
 	await frames(3)
 	var leg_grid: GridContainer = leg_scr.get_node("Content/LegendsGrid") as GridContainer
-	var leg_card: LegendCard = _find_visible_legend_card(leg_grid, main_scroll)
+	var leg_view: Rect2 = _tap_view(main, main_scroll)
+	var leg_card: LegendCard = _find_visible_legend_card(leg_grid, leg_view)
 	check(leg_card != null, "Legends: found visible LegendCard")
 	if leg_card != null:
-		var start_pos: Vector2 = leg_card.get_global_rect().get_center()
+		var start_pos: Vector2 = _tap_spot(leg_card, leg_view)
 		var scroll_before: int = main_scroll.scroll_vertical
 		await _touch_drag(start_pos, start_pos + Vector2(0.0, -180.0), 12)
 		await frames(3)
@@ -272,9 +274,10 @@ func _test_touch_scroll_and_tap(main) -> void:
 			"Legends: finger drag on LegendCard does NOT open detail"
 		)
 
-		var tap_leg: LegendCard = _find_visible_legend_card(leg_grid, main_scroll)
+		var tap_leg: LegendCard = _find_visible_legend_card(leg_grid, leg_view)
+		check(tap_leg != null, "Legends: a LegendCard is tappable after the drag")
 		if tap_leg != null:
-			await _touch_tap(tap_leg.get_global_rect().get_center())
+			await _touch_tap(_tap_spot(tap_leg, leg_view))
 			await frames(3)
 			check(
 				bool(leg_scr.call("is_detail_open")),
@@ -409,31 +412,39 @@ func _check_inside_safe(label: String, ctrl: Control, safe: Vector4i, vp_w: floa
 	)
 
 
-func _find_visible_unselected_card(
-	grid: GridContainer, scroll: ScrollContainer, exclude_uid: int
-) -> CreatureCard:
+## Where a finger really lands on the content: the scroll's rect above the NavBar (in compact mode
+## the content scrolls under the bar, so a card's centre can sit under it).
+func _tap_view(main, scroll: ScrollContainer) -> Rect2:
 	var sr: Rect2 = scroll.get_global_rect()
+	var nav: Control = main.nav_bar as Control
+	if nav != null and nav.is_visible_in_tree():
+		sr.size.y = minf(sr.size.y, nav.get_global_rect().position.y - sr.position.y)
+	return sr
+
+
+## The centre of the part of `ctrl` a finger can tap (inside `view`).
+func _tap_spot(ctrl: Control, view: Rect2) -> Vector2:
+	return ctrl.get_global_rect().intersection(view).get_center()
+
+
+func _find_visible_unselected_card(
+	grid: GridContainer, view: Rect2, exclude_uid: int
+) -> CreatureCard:
 	for c in grid.get_children():
 		if c is CreatureCard:
 			var card: CreatureCard = c as CreatureCard
 			if not card.visible or card.disabled or card.uid < 0 or card.uid == exclude_uid:
 				continue
-			var cr: Rect2 = card.get_global_rect()
-			if sr.encloses(cr.grow(-4.0)) or sr.has_point(cr.get_center()):
-				if cr.get_center().y > sr.position.y + 30.0 and cr.get_center().y < sr.end.y - 30.0:
-					return card
+			if card.get_global_rect().intersection(view).size.y >= 60.0:
+				return card
 	return null
 
 
-func _find_visible_legend_card(grid: GridContainer, scroll: ScrollContainer) -> LegendCard:
-	var sr: Rect2 = scroll.get_global_rect()
+func _find_visible_legend_card(grid: GridContainer, view: Rect2) -> LegendCard:
 	for c in grid.get_children():
 		if c is LegendCard:
 			var card: LegendCard = c as LegendCard
-			if not card.visible:
-				continue
-			var cr: Rect2 = card.get_global_rect()
-			if cr.get_center().y > sr.position.y + 40.0 and cr.get_center().y < sr.end.y - 40.0:
+			if card.visible and card.get_global_rect().intersection(view).size.y >= 80.0:
 				return card
 	return null
 

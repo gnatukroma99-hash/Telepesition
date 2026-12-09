@@ -111,6 +111,15 @@
   Audit: python -I .tools/audit_agents.py --since "2026-12-09 16:30" --project-only --subagents-only --code 5a82056
   --out <scratch>\audit_afk2.txt. NEXT: review reports + PNGs, integration (smokes 4/8/12 may need the ceremony and
   the ascension overlay), full check, audit, version 0.2 code 2, APK/zip/screens, report.
+- AFK-2 phase 2 DONE (commit 9e09361): S = capsule ceremony (ui/summon/summon_ceremony.gd jump_sequence seeded by
+  uid, reveal_fx jump waves, card_frame_overlay hologram, stamped stars, skip guard 0.26 s), x10 face-down flip +
+  «Открыть все», portal swirl + banner_card, season banner with days left, Sfx capsule_jump/capsule_crack/card_flip/
+  star_stamp; E = ui/ascend/* (overlay, slot, picker, confirm, card, star_strip, entry button with red dot), hero panel
+  cap texts, StarStrip up to 7* on creature cards and team slots; P = Pedia 60 species (species_info.gd, Supreme
+  showcase + 55-species grid with silhouettes, detail with where to find + owned count). Agents' runs: 323 tests
+  green. Audit: AUDIT OK (3 sessions, 258 calls, 0 outside/network/sensitive), CODE OK (52 files). Review: the
+  compact/phone season banner line is cut after «· Чаще» (S fix after the full check). Version 0.2 code 2 in
+  export_presets.cfg. Full check AFK-2 #1 started on 9e09361.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
