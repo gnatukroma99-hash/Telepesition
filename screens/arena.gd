@@ -1,46 +1,38 @@
 extends ScreenBase
-## Арена screen: pre-battle prep (ArenaPrep), TrialsPanel modal, BattleArena per battle,
-## themed SurrenderDialog (ConfirmationDialog), and animated BattleResult summary.
+## Поход screen (tab id "arena"): chapter map (CampaignMap) + idle chest modal (ChestDialog),
+## BattleArena per battle (campaign auto/manual & legends practice), themed SurrenderDialog,
+## and AFK BattleResult summary.
 
 const RESULT_SCENE: PackedScene = preload("res://ui/battle_result.tscn")
 
 var arena: BattleArena
 var result_panel: Control
-var last_trial_idx: int = -1
 var last_practice_key: String = ""
 var last_won: bool = false
-var prep_enemies: Array = []
-var selected_trial_idx: int = -1
 
-var _enemies_dirty: bool = true
 var _pending_next_tab: String = ""
 var _battle_paused: bool = false
 var _resume_frames: int = 0
 var _pause_epoch: int = 0
 
-@onready var prep: ArenaPrep = $Content/ArenaPrep
-@onready var trials_panel: TrialsPanel = $TrialsPanel
+@onready var campaign_map: CampaignMap = $Content/CampaignMap
+@onready var chest_dialog: ChestDialog = $ModalLayer/ChestDialog
 @onready var surrender_dialog: ConfirmationDialog = $SurrenderDialog
 @onready var _content: VBoxContainer = $Content
 
 
 func _ready() -> void:
 	screen_id = "arena"
-	prep.fight_pressed.connect(_on_prep_fight_pressed)
-	prep.trials_pressed.connect(open_trials)
-	prep.change_team_pressed.connect(func() -> void: navigate_requested.emit("home"))
-	prep.clear_trial_pressed.connect(_on_clear_trial_pressed)
-	trials_panel.trial_selected.connect(_on_trial_selected)
+	campaign_map.fight_pressed.connect(start_campaign_battle)
+	campaign_map.chest_pressed.connect(open_chest)
+	campaign_map.change_team_pressed.connect(func() -> void: navigate_requested.emit("home"))
 	surrender_dialog.confirmed.connect(_on_surrender_confirmed)
 	surrender_dialog.canceled.connect(_on_surrender_canceled)
-	if not GameData.team_changed.is_connected(_on_team_changed):
-		GameData.team_changed.connect(_on_team_changed)
-	if not GameData.roster_changed.is_connected(_on_roster_changed):
-		GameData.roster_changed.connect(_on_roster_changed)
-	if not GameData.progress_reset.is_connected(_on_progress_reset):
-		GameData.progress_reset.connect(_on_progress_reset)
+	_connect_signals()
 	_configure_surrender_dialog()
 	_apply_compact()
+	if is_instance_valid(chest_dialog):
+		chest_dialog.set_safe_margins(UiWindow.safe_margins)
 
 
 func _process(_delta: float) -> void:
@@ -56,20 +48,17 @@ func _exit_tree() -> void:
 	_pause_epoch += 1
 	if is_instance_valid(arena):
 		arena.abort_battle()
-	if GameData.team_changed.is_connected(_on_team_changed):
-		GameData.team_changed.disconnect(_on_team_changed)
-	if GameData.roster_changed.is_connected(_on_roster_changed):
-		GameData.roster_changed.disconnect(_on_roster_changed)
-	if GameData.progress_reset.is_connected(_on_progress_reset):
-		GameData.progress_reset.disconnect(_on_progress_reset)
+	_disconnect_signals()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _is_shown or not is_visible_in_tree():
 		return
-	if not is_instance_valid(prep) or not prep.visible or not prep.can_start_fight():
+	if not is_instance_valid(campaign_map) or not campaign_map.visible:
 		return
-	if is_instance_valid(trials_panel) and trials_panel.visible:
+	if not campaign_map.can_start_fight():
+		return
+	if is_instance_valid(chest_dialog) and chest_dialog.visible:
 		return
 	if is_instance_valid(surrender_dialog) and surrender_dialog.visible:
 		return
@@ -79,7 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var focus_owner: Control = get_viewport().gui_get_focus_owner()
 			if focus_owner is LineEdit or focus_owner is TextEdit:
 				return
-			_on_prep_fight_pressed()
+			start_campaign_battle()
 			get_viewport().set_input_as_handled()
 
 
@@ -111,7 +100,10 @@ func can_leave(next_tab: String) -> bool:
 
 
 func uses_viewport_height() -> bool:
-	return is_instance_valid(prep) and prep.visible
+	return (
+		(is_instance_valid(campaign_map) and campaign_map.visible)
+		or (is_instance_valid(result_panel) and result_panel.visible)
+	)
 
 
 func on_app_paused() -> void:
@@ -132,20 +124,12 @@ func on_app_resumed() -> void:
 	_resume_frames = 2
 
 
-func _finish_resume(epoch: int) -> void:
-	if epoch != _pause_epoch or not _battle_paused or _resume_frames > 0:
-		return
-	_battle_paused = false
-	if is_instance_valid(arena):
-		arena.set_app_paused(false)
-
-
 func handle_back() -> bool:
 	if is_instance_valid(surrender_dialog) and surrender_dialog.visible:
 		_pending_next_tab = ""
 		surrender_dialog.hide()
 		return true
-	if is_instance_valid(trials_panel) and trials_panel.handle_back():
+	if is_instance_valid(chest_dialog) and chest_dialog.handle_back():
 		return true
 	if is_instance_valid(result_panel) and result_panel.visible:
 		if result_panel.has_method("handle_back"):
@@ -168,18 +152,18 @@ func set_compact(on: bool) -> void:
 func show_prep() -> void:
 	_close_overlays()
 	clear_arena()
-	_ensure_prep_enemies()
-	if is_instance_valid(prep):
-		prep.set_compact(_compact)
-		prep.bind(GameData.team_units(), prep_enemies, selected_trial_idx)
-		prep.visible = true
+	if is_instance_valid(campaign_map):
+		campaign_map.set_compact(_compact)
+		campaign_map.jump_to_current()
+		campaign_map.visible = true
 	minimum_size_changed.emit()
 
 
-func open_trials() -> void:
-	if is_instance_valid(trials_panel):
-		trials_panel.set_compact(_compact)
-		trials_panel.open_panel(selected_trial_idx)
+func open_chest() -> void:
+	if is_instance_valid(chest_dialog):
+		chest_dialog.set_compact(_compact)
+		chest_dialog.set_safe_margins(UiWindow.safe_margins)
+		chest_dialog.open_dialog()
 
 
 func ask_surrender(next_tab: String) -> void:
@@ -201,15 +185,6 @@ func ask_surrender(next_tab: String) -> void:
 	surrender_dialog.get_cancel_button().grab_focus()
 
 
-func select_trial_for_prep(trial_idx: int) -> void:
-	if trial_idx < 0 or trial_idx >= GameData.TRIALS.size():
-		return
-	selected_trial_idx = trial_idx
-	prep_enemies = GameData.trial_enemies(trial_idx)
-	_enemies_dirty = false
-	show_prep()
-
-
 func clear_arena() -> void:
 	_battle_paused = false
 	_resume_frames = 0
@@ -225,43 +200,29 @@ func clear_arena() -> void:
 			_content.remove_child(result_panel)
 		result_panel.queue_free()
 	result_panel = null
-	if is_instance_valid(prep):
-		prep.visible = false
+	if is_instance_valid(campaign_map):
+		campaign_map.visible = false
 
 
-func start_normal_battle() -> void:
+func start_campaign_battle() -> void:
 	_close_overlays()
 	clear_arena()
-	last_trial_idx = -1
 	last_practice_key = ""
 	var my_team: Array = GameData.team_units()
-	if my_team.is_empty():
+	if my_team.is_empty() or GameData.campaign_done():
 		show_prep()
 		return
-	var enemies: Array = GameData.generate_enemies(my_team)
-	_enemies_dirty = true
-	launch_battle(my_team, enemies, false, -1)
-
-
-func start_trial(trial_idx: int) -> void:
-	_close_overlays()
-	clear_arena()
-	var my_team: Array = GameData.team_units()
-	if my_team.is_empty():
-		selected_trial_idx = trial_idx
-		prep_enemies = GameData.trial_enemies(trial_idx)
-		_enemies_dirty = false
+	var stage: int = GameData.campaign_next()
+	var enemies: Array = GameData.campaign_enemies(stage)
+	if enemies.is_empty():
 		show_prep()
 		return
-	last_trial_idx = trial_idx
-	last_practice_key = ""
-	launch_battle(my_team, GameData.trial_enemies(trial_idx), false, trial_idx)
+	launch_battle(my_team, enemies, false, stage)
 
 
 func start_practice(sup_k: String) -> void:
 	_close_overlays()
 	clear_arena()
-	last_trial_idx = -1
 	last_practice_key = sup_k
 	launch_battle(
 		[GameData.make_supreme_demo(sup_k)],
@@ -271,90 +232,105 @@ func start_practice(sup_k: String) -> void:
 
 
 func launch_battle(
-	my_team: Array, enemies: Array, practice: bool = false, trial_idx: int = -1
+	my_team: Array, enemies: Array, practice: bool = false, stage_idx: int = -1
 ) -> void:
 	_close_overlays()
-	if is_instance_valid(prep):
-		prep.visible = false
+	if is_instance_valid(campaign_map):
+		campaign_map.visible = false
 	arena = BattleArena.new()
 	_content.add_child(arena)
 	arena.init_arena(fx)
 	arena.set_compact(_compact)
 	if not arena.battle_finished.is_connected(_on_battle_finished):
 		arena.battle_finished.connect(_on_battle_finished)
-	arena.start_battle(my_team, enemies, practice, trial_idx)
+	arena.start_battle(my_team, enemies, practice, stage_idx)
 	minimum_size_changed.emit()
 
 
 func show_result_preview(won: bool, res: Dictionary, is_practice: bool = false) -> BattleResult:
 	_close_overlays()
-	if is_instance_valid(prep):
-		prep.visible = false
+	if is_instance_valid(campaign_map):
+		campaign_map.visible = false
 	if is_instance_valid(arena):
 		arena.visible = false
 	return _build_result_card(won, res, is_practice)
 
 
-func _ensure_prep_enemies() -> void:
-	if selected_trial_idx >= 0:
-		if not GameData.trial_unlocked(selected_trial_idx):
-			selected_trial_idx = -1
-			_enemies_dirty = true
-		elif _enemies_dirty or prep_enemies.is_empty():
-			prep_enemies = GameData.trial_enemies(selected_trial_idx)
-			_enemies_dirty = false
-	if selected_trial_idx < 0:
-		if _enemies_dirty or prep_enemies.is_empty():
-			prep_enemies = GameData.generate_enemies(GameData.team_units())
-			_enemies_dirty = false
-
-
-func _on_prep_fight_pressed() -> void:
-	var my_team: Array = GameData.team_units()
-	if my_team.is_empty():
+func _finish_resume(epoch: int) -> void:
+	if epoch != _pause_epoch or not _battle_paused or _resume_frames > 0:
 		return
-	_ensure_prep_enemies()
-	if prep_enemies.is_empty():
-		return
-	var enemies_to_fight: Array = prep_enemies.duplicate(false)
-	var t_idx: int = selected_trial_idx
-	last_trial_idx = t_idx
-	last_practice_key = ""
-	_enemies_dirty = true
-	clear_arena()
-	launch_battle(my_team, enemies_to_fight, false, t_idx)
+	_battle_paused = false
+	if is_instance_valid(arena):
+		arena.set_app_paused(false)
 
 
-func _on_trial_selected(trial_idx: int) -> void:
-	select_trial_for_prep(trial_idx)
+func _connect_signals() -> void:
+	if not GameData.team_changed.is_connected(_on_map_data_changed):
+		GameData.team_changed.connect(_on_map_data_changed)
+	if not GameData.roster_changed.is_connected(_on_map_data_changed):
+		GameData.roster_changed.connect(_on_map_data_changed)
+	if not GameData.campaign_changed.is_connected(_on_map_data_changed):
+		GameData.campaign_changed.connect(_on_map_data_changed)
+	if not GameData.chest_changed.is_connected(_on_chest_changed):
+		GameData.chest_changed.connect(_on_chest_changed)
+	if not GameData.creature_leveled_up.is_connected(_on_pet_leveled_up):
+		GameData.creature_leveled_up.connect(_on_pet_leveled_up)
+	if not GameData.night_mode_changed.is_connected(_on_night_changed):
+		GameData.night_mode_changed.connect(_on_night_changed)
+	if not GameData.progress_reset.is_connected(_on_progress_reset):
+		GameData.progress_reset.connect(_on_progress_reset)
+	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
 
 
-func _on_clear_trial_pressed() -> void:
-	selected_trial_idx = -1
-	prep_enemies = GameData.generate_enemies(GameData.team_units())
-	_enemies_dirty = false
-	show_prep()
+func _disconnect_signals() -> void:
+	if GameData.team_changed.is_connected(_on_map_data_changed):
+		GameData.team_changed.disconnect(_on_map_data_changed)
+	if GameData.roster_changed.is_connected(_on_map_data_changed):
+		GameData.roster_changed.disconnect(_on_map_data_changed)
+	if GameData.campaign_changed.is_connected(_on_map_data_changed):
+		GameData.campaign_changed.disconnect(_on_map_data_changed)
+	if GameData.chest_changed.is_connected(_on_chest_changed):
+		GameData.chest_changed.disconnect(_on_chest_changed)
+	if GameData.creature_leveled_up.is_connected(_on_pet_leveled_up):
+		GameData.creature_leveled_up.disconnect(_on_pet_leveled_up)
+	if GameData.night_mode_changed.is_connected(_on_night_changed):
+		GameData.night_mode_changed.disconnect(_on_night_changed)
+	if GameData.progress_reset.is_connected(_on_progress_reset):
+		GameData.progress_reset.disconnect(_on_progress_reset)
+	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
+		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
 
 
-func _on_team_changed() -> void:
-	if selected_trial_idx < 0:
-		_enemies_dirty = true
-	if _is_shown and is_instance_valid(prep) and prep.visible:
-		_ensure_prep_enemies()
-		prep.bind(GameData.team_units(), prep_enemies, selected_trial_idx)
+func _on_map_data_changed() -> void:
+	if _is_shown and is_instance_valid(campaign_map) and campaign_map.visible:
+		campaign_map.refresh()
 
 
-func _on_roster_changed() -> void:
-	if _is_shown and is_instance_valid(prep) and prep.visible:
-		prep.bind(GameData.team_units(), prep_enemies, selected_trial_idx)
+func _on_chest_changed() -> void:
+	if is_instance_valid(campaign_map) and is_instance_valid(campaign_map.chest_button):
+		campaign_map.chest_button.refresh()
+
+
+func _on_pet_leveled_up(_uid: int, _lvl: int) -> void:
+	_on_map_data_changed()
+
+
+func _on_night_changed(_night: bool) -> void:
+	if is_instance_valid(campaign_map) and campaign_map.visible:
+		campaign_map.refresh()
+
+
+func _on_safe_margins_changed(m: Vector4i) -> void:
+	if is_instance_valid(chest_dialog):
+		chest_dialog.set_safe_margins(m)
 
 
 func _on_progress_reset() -> void:
 	_close_overlays()
-	selected_trial_idx = -1
-	prep_enemies = []
-	_enemies_dirty = true
 	clear_arena()
+	if _is_shown and is_instance_valid(campaign_map):
+		campaign_map.jump_to_current()
 
 
 func _on_battle_finished(won: bool, _reward: int) -> void:
@@ -374,37 +350,29 @@ func _build_result_card(won: bool, res: Dictionary, is_practice: bool) -> Battle
 	result_panel = card
 	_content.add_child(card)
 	_content.move_child(card, 0)
+	var showcase_team: Array = []
+	if is_practice and is_instance_valid(arena):
+		for f: Dictionary in arena.pl_team:
+			showcase_team.append(f["p"])
 	card.set_compact(_compact)
 	card.bind({
 		"won": won,
 		"result": res,
 		"is_practice": is_practice,
+		"team": showcase_team,
 	})
-	var retry_trial: int = last_trial_idx
-	var retry_prac: String = last_practice_key
-	var back_trial: int = -1 if is_practice else retry_trial
-	var did_win: bool = won
+	var retry_prac: String = last_practice_key if is_practice else ""
+	card.next_stage_pressed.connect(start_campaign_battle)
 	card.again_pressed.connect(func() -> void:
-		if retry_prac != "":
+		if not retry_prac.is_empty():
 			start_practice(retry_prac)
 		else:
-			_close_result_to_prep(retry_trial, did_win)
+			start_campaign_battle()
 	)
-	card.back_pressed.connect(func() -> void:
-		_close_result_to_prep(back_trial, did_win)
-	)
+	card.back_pressed.connect(show_prep)
 	card.home_pressed.connect(func() -> void: navigate_requested.emit("home"))
 	minimum_size_changed.emit()
 	return card
-
-
-func _close_result_to_prep(retry_trial: int, did_win: bool) -> void:
-	if retry_trial >= 0 and not did_win:
-		select_trial_for_prep(retry_trial)
-	else:
-		selected_trial_idx = -1
-		_enemies_dirty = true
-		show_prep()
 
 
 func _on_surrender_confirmed() -> void:
@@ -427,8 +395,8 @@ func _on_surrender_canceled() -> void:
 
 func _close_overlays() -> void:
 	_pending_next_tab = ""
-	if is_instance_valid(trials_panel) and trials_panel.visible:
-		trials_panel.close_panel()
+	if is_instance_valid(chest_dialog) and chest_dialog.visible:
+		chest_dialog.hide()
 	if is_instance_valid(surrender_dialog) and surrender_dialog.visible:
 		surrender_dialog.hide()
 
@@ -455,12 +423,12 @@ func _configure_surrender_dialog() -> void:
 
 
 func _apply_compact() -> void:
-	if is_instance_valid(prep):
-		prep.set_compact(_compact)
-	if is_instance_valid(trials_panel):
-		trials_panel.set_compact(_compact)
+	if is_instance_valid(campaign_map):
+		campaign_map.set_compact(_compact)
+	if is_instance_valid(chest_dialog):
+		chest_dialog.set_compact(_compact)
 	if is_instance_valid(arena):
 		arena.set_compact(_compact)
-	if is_instance_valid(result_panel) and result_panel is BattleResult:
-		(result_panel as BattleResult).set_compact(_compact)
+	if is_instance_valid(result_panel) and result_panel.has_method("set_compact"):
+		result_panel.call("set_compact", _compact)
 	_configure_surrender_dialog()

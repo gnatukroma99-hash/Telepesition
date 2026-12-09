@@ -97,26 +97,34 @@ func _test_practice_ult_skip_and_quality() -> void:
 
 
 func _test_trial_boss_ai_ult() -> void:
-	# Bring the player's ordinary starting team to Trial 0 level so both sides survive >= 4 turns.
-	for u in GameData.team_units():
-		u["lvl"] = 20
-	main._start_trial(0)
+	# Bring the player's ordinary starting team to boss level so both sides survive >= 4 turns.
+	var saved_auto: bool = GameData.afk.auto_battle
+	GameData.afk.auto_battle = false
+	var units: Array = GameData.team_units()
+	for u in units:
+		u["lvl"] = 55
+	# Chapter 4 final stage (index 79, 4-20) has a Supreme Legend boss as enemy[2].
+	var ch4_enemies: Array = GameData.campaign_enemies(79)
+	var boss_unit: Dictionary = ch4_enemies[ch4_enemies.size() - 1]
+	main._launch_arena_battle(units, [boss_unit], false, 79)
 	await frames(4)
 	var arena = main.arena
-	check(arena != null, "trial 0 arena opened")
+	check(arena != null, "chapter 4 boss arena opened")
 	if arena == null:
+		GameData.afk.auto_battle = saved_auto
 		return
 	var stage: BattleStage3D = _stage3d(arena)
-	check(stage != null, "trial 0 runs on BattleStage3D")
+	check(stage != null, "chapter 4 boss runs on BattleStage3D")
 	if stage == null:
+		GameData.afk.auto_battle = saved_auto
 		return
 	var boss: Dictionary = arena.en_team[arena.ei]
-	check(bool(boss["p"].get("boss", false)), "trial 0 enemy is marked boss=true")
+	check(bool(boss["p"].get("boss", false)), "chapter 4 boss is marked boss=true")
 	check(
 		int(boss.get("energy", -1)) == 0,
-		"trial boss starts at 0 energy (got %d)" % int(boss.get("energy", -1))
+		"boss starts at 0 energy (got %d)" % int(boss.get("energy", -1))
 	)
-	check(not BattleRules.ult_ready(boss), "trial boss ult not ready at battle start")
+	check(not BattleRules.ult_ready(boss), "boss ult not ready at battle start")
 
 	var boss_reached_ready: bool = false
 	var boss_used_ult: bool = false
@@ -153,7 +161,8 @@ func _test_trial_boss_ai_ult() -> void:
 	check(boss_reached_ready, "trial boss accumulated 100 energy during battle")
 	check(boss_used_ult, "trial boss AI triggered its ult cutscene once ready")
 	check(boss_energy_reset, "trial boss energy reset after using ult")
-	check(Engine.time_scale == 1.0, "time_scale restored to 1.0 after trial boss ult")
+	check(Engine.time_scale == 1.0, "time_scale restored to 1.0 after boss ult")
+	GameData.afk.auto_battle = saved_auto
 
 
 func _pick_gentle_skill(arena) -> int:

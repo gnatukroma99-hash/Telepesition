@@ -1,10 +1,9 @@
 extends ScreenBase
-## Высшие легенды screen: header with collection counter and «Модель | Арт» segmented toggle,
+## Храм Высших лег: header with collection counter and «Модель | Арт» segmented toggle,
 ## responsive 2-3 column grid of collectible LegendCards (portraits / art, holo if owned,
 ## darkened silhouette + lock if not), and a shared LegendDetail overlay with ONE CreatureView.
 
 signal practice_requested(sup_key: String)
-signal recipe_requested(sup_key: String)
 
 const LEGEND_CARD_SCENE: PackedScene = preload("res://ui/legend_card.tscn")
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
@@ -46,7 +45,6 @@ func _ready() -> void:
 	_art_btn.toggled.connect(_on_art_toggled)
 
 	CoachTarget.tag(_legends_grid, "legends")
-	_detail.recipe_pressed.connect(_on_detail_recipe_pressed)
 	_detail.practice_pressed.connect(_on_detail_practice_pressed)
 	_detail.mode_toggle_requested.connect(set_art_mode)
 
@@ -141,7 +139,6 @@ func _ensure_legend_cards() -> void:
 		return
 	_cards_built = true
 	for key_v in GameData.SUPREME_LEGENDS.keys():
-		var key: String = str(key_v)
 		var card: LegendCard = LEGEND_CARD_SCENE.instantiate() as LegendCard
 		card.card_pressed.connect(open_detail)
 		_legends_grid.add_child(card)
@@ -151,19 +148,19 @@ func _ensure_legend_cards() -> void:
 
 func _refresh_cards_and_counter() -> void:
 	var keys: Array = GameData.SUPREME_LEGENDS.keys()
-	var owned_count: int = 0
+	var owned_species: int = 0
 	for i in range(mini(keys.size(), _legend_cards.size())):
 		var key: String = str(keys[i])
-		var prog: Dictionary = GameData.legend_progress(key)
-		if bool(prog.get("owned", false)):
-			owned_count += 1
+		var count: int = LegendCard.owned_count_of(key)
+		if count > 0:
+			owned_species += 1
 		_legend_cards[i].bind({
 			"key": key,
 			"holo": holo_mat,
 			"art_mode": show_art_mode,
-			"progress": prog,
+			"owned_count": count,
 		})
-	_update_count_chip(owned_count, keys.size())
+	_update_count_chip(owned_species, keys.size())
 
 
 func _update_count_chip(owned_count: int, total: int) -> void:
@@ -179,7 +176,7 @@ func _update_count_chip(owned_count: int, total: int) -> void:
 	_count_chip.setup(
 		UiIcons.get_icon("crown"),
 		label_txt,
-		"Высших легенд в твоей коллекции: %d из %d" % [owned_count, total],
+		"Высших легенд в твоём Супердоме: %d из %d" % [owned_count, total],
 		variation
 	)
 
@@ -209,10 +206,6 @@ func _on_model_toggled(pressed: bool) -> void:
 func _on_art_toggled(pressed: bool) -> void:
 	if pressed:
 		set_art_mode(true)
-
-
-func _on_detail_recipe_pressed(sup_key: String) -> void:
-	recipe_requested.emit(sup_key)
 
 
 func _on_detail_practice_pressed(sup_key: String) -> void:

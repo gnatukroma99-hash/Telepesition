@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/hero_panel.gd" id="1_hero"]
 [ext_resource type="Script" path="res://scripts/creature_view.gd" id="2_cview"]
-[ext_resource type="PackedScene" path="res://ui/rarity_stars.tscn" id="3_stars"]
+[ext_resource type="Script" path="res://ui/currency_row.gd" id="3_crow"]
 [ext_resource type="PackedScene" path="res://ui/icon_chip.tscn" id="4_chip"]
 [ext_resource type="PackedScene" path="res://ui/stat_bars.tscn" id="5_stats"]
 
@@ -150,10 +150,11 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="RarityStars" parent="MainRow/DetailsCol/HeaderBox/BadgesRow/RarityPlate/RarityRow" instance=ExtResource("3_stars")]
+[node name="StarsRow" type="HBoxContainer" parent="MainRow/DetailsCol/HeaderBox/BadgesRow/RarityPlate/RarityRow"]
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
+theme_override_constants/separation = 2
 
 [node name="RarityLabel" type="Label" parent="MainRow/DetailsCol/HeaderBox/BadgesRow/RarityPlate/RarityRow"]
 layout_mode = 2
@@ -167,29 +168,100 @@ layout_mode = 2
 [node name="El2Chip" parent="MainRow/DetailsCol/HeaderBox/BadgesRow" instance=ExtResource("4_chip")]
 layout_mode = 2
 
-[node name="XpRow" type="HBoxContainer" parent="MainRow/DetailsCol"]
+[node name="LevelPanel" type="PanelContainer" parent="MainRow/DetailsCol"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="LevelVBox" type="VBoxContainer" parent="MainRow/DetailsCol/LevelPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelTopRow" type="HBoxContainer" parent="MainRow/DetailsCol/LevelPanel/LevelVBox"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="XpIcon" type="TextureRect" parent="MainRow/DetailsCol/XpRow"]
-custom_minimum_size = Vector2(22, 22)
+[node name="LevelLabel" type="Label" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/LevelTopRow"]
 layout_mode = 2
 size_flags_vertical = 4
+theme_type_variation = &"SubtitleLabel"
+text = "Ур. 1 / 20"
+vertical_alignment = 1
+
+[node name="Spacer" type="Control" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/LevelTopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="PowerChip" type="PanelContainer" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/LevelTopRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"ChipPanel"
+
+[node name="PowerRow" type="HBoxContainer" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/LevelTopRow/PowerChip"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 1
+
+[node name="PowerIcon" type="TextureRect" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/LevelTopRow/PowerChip/PowerRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="XpLabel" type="Label" parent="MainRow/DetailsCol/XpRow"]
+[node name="PowerLabel" type="Label" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/LevelTopRow/PowerChip/PowerRow"]
 layout_mode = 2
-theme_type_variation = &"InfoLabel"
+mouse_filter = 2
+theme_type_variation = &"GoldLabel"
+text = "Сила 0"
 vertical_alignment = 1
 
-[node name="XpBar" type="ProgressBar" parent="MainRow/DetailsCol/XpRow"]
-custom_minimum_size = Vector2(120, 18)
+[node name="UpgradeRow" type="HFlowContainer" parent="MainRow/DetailsCol/LevelPanel/LevelVBox"]
 layout_mode = 2
-size_flags_horizontal = 3
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+
+[node name="CostChip" type="PanelContainer" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/UpgradeRow"]
+layout_mode = 2
 size_flags_vertical = 4
-theme_type_variation = &"XpBar"
-show_percentage = false
+theme_type_variation = &"ChipPanel"
+
+[node name="CostRow" type="HBoxContainer" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/UpgradeRow/CostChip"]
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("3_crow")
+
+[node name="LevelUpBtn" type="Button" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/UpgradeRow"]
+custom_minimum_size = Vector2(140, 48)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+theme_override_constants/icon_max_width = 22
+text = "Улучшить"
+
+[node name="LevelUpMultiBtn" type="Button" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/UpgradeRow"]
+visible = false
+custom_minimum_size = Vector2(156, 48)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Улучшить ×10"
+
+[node name="CapBox" type="VBoxContainer" parent="MainRow/DetailsCol/LevelPanel/LevelVBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="CapTitle" type="Label" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/CapBox"]
+layout_mode = 2
+theme_type_variation = &"GoldLabel"
+text = "Предел уровня"
+
+[node name="CapHint" type="Label" parent="MainRow/DetailsCol/LevelPanel/LevelVBox/CapBox"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Звёзды поднимут предел"
+autowrap_mode = 3
 
 [node name="StatsBox" type="PanelContainer" parent="MainRow/DetailsCol"]
 layout_mode = 2
@@ -268,7 +340,6 @@ theme_override_constants/icon_max_width = 24
 [node name="MutateBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
-theme_type_variation = &"PrimaryButton"
 theme_override_constants/icon_max_width = 24
 
 [node name="PostcardBtn" type="Button" parent="MainRow/DetailsCol/ActionsRow"]

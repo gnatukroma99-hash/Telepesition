@@ -8,6 +8,7 @@ func _ready() -> void:
 	await _popup_tests()
 	Settings.set_graphics_3d(false)
 	GameData.new_game()
+	GameData.afk.auto_battle = false
 	var old_day: Callable = GameData.goals_state.read_day
 	GameData.goals_state.read_day = func() -> String: return _today
 	GameData.life_state.last_seen = 0
@@ -27,7 +28,7 @@ func _ready() -> void:
 	Engine.time_scale = 4.0
 	var outcome: Dictionary = await autoplay(battle)
 	Engine.time_scale = 1.0
-	check(bool(outcome["won"]) and not bool(outcome["timed_out"]), "real trial battle won")
+	check(bool(outcome["won"]) and not bool(outcome["timed_out"]), "real campaign battle won")
 	check("first_win" in awarded, "real victory unlocked achievement")
 	var card: BattleResult = main.get_screen("arena").result_panel
 	check(is_instance_valid(card), "real battle opens result card")
@@ -35,14 +36,13 @@ func _ready() -> void:
 		card.finish_animations()
 		check(card._stars_box.visible, "result shows stars")
 		check(card._star_flags[0], "win star is earned")
-		check(card._best_row.visible, "trial result shows best stars")
+		check(card._next_btn.visible, "campaign win shows next stage button")
 	main.get_screen("arena").show_prep()
-	main.get_screen("arena").open_trials()
-	var ladder: TrialsPanel = main.get_screen("arena").trials_panel
-	check(GameData.trial_stars(0) > 0, "trial best persisted")
-	check(ladder._trial_rows[0]._star_icons[0].texture == UiIcons.get_icon("star"),
-		"ladder refreshed after real battle")
-	ladder.close_panel()
+	check(GameData.campaign_cleared() == 1, "campaign stage cleared persisted")
+	main.get_screen("arena").open_chest()
+	var chest_dlg: ChestDialog = main.get_screen("arena").chest_dialog
+	check(chest_dlg.visible, "chest dialog opens from arena")
+	chest_dlg.handle_back()
 	main.achievement_toast.clear()
 	GameData.achievement_unlocked.emit("first_win")
 	await frames(2)
@@ -52,11 +52,17 @@ func _ready() -> void:
 	_today = "2041-03-02"
 	main.notification(NOTIFICATION_APPLICATION_RESUMED)
 	check(main.daily_gift_dialog.visible, "new day on resume offers gift")
-	var before: int = GameData.custard
-	var amount: int = int(GameData.daily_gift()["custard"])
+	var gift: Dictionary = GameData.daily_gift()
+	var gift_id: String = "custard"
+	for id: String in AfkRules.CURRENCIES:
+		if int(gift.get(id, 0)) > 0:
+			gift_id = id
+			break
+	var before: int = GameData.currency(gift_id)
+	var amount: int = int(gift.get(gift_id, 0))
 	main.daily_gift_dialog.claim_button.pressed.emit()
 	main.daily_gift_dialog.claim_button.pressed.emit()
-	check(GameData.custard == before + amount, "gift credits once")
+	check(GameData.currency(gift_id) == before + amount, "gift credits once")
 	check(not GameData.daily_gift_ready(), "gift is claimed")
 	check(main.achievement_toast._tween.is_running(), "toast resumes")
 	GameData.achievement_unlocked.disconnect(on_award)

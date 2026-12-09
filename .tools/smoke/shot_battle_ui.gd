@@ -13,6 +13,7 @@ func _ready() -> void:
 	Settings.set_graphics_3d(true)
 	Settings.set_quality("high")
 	GameData.night_mode = true
+	GameData.afk.auto_battle = false
 	main = await spawn_main()
 	DisplayServer.window_set_size(Vector2i(1280, 820))
 	await frames(4)
@@ -37,11 +38,11 @@ func _ready() -> void:
 	await frames(4)
 	var arena: BattleArena = main.arena as BattleArena
 	if arena == null:
-		main._launch_arena_battle(pl_team, en_team, false, -1)
+		main._launch_arena_battle(pl_team, en_team, false, 0)
 		await frames(6)
 		arena = main.arena as BattleArena
 	else:
-		arena.start_battle(pl_team, en_team, false, -1)
+		arena.start_battle(pl_team, en_team, false, 0)
 		await frames(6)
 	check(arena != null, "battle UI arena launched")
 	if arena == null:

@@ -14,6 +14,10 @@ var _streak_label: Label
 var _countdown: Label
 var _clock: Timer
 var _top: GridContainer
+var _meta: VBoxContainer
+var _meta_line: HBoxContainer
+var _strip_scroll: ScrollContainer
+var _compact: bool = false
 
 
 func _ready() -> void:
@@ -21,17 +25,25 @@ func _ready() -> void:
 	_top = GridContainer.new()
 	_top.columns = 2
 	_top.add_theme_constant_override("h_separation", 12)
-	_top.add_theme_constant_override("v_separation", 8)
+	_top.add_theme_constant_override("v_separation", 6)
 	add_child(_top)
-	var meta: VBoxContainer = GoalsUi.column(_top, 2)
-	meta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var line: HBoxContainer = GoalsUi.row(meta)
-	_streak_label = GoalsUi.label(line, "", &"ChipLabel")
-	gift_button = GoalsUi.button(line, "Забрать")
+	_meta = GoalsUi.column(_top, 2)
+	_meta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_meta_line = GoalsUi.row(_meta)
+	_streak_label = GoalsUi.label(_meta_line, "", &"ChipLabel")
+	gift_button = GoalsUi.button(_meta_line, "Забрать")
 	gift_button.pressed.connect(_gift_pressed)
-	_countdown = GoalsUi.label(meta, "")
+	_countdown = GoalsUi.label(_meta, "")
+	_strip_scroll = ScrollContainer.new()
+	_strip_scroll.name = "StripScroll"
+	_strip_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_strip_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_strip_scroll.custom_minimum_size = Vector2(0.0, 82.0)
+	_top.add_child(_strip_scroll)
 	streak_strip = STREAK.instantiate()
-	_top.add_child(streak_strip)
+	streak_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_strip_scroll.add_child(streak_strip)
 	var quests: HBoxContainer = GoalsUi.row(self, 12)
 	for i in DailyQuests.PER_DAY:
 		var card: GoalQuestCard = QUEST.instantiate()
@@ -51,7 +63,10 @@ func refresh() -> void:
 	var streak: int = GameData.login_streak()
 	var ready: bool = GameData.daily_gift_ready()
 	streak_strip.set_state(streak, ready)
-	_streak_label.text = "Серия входов:\n" + RuPlural.count(streak, "день", "дня", "дней")
+	var day_str: String = RuPlural.count(streak, "день", "дня", "дней")
+	_streak_label.text = (
+		"Серия входов: " + day_str if _top.columns == 1 else "Серия входов:\n" + day_str
+	)
 	gift_button.visible = ready
 	gift_button.disabled = not ready
 	var quests: Array[Dictionary] = GameData.daily_quests()
@@ -63,7 +78,10 @@ func refresh() -> void:
 
 
 func set_compact(on: bool) -> void:
+	_compact = on
+	add_theme_constant_override("separation", 6 if on else 10)
 	gift_button.custom_minimum_size.y = 56 if on else 48
+	_strip_scroll.custom_minimum_size.y = 66.0 if on else 82.0
 	streak_strip.set_compact(on)
 	for card in cards:
 		card.set_compact(on)
@@ -73,9 +91,26 @@ func set_compact(on: bool) -> void:
 func _fit_width() -> void:
 	var safe: Vector4i = UiWindow.safe_margins
 	var available: float = get_viewport_rect().size.x - float(safe.x + safe.z) - 16.0
-	var columns: int = 1 if available < 920 else 2
+	var single_col: bool = _compact or available < 1120.0
+	var columns: int = 1 if single_col else 2
 	if _top.columns != columns:
 		_top.columns = columns
+	_meta.size_flags_horizontal = (
+		Control.SIZE_EXPAND_FILL if single_col else Control.SIZE_SHRINK_BEGIN
+	)
+	var target_parent: Node = _meta_line if single_col else _meta
+	if _countdown.get_parent() != target_parent:
+		_countdown.reparent(target_parent)
+	_countdown.size_flags_horizontal = (
+		Control.SIZE_EXPAND_FILL if single_col else Control.SIZE_SHRINK_BEGIN
+	)
+	_countdown.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_RIGHT if single_col else HORIZONTAL_ALIGNMENT_LEFT
+	)
+	var day_str: String = RuPlural.count(GameData.login_streak(), "день", "дня", "дней")
+	_streak_label.text = (
+		"Серия входов: " + day_str if single_col else "Серия входов:\n" + day_str
+	)
 
 
 func _sync_clock() -> void:

@@ -99,6 +99,11 @@ func set_compact(on: bool) -> void:
 	_empty_box.custom_minimum_size = Vector2(0.0, mini_h + btn_h + 8.0)
 
 
+func update_level(new_lvl: int) -> void:
+	_ensure_nodes()
+	_lvl_lbl.text = "Ур. %d" % new_lvl
+
+
 func _ensure_nodes() -> void:
 	if _nodes_bound:
 		return

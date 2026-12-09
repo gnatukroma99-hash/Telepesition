@@ -15,13 +15,14 @@ func _ready() -> void:
 	Settings.set_graphics_3d(true)
 	Settings.set_battle_speed(1)
 	GameData.night_mode = false
+	GameData.afk.auto_battle = false
 	main = await spawn_main()
 	main._apply_sky()
 	main._show_tab("arena")
 	await frames(3)
 	var arena_scr: Node = main.get_screen("arena")
-	if arena_scr != null and arena_scr.has_method("start_normal_battle"):
-		arena_scr.call("start_normal_battle")
+	if arena_scr != null and arena_scr.has_method("start_campaign_battle"):
+		arena_scr.call("start_campaign_battle")
 	await wait(1.8)
 	var arena: BattleArena = main.arena as BattleArena
 	if arena == null:
@@ -180,9 +181,6 @@ func _shots_2d() -> void:
 
 func _level_up_shot() -> void:
 	var pl_units: Array = GameData.team_units()
-	if not pl_units.is_empty():
-		var hero: Dictionary = pl_units[0]
-		hero["xp"] = GameData.xp_to_next(int(hero["lvl"])) - 1
 	var en_u: Dictionary = GameData.make_founder_instance(GameData.FOUNDERS[9])
 	en_u["lvl"] = 12
 	main._clear_content()

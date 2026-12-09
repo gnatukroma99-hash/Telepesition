@@ -27,7 +27,7 @@ stretch_mode = 5
 [node name="TitleLabel" type="Label" parent="Content/HeaderRow"]
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
-text = "Высшие Легенды"
+text = "Храм Высших лег"
 vertical_alignment = 1
 
 [node name="CountHost" type="HBoxContainer" parent="Content/HeaderRow"]
@@ -60,7 +60,7 @@ text = "Арт"
 [node name="HintLabel" type="Label" parent="Content"]
 layout_mode = 2
 theme_type_variation = &"DimLabel"
-text = "Скрещивай нужные стихии до IV ступени в Лаборатории. Нажми на карточку, чтобы увидеть рецепт, прогресс и тренировочный бой."
+text = "Высшие легенды приходят из Призыва и встречаются боссами глав Похода. Нажми на карточку, чтобы узнать подробности и провести тренировочный бой."
 autowrap_mode = 3
 
 [node name="LegendsGrid" type="GridContainer" parent="Content"]

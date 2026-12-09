@@ -21,7 +21,8 @@ func _ready() -> void:
 	check(GameData.is_favorite(uid), "home heart saves favorite")
 	check(home._selected_uid == uid, "selection survives sorting")
 	check(int(home._visible_roster[0]["uid"]) == uid, "favorite becomes first in grid")
-	check(hero._release_btn.disabled and GameData.release(uid) == 0, "favorite release refused")
+	check(hero._release_btn.disabled and GameData.release(uid).is_empty(),
+		"favorite release refused")
 	home.open_rename_dialog(uid)
 	home._rename_dialog._input.text = "Лунный персик"
 	home._rename_dialog._save_btn.pressed.emit()

@@ -188,6 +188,16 @@ func test_quest_events() -> void:
 		ok(DailyQuests.text({"kind": kind, "goal": 2, "el": 0}) != "", "text for %s" % kind)
 
 
+func test_amount_format() -> void:
+	eq(CurrencyRow.format_amount(1250), "1 250", "thousands separated")
+	eq(CurrencyRow.format_amount(950), "950", "small numbers as is")
+	eq(CurrencyRow.format_amount(-1250), "-1 250", "negative")
+	eq(CurrencyRow.format_amount(14480, true), "14,5 тыс.", "short thousands")
+	eq(CurrencyRow.format_amount(12000, true), "12 тыс.", "no trailing zero")
+	eq(CurrencyRow.format_amount(9999, true), "9 999", "short starts at 10 000")
+	eq(CurrencyRow.format_amount(2_500_000, true), "2,5 млн", "short millions")
+
+
 func test_achievement_rewards() -> void:
 	for a: Dictionary in Achievements.LIST:
 		ok(str(a["stat"]) in Achievements.STAT_KEYS, "known stat %s" % a["id"])

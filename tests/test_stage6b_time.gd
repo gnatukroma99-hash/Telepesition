@@ -75,68 +75,62 @@ func test_auto_updates_shell_and_evening_is_dark() -> void:
 	DirAccess.remove_absolute(SETTINGS_PATH)
 
 
-func test_offline_minimum_cap_rollback_and_first_launch() -> void:
+func test_away_time_first_launch_and_rollback() -> void:
 	var life := HomeLifeState.new()
 	life.read_unix = func() -> int: return _now
 	_now = 50_000
-	var units: Array = [{"lvl": 8}, {"lvl": 16}]
-	life.record_return(units)
-	eq(life.pending_custard, 0, "first launch grants nothing even with a large Unix timestamp")
+	life.record_return()
+	eq(life.away_sec, 0, "first launch is not a return even with a large Unix timestamp")
 	_now += 599
-	life.record_return(units)
-	eq(life.pending_custard, 0, "under 10 minutes gives nothing")
-	_now += 600
-	life.record_return(units)
-	eq(life.take_pending_custard(), 1, "minimum gives one cup for a level 12 average")
+	life.record_return()
+	eq(life.away_sec, 599, "away time is measured from the previous visit")
 	_now += 20 * 3600
-	life.record_return(units)
-	_now += 3600
-	life.record_return(units)
-	eq(life.take_pending_custard(), 80, "twenty hours capped at eight")
+	life.record_return()
+	eq(life.away_sec, 20 * 3600, "long absences are measured in full (the chest caps itself)")
 	_now -= 10_000
-	life.record_return(units)
-	eq(life.pending_custard, 0, "negative elapsed time grants nothing")
+	life.record_return()
+	eq(life.away_sec, 0, "a clock moved back counts as no time away")
 	eq(life.last_seen, _now, "rollback reanchors the timestamp")
-	_now += 3600
-	life.record_return(units)
-	eq(life.take_pending_custard(), 10, "accrual resumes from the new clock")
-	eq(life.take_pending_custard(), 0, "a reward is consumable only once")
 
 
-func test_return_defers_during_battle_and_reveal() -> void:
+func test_return_chest_waits_for_battle_and_reveal() -> void:
 	var main: Control = MAIN.instantiate()
 	add_child(main)
 	await get_tree().process_frame
-	ok(not main.offline_dialog.visible, "first launch leaves Home clear")
+	ok(not main.chest_dialog.visible, "first launch leaves Home clear")
 	var life: HomeLifeState = GameData.life_state
 	var old_clock: Callable = life.read_unix
+	var old_chest_clock: Callable = GameData.afk.read_unix
 	life.read_unix = func() -> int: return _now
+	GameData.afk.read_unix = func() -> int: return _now
 	_now = 50_000
+	GameData.afk.chest_since = _now
 	var units: Array = GameData.team_units()
-	main._launch_arena_battle(units, GameData.generate_enemies(units))
+	main._launch_arena_battle(units, GameData.campaign_enemies())
 	ok(main.arena.is_active(), "battle has started")
 	main.notification(NOTIFICATION_APPLICATION_PAUSED)
 	_now += 3600
 	main.notification(NOTIFICATION_APPLICATION_RESUMED)
-	eq(life.pending_custard, 10, "resume records an hour away")
-	ok(not main.offline_dialog.visible, "no modal over a running battle")
+	eq(life.away_sec, 3600, "resume records an hour away")
+	ok(not main.chest_dialog.visible, "no modal over a running battle")
 	main.get_screen("arena").call("clear_arena")
 	main._show_tab("lab")
 	var lab: ScreenBase = main.get_screen("lab")
 	lab.call("show_reveal", GameData.roster[0], false)
 	var reveal: RevealOverlay = lab.call("get_reveal_overlay")
-	main._show_offline_reward()
-	ok(reveal.is_open() and not main.offline_dialog.visible, "no modal over a reveal")
+	main._show_return_rewards()
+	ok(reveal.is_open() and not main.chest_dialog.visible, "no modal over a reveal")
 	reveal.close()
 	main._return_retry.timeout.emit()
-	ok(main.offline_dialog.visible, "deferred reward opens once no overlay is active")
-	main.offline_dialog.claim_button.pressed.emit()
+	ok(main.chest_dialog.visible, "the chest opens once no overlay is active")
+	main.chest_dialog.handle_back()
+	ok(not main.chest_dialog.visible, "back closes the chest")
 	main.free()
 	UiFx.cancel_custard_flights()
 	life.read_unix = old_clock
+	GameData.afk.read_unix = old_chest_clock
 
-
-func test_pet_level_up_max_and_save_round_trip() -> void:
+func test_pet_exp_and_save_round_trip() -> void:
 	var life: HomeLifeState = GameData.life_state
 	var old_unix: Callable = life.read_unix
 	var old_day: Callable = life.read_day
@@ -146,31 +140,24 @@ func test_pet_level_up_max_and_save_round_trip() -> void:
 	life.read_day = func() -> String: return _today
 	var p: Dictionary = GameData.roster[0]
 	var uid: int = p["uid"]
-	var next_xp: int = GameData.xp_to_next(int(p["lvl"]))
-	p["xp"] = next_xp - 1
-	var levels: Array[int] = []
-	var on_level := func(got_uid: int, lvl: int) -> void:
-		if got_uid == uid:
-			levels.append(lvl)
-	GameData.creature_leveled_up.connect(on_level)
-	life.pending_custard = 10
-	eq(GameData.pet(uid), HomeLife.pet_xp(next_xp), "first pet grants configured XP")
-	eq(levels, [13], "petting goes through the usual level up signal")
-	eq(GameData.pet(uid), 0, "no repeat XP that day")
+	var exp0: int = GameData.currency("exp")
+	var want: int = HomeLife.pet_xp(AfkRules.exp_cost(int(p["lvl"])))
+	eq(GameData.pet(uid), want, "first pet of the day gives exp")
+	eq(GameData.currency("exp"), exp0 + want, "the exp goes to the wallet")
+	eq(int(p["lvl"]), 1, "petting does not level the pet by itself")
+	eq(GameData.pet(uid), 0, "no repeat exp that day")
 	GameData.load_game()
 	eq(life.last_seen, _now, "persisted Unix seconds are restored")
-	eq(life.pending_custard, 10, "unclaimed currency survives restart")
 	p = GameData.get_by_uid(uid)
 	eq(p.get("pet_day"), _today, "pet day survives restart")
-	eq(GameData.pet(uid), 0, "same day after loading still gives no XP")
+	eq(GameData.pet(uid), 0, "same day after loading still gives nothing")
 	_today = "2026-12-03"
-	eq(GameData.pet(uid), 0, "moving the calendar backwards gives no XP")
+	eq(GameData.pet(uid), 0, "moving the calendar backwards gives nothing")
 	_today = "2026-12-05"
-	ok(GameData.pet(uid) > 0, "new local day grants XP again")
+	ok(GameData.pet(uid) > 0, "new local day gives exp again")
 	p["lvl"] = GameData.MAX_LVL
 	_today = "2026-12-06"
-	eq(GameData.pet(uid), 0, "max level grants nothing")
-	eq(GameData.pet(-1), 0, "unknown creature grants nothing")
-	GameData.creature_leveled_up.disconnect(on_level)
+	ok(GameData.pet(uid) > 0, "a pet at the cap still gives exp to the wallet")
+	eq(GameData.pet(-1), 0, "unknown creature gives nothing")
 	life.read_unix = old_unix
 	life.read_day = old_day

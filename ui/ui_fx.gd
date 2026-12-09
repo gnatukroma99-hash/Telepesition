@@ -15,6 +15,8 @@ const CUP_SIZE_PX: float = 30.0
 const CUP_FLIGHT_SEC: float = 0.44
 const CUP_STAGGER_SEC: float = 0.055
 const MAX_CUP_POOL: int = 16
+const MAX_POP_POOL: int = 8
+const POP_FLIGHT_SEC: float = 0.85
 
 var _last_input_touch: bool = false
 var _touch_active: bool = false
@@ -32,6 +34,8 @@ var _top_bar: TopBar = null
 var _flight_layer: CanvasLayer = null
 var _cup_pool: Array[TextureRect] = []
 var _active_cups: Array[Dictionary] = []
+var _pop_pool: Array[PanelContainer] = []
+var _active_pops: Array[Dictionary] = []
 var _pending_custard_val: int = -1
 var _pending_custard_queued: bool = false
 var _flight_reserved_amount: int = 0
@@ -58,6 +62,8 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if not _active_cups.is_empty():
 		_step_custard_cups(delta)
+	if not _active_pops.is_empty():
+		_step_reward_pops(delta)
 	if not _touch_active or _touch_tooltip_shown:
 		return
 	if not is_instance_valid(_touch_target) or not _touch_target.is_visible_in_tree():
@@ -173,6 +179,11 @@ func cancel_custard_flights() -> void:
 		if is_instance_valid(cup):
 			cup.visible = false
 	_active_cups.clear()
+	for pop_item: Dictionary in _active_pops:
+		var chip: PanelContainer = pop_item["node"] as PanelContainer
+		if is_instance_valid(chip):
+			chip.visible = false
+	_active_pops.clear()
 
 
 func is_custard_flight_active() -> bool:
@@ -233,6 +244,76 @@ func fly_custard(from_global: Vector2, amount: int) -> void:
 		})
 
 
+## Reward feedback for multi-currency grants: custard flies to TopBar, other currencies pop.
+func fly_reward(from_global: Vector2, reward: Dictionary) -> void:
+	var custard_amt: int = int(reward.get("custard", 0))
+	if custard_amt > 0:
+		fly_custard(from_global, custard_amt)
+	else:
+		cancel_reserved_custard_flight()
+	var others: Dictionary = {}
+	for id: String in AfkRules.CURRENCIES:
+		if id == "custard":
+			continue
+		var v: int = int(reward.get(id, 0))
+		if v > 0:
+			others[id] = v
+	if not others.is_empty():
+		pop_reward(from_global, others, custard_amt <= 0)
+
+
+## Floating "+N" icon badges for non-custard currencies (or any currency dict).
+func pop_reward(from_global: Vector2, reward: Dictionary, play_sfx: bool = true) -> void:
+	if not is_inside_tree() or reward.is_empty():
+		return
+	var entries: Array[Dictionary] = []
+	for id: String in AfkRules.CURRENCIES:
+		var v: int = int(reward.get(id, 0))
+		if v > 0:
+			entries.append({"id": id, "amount": v})
+	if entries.is_empty():
+		return
+	_ensure_flight_layer()
+	if play_sfx:
+		Sfx.play("coins")
+	var vp: Viewport = get_viewport()
+	var vp_sz: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1280.0, 820.0)
+	var th: Theme = UiWindow.get_theme_for_mode(GameData.night_mode)
+	for i: int in range(entries.size()):
+		var entry: Dictionary = entries[i]
+		var id: String = str(entry["id"])
+		var amt: int = int(entry["amount"])
+		var chip: PanelContainer = _acquire_pop_chip()
+		chip.theme = th
+		var row: HBoxContainer = chip.get_child(0) as HBoxContainer
+		var icon: TextureRect = row.get_child(0) as TextureRect
+		var lbl: Label = row.get_child(1) as Label
+		icon.texture = UiIcons.get_icon(str(AfkRules.ICONS[id]))
+		lbl.text = "+" + CurrencyRow.format_amount(amt, Platform.is_phone())
+		chip.reset_size()
+		var sz: Vector2 = chip.get_combined_minimum_size()
+		chip.size = sz
+		chip.pivot_offset = sz * 0.5
+		var spread_x: float = (float(i) - float(entries.size() - 1) * 0.5) * 96.0
+		var start_pos := Vector2(
+			clampf(from_global.x + spread_x - sz.x * 0.5, 16.0, maxf(16.0, vp_sz.x - sz.x - 16.0)),
+			clampf(from_global.y - sz.y * 0.5 - 12.0, 40.0, maxf(40.0, vp_sz.y - sz.y - 24.0))
+		)
+		chip.position = start_pos
+		chip.scale = Vector2(0.7, 0.7)
+		chip.modulate.a = 0.0
+		chip.visible = true
+		_active_pops.append({
+			"node": chip,
+			"start": start_pos,
+			"delay": float(i) * 0.06,
+			"elapsed": 0.0,
+			"dur": POP_FLIGHT_SEC,
+		})
+		if is_instance_valid(_top_bar):
+			_top_bar.pulse_currency_icon(id)
+
+
 func register_control(ctrl: Control) -> void:
 	if not is_instance_valid(ctrl) or ctrl.has_meta(HOOK_META):
 		return
@@ -273,7 +354,13 @@ func _scan_tree(root: Node) -> void:
 
 func _on_node_added(node: Node) -> void:
 	if _should_hook(node):
-		call_deferred("register_control", node as Control)
+		call_deferred("_register_by_id", node.get_instance_id())
+
+
+func _register_by_id(id: int) -> void:
+	var obj: Object = instance_from_id(id)
+	if obj is Control and is_instance_valid(obj):
+		register_control(obj as Control)
 
 
 func _sync_pivot(ctrl: Control) -> void:
@@ -564,3 +651,71 @@ func _finish_cup_item(item: Dictionary) -> void:
 			_pending_custard_val = -1
 			if is_instance_valid(_top_bar) and _top_bar.get_displayed_custard() != GameData.custard:
 				_top_bar.set_custard(GameData.custard, true)
+
+
+func _acquire_pop_chip() -> PanelContainer:
+	for chip: PanelContainer in _pop_pool:
+		if is_instance_valid(chip) and not chip.visible:
+			return chip
+	if _pop_pool.size() < MAX_POP_POOL:
+		var chip := PanelContainer.new()
+		chip.name = "RewardPop_%d" % _pop_pool.size()
+		chip.theme_type_variation = &"ChipPanel"
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.visible = false
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 5)
+		chip.add_child(row)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(22.0, 22.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+		var lbl := Label.new()
+		lbl.theme_type_variation = &"GoldLabel"
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(lbl)
+		_flight_layer.add_child(chip)
+		_pop_pool.append(chip)
+		return chip
+	return _pop_pool[0]
+
+
+func _step_reward_pops(delta: float) -> void:
+	var kept: Array[Dictionary] = []
+	for item: Dictionary in _active_pops:
+		var chip: PanelContainer = item["node"] as PanelContainer
+		if not is_instance_valid(chip):
+			continue
+		var delay: float = float(item["delay"])
+		if delay > 0.0:
+			item["delay"] = delay - delta
+			kept.append(item)
+			continue
+		var el: float = float(item["elapsed"]) + delta
+		var dur: float = maxf(0.1, float(item["dur"]))
+		item["elapsed"] = el
+		var u: float = clampf(el / dur, 0.0, 1.0)
+		var start_pos: Vector2 = item["start"] as Vector2
+		var rise: float = 48.0 * (1.0 - pow(1.0 - u, 2.0))
+		chip.position = Vector2(start_pos.x, start_pos.y - rise)
+		var sc: float = (
+			lerpf(0.7, 1.08, clampf(u / 0.18, 0.0, 1.0))
+			if u < 0.18
+			else lerpf(1.08, 1.0, clampf((u - 0.18) / 0.18, 0.0, 1.0))
+		)
+		chip.scale = Vector2.ONE * sc
+		var alpha: float = (
+			clampf(u / 0.15, 0.0, 1.0)
+			if u < 0.65
+			else clampf((1.0 - u) / 0.35, 0.0, 1.0)
+		)
+		chip.modulate.a = alpha
+		if u >= 1.0:
+			chip.visible = false
+		else:
+			kept.append(item)
+	_active_pops = kept

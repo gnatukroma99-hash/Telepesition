@@ -1,0 +1,110 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/summon/summon_rates_dialog.gd" id="1_rates"]
+
+[node name="SummonRatesDialog" type="PanelContainer"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"OverlayPanel"
+script = ExtResource("1_rates")
+
+[node name="SafePad" type="MarginContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 1
+
+[node name="Center" type="CenterContainer" parent="SafePad"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 1
+
+[node name="Card" type="PanelContainer" parent="SafePad/Center"]
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+theme_type_variation = &"CardPanel"
+
+[node name="VBox" type="VBoxContainer" parent="SafePad/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafePad/Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="SafePad/Center/Card/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TitleLabel"
+text = "Шансы призыва"
+vertical_alignment = 1
+
+[node name="CloseBtn" type="Button" parent="SafePad/Center/Card/VBox/HeaderRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+tooltip_text = "Закрыть"
+theme_type_variation = &"IconButton"
+icon_alignment = 1
+
+[node name="BannerLabel" type="Label" parent="SafePad/Center/Card/VBox"]
+layout_mode = 2
+theme_type_variation = &"GoldLabel"
+text = "Обычный призыв"
+
+[node name="BodyScroll" type="ScrollContainer" parent="SafePad/Center/Card/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BodyVBox" type="VBoxContainer" parent="SafePad/Center/Card/VBox/BodyScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="RatesBox" type="VBoxContainer" parent="SafePad/Center/Card/VBox/BodyScroll/BodyVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Sep" type="HSeparator" parent="SafePad/Center/Card/VBox/BodyScroll/BodyVBox"]
+layout_mode = 2
+
+[node name="GuaranteePanel" type="PanelContainer" parent="SafePad/Center/Card/VBox/BodyScroll/BodyVBox"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="GVBox" type="VBoxContainer" parent="SafePad/Center/Card/VBox/BodyScroll/BodyVBox/GuaranteePanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="GTitle" type="Label" parent="SafePad/Center/Card/VBox/BodyScroll/BodyVBox/GuaranteePanel/GVBox"]
+layout_mode = 2
+theme_type_variation = &"SubtitleLabel"
+text = "Гарантии"
+
+[node name="G1" type="Label" parent="SafePad/Center/Card/VBox/BodyScroll/BodyVBox/GuaranteePanel/GVBox"]
+layout_mode = 2
+text = "• Десять за раз: хотя бы один Эпический"
+autowrap_mode = 3
+
+[node name="G2" type="Label" parent="SafePad/Center/Card/VBox/BodyScroll/BodyVBox/GuaranteePanel/GVBox"]
+layout_mode = 2
+text = "• Легендарный не позже 30-го призыва"
+autowrap_mode = 3
+
+[node name="G3" type="Label" parent="SafePad/Center/Card/VBox/BodyScroll/BodyVBox/GuaranteePanel/GVBox"]
+layout_mode = 2
+text = "• Высшая лега не позже 50-го звёздного"
+autowrap_mode = 3
+
+[node name="OkBtn" type="Button" parent="SafePad/Center/Card/VBox"]
+custom_minimum_size = Vector2(148, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_type_variation = &"PrimaryButton"
+text = "Понятно"

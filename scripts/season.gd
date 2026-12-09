@@ -55,7 +55,7 @@ static func featured_mutation(season: String) -> String:
 	return str(MUTATIONS.get(season, ""))
 
 
-## Breeding colour weights (GameData._variant_weights) with the season bonus applied.
+## Colour weights of new pets (GameData._variant_weights) with the season bonus applied.
 static func variant_weights(base: Array, season: String) -> Array:
 	var out: Array = base.duplicate()
 	if season == HALLOWEEN and out.size() > HALLOWEEN_VARIANT:

@@ -35,9 +35,9 @@ func _ready() -> void:
 			await _shot(prefix + "_heart_off")
 			GameData.set_favorite(622, true)
 			await _shot(prefix + "_heart_on")
-			var save: Button = home._hero_panel._postcard_btn
-			check(save.get_global_rect().end.y <= main.nav_bar.get_global_rect().position.y,
-				"save action above fold " + prefix)
+			var lvl_btn: Button = home._hero_panel._level_up_btn
+			check(lvl_btn.get_global_rect().end.y <= main.nav_bar.get_global_rect().position.y,
+				"primary level-up action above fold " + prefix)
 			main._scroll.ensure_control_visible(home._roster_grid)
 			if compact:
 				await frames(2)

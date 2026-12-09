@@ -5,7 +5,7 @@ signal changed(key: String)
 
 const SECTION: String = "settings"
 const QUALITY_LEVELS: Array[String] = ["low", "medium", "high", "ultra"]
-const BATTLE_SPEEDS: Array[int] = [1, 2]
+const BATTLE_SPEEDS: Array[int] = [1, 2, 3]
 const HOME_SORTS: Array[String] = ["rarity", "level", "new"]
 const TIME_MODES: Array[String] = ["auto", "day", "night"]
 const HOME_FILTER_MAX: int = 9

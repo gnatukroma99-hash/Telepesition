@@ -1,7 +1,7 @@
 extends "res://__smoke/smoke_base.gd"
 ## Stage 7 (Agent U) smoke:
-## - Back button on every screen overlay (Home, Lab, Legends; two-step Reveal; Picker + filter popup)
-## - Touch drag vs tap on Home grid, Legends grid, Lab picker (drag scrolls & never presses; tap presses)
+## - Back button on every screen overlay (Home, Summon, Legends; two-step Reveal; x10 results)
+## - Touch drag vs tap on Home grid and Legends grid (drag scrolls & never presses; tap presses)
 ## - Reveal particle scaling (phone = half PC), save-before-reveal, and app pause/resume during reveal
 ## - RenameDialog virtual keyboard lift on phones + Enter submits
 ## - Safe-area bounds check (96,0,96,0) on every U overlay in compact mode
@@ -83,31 +83,28 @@ func _test_back_overlays(main) -> void:
 	check(bool(main._handle_back()), "Home: back consumed by SortFilterBar popup")
 	check(not sfb.is_popup_open(), "Home: SortFilterBar popup closed on back")
 
-	# 2) Lab overlays: Picker (+ nested filter popup two-step), Reveal (two-step: skip then close)
+	# 2) Summon overlays: the rates dialog, the x10 results (1st back shows all, 2nd closes), Reveal
 	main._show_tab("lab")
 	await frames(4)
 	var lab_scr: ScreenBase = main.get_screen("lab")
-	lab_scr.call("open_picker", 0)
+	lab_scr.call("select_banner", "normal")
+	var rates: SummonRatesDialog = lab_scr.call("get_rates_dialog")
+	rates.open_rates("normal")
 	await frames(3)
-	var picker: CreaturePicker = lab_scr.call("get_picker_overlay") as CreaturePicker
-	check(picker != null and picker.is_open(), "Lab: CreaturePicker opened")
-	var picker_sfb: SortFilterBar = picker.get_node_or_null("SafeArea/Center/PickerCard/VBox/FilterHost/SortFilterBar") as SortFilterBar
-	if picker_sfb == null:
-		var bars: Array[Node] = find_all(picker, "PanelContainer")
-		for b in bars:
-			if b is SortFilterBar:
-				picker_sfb = b as SortFilterBar
-				break
-	if picker_sfb != null:
-		picker_sfb.open_popup()
-		await frames(2)
-		check(picker_sfb.is_popup_open(), "Lab: Picker nested filter popup opened")
-		check(bool(main._handle_back()), "Lab: 1st back closes Picker nested filter popup")
-		check(not picker_sfb.is_popup_open(), "Lab: Picker filter popup closed")
-		check(picker.is_open(), "Lab: Picker remains open after closing filter popup (no double skip)")
-	check(bool(main._handle_back()), "Lab: back closes CreaturePicker")
-	check(not picker.is_open(), "Lab: CreaturePicker closed")
-
+	check(rates.is_open(), "Summon: rates dialog opened")
+	check(bool(main._handle_back()), "Summon: back consumed by the rates dialog")
+	check(not rates.is_open(), "Summon: rates dialog closed on back")
+	GameData.grant({"scroll": 10})
+	var results: SummonResults = lab_scr.call("get_results_overlay")
+	results.show_results(GameData.summon("normal", 10), "normal", false)
+	await frames(3)
+	check(results.is_open() and results.is_revealing(), "Summon: x10 results opened in animation")
+	check(bool(main._handle_back()), "Summon: 1st back during the x10 reveal consumed")
+	await frames(2)
+	check(results.is_open() and not results.is_revealing(), "Summon: 1st back shows every card")
+	check(bool(main._handle_back()), "Summon: 2nd back consumed")
+	await frames(2)
+	check(not results.is_open(), "Summon: 2nd back closes the x10 results")
 	UiWindow.clear_override()
 	await frames(3)
 
@@ -164,11 +161,13 @@ func _test_reveal_particles_save_pause(main) -> void:
 	)
 
 	# Save BEFORE reveal starts + pause/resume during reveal
-	GameData.custard = 600
+	GameData.grant({"scroll": 1})
+	lab_scr.call("select_banner", "normal")
 	var uid_before_max: int = GameData.next_uid
-	lab_scr.call("_do_breed")
+	var x1: SummonActionButton = lab_scr.call("get_summon_button", 1)
+	x1.pressed.emit()
 	await frames(2)
-	check(rev.is_open(), "Breed opened RevealOverlay")
+	check(rev.is_open(), "A summon opened RevealOverlay")
 	var saved: Dictionary = read_save()
 	var saved_roster: Array = saved.get("roster", [])
 	var found_in_save: bool = false
@@ -177,7 +176,7 @@ func _test_reveal_particles_save_pause(main) -> void:
 		if int(u.get("uid", -1)) == uid_before_max:
 			found_in_save = true
 			break
-	check(found_in_save, "Bred pet is saved to disk BEFORE reveal finishes")
+	check(found_in_save, "The summoned pet is saved to disk BEFORE the reveal finishes")
 
 	# Pause reveal -> 20 frames -> phase and elapsed stay frozen
 	lab_scr.on_app_paused()
@@ -286,43 +285,6 @@ func _test_touch_scroll_and_tap(main) -> void:
 	UiWindow.clear_override()
 	await frames(3)
 
-	# 3) Lab picker: drag on CreatureCard scrolls picker & keeps picker open; tap selects & closes
-	main._show_tab("lab")
-	await frames(4)
-	var lab_scr: ScreenBase = main.get_screen("lab")
-	lab_scr.call("open_picker", 0)
-	await frames(4)
-	var picker: CreaturePicker = lab_scr.call("get_picker_overlay") as CreaturePicker
-	var p_scroll: ScrollContainer = picker.get("_scroll") as ScrollContainer
-	var p_grid: GridContainer = picker.get("_grid") as GridContainer
-	var other_uid: int = int(GameData.lab_pair[1])
-	var p_card: CreatureCard = _find_visible_unselected_card(p_grid, p_scroll, other_uid)
-	check(p_card != null, "Lab picker: found visible selectable CreatureCard")
-	if p_card != null:
-		var start_pos: Vector2 = p_card.get_global_rect().get_center()
-		var scroll_before: int = p_scroll.scroll_vertical
-		await _touch_drag(start_pos, start_pos + Vector2(0.0, -180.0), 12)
-		await frames(3)
-		check(
-			p_scroll.scroll_vertical > scroll_before,
-			"Lab picker: finger drag starting on CreatureCard scrolls picker (%d -> %d)" % [scroll_before, p_scroll.scroll_vertical]
-		)
-		check(
-			picker.is_open(),
-			"Lab picker: finger drag on CreatureCard does NOT press card"
-		)
-
-		var tap_p_card: CreatureCard = _find_visible_unselected_card(p_grid, p_scroll, other_uid)
-		if tap_p_card != null:
-			var tap_uid: int = tap_p_card.uid
-			await _touch_tap(tap_p_card.get_global_rect().get_center())
-			await frames(3)
-			check(not picker.is_open(), "Lab picker: finger tap selects & closes picker")
-			check(
-				int(GameData.lab_pair[0]) == tap_uid,
-				"Lab picker: tapped creature assigned to lab slot"
-			)
-
 
 func _test_rename_keyboard_phone(main) -> void:
 	main._show_tab("home")
@@ -401,15 +363,16 @@ func _test_safe_area_overlays(main) -> void:
 	main._handle_back()
 	await frames(2)
 
-	# Lab: CreaturePicker + RevealOverlay final card
+	# Summon: the x10 results + RevealOverlay final card
 	main._show_tab("lab")
 	await frames(3)
 	var lab_scr: ScreenBase = main.get_screen("lab")
-	lab_scr.call("open_picker", 0)
+	GameData.grant({"scroll": 10})
+	var results: SummonResults = lab_scr.call("get_results_overlay")
+	results.show_results(GameData.summon("normal", 10), "normal", true)
 	await frames(4)
-	var picker: CreaturePicker = lab_scr.call("get_picker_overlay") as CreaturePicker
-	var pick_card: Control = picker.get("_card") as Control
-	_check_inside_safe("CreaturePicker", pick_card, safe, vp_w)
+	for card: Control in results.get_cards():
+		_check_inside_safe("x10 result card", card, safe, vp_w)
 	main._handle_back()
 	await frames(2)
 

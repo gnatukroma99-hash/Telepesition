@@ -22,6 +22,12 @@ func _ready() -> void:
 	var ver: Variant = script_const(GameData, "SAVE_VERSION", -1)
 	check(int(ver) >= 1, "GameData.SAVE_VERSION defined (%s)" % str(ver))
 	check(saved.has("version") and int(saved["version"]) == int(ver), "save has version field")
+	check(int(saved.get("afk_version", -1)) == int(script_const(GameData, "AFK_VERSION", -2)),
+		"the AFK save layout survives restart")
+	if e.has("cleared"):
+		check(GameData.campaign_cleared() == int(e["cleared"]), "Поход progress survives restart")
+	if e.has("scroll"):
+		check(GameData.currency("scroll") == int(e["scroll"]), "scrolls survive restart")
 
 	var bad: PackedStringArray = []
 	for p in GameData.roster:

@@ -3,9 +3,6 @@ extends RefCounted
 ## Deterministic display-only creatures: no new uids, RNG calls or roster changes.
 
 const ROMAN: Array[String] = ["0", "I", "II", "III", "IV"]
-const ACCUSATIVE: Array[String] = [
-	"Пламя", "Воду", "Флору", "Молнию", "Лёд", "Ветер", "Землю", "Свет", "Тень", "Космос",
-]
 
 
 static func creature(key: String, tier: int, supreme: bool = false, variant: int = 0) -> Dictionary:
@@ -51,4 +48,13 @@ static func pair_name(key: String) -> String:
 
 static func recipe(key: String) -> String:
 	var e: Array[int] = CollectionBook.combo_elements(key)
-	return "Скрести %s и %s" % [ACCUSATIVE[e[0]], ACCUSATIVE[e[1]]]
+	var base: String = (
+		"Встречается в призыве (%s)" % GameData.ELEMENTS[e[0]]["n"]
+		if e[0] == e[1]
+		else "Встречается в призыве (%s и %s)" % [
+			GameData.ELEMENTS[e[0]]["n"], GameData.ELEMENTS[e[1]]["n"],
+		]
+	)
+	if CollectionBook.has_supreme(key):
+		return base + "\nЕсть Высшая лега (обычный и звёздный призыв)"
+	return base

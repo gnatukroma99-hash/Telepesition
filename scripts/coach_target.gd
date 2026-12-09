@@ -1,7 +1,8 @@
 class_name CoachTarget
 extends RefCounted
-## Tags controls the tutorial can point at. Ids: "team" (Home team card), "fight" (Arena «В бой»),
-## "breed" (Lab «Скрестить»), "legends" (the Supreme Legends grid), "tab_<id>" (NavBar buttons).
+## Tags controls the tutorial can point at. Ids: "team" (Home team card), "fight" (Поход «В бой»),
+## "chest" (the Поход chest), "summon" (the x10 summon), "level_up" (the pet's «Улучшить»),
+## "legends" (the Supreme Legends grid), "tab_<id>" (NavBar buttons).
 
 const GROUP: StringName = &"coach_target"
 const META: StringName = &"coach_id"

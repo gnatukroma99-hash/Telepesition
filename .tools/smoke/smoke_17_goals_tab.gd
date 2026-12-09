@@ -13,11 +13,18 @@ func _ready() -> void:
 	var screen: GoalsScreen = main.call("get_screen", "goals")
 	check(screen.segment == 0, "goals opens on quests")
 	check(screen.quests_panel.cards.size() == 3, "three quest cards")
-	var before: int = GameData.custard
+	var expected: Dictionary = GameData.daily_quests()[1]["reward"] as Dictionary
+	var before: Dictionary = {}
+	for id: String in AfkRules.CURRENCIES:
+		before[id] = GameData.currency(id)
 	screen.quests_panel.cards[1].claim_button.pressed.emit()
 	main.call("_show_tab_internal", "lab", false, false)
 	await frames(3)
-	check(GameData.custard == before + 40, "claim survives tab switch")
+	for id: String in AfkRules.CURRENCIES:
+		check(
+			GameData.currency(id) == int(before[id]) + int(expected.get(id, 0)),
+			"claim %s survives tab switch" % id,
+		)
 	main.call("_show_tab_internal", "goals", false, false)
 	await frames(3)
 	check(not screen.quests_panel.cards[1].claim_button.visible, "claimed state persisted")
@@ -46,7 +53,7 @@ func _ready() -> void:
 	check(focus != null and screen.is_ancestor_of(focus), "gamepad focus inside goals")
 	screen.select_segment(2)
 	await frames(3)
-	check(screen.achievements_panel.cards.size() == 28, "all 28 achievements")
+	check(screen.achievements_panel.cards.size() == Achievements.LIST.size(), "all achievements")
 	main.call("_show_tab_internal", "home", false, false)
 	main.call("_show_tab_internal", "goals", false, false)
 	check(screen.segment == 2, "segment remembered")

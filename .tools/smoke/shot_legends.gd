@@ -1,10 +1,9 @@
 extends "res://__smoke/smoke_base.gd"
-## Stage 3 G visual review & verification for «Высшие легенды» (.tools/shots/legends_*.png):
+## Visual review & verification for «Храм Высших лег» (.tools/shots/legends_*.png):
 ## - Grid in night / day / compact (853x547 logical), model (baked portraits) / art modes
-## - Mixed ownership: owned (full colour + holo + crown) & not owned (silhouette + lock + progress)
-## - LegendDetail overlay for owned (art + live 3D model), partial recipe progress, missing elements
-##   (disabled recipe button + hint), night/day and compact.
-## - Full UI compliance scan (emoji, font >= 16, touch >= 48/56, bounds) on grid + detail.
+## - Mixed ownership: owned (full colour + holo + crown + count) & not owned (silhouette + lock)
+## - LegendDetail overlay with «Где найти» (star/normal summon + campaign boss chapter)
+##   and practice battle, plus full UI compliance scan.
 
 var _out_dir: String = ""
 var _main
@@ -49,7 +48,6 @@ func _ready() -> void:
 	_scan_legends("night/normal/grid_art", false)
 	await _shot("legends_grid_art_night_1280")
 
-	# Detail: owned in art mode (holo) & model mode (live 3D CreatureView)
 	_leg_scr.open_detail("8_9_4")
 	await frames(5)
 	_scan_legends("night/normal/detail_owned_art", false)
@@ -61,11 +59,10 @@ func _ready() -> void:
 	_scan_legends("night/normal/detail_owned_model", false)
 	await _shot("legends_detail_owned_model_night_1280")
 
-	# Detail: locked with partial progress (tier II, recipe button enabled)
 	_leg_scr.set_art_mode(true)
 	_leg_scr.open_detail("0_8_4")
 	await frames(5)
-	_scan_legends("night/normal/detail_partial", false)
+	_scan_legends("night/normal/detail_locked", false)
 	await _shot("legends_detail_locked_partial_night_1280")
 	_leg_scr.close_detail()
 	await frames(2)
@@ -82,11 +79,10 @@ func _ready() -> void:
 	_scan_legends("day/normal/grid_model", false)
 	await _shot("legends_grid_model_day_1280")
 
-	# Detail: locked with missing elements (recipe button disabled with hint) in Day
 	_leg_scr.set_art_mode(true)
 	_leg_scr.open_detail("4_7_4")
 	await frames(5)
-	_scan_legends("day/normal/detail_missing", false)
+	_scan_legends("day/normal/detail_locked", false)
 	await _shot("legends_detail_locked_missing_day_1280")
 	_leg_scr.close_detail()
 	await frames(2)
@@ -117,7 +113,10 @@ func _ready() -> void:
 
 	for msg: String in _scan_issues.slice(0, 30):
 		print("SMOKE info: [G-scan] " + msg)
-	check(_scan_issues.is_empty(), "LegendsScreen + LegendDetail 0 UI scan issues (%d)" % _scan_issues.size())
+	check(
+		_scan_issues.is_empty(),
+		"LegendsScreen + LegendDetail 0 UI scan issues (%d)" % _scan_issues.size()
+	)
 
 	UiWindow.clear_override()
 	GameData.night_mode = true
@@ -125,37 +124,19 @@ func _ready() -> void:
 	finish()
 
 
-func _make_custom(uid: int, e1: int, e2: int, tier: int, rar: int, lvl: int) -> Dictionary:
-	var c: Dictionary = GameData.make_founder_instance(GameData.FOUNDERS[e1])
-	c["uid"] = uid
-	c["e1"] = e1
-	c["e2"] = e2
-	c["tier"] = tier
-	c["rar"] = rar
-	c["lvl"] = lvl
-	return c
-
-
 func _seed_mixed_roster() -> void:
-	# Craft a clean roster showing every legend state:
-	# - 8_9_4 (Astral-Winky) & 0_3_4 (Solar-Po): OWNED
-	# - 0_8_4 (Inferno-Po): not owned, tier II hybrid + elements 0 & 8 -> recipe enabled
-	# - 2_6_4 (Cave-Dipsy): not owned, tier III hybrid + element 6 -> recipe enabled
-	# - 4_7_4 (Cryo-Walten): not owned, NO element 4 or 7 -> "Нет нужных стихий", recipe disabled
 	GameData.roster.clear()
 	GameData.team.clear()
 	GameData.next_uid = 10
 
-	var owned_a: Dictionary = GameData.make_supreme_demo("8_9_4")
-	owned_a["uid"] = 1
+	var owned_a1: Dictionary = GameData.make_supreme_demo("8_9_4")
+	owned_a1["uid"] = 1
+	var owned_a2: Dictionary = GameData.make_supreme_demo("8_9_4")
+	owned_a2["uid"] = 2
 	var owned_b: Dictionary = GameData.make_supreme_demo("0_3_4")
-	owned_b["uid"] = 2
+	owned_b["uid"] = 3
 
-	var hyb_inferno: Dictionary = _make_custom(3, 0, 8, 2, 3, 25)
-	var hyb_cave: Dictionary = _make_custom(4, 2, 6, 3, 3, 30)
-	var helper_earth: Dictionary = _make_custom(5, 6, 6, 0, 1, 14)
-
-	GameData.roster = [owned_a, owned_b, hyb_inferno, hyb_cave, helper_earth]
+	GameData.roster = [owned_a1, owned_a2, owned_b]
 	GameData.team = [1, 2, 3]
 	GameData.roster_changed.emit()
 	GameData.team_changed.emit()
@@ -164,41 +145,24 @@ func _seed_mixed_roster() -> void:
 func _verify_runtime_behaviour() -> void:
 	var grid_views: Array[Node] = find_all(_leg_scr.get_node("Content"), "SubViewportContainer")
 	check(grid_views.is_empty(), "0 CreatureViews inside the Legends grid")
+	check(not _leg_scr.has_signal("recipe_requested"), "recipe_requested removed")
 
-	var got_recipe: Array[String] = []
 	var got_practice: Array[String] = []
-	var on_rec := func(k: String) -> void: got_recipe.append(k)
 	var on_prac := func(k: String) -> void: got_practice.append(k)
-	_leg_scr.recipe_requested.connect(on_rec)
 	_leg_scr.practice_requested.connect(on_prac)
 
-	# Open locked legend with missing elements -> recipe button must be disabled
-	_leg_scr.open_detail("4_7_4")
+	_leg_scr.open_detail("8_9_4")
 	await frames(3)
 	check(_leg_scr.is_detail_open(), "open_detail opens overlay")
-	var rec_btns: Array[Button] = find_buttons(_leg_scr, "Подставить рецепт")
-	check(not rec_btns.is_empty() and rec_btns[0].disabled, "recipe button disabled when parents=[]")
+	var detail_node: Control = _leg_scr.get_node("DetailLayer/LegendDetail") as Control
+	var d_txt: String = "\n".join(ui_texts(detail_node))
+	check("Где найти" in d_txt, "Where to find shown")
+	check("Есть в Супердоме: 2" in d_txt, "Owned count 2 shown")
+	check("Босс главы 12 Похода" in d_txt, "Chapter 12 boss shown")
 	check(_leg_scr.handle_back(), "handle_back closes open LegendDetail")
-	check(not _leg_scr.is_detail_open(), "LegendDetail is closed after handle_back")
+	check(not _leg_scr.is_detail_open(), "LegendDetail closed after handle_back")
 	check(not _leg_scr.handle_back(), "handle_back returns false when already closed")
 
-	# Open legend with available parents -> recipe button enabled, emits recipe_requested -> routes to lab
-	_leg_scr.open_detail("0_8_4")
-	await frames(3)
-	rec_btns = find_buttons(_leg_scr, "Подставить рецепт")
-	check(not rec_btns.is_empty() and not rec_btns[0].disabled, "recipe button enabled when parents exist")
-	if not rec_btns.is_empty():
-		rec_btns[0].pressed.emit()
-		await wait(0.30)
-		await frames(3)
-	check(got_recipe.size() == 1 and got_recipe[0] == "0_8_4", "recipe_requested emitted for 0_8_4")
-	check(not _leg_scr.is_detail_open(), "detail closes after pressing recipe button")
-	check(_main.current_tab == "lab", "recipe_requested switches to lab tab")
-
-	# Return to supremes and verify practice_requested
-	_main._show_tab("supremes")
-	await wait(0.30)
-	await frames(3)
 	_leg_scr.open_detail("8_9_4")
 	await frames(3)
 	var prac_btns: Array[Button] = find_buttons(_leg_scr, "Тренировочный бой")
@@ -207,25 +171,28 @@ func _verify_runtime_behaviour() -> void:
 		prac_btns[0].pressed.emit()
 		await wait(0.30)
 		await frames(3)
-	check(got_practice.size() == 1 and got_practice[0] == "8_9_4", "practice_requested emitted for 8_9_4")
+	check(
+		got_practice.size() == 1 and got_practice[0] == "8_9_4",
+		"practice_requested emitted for 8_9_4"
+	)
 
-	# Return to supremes cleanly
 	_main._show_tab("supremes")
 	await wait(0.35)
 	await frames(3)
 
-	# Verify only ONE CreatureView even after opening multiple legends in model mode
 	_leg_scr.set_art_mode(false)
 	_leg_scr.open_detail("8_9_4")
 	await frames(3)
 	_leg_scr.open_detail("0_8_4")
 	await frames(3)
 	var all_views: Array[Node] = find_all(_leg_scr, "SubViewportContainer")
-	check(all_views.size() == 1, "at most 1 CreatureView in LegendsScreen (got %d)" % all_views.size())
+	check(
+		all_views.size() == 1,
+		"at most 1 CreatureView in LegendsScreen (got %d)" % all_views.size()
+	)
 	_leg_scr.close_detail()
 	await frames(2)
 
-	_leg_scr.recipe_requested.disconnect(on_rec)
 	_leg_scr.practice_requested.disconnect(on_prac)
 
 
@@ -278,41 +245,42 @@ func _scan_legends(ctx: String, is_compact: bool) -> void:
 					)
 
 
-func _in_detail_scroll(node: Node) -> bool:
-	var cur: Node = node.get_parent()
-	while cur != null:
-		if cur is ScrollContainer:
+func _in_detail_scroll(c: Node) -> bool:
+	var p: Node = c.get_parent()
+	while p != null:
+		if p.name == "RightScroll":
 			return true
-		if cur is CanvasLayer:
-			return false
-		cur = cur.get_parent()
+		p = p.get_parent()
 	return false
 
 
-func _set_view(sz: Vector2i, compact: bool, scale: float, night: bool) -> void:
-	GameData.night_mode = night
-	UiWindow.apply_theme(night)
+func _set_view(sz: Vector2i, compact: bool, scale_f: float, is_night: bool) -> void:
+	DisplayServer.window_set_size(sz)
+	UiWindow.set_override(compact, scale_f)
+	get_tree().root.content_scale_factor = scale_f
+	GameData.night_mode = is_night
+	var th: Theme = UiWindow.get_theme_for_mode(is_night)
+	if th != null:
+		get_tree().root.theme = th
 	if is_instance_valid(_main) and _main.has_method("_apply_sky"):
 		_main._apply_sky()
-	DisplayServer.window_set_size(sz)
-	UiWindow.set_override(compact, scale)
+	for n in find_all(_main, "Control"):
+		if n is ScreenBase:
+			(n as ScreenBase).set_compact(compact)
 	await frames(6)
 
 
 func _wait_portraits() -> void:
-	var limit: int = 120
-	while Portraits.pending_count() > 0 and limit > 0:
+	for _i in range(40):
 		await frames(2)
-		limit -= 1
-	await wait(0.25)
-	await frames(3)
+		if Portraits.pending_count() == 0:
+			break
+	await frames(4)
 
 
 func _shot(tag: String) -> void:
-	if _out_dir == "":
+	if _out_dir.is_empty():
 		return
 	await RenderingServer.frame_post_draw
 	var img: Image = get_viewport().get_texture().get_image()
-	var path: String = _out_dir.path_join(tag + ".png")
-	img.save_png(path)
-	print("SMOKE info: saved ", path)
+	check(img.save_png(_out_dir.path_join(tag + ".png")) == OK, "shot " + tag)

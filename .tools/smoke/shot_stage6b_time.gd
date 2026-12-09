@@ -18,8 +18,10 @@ func _ready() -> void:
 	var real_hour: Callable = life.read_hour
 	var original_mode: String = Settings.time_mode
 	var original_graphics: bool = Settings.graphics_3d
+	var real_chest: Callable = GameData.afk.read_unix
 	life.read_unix = func() -> int: return _now
 	life.read_hour = func() -> int: return 19
+	GameData.afk.read_unix = func() -> int: return _now
 	Settings.set_graphics_3d(false)
 	Settings.set_value("time_mode", "auto")
 	GameData.new_game()
@@ -36,6 +38,7 @@ func _ready() -> void:
 	Platform.clear_force()
 	life.read_unix = real_unix
 	life.read_hour = real_hour
+	GameData.afk.read_unix = real_chest
 	Settings.set_value("time_mode", original_mode)
 	Settings.set_graphics_3d(original_graphics)
 	GameData.save_game()
@@ -57,11 +60,12 @@ func _capture_set(main: Control) -> void:
 		check(Settings.time_mode == mode, "toolbar switches to " + mode)
 		await _shot("home_" + mode)
 		main.notification(NOTIFICATION_APPLICATION_PAUSED)
-		_now += HomeLife.OFFLINE_CAP_SEC
+		_now += 8 * 3600
 		main.notification(NOTIFICATION_APPLICATION_RESUMED)
-		check(main.offline_dialog.visible, "offline reward shown in " + mode)
+		check(main.chest_dialog.visible, "the idle chest shown in " + mode)
 		await _shot("dialog_" + mode)
-		main.offline_dialog.claim_button.pressed.emit()
+		GameData.claim_chest()
+		main.chest_dialog.handle_back()
 		await wait(1.0)
 
 

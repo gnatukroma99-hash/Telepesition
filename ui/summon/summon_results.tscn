@@ -1,0 +1,77 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/summon/summon_results.gd" id="1_res"]
+
+[node name="SummonResults" type="PanelContainer"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"OverlayPanel"
+script = ExtResource("1_res")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.04, 0.02, 0.10, 0.86)
+
+[node name="SafePad" type="MarginContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 1
+
+[node name="MainVBox" type="VBoxContainer" parent="SafePad"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafePad/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="SafePad/MainVBox/HeaderRow"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Призыв ×10"
+vertical_alignment = 1
+
+[node name="BannerLabel" type="Label" parent="SafePad/MainVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"GoldLabel"
+text = "Обычный призыв"
+vertical_alignment = 1
+
+[node name="SkipAllBtn" type="Button" parent="SafePad/MainVBox/HeaderRow"]
+visible = false
+custom_minimum_size = Vector2(148, 48)
+layout_mode = 2
+theme_type_variation = &"GhostButton"
+text = "Показать все"
+
+[node name="GridCenter" type="CenterContainer" parent="SafePad/MainVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 1
+
+[node name="CardsGrid" type="GridContainer" parent="SafePad/MainVBox/GridCenter"]
+layout_mode = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 14
+columns = 5
+
+[node name="ActionsRow" type="HBoxContainer" parent="SafePad/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="DoneBtn" type="Button" parent="SafePad/MainVBox/ActionsRow"]
+custom_minimum_size = Vector2(156, 74)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Готово"

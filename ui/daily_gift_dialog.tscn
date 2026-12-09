@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/daily_gift_dialog.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/goals/streak_strip.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://ui/goals/reward_line.tscn" id="3"]
+[ext_resource type="Script" path="res://ui/currency_row.gd" id="3"]
 
 [node name="DailyGiftDialog" type="PanelContainer"]
 visible = false
@@ -60,9 +60,10 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"DimLabel"
 
-[node name="RewardLine" parent="SafePad/Center/GiftCard/Body" instance=ExtResource("3")]
+[node name="RewardLine" type="HBoxContainer" parent="SafePad/Center/GiftCard/Body"]
 unique_name_in_owner = true
 layout_mode = 2
+script = ExtResource("3")
 
 [node name="WeekScroll" type="ScrollContainer" parent="SafePad/Center/GiftCard/Body"]
 custom_minimum_size = Vector2(0, 112)

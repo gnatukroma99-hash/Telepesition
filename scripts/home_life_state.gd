@@ -1,12 +1,15 @@
 class_name HomeLifeState
 extends RefCounted
-## Device clock and persisted home rewards. Clock callables are replaceable in tests.
+## Device clock and the last visit. Clock callables are replaceable in tests. (AFK: the idle chest
+## replaced the offline custard; a return only measures how long the player was away.)
 
 var read_hour: Callable = _device_hour
 var read_unix: Callable = _device_unix
 var read_day: Callable = HomeLife.today_key
 var last_seen: int = 0
-var pending_custard: int = 0
+## Seconds between the previous visit and the latest return (0 on a first launch or when the clock
+## moved back).
+var away_sec: int = 0
 
 
 func phase_for(mode: String) -> String:
@@ -18,22 +21,10 @@ func mark_seen() -> int:
 	return last_seen
 
 
-func record_return(team_units: Array) -> void:
+func record_return() -> void:
 	var previous: int = last_seen
 	var now: int = mark_seen()
-	if previous <= 0 or now - previous < HomeLife.OFFLINE_MIN_SEC:
-		return
-	var avg: float = _average_level(team_units)
-	var cap: int = HomeLife.offline_custard(HomeLife.OFFLINE_CAP_SEC, avg)
-	var earned: int = HomeLife.offline_custard(now - previous, avg)
-	# Lowering the team level must not take back custard already offered.
-	pending_custard = maxi(pending_custard, mini(cap, pending_custard + earned))
-
-
-func take_pending_custard() -> int:
-	var amount: int = pending_custard
-	pending_custard = 0
-	return amount
+	away_sec = maxi(0, now - previous) if previous > 0 else 0
 
 
 func pet(p: Dictionary, next_level_xp: int, grant_xp: Callable, save: Callable) -> int:
@@ -47,15 +38,6 @@ func pet(p: Dictionary, next_level_xp: int, grant_xp: Callable, save: Callable) 
 	grant_xp.call(p, xp)
 	save.call()
 	return xp
-
-
-static func _average_level(units: Array) -> float:
-	if units.is_empty():
-		return 1.0
-	var total: float = 0.0
-	for p: Dictionary in units:
-		total += float(p.get("lvl", 1))
-	return total / float(units.size())
 
 
 static func _device_hour() -> int:

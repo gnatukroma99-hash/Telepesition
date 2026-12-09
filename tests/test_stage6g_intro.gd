@@ -84,20 +84,20 @@ func test_splash_modal_gifts_and_toast_pause() -> void:
 	main.achievement_toast.enqueue("first_win")
 	await _wait(0.05)
 	ok(main.achievement_toast._paused, "toast is paused behind splash")
-	GameData.life_state.pending_custard = 25
-	main._show_offline_reward()
-	ok(not main.offline_dialog.visible, "offline reward waits")
+	main._chest_pending = true
+	main._show_return_rewards()
+	ok(not main.chest_dialog.visible, "the return chest waits")
 	main._daily_pending = true
 	main._show_daily_gift()
 	ok(not main.daily_gift_dialog.visible, "daily gift waits")
 	await _wait(0.28)
 	main.splash.dismiss()
 	await _wait(0.45)
-	ok(main.offline_dialog.visible, "offline reward opens after exit")
+	ok(main.chest_dialog.visible, "the return chest opens after exit")
 	ok(not main.achievement_toast._paused, "toast resumes after exit")
 	ok(not main.coach.is_showing(), "coach waits for reward modal")
-	main.offline_dialog.hide()
-	GameData.life_state.pending_custard = 0
+	main.chest_dialog.hide()
+	main._chest_pending = false
 	main._daily_pending = false
 	await _wait(0.3)
 	ok(main.coach.is_showing(), "coach returns after modal closes")
@@ -125,19 +125,16 @@ func test_pause_resume_does_not_repeat_splash() -> void:
 	_drop(main)
 
 
-func test_coach_routes_team_completion_skip_and_persistence() -> void:
+func test_coach_routes_skip_and_persistence() -> void:
 	var main: Control = await _main()
 	main.start_coach()
 	await _wait(0.25)
 	var coach: CoachOverlay = main.coach
-	eq(coach.target, CoachTarget.find(get_tree(), "team"), "first step points at team")
-	coach.next_button.pressed.emit()
-	await _wait(0.25)
-	eq(GameData.tutorial_step, 1, "Next completes team")
-	eq(coach.target_id, "tab_arena", "other tab routes to navigation")
+	eq(GameData.tutorial_step, 0, "a new game starts at the battle step")
+	eq(coach.target_id, "tab_arena", "home routes to the Поход tab")
 	main.request_tab("arena")
 	await _wait(0.3)
-	eq(coach.target, CoachTarget.find(get_tree(), "fight"), "correct tab routes to fight")
+	ok(coach.target != null and coach.target == _target("fight"), "the Поход tab routes to «В бой»")
 	coach.skip_button.pressed.emit()
 	await _wait(0.2)
 	eq(GameData.tutorial_step, TutorialSteps.DONE, "skip completes tutorial")
@@ -145,68 +142,72 @@ func test_coach_routes_team_completion_skip_and_persistence() -> void:
 	GameData.load_game()
 	eq(GameData.tutorial_step, TutorialSteps.DONE, "skipped progress reloads")
 	GameData.restart_tutorial()
-	main.request_tab("home")
-	await _wait(0.3)
-	GameData.team_move(int(GameData.team[0]), 1)
-	await _wait(0.25)
-	eq(GameData.tutorial_step, 1, "real team change completes first step")
+	eq(GameData.tutorial_step, 0, "restart begins at the first step")
+	GameData.set_tutorial_step(2)
 	GameData.load_game()
-	eq(GameData.tutorial_step, 1, "intermediate step reloads")
+	eq(GameData.tutorial_step, 2, "intermediate step reloads")
 	_drop(main)
 
 
-func test_real_battle_only_and_result_suppression() -> void:
+func test_real_battle_only_and_map_guidance() -> void:
 	var main: Control = await _main()
-	GameData.set_tutorial_step(1)
 	main.start_coach()
 	main._start_practice("0_8_4")
 	await _wait(0.3)
-	eq(GameData.tutorial_step, 1, "practice does not complete battle step")
+	eq(GameData.tutorial_step, 0, "practice does not complete the battle step")
 	ok(not main.coach.is_showing(), "practice hides coach")
 	main._clear_content()
-	main._start_trial(0)
+	main.request_tab("arena")
+	main.get_screen("arena").show_prep()
 	await _wait(0.3)
-	eq(GameData.tutorial_step, 2, "real trial starts next step")
-	ok(not main.coach.is_showing(), "real battle hides coach")
+	ok(_press("fight"), "«В бой» is tagged")
+	await _wait(0.4)
+	eq(GameData.tutorial_step, 1, "a real Поход battle starts the chest step")
+	ok(not main.coach.is_showing(), "a real battle hides coach")
 	main._clear_content()
-	var arena: ScreenBase = main.get_screen("arena")
-	arena.show_result_preview(true, {}, false)
+	main.get_screen("arena").show_prep()
 	await _wait(0.3)
-	ok(not main.coach.is_showing(), "result alone hides coach")
-	arena.show_prep()
-	await _wait(0.3)
-	ok(main.coach.is_showing(), "close result restores guidance")
+	ok(main.coach.is_showing(), "the map restores guidance")
+	ok(main.coach.target != null and main.coach.target == _target("chest"), "chest step target")
 	_drop(main)
 
 
-func test_breeding_reveal_then_legend_goal() -> void:
+func test_chest_summon_level_goal() -> void:
 	var main: Control = await _main()
-	GameData.set_tutorial_step(2)
+	GameData.set_tutorial_step(1)
 	main.start_coach()
+	main.request_tab("arena")
+	await _wait(0.3)
+	GameData.claim_chest()
+	await _wait(0.3)
+	eq(GameData.tutorial_step, 2, "claiming the chest completes the chest step")
+	eq(main.coach.target_id, "tab_lab", "the summon step routes to the summon tab")
 	main.request_tab("lab")
 	await _wait(0.3)
-	var lab: ScreenBase = main.get_screen("lab")
-	lab._breed_btn.pressed.emit()
+	ok(main.coach.target != null and main.coach.target == _target("summon"), "x10 target")
+	ok(_press("summon"), "the x10 summon is tagged")
+	await _wait(0.4)
+	eq(GameData.tutorial_step, 3, "a summon completes the summon step")
+	ok(not main.coach.is_showing(), "the results play before the next coach")
+	await _close_modals(main)
+	main.request_tab("home")
 	await _wait(0.3)
-	eq(GameData.tutorial_step, 3, "breeding advances the saved step")
-	var reveal: RevealOverlay = lab.get_reveal_overlay()
-	ok(reveal.visible and not main.coach.is_showing(), "reveal plays before next coach")
-	reveal.skip_to_result()
-	reveal.close()
+	ok(main.coach.target != null and main.coach.target == _target("level_up"), "level target")
+	ok(_press("level_up"), "«Улучшить» is tagged")
 	await _wait(0.3)
-	eq(main.coach.target_id, "tab_supremes", "goal routes to legends tab")
+	eq(GameData.tutorial_step, 4, "a level up completes the level step")
 	main.request_tab("supremes")
 	await _wait(0.3)
-	ok(main.coach.target is LegendCard, "goal points at first card, not entire grid")
+	ok(main.coach.target is LegendCard, "goal points at the first card, not the whole grid")
 	var legends: ScreenBase = main.get_screen("supremes")
 	legends.open_detail("0_8_4")
 	await _wait(0.3)
-	eq(GameData.tutorial_step, TutorialSteps.DONE, "opening recipe completes goal")
+	eq(GameData.tutorial_step, TutorialSteps.DONE, "opening a legend completes the goal")
 	legends.close_detail()
-	GameData.set_tutorial_step(3)
+	GameData.set_tutorial_step(4)
 	await _wait(0.25)
 	main.coach.next_button.pressed.emit()
-	eq(GameData.tutorial_step, TutorialSteps.DONE, "Understood also completes goal")
+	eq(GameData.tutorial_step, TutorialSteps.DONE, "«Понятно» also completes the goal")
 	_drop(main)
 
 
@@ -227,14 +228,13 @@ func test_settings_restart_reset_and_modal_suppression() -> void:
 	GameData.skip_tutorial()
 	GameData.reset_progress()
 	await _wait(0.3)
-	eq(GameData.tutorial_step, 0, "reset does not mistake fresh team for a team change")
+	eq(GameData.tutorial_step, 0, "reset starts the tutorial from the first step")
 	ok(main.coach.is_showing(), "reset starts tutorial")
 	_drop(main)
 
 
 func test_coach_gamepad_target_and_bubble_navigation() -> void:
 	var main: Control = await _main()
-	GameData.set_tutorial_step(1)
 	main.request_tab("arena")
 	main.start_coach()
 	await _wait(0.3)
@@ -253,13 +253,6 @@ func test_coach_gamepad_target_and_bubble_navigation() -> void:
 	_joy(JOY_BUTTON_A)
 	await _wait(0.2)
 	eq(GameData.tutorial_step, TutorialSteps.DONE, "gamepad activates skip")
-	GameData.restart_tutorial()
-	main.request_tab("home")
-	await _wait(0.3)
-	eq(get_viewport().gui_get_focus_owner(), coach.next_button, "nonbutton team focuses Next")
-	_joy(JOY_BUTTON_DPAD_DOWN)
-	await _wait(0.1)
-	eq(get_viewport().gui_get_focus_owner(), coach.skip_button, "both bubble actions reachable")
 	_drop(main)
 
 
@@ -267,11 +260,11 @@ func test_coach_missing_target_and_safe_layout() -> void:
 	var main: Control = await _main()
 	main.start_coach()
 	await _wait(0.3)
-	var team: Control = main.coach.target
-	team.hide()
+	var first: Control = main.coach.target
+	first.hide()
 	await _wait(0.3)
 	ok(not main.coach.is_showing(), "missing target hides guidance")
-	team.show()
+	first.show()
 	await _wait(0.3)
 	ok(main.coach.is_showing(), "visible target returns")
 	for compact: bool in [false, true]:
@@ -292,6 +285,26 @@ func test_coach_missing_target_and_safe_layout() -> void:
 	UiWindow.clear_override()
 	_drop(main)
 
+
+func _target(id: String) -> Control:
+	return CoachTarget.find(get_tree(), id)
+
+
+func _press(id: String) -> bool:
+	var c: Control = _target(id)
+	if not (c is BaseButton) or (c as BaseButton).disabled:
+		return false
+	(c as BaseButton).pressed.emit()
+	return true
+
+
+## Closes the reveal / results overlays like the Android back button would.
+func _close_modals(main: Control) -> void:
+	for _i in 4:
+		if main.gamepad_nav.modal() == null:
+			return
+		main.back_pressed()
+		await _wait(0.25)
 
 func _main(autostart: int = -1) -> Control:
 	await get_tree().process_frame

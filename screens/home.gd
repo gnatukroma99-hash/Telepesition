@@ -35,6 +35,12 @@ var _team_slots: Array[TeamSlot] = []
 @onready var _team_icon: TextureRect = $Content/TeamCard/TeamVBox/TeamHeader/TeamIcon
 @onready var _team_title: Label = $Content/TeamCard/TeamVBox/TeamHeader/TeamTitle
 @onready var _team_hint: Label = $Content/TeamCard/TeamVBox/TeamHeader/TeamHint
+@onready var _team_power_icon: TextureRect = (
+	$Content/TeamCard/TeamVBox/TeamHeader/TeamPowerChip/TeamPowerRow/TeamPowerIcon
+)
+@onready var _team_power_lbl: Label = (
+	$Content/TeamCard/TeamVBox/TeamHeader/TeamPowerChip/TeamPowerRow/TeamPowerLabel
+)
 @onready var _team_slots_row: GridContainer = $Content/TeamCard/TeamVBox/TeamSlotsRow
 @onready var _yard: YardCard = $Content/YardCard
 @onready var _roster_icon: TextureRect = $Content/RosterSection/RosterHeader/RosterIcon
@@ -61,9 +67,11 @@ func _ready() -> void:
 		$Content/TeamCard/TeamVBox/TeamSlotsRow/Slot2 as TeamSlot,
 	]
 	_team_icon.texture = UiIcons.get_icon("team")
+	_team_power_icon.texture = UiIcons.get_icon("swords")
 	_roster_icon.texture = UiIcons.get_icon("tab_home")
 	for ctrl: Control in [
 		$Content/TeamCard as Control,
+		$Content/TeamCard/TeamVBox/TeamHeader/TeamPowerChip as Control,
 		$Content/RosterSection/RosterHeader/RosterCountChip as Control,
 		_empty_filter_box,
 		_clear_filter_btn,
@@ -231,12 +239,11 @@ func open_release_dialog(p: Dictionary) -> void:
 		return
 	_close_all_overlays()
 	_pending_release_uid = uid
-	var refund: int = int(GameData.release_refund(p).get("custard", 0))
+	var refund_txt: String = HeroPanel.format_refund(GameData.release_refund(p))
 	_release_dialog.title = "Отпустить персонажа"
-	_release_dialog.dialog_text = (
-		"%s уйдёт из Супердома. Вернётся %d пузи-крема."
-		% [GameData.display_name(p), refund]
-	)
+	_release_dialog.dialog_text = "%s уйдёт из Супердома. %s." % [
+		GameData.display_name(p), refund_txt,
+	]
 	_release_dialog.ok_button_text = "Отпустить"
 	_release_dialog.cancel_button_text = "Оставить"
 	_release_dialog.popup_centered()
@@ -322,8 +329,10 @@ func _connect_ui_signals() -> void:
 
 
 func _connect_data_signals() -> void:
-	if not GameData.custard_changed.is_connected(_on_custard_changed):
-		GameData.custard_changed.connect(_on_custard_changed)
+	if not GameData.currency_changed.is_connected(_on_currency_changed):
+		GameData.currency_changed.connect(_on_currency_changed)
+	if not GameData.creature_leveled_up.is_connected(_on_creature_leveled_up):
+		GameData.creature_leveled_up.connect(_on_creature_leveled_up)
 	if not GameData.team_changed.is_connected(_on_team_changed):
 		GameData.team_changed.connect(_on_team_changed)
 	if not GameData.roster_changed.is_connected(_on_roster_changed):
@@ -333,8 +342,10 @@ func _connect_data_signals() -> void:
 
 
 func _disconnect_data_signals() -> void:
-	if GameData.custard_changed.is_connected(_on_custard_changed):
-		GameData.custard_changed.disconnect(_on_custard_changed)
+	if GameData.currency_changed.is_connected(_on_currency_changed):
+		GameData.currency_changed.disconnect(_on_currency_changed)
+	if GameData.creature_leveled_up.is_connected(_on_creature_leveled_up):
+		GameData.creature_leveled_up.disconnect(_on_creature_leveled_up)
 	if GameData.team_changed.is_connected(_on_team_changed):
 		GameData.team_changed.disconnect(_on_team_changed)
 	if GameData.roster_changed.is_connected(_on_roster_changed):
@@ -439,7 +450,7 @@ func _apply_dirty_updates() -> void:
 		if (flags & DIRTY_ROSTER) == 0:
 			_sync_card_team_marks()
 	if (flags & DIRTY_CUSTARD) != 0 and (flags & DIRTY_HERO) == 0:
-		_hero_panel.update_custard(GameData.custard)
+		_hero_panel.update_currencies()
 	if is_instance_valid(_mutate_dialog) and _mutate_dialog.visible:
 		_mutate_dialog.refresh_state()
 
@@ -456,12 +467,18 @@ func _apply_hero_update() -> void:
 func _apply_team_update() -> void:
 	var t_units: Array = GameData.team_units()
 	_team_title.text = "Команда (%d/%d)" % [t_units.size(), GameData.TEAM_SIZE]
+	_update_team_power()
 	for slot_i in range(_team_slots.size()):
 		if slot_i < t_units.size():
 			var tu: Dictionary = t_units[slot_i]
 			_team_slots[slot_i].bind(slot_i, tu, slot_i > 0, slot_i < t_units.size() - 1)
 		else:
 			_team_slots[slot_i].bind(slot_i, {}, false, false)
+
+
+func _update_team_power() -> void:
+	if is_instance_valid(_team_power_lbl):
+		_team_power_lbl.text = "Сила команды %s" % CurrencyRow.format_amount(GameData.team_power())
 
 
 func _apply_roster_update() -> void:
@@ -547,8 +564,21 @@ func _update_grid_columns() -> void:
 		_roster_grid.columns = cols
 
 
-func _on_custard_changed(_value: int) -> void:
-	_schedule_partial(DIRTY_CUSTARD)
+func _on_currency_changed(id: String, _value: int) -> void:
+	if id in ["custard", "exp", "crystal"]:
+		_schedule_partial(DIRTY_CUSTARD)
+
+
+func _on_creature_leveled_up(uid: int, new_lvl: int) -> void:
+	for card: CreatureCard in _card_pool:
+		if card.visible and card.uid == uid:
+			card.update_level(new_lvl)
+			break
+	for slot: TeamSlot in _team_slots:
+		if slot.uid == uid:
+			slot.update_level(new_lvl)
+			_update_team_power()
+			break
 
 
 func _on_team_changed() -> void:
@@ -669,11 +699,16 @@ func _on_release_confirmed() -> void:
 		if is_instance_valid(_hero_panel)
 		else get_viewport_rect().size * 0.5
 	)
-	var got: int = int(GameData.release(uid).get("custard", 0))
-	if got > 0:
-		UiFx.fly_custard(origin, got)
-		if is_instance_valid(fx):
-			fx.pop_text(origin, "+%d пузи-крема" % got, UiTokens.GOLD)
+	var target: Dictionary = GameData.get_by_uid(uid)
+	var expected_custard: int = (
+		int(GameData.release_refund(target).get("custard", 0)) if not target.is_empty() else 0
+	)
+	UiFx.reserve_custard_flight(expected_custard)
+	var got: Dictionary = GameData.release(uid)
+	if got.is_empty():
+		UiFx.cancel_reserved_custard_flight()
+	else:
+		UiFx.fly_reward(origin, got)
 
 
 func _on_release_canceled() -> void:

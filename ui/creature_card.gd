@@ -142,6 +142,20 @@ func set_compact(on: bool) -> void:
 	)
 
 
+func update_level(new_lvl: int) -> void:
+	_ensure_nodes()
+	_level_lbl.text = "Ур. %d" % new_lvl
+	var p: Dictionary = GameData.get_by_uid(uid)
+	if not p.is_empty():
+		var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
+		var rar_cfg: Dictionary = GameData.RARITIES.get(rar, GameData.RARITIES[1])
+		_base_tooltip = "%s · %s · Ур. %d" % [GameData.display_name(p), str(rar_cfg["n"]), new_lvl]
+		if _breed_lbl.visible:
+			_base_tooltip += "\n" + _breed_lbl.text
+		if _disabled_reason.is_empty():
+			tooltip_text = _base_tooltip
+
+
 func _apply_interaction_state() -> void:
 	var has_reason: bool = not _disabled_reason.is_empty()
 	_reason_lbl.visible = has_reason

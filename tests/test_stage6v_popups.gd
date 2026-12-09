@@ -3,7 +3,6 @@ extends "res://tests/test_case.gd"
 const MAIN: PackedScene = preload("res://scenes/Main.tscn")
 const RESULT: PackedScene = preload("res://ui/battle_result.tscn")
 const TOAST: PackedScene = preload("res://ui/achievement_toast.tscn")
-const LADDER: PackedScene = preload("res://ui/trials_panel.tscn")
 const REVEAL: PackedScene = preload("res://ui/reveal_overlay.tscn")
 
 var _today: String = "2040-02-10"
@@ -34,37 +33,10 @@ func test_practice_hides_stars_and_best() -> void:
 	var card: BattleResult = RESULT.instantiate()
 	add_child(card)
 	card.bind({"won": true, "is_practice": true, "result": {
-		"star_flags": [true, true, true], "best_stars": 3, "new_best": true,
+		"star_flags": [true, true, true],
 	}})
-	ok(not card._stars_box.visible and not card._best_row.visible, "practice has no stars")
+	ok(not card._stars_box.visible, "practice has no stars")
 	card.queue_free()
-	await get_tree().process_frame
-
-
-func test_trial_record_and_ladder_refresh() -> void:
-	var summary: Dictionary = {"turns": 2, "pl_lost": 0, "pl_count": 3, "en_count": 1}
-	var result: Dictionary = GameData.apply_battle_result(true, [], [1], 0, summary)
-	var card: BattleResult = RESULT.instantiate()
-	add_child(card)
-	card.bind({"won": true, "result": result})
-	card.finish_animations()
-	ok(card._best_row.visible and card._record_lbl.visible, "new trial best announced")
-	for icon in card._best_icons:
-		eq(icon.texture, UiIcons.get_icon("star"), "best result has three stars")
-	var ladder: TrialsPanel = LADDER.instantiate()
-	add_child(ladder)
-	ladder.open_panel()
-	for icon in ladder._trial_rows[0]._star_icons:
-		eq(icon.texture, UiIcons.get_icon("star"), "ladder reads the saved best")
-	result = GameData.apply_battle_result(true, [], [1], 0)
-	card.bind({"won": true, "result": result})
-	card.finish_animations()
-	ok(not card._record_lbl.visible, "slower repeat is not a new record")
-	ladder.refresh()
-	eq(GameData.trial_stars(0), 3, "repeat preserves best")
-	ladder.queue_free()
-	card.queue_free()
-	UiFx.cancel_custard_flights()
 	await get_tree().process_frame
 
 
@@ -72,21 +44,22 @@ func test_toast_queue_collapse_and_dismiss() -> void:
 	var toast: AchievementToast = TOAST.instantiate()
 	add_child(toast)
 	toast.enqueue("first_win")
-	toast.enqueue("first_hybrid")
+	toast.enqueue("first_summon")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	eq(toast._name.text, "Первая победа", "first plaque")
 	ok(toast._card.size.y < 160.0, "first plaque settles to its text height")
 	eq(toast._queue.size(), 1, "two arrivals queue separately")
 	toast.dismiss()
-	eq(toast._name.text, "Первый гибрид", "dismiss advances queue")
+	eq(toast._name.text, "Первый призыв", "dismiss advances queue")
 	toast.clear()
-	for id: String in ["first_win", "first_hybrid", "flawless"]:
+	for id: String in ["first_win", "first_summon", "flawless"]:
 		toast.enqueue(id)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	eq(toast._title.text, "Новые достижения: 3", "same-frame burst collapses")
-	eq(toast._reward.text, "+100 пузи-крема", "burst sums actual awards")
+	var crys_box: HBoxContainer = toast._reward._slots["crystal"] as HBoxContainer
+	eq((crys_box.get_child(1) as Label).text, "+100", "burst sums actual awards")
 	eq(toast._queue.size(), 0, "single aggregate plaque")
 	var tap := InputEventMouseButton.new()
 	tap.button_index = MOUSE_BUTTON_LEFT
@@ -134,33 +107,43 @@ func test_first_launch_minute_rollover_and_back_claim() -> void:
 	_today = "2040-02-11"
 	main._day_clock.timeout.emit()
 	ok(main.daily_gift_dialog.visible, "minute clock opens the next day")
-	var before: int = GameData.custard
-	var amount: int = int(GameData.daily_gift()["custard"])
+	var expected: Dictionary = GameData.daily_gift()
+	var before: Dictionary = {}
+	for id: String in AfkRules.CURRENCIES:
+		before[id] = GameData.currency(id)
 	main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	ok(not main.daily_gift_dialog.visible and not main.quit_dialog.visible, "Android back claims")
-	eq(GameData.custard, before + amount, "back credits gift once")
+	for id: String in AfkRules.CURRENCIES:
+		eq(
+			GameData.currency(id), int(before[id]) + int(expected.get(id, 0)),
+			"back credits gift %s once" % id,
+		)
 	main.daily_gift_dialog.claim_button.pressed.emit()
-	eq(GameData.custard, before + amount, "second press has no effect")
+	for id: String in AfkRules.CURRENCIES:
+		eq(
+			GameData.currency(id), int(before[id]) + int(expected.get(id, 0)),
+			"second press has no effect on %s" % id,
+		)
 	await _cleanup(main)
 
 
-func test_startup_offline_precedes_daily_gift() -> void:
+func test_startup_chest_precedes_daily_gift() -> void:
 	_clock()
 	GameData.life_state.mark_seen()
-	GameData.life_state.pending_custard = 11
+	GameData.life_state.last_seen -= 3600
 	var main: Control = MAIN.instantiate()
 	add_child(main)
-	ok(main.offline_dialog.visible, "offline gift comes first")
+	ok(main.chest_dialog.visible, "the idle chest comes first after an hour away")
 	ok(not main.daily_gift_dialog.visible, "daily waits")
-	main.offline_dialog.claim_button.pressed.emit()
+	main.chest_dialog.handle_back()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	ok(main.daily_gift_dialog.visible, "daily opens after offline claim")
-	GameData.life_state.pending_custard = 5
-	main._show_offline_reward()
-	ok(main.offline_dialog.visible and not main.daily_gift_dialog.visible,
-		"a new offline reward keeps priority over an already open daily gift")
-	main.offline_dialog.claim_button.pressed.emit()
+	ok(main.daily_gift_dialog.visible, "daily opens after the chest closes")
+	main._chest_pending = true
+	main._show_return_rewards()
+	ok(main.chest_dialog.visible and not main.daily_gift_dialog.visible,
+		"a new return keeps the chest before an already open daily gift")
+	main.chest_dialog.handle_back()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	main.daily_gift_dialog.set_compact(true)
@@ -188,7 +171,7 @@ func test_gift_defers_battle_reveal_and_resume() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	var units: Array = GameData.team_units()
-	main._launch_arena_battle(units, GameData.generate_enemies(units))
+	main._launch_arena_battle(units, GameData.campaign_enemies())
 	main.notification(NOTIFICATION_APPLICATION_PAUSED)
 	_today = "2040-02-11"
 	main.notification(NOTIFICATION_APPLICATION_RESUMED)
@@ -209,16 +192,16 @@ func test_gift_defers_battle_reveal_and_resume() -> void:
 
 func test_reveal_discovery_only_for_latest_new_creature() -> void:
 	_clock()
-	var parents: Array = [GameData.roster[0], GameData.roster[1]]
-	var child: Dictionary = GameData.breed(parents[0], parents[1], false)
-	for attempt in 5:
-		if bool(GameData.discovery_of(int(child["uid"])).get("combo", false)):
-			break
-		child = GameData.breed(parents[0], parents[1], false)
-	ok(not child.is_empty(), "real breed succeeds")
+	var pulled: Array[Dictionary] = GameData.summon("normal", 1)
+	ok(pulled.size() == 1, "real summon succeeds")
+	var child: Dictionary = pulled[0]
+	var key: String = CollectionBook.combo_key(int(child["e1"]), int(child["e2"]))
+	GameData.goals_state.book.seen.erase(CollectionBook.combo_entry(key))
+	GameData.goals_state.book.tiers.erase(key)
+	GameData.goals_state.book.record(child, true)
 	var reveal: RevealOverlay = REVEAL.instantiate()
 	add_child(reveal)
-	reveal.show_reveal(child, parents[0], parents[1], 10, true)
+	reveal.show_reveal(child, {}, {}, 0, true)
 	var badge: Label = reveal._result_card.get_node("CardVBox/HeaderRow/NewBadge")
 	ok(badge.visible, "first combination is new")
 	child["tier"] = int(child["tier"]) + 1
@@ -227,13 +210,13 @@ func test_reveal_discovery_only_for_latest_new_creature() -> void:
 	GameData.goals_state.book.seen.erase("m:horns")
 	GameData.goals_state.book.seen.erase("v:2")
 	GameData.goals_state.book.record(child, true)
-	reveal.show_reveal(child, parents[0], parents[1], 10, true)
+	reveal.show_reveal(child, {}, {}, 0, true)
 	var line: Label = reveal._info_vb.get_node("DiscoveryLabel")
 	ok(not badge.visible, "a better tier is not a new combination")
 	ok("Новая ступень!" in line.text, "tier discovery line")
 	ok("Новая мутация:" in line.text and "Новый окрас: Неон" in line.text,
 		"mutation and colour discovery lines")
-	reveal.show_reveal(parents[0], {}, {}, 10, true)
+	reveal.show_reveal(GameData.roster[0], {}, {}, 0, true)
 	ok(not badge.visible, "an existing founder has no discovery plaque")
 	ok(not line.visible, "discovery details do not leak into the next reveal")
 	reveal.close()

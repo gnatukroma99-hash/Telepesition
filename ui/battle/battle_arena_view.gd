@@ -49,6 +49,42 @@ static func build_ui(a: BattleArena) -> void:
 	a.turn_indicator.offset_top = 8.0
 	a.stage.add_child(a.turn_indicator)
 
+	a.hud_controls = HBoxContainer.new()
+	a.hud_controls.name = "BattleHudControls"
+	a.hud_controls.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	a.hud_controls.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	a.hud_controls.offset_right = -10.0
+	a.hud_controls.offset_top = 8.0
+	a.hud_controls.add_theme_constant_override("separation", 6)
+	a.stage.add_child(a.hud_controls)
+
+	a.auto_btn = BattleHudBtn.new()
+	a.auto_btn.name = "AutoBtn"
+	a.auto_btn.configure(UiIcons.get_icon("auto"), "Авто", "green")
+	a.auto_btn.pressed.connect(a.toggle_auto)
+	a.auto_btn.set_compact(a._compact)
+	a.hud_controls.add_child(a.auto_btn)
+
+	a.speed_btn = BattleHudBtn.new()
+	a.speed_btn.name = "SpeedBtn"
+	a.speed_btn.configure(UiIcons.get_icon("speed"), "×1", "gold")
+	a.speed_btn.pressed.connect(a.cycle_battle_speed)
+	a.speed_btn.set_compact(a._compact)
+	a.hud_controls.add_child(a.speed_btn)
+
+	a._speed_hint_lbl = Label.new()
+	a._speed_hint_lbl.name = "SpeedHintLabel"
+	a._speed_hint_lbl.theme_type_variation = &"OutlinedLabel"
+	a._speed_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	a._speed_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	a._speed_hint_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	a._speed_hint_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	a._speed_hint_lbl.offset_right = -10.0
+	a._speed_hint_lbl.offset_top = 66.0
+	a._speed_hint_lbl.text = "×3 откроется после главы 2"
+	a._speed_hint_lbl.visible = false
+	a.stage.add_child(a._speed_hint_lbl)
+
 	a._skip_lbl = Label.new()
 	a._skip_lbl.theme_type_variation = &"OutlinedLabel"
 	a._skip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -111,11 +147,40 @@ static func apply_compact(a: BattleArena) -> void:
 		a.en_plate.set_compact(a._compact)
 	if is_instance_valid(a.turn_indicator):
 		a.turn_indicator.set_compact(a._compact)
+	if is_instance_valid(a.auto_btn):
+		a.auto_btn.set_compact(a._compact)
+	if is_instance_valid(a.speed_btn):
+		a.speed_btn.set_compact(a._compact)
+	if is_instance_valid(a.hud_controls):
+		a.hud_controls.offset_right = -8.0 if a._compact else -10.0
+		a.hud_controls.offset_top = 6.0 if a._compact else 8.0
+	if is_instance_valid(a._speed_hint_lbl):
+		a._speed_hint_lbl.offset_top = 66.0 if a._compact else 64.0
 	for btn: SkillButton in a._skill_buttons:
 		btn.set_compact(a._compact)
 	a._update_stage_height()
+	refresh_hud_controls(a)
 	a._refresh_moves()
 	a.call_deferred("_layout_plates")
+
+
+static func refresh_hud_controls(a: BattleArena) -> void:
+	var auto_on: bool = a.is_auto_enabled()
+	if is_instance_valid(a.auto_btn):
+		a.auto_btn.set_active(auto_on)
+		a.auto_btn.tooltip_text = (
+			"Автобой включён (нажми навык, чтобы выбрать ход вручную)" if auto_on
+			else "Включить автобой"
+		)
+	var spd: int = a.effective_battle_speed()
+	if is_instance_valid(a.speed_btn):
+		a.speed_btn.set_label("×%d" % spd)
+		a.speed_btn.set_active(spd > 1)
+		var x3_open: bool = CampaignRules.speed_unlocked(3, GameData.campaign_cleared())
+		a.speed_btn.tooltip_text = (
+			"Скорость боя: ×%d" % spd if x3_open
+			else "Скорость боя: ×%d (×3 откроется после главы 2)" % spd
+		)
 
 
 static func update_stage_height(a: BattleArena) -> void:
@@ -258,6 +323,10 @@ static func apply_2d_rigs(a: BattleArena, force: bool = false) -> void:
 	var backdrop: ArenaBackdrop2D = a.stage_host.get_node_or_null(BACKDROP_2D) as ArenaBackdrop2D
 	if backdrop != null:
 		backdrop.set_opponent_element(enemy_element)
+		var bg_path: String = ""
+		if not a.is_practice and a.stage_index >= 0:
+			bg_path = CampaignRules.chapter_backdrop(CampaignRules.chapter_of(a.stage_index))
+		backdrop.set_chapter_backdrop(bg_path)
 	if is_instance_valid(a._platform_2d):
 		a._platform_2d.set_elements(int(pl_p.get("e1", -1)), enemy_element)
 	if a._presenter != null:
@@ -278,7 +347,9 @@ static func update_ult_button(a: BattleArena, pl: Dictionary) -> void:
 	var art_path: String = str(sup_cfg.get("art", pl["p"].get("art", "")))
 	var ult_name: String = str(ult.get("n", "Ульта"))
 	var ult_col: Color = Color(str(ult.get("col", "#f59e0b")))
-	a.ult_btn.disabled = a.busy or a.over or not is_ready
+	var auto_on: bool = a.is_auto_enabled()
+	a.ult_btn.disabled = (a.over or not is_ready) if auto_on else (a.busy or a.over or not is_ready)
+	a.ult_btn.set_auto_dim(auto_on, a._queued_override == BattleRules.ULT_ACTION)
 	var energy_line: String = (
 		"Энергия: %d/%d" % [cur, mx] if Platform.is_phone()
 		else "Энергия: %d/%d (клавиша Q)" % [cur, mx]
@@ -300,6 +371,7 @@ static func refresh_moves(a: BattleArena) -> void:
 	var pl: Dictionary = a.pl_team[a.pi]
 	var en: Dictionary = a.en_team[a.ei]
 	var skills: Array = pl["skills"]
+	var auto_on: bool = a.is_auto_enabled()
 	for i in range(a._skill_buttons.size()):
 		var btn: SkillButton = a._skill_buttons[i]
 		if i < skills.size():
@@ -309,7 +381,12 @@ static func refresh_moves(a: BattleArena) -> void:
 				i,
 				pl,
 				en,
-				{"locked": int(pl["locked"]) == i, "busy": a.busy}
+				{
+					"locked": int(pl["locked"]) == i,
+					"busy": a.busy,
+					"auto": auto_on,
+					"queued": auto_on and a._queued_override == i,
+				}
 			)
 		else:
 			btn.visible = false

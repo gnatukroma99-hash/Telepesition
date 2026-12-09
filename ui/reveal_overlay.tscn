@@ -25,7 +25,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.03, 0.015, 0.08, 0.42)
+color = Color(0.03, 0.015, 0.08, 0.52)
 
 [node name="FxHost" type="Control" parent="StageRoot"]
 layout_mode = 1
@@ -44,65 +44,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-
-[node name="ParentAFrame" type="PanelContainer" parent="StageRoot/AnimStage"]
-custom_minimum_size = Vector2(112, 112)
-layout_mode = 0
-offset_right = 112.0
-offset_bottom = 112.0
-pivot_offset = Vector2(56, 56)
-mouse_filter = 2
-theme_type_variation = &"CardPanelR2"
-
-[node name="Portrait" type="TextureRect" parent="StageRoot/AnimStage/ParentAFrame"]
-layout_mode = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="ParentBFrame" type="PanelContainer" parent="StageRoot/AnimStage"]
-custom_minimum_size = Vector2(112, 112)
-layout_mode = 0
-offset_right = 112.0
-offset_bottom = 112.0
-pivot_offset = Vector2(56, 56)
-mouse_filter = 2
-theme_type_variation = &"CardPanelR2"
-
-[node name="Portrait" type="TextureRect" parent="StageRoot/AnimStage/ParentBFrame"]
-layout_mode = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="FusionEmblem" type="Control" parent="StageRoot/AnimStage"]
-custom_minimum_size = Vector2(92, 92)
-layout_mode = 0
-offset_right = 92.0
-offset_bottom = 92.0
-pivot_offset = Vector2(46, 46)
-mouse_filter = 2
-
-[node name="DnaIcon" type="TextureRect" parent="StageRoot/AnimStage/FusionEmblem"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="HeartIcon" type="TextureRect" parent="StageRoot/AnimStage/FusionEmblem"]
-layout_mode = 0
-offset_left = 22.0
-offset_top = 22.0
-offset_right = 70.0
-offset_bottom = 70.0
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
 
 [node name="CapsulePivot" type="Control" parent="StageRoot/AnimStage"]
 custom_minimum_size = Vector2(160, 190)
@@ -154,7 +95,7 @@ theme_override_constants/separation = 10
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TitleLabel"
-text = "Новый персонаж!"
+text = "Новый питомец!"
 vertical_alignment = 1
 
 [node name="NewBadge" type="Label" parent="StageRoot/ResultCenter/RevealCard/CardVBox/HeaderRow"]
@@ -169,6 +110,7 @@ custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 tooltip_text = "Закрыть"
 theme_type_variation = &"IconButton"
+icon_alignment = 1
 
 [node name="BodyRow" type="HBoxContainer" parent="StageRoot/ResultCenter/RevealCard/CardVBox"]
 layout_mode = 2
@@ -273,24 +215,26 @@ autowrap_mode = 3
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="AddTeamBtn" type="Button" parent="StageRoot/ResultCenter/RevealCard/CardVBox/ActionsRow"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-text = "В команду"
-
 [node name="ViewBtn" type="Button" parent="StageRoot/ResultCenter/RevealCard/CardVBox/ActionsRow"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Посмотреть"
+text = "Рассмотреть"
 
-[node name="BreedAgainBtn" type="Button" parent="StageRoot/ResultCenter/RevealCard/CardVBox/ActionsRow"]
+[node name="AgainBtn" type="Button" parent="StageRoot/ResultCenter/RevealCard/CardVBox/ActionsRow"]
+visible = false
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"PrimaryButton"
 text = "Ещё раз"
+
+[node name="DoneBtn" type="Button" parent="StageRoot/ResultCenter/RevealCard/CardVBox/ActionsRow"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
+text = "Готово"
 
 [node name="FlashRect" type="ColorRect" parent="StageRoot"]
 modulate = Color(1, 1, 1, 0)

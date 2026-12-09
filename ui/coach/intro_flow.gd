@@ -63,7 +63,7 @@ func _splash_done() -> void:
 		_splash_layer.queue_free()
 	_splash_layer = null
 	_shell.achievement_toast.set_paused(_shell._app_paused)
-	_shell._show_offline_reward()
+	_shell._show_return_rewards()
 	if _enabled and GameData.tutorial_active():
 		start_coach()
 

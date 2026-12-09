@@ -1,13 +1,12 @@
 class_name LegendCard
 extends Button
-## Collectible grid card for a Supreme Legend.
-## Owned: full colour art or baked portrait with holo highlight, crown, R5 frame & name.
-## Not owned: darkened silhouette with a centered lock, recipe, and recipe progress chip.
+## Collectible grid card for a Supreme Legend in «Храм Высших лег».
+## Owned: full colour art or baked portrait with holo highlight, crown & «Есть в Супердоме: N».
+## Not owned: darkened silhouette with a centered lock and «Где найти» hint.
 
 signal card_pressed(sup_key: String)
 
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
-const ROMAN: Array[String] = ["0", "I", "II", "III", "IV"]
 const PORTRAIT_PX: int = 256
 const MIN_H_NORMAL: float = 390.0
 const MIN_H_COMPACT: float = 334.0
@@ -36,11 +35,12 @@ var _sup_key: String = ""
 var _art_mode: bool = false
 var _compact: bool = false
 var _owned: bool = false
+var _owned_count: int = 0
 var _holo_mat: ShaderMaterial = null
 var _portrait_foil: ShaderMaterial = null
 var _demo: Dictionary = {}
 var _art_texture: Texture2D = null
-var _progress_chip: IconChip = null
+var _status_chip: IconChip = null
 
 @onready var _margin: MarginContainer = $Margin
 @onready var _showcase: PanelContainer = $Margin/VBox/Showcase
@@ -61,10 +61,28 @@ var _progress_chip: IconChip = null
 @onready var _meta_row: HBoxContainer = $Margin/VBox/MetaRow
 @onready var _stars: RarityStars = $Margin/VBox/MetaRow/Stars
 @onready var _els_box: HBoxContainer = $Margin/VBox/MetaRow/Elements
-@onready var _recipe_icon: TextureRect = $Margin/VBox/RecipeRow/RecipeIcon
-@onready var _recipe_lbl: Label = $Margin/VBox/RecipeRow/RecipeLabel
-@onready var _progress_box: HBoxContainer = $Margin/VBox/FooterRow/ProgressBox
+@onready var _where_icon: TextureRect = $Margin/VBox/WhereRow/WhereIcon
+@onready var _where_lbl: Label = $Margin/VBox/WhereRow/WhereLabel
+@onready var _status_box: HBoxContainer = $Margin/VBox/FooterRow/StatusBox
 @onready var _inspect_icon: TextureRect = $Margin/VBox/FooterRow/InspectIcon
+
+
+static func owned_count_of(sup_key: String) -> int:
+	if sup_key.is_empty():
+		return 0
+	var n: int = 0
+	for p_v in GameData.roster:
+		var p: Dictionary = p_v
+		if GameData.supreme_key(p) == sup_key:
+			n += 1
+	return n
+
+
+static func boss_chapter_of(sup_key: String) -> int:
+	for i in range(CampaignRules.CHAPTER_LIST.size()):
+		if str(CampaignRules.CHAPTER_LIST[i]["sup"]) == sup_key:
+			return i + 1
+	return 0
 
 
 static func _get_silhouette_mat() -> ShaderMaterial:
@@ -81,7 +99,7 @@ func _ready() -> void:
 	text = ""
 	_lock_icon.texture = UiIcons.get_icon("lock")
 	_owned_crown.texture = UiIcons.get_icon("crown")
-	_recipe_icon.texture = UiIcons.get_icon("recipe")
+	_where_icon.texture = UiIcons.get_icon("swords")
 	_inspect_icon.texture = UiIcons.get_icon("eye")
 	_inspect_icon.modulate = Color(1.0, 1.0, 1.0, 0.72)
 	_stars.set_star_size(16)
@@ -98,10 +116,8 @@ func bind(data: Dictionary) -> void:
 		_holo_mat = template
 		_portrait_foil = null
 	_art_mode = bool(data.get("art_mode", false))
-	var prog: Dictionary = data.get("progress", {})
-	if prog.is_empty() and _sup_key != "":
-		prog = GameData.legend_progress(_sup_key)
-	_owned = bool(prog.get("owned", false))
+	_owned_count = int(data.get("owned_count", owned_count_of(_sup_key)))
+	_owned = _owned_count > 0
 
 	if _demo.is_empty() or str(_demo.get("_key", "")) != _sup_key:
 		_demo = GameData.make_supreme_demo(_sup_key)
@@ -114,10 +130,14 @@ func bind(data: Dictionary) -> void:
 
 	var leg_name: String = str(_demo.get("name", _sup_key))
 	_name_lbl.text = leg_name
-	_recipe_lbl.text = str(_demo.get("recipe", ""))
+	var ch: int = boss_chapter_of(_sup_key)
+	_where_lbl.text = (
+		"Босс главы %d Похода · %s" % [ch, CampaignRules.chapter_name(ch)]
+		if ch > 0 else "Звёздный и обычный призыв"
+	)
 
 	_apply_ownership_style()
-	_update_progress_chip(prog)
+	_update_status_chip()
 	_apply_art_mode()
 	tooltip_text = "%s — нажми для подробностей" % leg_name
 
@@ -145,6 +165,9 @@ func _apply_ownership_style() -> void:
 	_status_icon.texture = UiIcons.get_icon("crown" if _owned else "lock")
 	_lock_center.visible = not _owned
 	_owned_badge.visible = _owned
+	_owned_lbl.text = (
+		"Есть: %d" % _owned_count if _compact else "Есть в Супердоме: %d" % _owned_count
+	)
 	_stars.modulate = Color.WHITE if _owned else Color(1.0, 1.0, 1.0, 0.45)
 
 	if _owned and _portrait_foil == null:
@@ -192,28 +215,20 @@ func _populate_elements() -> void:
 		_els_box.add_child(chip)
 
 
-func _update_progress_chip(prog: Dictionary) -> void:
-	if _progress_chip == null:
-		_progress_chip = ICON_CHIP_SCENE.instantiate() as IconChip
-		_progress_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_progress_chip.set_icon_size(18)
-		_progress_box.add_child(_progress_chip)
-
-	var best_tier: int = int(prog.get("best_tier", -1))
-	var has_lo: bool = bool(prog.get("has_lo", false))
-	var has_hi: bool = bool(prog.get("has_hi", false))
+func _update_status_chip() -> void:
+	if _status_chip == null:
+		_status_chip = ICON_CHIP_SCENE.instantiate() as IconChip
+		_status_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_status_chip.set_icon_size(18)
+		_status_box.add_child(_status_chip)
 
 	if _owned:
-		_progress_chip.setup(UiIcons.get_icon("check"), "Получена", "", &"RarityPlateR5")
-	elif best_tier >= 0:
-		var t_idx: int = clampi(best_tier, 0, ROMAN.size() - 1)
-		var label_txt: String = "Есть: %s ступень" % ROMAN[t_idx]
-		var variation: StringName = &"TurnPlayerChip" if best_tier >= 3 else &"ChipPanel"
-		_progress_chip.setup(UiIcons.get_icon("dna"), label_txt, "", variation)
-	elif has_lo and has_hi:
-		_progress_chip.setup(UiIcons.get_icon("recipe"), "Стихии готовы", "", &"ChipPanel")
+		var txt: String = "Есть в Супердоме: %d" % _owned_count
+		_status_chip.setup(UiIcons.get_icon("check"), txt, "", &"RarityPlateR5")
 	else:
-		_progress_chip.setup(UiIcons.get_icon("lock"), "Нет нужных стихий", "", &"ChipPanel")
+		var pct: String = SummonRatesDialog.format_pct(float(SummonRules.RATES["star"][4]))
+		var txt: String = "Звёздный призыв — %s" % pct
+		_status_chip.setup(UiIcons.get_icon("star_scroll"), txt, "", &"ChipPanel")
 
 
 func _apply_compact() -> void:
@@ -228,7 +243,9 @@ func _apply_compact() -> void:
 	_apply_art_mode()
 	var lock_px: float = 28.0 if _compact else 36.0
 	_lock_icon.custom_minimum_size = Vector2(lock_px, lock_px)
-	_owned_lbl.text = "Есть" if _compact else "В коллекции"
+	_owned_lbl.text = (
+		"Есть: %d" % _owned_count if _compact else "Есть в Супердоме: %d" % _owned_count
+	)
 	custom_minimum_size = Vector2(220.0, MIN_H_COMPACT if _compact else MIN_H_NORMAL)
 	if not _demo.is_empty():
 		_populate_elements()

@@ -10,13 +10,14 @@ func _ready() -> void:
 		if a.begins_with("--shots="):
 			out_dir = a.substr(8)
 	Settings.set_graphics_3d(true)
+	GameData.afk.auto_battle = false
 	var main = await spawn_main()
 	main._show_tab("arena")
 	await frames(3)
 	if main.arena == null:
 		var arena_scr: Node = main.get_screen("arena")
-		if arena_scr != null and arena_scr.has_method("start_normal_battle"):
-			arena_scr.start_normal_battle()
+		if arena_scr != null and arena_scr.has_method("start_campaign_battle"):
+			arena_scr.start_campaign_battle()
 	await frames(6)
 	var arena = main.arena
 	check(arena != null, "arena created")

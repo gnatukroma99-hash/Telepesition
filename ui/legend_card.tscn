@@ -121,7 +121,7 @@ stretch_mode = 5
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"ChipLabel"
-text = "В коллекции"
+text = "Есть в Супердоме: 1"
 vertical_alignment = 1
 
 [node name="TitleRow" type="HBoxContainer" parent="Margin/VBox"]
@@ -167,12 +167,12 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="RecipeRow" type="HBoxContainer" parent="Margin/VBox"]
+[node name="WhereRow" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="RecipeIcon" type="TextureRect" parent="Margin/VBox/RecipeRow"]
+[node name="WhereIcon" type="TextureRect" parent="Margin/VBox/WhereRow"]
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 size_flags_vertical = 4
@@ -180,12 +180,12 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="RecipeLabel" type="Label" parent="Margin/VBox/RecipeRow"]
+[node name="WhereLabel" type="Label" parent="Margin/VBox/WhereRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_type_variation = &"DimLabel"
-text = "Рецепт"
+text = "Босс главы"
 autowrap_mode = 3
 
 [node name="FooterRow" type="HBoxContainer" parent="Margin/VBox"]
@@ -193,7 +193,7 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="ProgressBox" type="HBoxContainer" parent="Margin/VBox/FooterRow"]
+[node name="StatusBox" type="HBoxContainer" parent="Margin/VBox/FooterRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2

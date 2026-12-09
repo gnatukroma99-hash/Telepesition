@@ -1,5 +1,5 @@
 extends "res://__smoke/smoke_base.gd"
-## Paid/free mutagen in day/evening/night, desktop and landscape phone layouts.
+## Summon screen (lab tab) across day/evening/night, normal & star banners, desktop & phone.
 
 var _out_dir: String = ""
 
@@ -13,8 +13,7 @@ func _ready() -> void:
 		finish()
 		return
 	GameData.new_game()
-	GameData.refresh_day()
-	GameData.claim_daily_gift()
+	GameData.grant({"scroll": 10, "star_scroll": 10, "crystal": 350})
 	Settings.set_graphics_3d(false)
 	var main: Control = await spawn_main()
 	main._show_tab("lab")
@@ -28,18 +27,15 @@ func _ready() -> void:
 		for phase: String in ["day", "evening", "night"]:
 			Settings.set_value("time_mode", phase)
 			GameData.day_phase = phase
-			for doses: int in [0, 2]:
-				GameData.goals_state.mutagen_doses = doses
-				GameData.goals_changed.emit()
-				await frames(6)
+			for banner: String in ["normal", "star"]:
 				var lab: ScreenBase = main.get_screen("lab")
-				var toggle: MutagenToggle = lab.get_node("Card/MainVBox/ActionRow/MutagenToggle")
-				check(toggle.size.y >= 56, "touch target at least 56 pixels")
-				var expected: String = "×2" if doses > 0 else "+15"
-				check(toggle._cost_lbl.text == expected, "mutagen chip " + expected)
-				check(lab._breed_btn.is_visible_in_tree(), "primary breeding button stays visible")
+				lab.call("select_banner", banner)
+				await frames(6)
+				var b10: SummonActionButton = lab.call("get_summon_button", 10)
+				check(b10.size.y >= 56.0, "summon button at least 56 px tall")
+				check(b10.is_visible_in_tree(), "primary summon button stays visible")
 				await _shot("%s_%s_%s" % [
-					"compact" if compact else "normal", phase, "free" if doses > 0 else "paid",
+					"compact" if compact else "normal", phase, banner,
 				])
 	main.queue_free()
 	await frames(3)

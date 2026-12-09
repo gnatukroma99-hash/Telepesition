@@ -1,4 +1,5 @@
 extends "res://__smoke/smoke_base.gd"
+## Battle stars result + chest dialog screenshots (normal + compact phone, day + night).
 
 var _out: String
 
@@ -10,10 +11,6 @@ func _ready() -> void:
 	GameData.new_game()
 	Settings.set_graphics_3d(false)
 	GameData.life_state.last_seen = 0
-	for i in 3:
-		GameData.apply_battle_result(true, [], [1], i, {
-			"turns": 2 if i == 0 else 8, "pl_lost": 0 if i < 2 else 1, "en_count": 1,
-		})
 	GameData.refresh_day()
 	GameData.claim_daily_gift()
 	var main: Control = await spawn_main()
@@ -41,31 +38,26 @@ func _results(main: Control, prefix: String) -> void:
 	check(not main.daily_gift_dialog.visible, "stars preview is unobscured " + prefix)
 	var screen: ScreenBase = main.get_screen("arena")
 	for stars in range(1, 4):
-		var fighters: Array = []
-		for p: Dictionary in GameData.team_units():
-			fighters.append({
-				"uid": p["uid"], "name": GameData.display_name(p), "xp_gain": 45,
-				"lvl_from": 12, "lvl_to": 13, "xp_from": 80, "xp_to": 12,
-			})
 		var result: Dictionary = {
-			"custard": 465 if stars == 3 else 65, "fighters": fighters,
+			"won": true, "stage": 19 if stars == 3 else 4,
+			"label": "1-20" if stars == 3 else "1-5",
+			"reward": {"custard": 180 if stars == 3 else 45, "exp": 200, "crystal": 40 if stars == 3 else 5},
+			"chapter_done": stars == 3, "next_label": "2-1" if stars == 3 else "1-6",
 			"stars": stars, "star_flags": [true, stars >= 2, stars == 3],
-			"en_count": 1 if stars == 3 else 3,
-			"trial_index": 0 if stars == 3 else -1, "trial_passed": stars == 3,
-			"first_clear": stars == 3, "best_stars": 3 if stars == 3 else -1,
-			"new_best": stars == 3,
+			"en_count": 3, "first_clear": true,
 		}
 		var card: BattleResult = screen.show_result_preview(true, result)
 		card.finish_animations()
+		UiFx.cancel_custard_flights()
 		await frames(7)
-		var button: Button = card.get_node("VBox/ButtonsRow/AgainBtn")
+		var button: Button = card._next_btn
 		check(button.get_global_rect().end.y <= main.nav_bar.get_global_rect().position.y,
 			"primary action visible " + prefix)
 		await _shot(prefix + "_result%d" % stars)
 	screen.show_prep()
-	screen.open_trials()
-	await _shot(prefix + "_ladder")
-	screen.trials_panel.close_panel()
+	screen.open_chest()
+	await _shot(prefix + "_chest")
+	screen.chest_dialog.handle_back()
 
 
 func _shot(label: String) -> void:
@@ -78,4 +70,4 @@ func _shot(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image: Image = get_viewport().get_texture().get_image()
 	var path: String = _out.path_join("stage6v_stars_" + label + ".png")
-	check(image.save_png(path) == OK, path.get_file())
+	check(image.save_png(path) == OK, "saved " + path)

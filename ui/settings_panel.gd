@@ -18,6 +18,7 @@ var _rows_box: VBoxContainer
 var _close_btn: Button
 var _speed_1_btn: Button
 var _speed_2_btn: Button
+var _speed_3_btn: Button
 var _time_row: BoxContainer
 var _time_buttons: Dictionary = {}
 var _sound_chk: CheckButton
@@ -134,8 +135,15 @@ func sync_from_settings() -> void:
 	if not is_instance_valid(_speed_1_btn):
 		return
 	var is_phone: bool = Platform.is_phone()
+	var x3_open: bool = CampaignRules.speed_unlocked(3, GameData.campaign_cleared())
 	_speed_1_btn.set_pressed_no_signal(Settings.battle_speed == 1)
-	_speed_2_btn.set_pressed_no_signal(Settings.battle_speed == 2)
+	_speed_2_btn.set_pressed_no_signal(
+		Settings.battle_speed == 2 or (Settings.battle_speed == 3 and not x3_open)
+	)
+	if is_instance_valid(_speed_3_btn):
+		_speed_3_btn.disabled = not x3_open
+		_speed_3_btn.set_pressed_no_signal(Settings.battle_speed == 3 and x3_open)
+		_speed_3_btn.tooltip_text = "" if x3_open else "×3 откроется после главы 2"
 	for mode: String in Settings.TIME_MODES:
 		var button: Button = _time_buttons[mode]
 		button.set_pressed_no_signal(Settings.time_mode == mode)
@@ -240,15 +248,21 @@ func _build_ui() -> void:
 
 func _build_setting_rows() -> void:
 	_rows_box.add_child(_build_time_row())
-	# 1) Battle speed x1 / x2
+	# 1) Battle speed x1 / x2 / x3
 	var spd_pair := HBoxContainer.new()
 	spd_pair.add_theme_constant_override("separation", UiTokens.SP_1)
 	_speed_1_btn = _make_segment_btn("×1")
 	_speed_2_btn = _make_segment_btn("×2")
+	_speed_3_btn = _make_segment_btn("×3")
 	_speed_1_btn.pressed.connect(func() -> void: Settings.set_battle_speed(1))
 	_speed_2_btn.pressed.connect(func() -> void: Settings.set_battle_speed(2))
+	_speed_3_btn.pressed.connect(func() -> void:
+		if CampaignRules.speed_unlocked(3, GameData.campaign_cleared()):
+			Settings.set_battle_speed(3)
+	)
 	spd_pair.add_child(_speed_1_btn)
 	spd_pair.add_child(_speed_2_btn)
+	spd_pair.add_child(_speed_3_btn)
 	_rows_box.add_child(_make_row("speed", "Скорость боя", spd_pair))
 
 	# 2) Sound
@@ -531,8 +545,10 @@ func _apply_compact() -> void:
 		return
 	var h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
 	_close_btn.custom_minimum_size = Vector2(h, h)
-	_speed_1_btn.custom_minimum_size = Vector2(68.0, h)
-	_speed_2_btn.custom_minimum_size = Vector2(68.0, h)
+	_speed_1_btn.custom_minimum_size = Vector2(64.0, h)
+	_speed_2_btn.custom_minimum_size = Vector2(64.0, h)
+	if is_instance_valid(_speed_3_btn):
+		_speed_3_btn.custom_minimum_size = Vector2(64.0, h)
 	for button: Button in _time_buttons.values():
 		button.custom_minimum_size = Vector2(56.0, h)
 	_models_3d_btn.custom_minimum_size = Vector2(116.0, h)

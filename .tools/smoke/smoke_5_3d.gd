@@ -12,7 +12,7 @@ func _views(root: Node) -> Array[Node]:
 
 func _check_screens(main, want_3d: bool) -> void:
 	var tag: String = "3D" if want_3d else "2D"
-	for tab in ["home", "lab", "supremes"]:
+	for tab in ["home", "supremes"]:
 		main._show_tab(tab)
 		await frames(4)
 		var opened_detail: bool = false

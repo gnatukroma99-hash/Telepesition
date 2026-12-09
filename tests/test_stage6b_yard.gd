@@ -58,6 +58,9 @@ func test_pointer_tracks_motion_and_cancel() -> void:
 func test_meet_pet_and_pause() -> void:
 	var was_3d: bool = Settings.graphics_3d
 	Settings.set_graphics_3d(false)
+	var rng: RandomNumberGenerator = make_rng(77)
+	while GameData.roster.size() < 5:
+		GameData.roster.append(GameData.make_summoned(2, rng))
 	var yard: YardCard = load("res://ui/home/yard_card.tscn").instantiate() as YardCard
 	add_child(yard)
 	yard.size.x = 1120.0
@@ -76,18 +79,17 @@ func test_meet_pet_and_pause() -> void:
 	eq(first.facing, 1.0, "first faces right")
 	eq(second.facing, -1.0, "second faces left")
 	ok(first.x < second.x, "meeting leaves a gap")
-	var pet: Dictionary = GameData.get_by_uid(first.uid)
-	pet["xp"] = GameData.xp_to_next(int(pet["lvl"])) - 1
-	var level: int = int(pet["lvl"])
+	var before_exp: int = GameData.currency("exp")
 	first.enter(YardActor.State.SLEEP, 10.0)
 	yard._apply_actor_state(first)
 	yard.pet_actor(first.uid)
 	eq(first.state, YardActor.State.PET, "petting wakes a sleeper")
-	eq(int(pet["lvl"]), level + 1, "first petting can level up")
-	eq(first.feedback.get("_message"), "Ур. %d!" % (level + 1), "level-up caption")
-	var xp: int = int(pet["xp"])
+	var gained: int = GameData.currency("exp") - before_exp
+	ok(gained > 0, "first petting adds exp to wallet")
+	eq(first.feedback.get("_message"), "+%d опыта" % gained, "exp caption")
+	var exp_after: int = GameData.currency("exp")
 	yard.pet_actor(first.uid)
-	eq(int(pet["xp"]), xp, "second tap doesn't give XP")
+	eq(GameData.currency("exp"), exp_after, "second tap doesn't give exp")
 	eq(first.feedback.get("_message"), "", "hearts only after first tap")
 	yard.set_home_active(false)
 	var timer: float = first.remaining

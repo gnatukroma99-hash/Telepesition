@@ -6,7 +6,9 @@ const TOP_BAR_SCENE: PackedScene = preload("res://ui/top_bar.tscn")
 const NAV_BAR_SCENE: PackedScene = preload("res://ui/nav_bar.tscn")
 const SETTINGS_PANEL_SCENE: PackedScene = preload("res://ui/settings_panel.tscn")
 const QUIT_DIALOG_SCENE: PackedScene = preload("res://ui/quit_dialog.tscn")
-const OFFLINE_DIALOG_SCENE: PackedScene = preload("res://ui/offline_dialog.tscn")
+const CHEST_DIALOG_SCENE: PackedScene = preload("res://ui/chest/chest_dialog.tscn")
+## Coming back after this long with at least CHEST_RETURN_MIN minutes of loot opens the chest.
+const CHEST_RETURN_MIN: float = 10.0
 const TOAST_SCENE: PackedScene = preload("res://ui/achievement_toast.tscn")
 const DAILY_GIFT_SCENE: PackedScene = preload("res://ui/daily_gift_dialog.tscn")
 const HOME_SCENE: PackedScene = preload("res://screens/home.tscn")
@@ -24,7 +26,8 @@ var top_bar: TopBar
 var nav_bar: NavBar
 var settings_panel: SettingsPanel
 var quit_dialog: QuitDialog
-var offline_dialog: OfflineDialog
+## The idle chest shown when the player comes back («Пока тебя не было» of the AFK version).
+var chest_dialog: ChestDialog
 var achievement_toast: AchievementToast
 var daily_gift_dialog: DailyGiftDialog
 var gamepad_nav: GamepadNav
@@ -71,6 +74,7 @@ var _app_paused: bool = false
 var _day_clock: Timer
 var _return_retry: Timer
 var _daily_pending: bool = false
+var _chest_pending: bool = false
 var _intro: IntroFlow
 
 
@@ -89,7 +93,7 @@ func _ready() -> void:
 	_show_tab_internal("home", false, false)
 	_day_clock = _make_timer(60.0, _on_minute)
 	_day_clock.start()
-	_return_retry = _make_timer(0.25, _show_offline_reward)
+	_return_retry = _make_timer(0.25, _show_return_rewards)
 	_intro = IntroFlow.new()
 	add_child(_intro)
 	_intro.attach(self)
@@ -302,9 +306,10 @@ func _build_root_layout() -> void:
 	quit_dialog = QUIT_DIALOG_SCENE.instantiate() as QuitDialog
 	quit_dialog.quit_confirmed.connect(_on_quit_confirmed)
 	modals.add_child(quit_dialog)
-	offline_dialog = OFFLINE_DIALOG_SCENE.instantiate() as OfflineDialog
-	offline_dialog.claimed.connect(_claim_offline_reward)
-	modals.add_child(offline_dialog)
+	chest_dialog = CHEST_DIALOG_SCENE.instantiate() as ChestDialog
+	chest_dialog.closed.connect(_on_return_chest_closed)
+	modals.add_child(chest_dialog)
+	chest_dialog.hide()
 	daily_gift_dialog = DAILY_GIFT_SCENE.instantiate() as DailyGiftDialog
 	daily_gift_dialog.claimed.connect(_claim_daily_gift)
 	modals.add_child(daily_gift_dialog)
@@ -356,8 +361,6 @@ func _build_screens() -> void:
 	if _lab_screen.has_signal("view_creature_requested"):
 		_lab_screen.connect("view_creature_requested", _on_view_creature_requested)
 	_legends_screen.practice_requested.connect(_start_practice)
-	if _legends_screen.has_signal("recipe_requested"):
-		_legends_screen.connect("recipe_requested", _on_recipe_requested)
 
 
 func _on_screen_min_size_changed(tab_id: String) -> void:
@@ -390,11 +393,6 @@ func _on_view_creature_requested(uid: int) -> void:
 	request_tab("home")
 
 
-func _on_recipe_requested(sup_key: String) -> void:
-	GameData.apply_recipe_to_lab(sup_key)
-	request_tab("lab")
-
-
 func _apply_sky() -> void:
 	var is_night: bool = GameData.night_mode
 	UiWindow.apply_theme(is_night)
@@ -403,8 +401,7 @@ func _apply_sky() -> void:
 		theme = active_theme
 		settings_panel.theme = active_theme
 		quit_dialog.theme = active_theme
-		offline_dialog.theme = active_theme
-		offline_dialog.refresh_art()
+		chest_dialog.theme = active_theme
 		achievement_toast.theme = active_theme
 		daily_gift_dialog.theme = active_theme
 	if sky_rect and sky_rect.material is ShaderMaterial:
@@ -426,8 +423,8 @@ func _apply_safe_margins(m: Vector4i) -> void:
 		settings_panel.set_safe_margins(m)
 	if is_instance_valid(quit_dialog):
 		quit_dialog.set_safe_margins(m)
-	if is_instance_valid(offline_dialog):
-		offline_dialog.set_safe_margins(m)
+	if is_instance_valid(chest_dialog):
+		chest_dialog.set_safe_margins(m)
 	if is_instance_valid(achievement_toast):
 		achievement_toast.set_safe_margins(m)
 		_sync_toast_edge.call_deferred()
@@ -445,8 +442,8 @@ func _apply_compact(on: bool) -> void:
 		settings_panel.set_compact(on)
 	if is_instance_valid(quit_dialog):
 		quit_dialog.set_compact(on)
-	if is_instance_valid(offline_dialog):
-		offline_dialog.set_compact(on)
+	if is_instance_valid(chest_dialog):
+		chest_dialog.set_compact(on)
 	if is_instance_valid(achievement_toast):
 		achievement_toast.set_compact(on)
 		_sync_toast_edge.call_deferred()
@@ -490,10 +487,11 @@ func _on_day_phase_changed(_phase: String) -> void:
 
 func _on_progress_reset() -> void:
 	UiFx.cancel_custard_flights()
-	offline_dialog.hide()
+	chest_dialog.hide()
 	daily_gift_dialog.hide()
 	achievement_toast.clear()
 	_daily_pending = false
+	_chest_pending = false
 	GameData.refresh_day()
 	_return_retry.stop()
 	_update_hud()
@@ -529,7 +527,7 @@ func _on_minute() -> void:
 		return
 	_refresh_day_phase()
 	_refresh_goals_day()
-	_show_offline_reward()
+	_show_return_rewards()
 
 
 func _refresh_goals_day(first_launch: bool = false) -> void:
@@ -552,34 +550,44 @@ func _make_timer(seconds: float, callback: Callable) -> Timer:
 
 func _record_return() -> void:
 	var first_launch: bool = GameData.life_state.last_seen <= 0
-	GameData.life_state.record_return(GameData.team_units())
+	GameData.life_state.record_return()
 	_refresh_goals_day(first_launch)
+	var away: int = GameData.life_state.away_sec
+	var loot_min: float = float(GameData.chest_pending().get("minutes", 0.0))
+	if not first_launch and away >= HomeLife.OFFLINE_MIN_SEC and loot_min >= CHEST_RETURN_MIN:
+		_chest_pending = true
 	GameData.save_game()
-	_show_offline_reward()
+	_show_return_rewards()
 
 
-func _show_offline_reward() -> void:
-	var amount: int = GameData.life_state.pending_custard
+## After a return: the chest first, then the daily gift. Both wait while a battle plays or another
+## modal is open (the retry timer) and never open while the application is paused.
+func _show_return_rewards() -> void:
 	if _app_paused:
 		_return_retry.stop()
 		return
-	if amount <= 0:
+	if not _chest_pending:
 		_show_daily_gift()
 		return
-	# A return can add an offline reward while yesterday's gift dialog was left open.
-	# Keep the same offline-first ordering when the application resumes.
+	# A return can fill the chest while yesterday's gift dialog was left open: the chest goes first,
+	# the gift comes back after it (it is still pending).
 	if daily_gift_dialog.visible:
 		daily_gift_dialog.hide()
-	if offline_dialog.visible:
-		offline_dialog.set_amount(amount)
+	if chest_dialog.visible:
+		chest_dialog.refresh()
 	elif _is_battle_playing() or gamepad_nav.modal() != null:
 		if _return_retry.is_stopped():
 			_return_retry.start()
 		return
 	else:
 		UiFx.hide_tooltip()
-		offline_dialog.open_dialog(amount)
+		chest_dialog.open_dialog()
+	_chest_pending = false
 	_return_retry.stop()
+
+
+func _on_return_chest_closed() -> void:
+	_show_return_rewards.call_deferred()
 
 
 func _show_daily_gift() -> void:
@@ -600,36 +608,24 @@ func _show_daily_gift() -> void:
 
 
 func _gift_visible() -> bool:
-	return offline_dialog.visible or daily_gift_dialog.visible
+	return chest_dialog.visible or daily_gift_dialog.visible
 
 
 func _claim_daily_gift(origin: Vector2) -> void:
 	_daily_pending = false
-	var expected: int = int(GameData.daily_gift().get("custard", 0))
-	UiFx.reserve_custard_flight(expected)
+	UiFx.reserve_custard_flight(int(GameData.daily_gift().get("custard", 0)))
 	var reward: Dictionary = GameData.claim_daily_gift()
 	if reward.is_empty():
 		UiFx.cancel_reserved_custard_flight()
 	else:
-		UiFx.fly_custard(origin, int(reward.get("custard", 0)))
-	_show_offline_reward.call_deferred()
+		reward.erase("day")
+		UiFx.fly_reward(origin, reward)
+	_show_return_rewards.call_deferred()
 
 
 func _is_battle_playing() -> bool:
 	var battle: BattleArena = arena
 	return is_instance_valid(battle) and (battle.is_active() or battle._celebrating)
-
-
-func _claim_offline_reward(origin: Vector2) -> void:
-	_show_offline_reward.call_deferred()
-	var amount: int = GameData.life_state.take_pending_custard()
-	if amount <= 0:
-		return
-	UiFx.reserve_custard_flight(amount)
-	GameData.custard += amount
-	GameData.save_game()
-	UiFx.fly_custard(origin, amount)
-
 
 func _update_hud() -> void:
 	if is_instance_valid(top_bar) and not UiFx.is_custard_flight_active():
@@ -734,18 +730,6 @@ func _show_tab(tab: String) -> void:
 	_show_tab_internal(tab, true, current_tab != "" and current_tab != tab)
 
 
-func _start_trial(trial_idx: int) -> void:
-	var prev_tab: String = current_tab
-	_activate_tab_node("arena", true)
-	if is_instance_valid(_arena_screen):
-		_arena_screen.mark_shown()
-		_arena_screen.start_trial(trial_idx)
-		_sync_content_size()
-		call_deferred("_sync_content_size")
-		if prev_tab != "" and prev_tab != "arena":
-			_play_transition(_arena_screen, prev_tab, "arena")
-
-
 func _start_practice(sup_k: String) -> void:
 	var prev_tab: String = current_tab
 	_activate_tab_node("arena", true)
@@ -803,7 +787,7 @@ func _on_app_resumed() -> void:
 	if not _app_paused:
 		_refresh_day_phase()
 		_refresh_goals_day()
-		_show_offline_reward()
+		_show_return_rewards()
 		return
 	_app_paused = false
 	achievement_toast.set_paused(is_instance_valid(splash))
@@ -823,7 +807,7 @@ func _handle_back() -> bool:
 	if is_instance_valid(splash):
 		splash.dismiss()
 		return true
-	if offline_dialog.handle_back() or daily_gift_dialog.handle_back():
+	if chest_dialog.handle_back() or daily_gift_dialog.handle_back():
 		return true
 	if UiFx.hide_tooltip() or (is_instance_valid(quit_dialog) and quit_dialog.handle_back()):
 		return true

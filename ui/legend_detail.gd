@@ -1,16 +1,15 @@
 class_name LegendDetail
 extends PanelContainer
-## Modal detail overlay for a Supreme Legend: large art (holo when owned) or ONE shared
-## CreatureView in model mode, bio, mega passive (effect + vulnerability), signature ult,
-## recipe progress (0..IV tier track + has_lo/has_hi element chips), and Lab/Practice actions.
+## Modal detail overlay for a Supreme Legend in «Храм Высших лег»:
+## large art (holo when owned) or ONE shared CreatureView in model mode, bio, mega passive,
+## signature ult, «Где найти» (star summon, normal summon, campaign chapter boss, owned count),
+## and the practice battle action.
 
 signal closed
-signal recipe_pressed(sup_key: String)
 signal practice_pressed(sup_key: String)
 signal mode_toggle_requested(art_mode: bool)
 
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
-const ROMAN: Array[String] = ["0", "I", "II", "III", "IV"]
 const MAX_CARD_W_NORMAL: float = 960.0
 const MAX_CARD_W_COMPACT: float = 820.0
 const SHOWCASE_NORMAL: float = 312.0
@@ -20,16 +19,14 @@ var _sup_key: String = ""
 var _art_mode: bool = true
 var _compact: bool = false
 var _owned: bool = false
+var _owned_count: int = 0
 var _holo_mat: ShaderMaterial = null
-var _ult_base_col: Color = Color("#f472b6")
 var _has_ult: bool = false
 var _creature_view: CreatureView = null
 var _art_card: ArtCard
 var _has_art: bool = false
 var _shown_model_key: String = ""
 var _status_chip: IconChip = null
-var _tier_panels: Array[PanelContainer] = []
-var _tier_labels: Array[Label] = []
 var _safe_pad: MarginContainer = null
 
 @onready var _center: CenterContainer = $Center
@@ -85,22 +82,36 @@ var _safe_pad: MarginContainer = null
 @onready var _muts_flow: HFlowContainer = (
 	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/MutsFlow
 )
-@onready var _recipe_icon: TextureRect = (
-	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/RecipeTitleRow/RecipeIcon
+@onready var _where_panel: PanelContainer = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel
 )
-@onready var _recipe_formula_lbl: Label = (
-	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/RecipeFormulaLabel
+@onready var _where_icon: TextureRect = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/WhereTitleRow/WhereIcon
 )
-@onready var _el_chips_flow: HFlowContainer = (
-	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/ElChipsFlow
+@onready var _star_icon: TextureRect = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/StarSummonRow/Icon
 )
-@onready var _tier_track: HBoxContainer = (
-	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/TierTrack
+@onready var _star_lbl: Label = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/StarSummonRow/Label
 )
-@onready var _progress_hint_lbl: Label = (
-	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/ProgressHintLabel
+@onready var _norm_icon: TextureRect = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/NormalSummonRow/Icon
 )
-@onready var _recipe_btn: Button = $Center/Card/VBox/ActionsRow/RecipeBtn
+@onready var _norm_lbl: Label = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/NormalSummonRow/Label
+)
+@onready var _boss_row: HBoxContainer = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/BossRow
+)
+@onready var _boss_icon: TextureRect = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/BossRow/Icon
+)
+@onready var _boss_lbl: Label = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/BossRow/Label
+)
+@onready var _owned_status_lbl: Label = (
+	$Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/OwnedStatusLabel
+)
 @onready var _practice_btn: Button = $Center/Card/VBox/ActionsRow/PracticeBtn
 
 
@@ -110,31 +121,28 @@ func _ready() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_mount_safe_area()
 	_art_card = ArtCard.replace_slot(_holder.get_node("ArtRect") as TextureRect)
-	# Keep the model toggle off the printed elements, crown and name.
 	var header: Node = _close_btn.get_parent()
 	_mode_btn.reparent(header, false)
 	header.move_child(_mode_btn, _close_btn.get_index())
 	_mode_pad.hide()
 	_mega_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	_ult_panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	var rec_panel: Control = _recipe_formula_lbl.get_parent().get_parent() as Control
-	if is_instance_valid(rec_panel):
-		rec_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	_where_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	_sync_theme()
 	_close_btn.icon = UltButton.sized_icon(UiIcons.get_icon("close"), 22)
 	_mega_icon.texture = UiIcons.get_icon("crown")
 	_weak_icon.texture = UiIcons.get_icon("warning")
 	_ult_icon.texture = UiIcons.get_icon("ult")
-	_recipe_icon.texture = UiIcons.get_icon("recipe")
-	_recipe_btn.icon = UltButton.sized_icon(UiIcons.get_icon("recipe"), 22)
+	_where_icon.texture = UiIcons.get_icon("info")
+	_star_icon.texture = UiIcons.get_icon("star_scroll")
+	_norm_icon.texture = UiIcons.get_icon("scroll")
+	_boss_icon.texture = UiIcons.get_icon("swords")
 	_practice_btn.icon = UltButton.sized_icon(UiIcons.get_icon("swords"), 22)
 	_stars.set_star_size(18)
 	_stars.set_rarity(5)
-	_build_tier_track()
 
 	_close_btn.pressed.connect(close)
 	_mode_btn.pressed.connect(_on_mode_btn_pressed)
-	_recipe_btn.pressed.connect(_on_recipe_pressed)
 	_practice_btn.pressed.connect(_on_practice_pressed)
 	if not resized.is_connected(_update_layout_bounds):
 		resized.connect(_update_layout_bounds)
@@ -218,8 +226,8 @@ func refresh() -> void:
 		return
 	_sync_theme()
 	var demo: Dictionary = GameData.make_supreme_demo(_sup_key)
-	var prog: Dictionary = GameData.legend_progress(_sup_key)
-	_owned = bool(prog.get("owned", false))
+	_owned_count = LegendCard.owned_count_of(_sup_key)
+	_owned = _owned_count > 0
 
 	_bind_header(demo)
 	_bind_showcase(demo)
@@ -227,7 +235,7 @@ func refresh() -> void:
 	_bind_bio_and_mega(demo)
 	_bind_ult()
 	_bind_mutations(demo)
-	_bind_recipe_progress(demo, prog)
+	_bind_where_to_find()
 	_bind_actions()
 	_apply_showcase_mode()
 
@@ -244,17 +252,18 @@ func _bind_header(demo: Dictionary) -> void:
 		_status_chip.set_icon_size(18)
 		_status_chip_host.add_child(_status_chip)
 	if _owned:
+		var lbl: String = (
+			"Есть: %d" % _owned_count if _compact else "Есть в Супердоме: %d" % _owned_count
+		)
 		_status_chip.setup(
-			UiIcons.get_icon("crown"),
-			"Есть" if _compact else "В коллекции",
-			"Эта Высшая легенда уже в твоём Супердоме",
-			&"RarityPlateR5"
+			UiIcons.get_icon("crown"), lbl,
+			"Эта Высшая легенда уже в твоём Супердоме", &"RarityPlateR5"
 		)
 	else:
 		_status_chip.setup(
 			UiIcons.get_icon("lock"),
 			"Закрыта" if _compact else "Не получена",
-			"Выведи эту легенду в Лаборатории",
+			"Можно получить в Призыве",
 			&"ChipPanel"
 		)
 
@@ -334,10 +343,8 @@ func _bind_ult() -> void:
 	_has_ult = not ult_cfg.is_empty()
 	_ult_panel.visible = _has_ult
 	if _has_ult:
-		_ult_base_col = Color(str(ult_cfg.get("col", "#f472b6")))
 		_ult_name_lbl.text = "Ульта: %s" % str(ult_cfg["n"])
 		_ult_desc_lbl.text = str(ult_cfg["d"])
-		_apply_ult_color()
 
 
 func _bind_mutations(demo: Dictionary) -> void:
@@ -362,127 +369,27 @@ func _bind_mutations(demo: Dictionary) -> void:
 		_muts_flow.add_child(chip)
 
 
-func _build_tier_track() -> void:
-	for i in range(ROMAN.size()):
-		var cell := PanelContainer.new()
-		cell.name = "Tier%d" % i
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.mouse_filter = Control.MOUSE_FILTER_PASS
-		cell.theme_type_variation = &"InnerPanel"
-		var lbl := Label.new()
-		lbl.name = "Label"
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.theme_type_variation = &"DimLabel"
-		lbl.text = ROMAN[i]
-		cell.add_child(lbl)
-		_tier_track.add_child(cell)
-		_tier_panels.append(cell)
-		_tier_labels.append(lbl)
+func _bind_where_to_find() -> void:
+	var star_pct: String = SummonRatesDialog.format_pct(float(SummonRules.RATES["star"][4]))
+	var norm_pct: String = SummonRatesDialog.format_pct(float(SummonRules.RATES["normal"][4]))
+	_star_lbl.text = "Звёздный призыв — %s" % star_pct
+	_norm_lbl.text = "Обычный призыв — %s" % norm_pct
 
-
-func _bind_recipe_progress(demo: Dictionary, prog: Dictionary) -> void:
-	_recipe_formula_lbl.text = str(demo.get("recipe", ""))
-
-	for c in _el_chips_flow.get_children():
-		_el_chips_flow.remove_child(c)
-		c.queue_free()
-	var e_lo: int = int(prog.get("e_lo", 0))
-	var e_hi: int = int(prog.get("e_hi", 0))
-	var has_lo: bool = bool(prog.get("has_lo", false))
-	var has_hi: bool = bool(prog.get("has_hi", false))
-	_add_element_readiness_chip(e_lo, has_lo)
-	_add_element_readiness_chip(e_hi, has_hi)
-
-	var best_tier: int = int(prog.get("best_tier", -1))
-	var need_tier: int = int(prog.get("need_tier", 4))
-	for i in range(_tier_panels.size()):
-		var panel: PanelContainer = _tier_panels[i]
-		var lbl: Label = _tier_labels[i]
-		var reached: bool = _owned or i <= best_tier
-		if reached:
-			panel.theme_type_variation = (
-				&"RarityPlateR5" if (_owned and i == need_tier) else &"TurnPlayerChip"
-			)
-			lbl.theme_type_variation = &"ChipLabel"
-			panel.tooltip_text = "Ступень %s — есть" % ROMAN[i]
-		elif i == best_tier + 1 and has_lo and has_hi:
-			panel.theme_type_variation = &"ChipPanel"
-			lbl.theme_type_variation = &"ChipLabel"
-			panel.tooltip_text = "Следующая цель: ступень %s" % ROMAN[i]
-		else:
-			panel.theme_type_variation = &"InnerPanel"
-			lbl.theme_type_variation = &"DimLabel"
-			panel.tooltip_text = "Ступень %s — пока нет" % ROMAN[i]
+	var ch: int = LegendCard.boss_chapter_of(_sup_key)
+	_boss_row.visible = ch > 0
+	if ch > 0:
+		_boss_lbl.text = "Босс главы %d Похода · %s" % [ch, CampaignRules.chapter_name(ch)]
 
 	if _owned:
-		_progress_hint_lbl.theme_type_variation = &"SuccessLabel"
-		_progress_hint_lbl.text = "Эта Высшая легенда уже есть в твоей коллекции."
-	elif best_tier >= need_tier:
-		_progress_hint_lbl.theme_type_variation = &"SuccessLabel"
-		_progress_hint_lbl.text = (
-			"Есть гибрид IV ступени! Скрещивай с мутагеном для шанса на Высшую легенду."
-		)
-	elif best_tier >= 0:
-		var t_idx: int = clampi(best_tier, 0, ROMAN.size() - 1)
-		_progress_hint_lbl.theme_type_variation = &"ChipLabel"
-		_progress_hint_lbl.text = (
-			"Лучший гибрид нужных стихий: %s ступень из IV." % ROMAN[t_idx]
-		)
-	elif has_lo and has_hi:
-		_progress_hint_lbl.theme_type_variation = &"ChipLabel"
-		_progress_hint_lbl.text = (
-			"Обе стихии есть — подставь рецепт и выведи первый гибрид в Лаборатории."
-		)
+		_owned_status_lbl.theme_type_variation = &"SuccessLabel"
+		_owned_status_lbl.text = "Есть в Супердоме: %d" % _owned_count
 	else:
-		var n_lo: String = str(GameData.ELEMENTS[e_lo]["n"])
-		var n_hi: String = str(GameData.ELEMENTS[e_hi]["n"])
-		_progress_hint_lbl.theme_type_variation = &"WarningLabel"
-		_progress_hint_lbl.text = (
-			"Нужны питомцы со стихиями «%s» и «%s», чтобы подставить рецепт." % [n_lo, n_hi]
-		)
-
-
-func _add_element_readiness_chip(el_idx: int, has_el: bool) -> void:
-	if el_idx < 0 or el_idx >= GameData.ELEMENTS.size():
-		return
-	var ename: String = str(GameData.ELEMENTS[el_idx]["n"])
-	var chip: IconChip = ICON_CHIP_SCENE.instantiate() as IconChip
-	chip.set_icon_size(18)
-	chip.set_clickable(true)
-	var status: String = "есть" if has_el else "нет"
-	var tip: String = (
-		"Стихия «%s» есть у питомца в Супердоме" % ename if has_el
-		else "В Супердоме пока нет питомца со стихией «%s»" % ename
-	)
-	chip.setup(
-		UiIcons.element(el_idx),
-		"%s: %s" % [ename, status],
-		tip,
-		&"TurnPlayerChip" if has_el else &"ChipPanel"
-	)
-	_el_chips_flow.add_child(chip)
+		_owned_status_lbl.theme_type_variation = &"DimLabel"
+		_owned_status_lbl.text = "Пока нет в Супердоме"
 
 
 func _bind_actions() -> void:
-	var parents: Array = GameData.recipe_parents(_sup_key)
-	var can_apply: bool = parents.size() >= 2
-	_recipe_btn.disabled = not can_apply
-	_recipe_btn.tooltip_text = (
-		"Выбрать лучшую пару родителей и перейти в Лабораторию" if can_apply
-		else "Недостаточно питомцев с нужными стихиями для этого рецепта"
-	)
-	_practice_btn.tooltip_text = "Сыграть тренировочный бой за эту легенду (без наград и опыта)"
-
-
-func _apply_ult_color() -> void:
-	if not _has_ult or not is_instance_valid(_ult_name_lbl):
-		return
-	var col: Color = (
-		_ult_base_col.lightened(0.32) if GameData.night_mode
-		else _ult_base_col.darkened(0.32)
-	)
-	_ult_name_lbl.add_theme_color_override("font_color", col)
+	_practice_btn.tooltip_text = "Сыграть тренировочный бой за эту легенду (без наград)"
 
 
 func _sync_theme() -> void:
@@ -491,7 +398,6 @@ func _sync_theme() -> void:
 
 func _on_night_mode_changed(_is_night: bool) -> void:
 	_sync_theme()
-	_apply_ult_color()
 
 
 func _apply_compact() -> void:
@@ -501,7 +407,6 @@ func _apply_compact() -> void:
 	_close_btn.custom_minimum_size = Vector2(btn_h, btn_h)
 	_mode_btn.custom_minimum_size = Vector2(btn_h, btn_h)
 	_art_card.set_compact(_compact)
-	_recipe_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_practice_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_practice_btn.text = (
 		"Тренировочный бой" if _compact else "Тренировочный бой (без наград)"
@@ -571,22 +476,13 @@ func _update_layout_bounds() -> void:
 
 
 func _on_mode_btn_pressed() -> void:
-	var next_art: bool = not _art_mode
-	set_art_mode(next_art)
-	mode_toggle_requested.emit(next_art)
-
-
-func _on_recipe_pressed() -> void:
-	if _sup_key == "":
-		return
-	var k: String = _sup_key
-	close()
-	recipe_pressed.emit(k)
+	set_art_mode(not _art_mode)
+	mode_toggle_requested.emit(_art_mode)
 
 
 func _on_practice_pressed() -> void:
 	if _sup_key == "":
 		return
-	var k: String = _sup_key
+	var key: String = _sup_key
 	close()
-	practice_pressed.emit(k)
+	practice_pressed.emit(key)

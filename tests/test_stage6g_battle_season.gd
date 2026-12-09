@@ -37,6 +37,7 @@ func _arena(use_3d: bool = false, compact: bool = false) -> BattleArena:
 
 
 func _duel(arena: BattleArena, practice: bool = false) -> void:
+	GameData.afk.auto_battle = false
 	var hero: Dictionary = with_passives(founder(4))
 	var foe: Dictionary = with_passives(founder(1))
 	arena.start_battle([hero], [foe], practice)
@@ -268,10 +269,10 @@ func test_season_sky_yard_banner_refresh_and_compact_fold() -> void:
 				)
 				if month != 6:
 					ok(banner.size.y <= 48.0, "compact season stays slim (%.1f)" % banner.size.y)
-				var btn: Button = lab._breed_btn
+				var btn: Control = lab._btn_x10
 				ok(btn.get_global_rect().end.y <= main.nav_bar.global_position.y + 1.0,
-					"season does not push breeding below the phone fold")
-				ok(btn.size.y >= 56.0, "breeding touch target preserved")
+					"season does not push summon below the phone fold")
+				ok(btn.size.y >= 56.0, "summon touch target preserved")
 	main.queue_free()
 	await _frames()
 	Season.month_override = old_month

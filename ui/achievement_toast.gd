@@ -19,11 +19,12 @@ var _tween: Tween
 @onready var _icon: TextureRect = $Plaque/Row/Icon
 @onready var _title: Label = $Plaque/Row/Text/Title
 @onready var _name: Label = $Plaque/Row/Text/Name
-@onready var _reward: Label = $Plaque/Row/Text/Reward
+@onready var _reward: CurrencyRow = $Plaque/Row/Text/Reward
 
 
 func _ready() -> void:
 	_card.hide()
+	_reward.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_card.gui_input.connect(_on_tap)
 	resized.connect(_fit)
 	_card.resized.connect(_place)
@@ -78,19 +79,25 @@ func set_top_edge(edge: float) -> void:
 func set_compact(on: bool) -> void:
 	_compact = on
 	_icon.custom_minimum_size = Vector2(40, 40) if on else Vector2(48, 48)
+	_reward.set_icon_px(18.0 if on else 20.0)
+	_reward.set_short(on or Platform.is_phone())
 	_fit()
 
 
 func _flush() -> void:
 	_flush_pending = false
 	if _pending.size() >= 3:
-		var total: int = 0
-		for id in _pending:
-			total += int(Achievements.by_id(id).get("custard", 0))
-		_queue.append({"count": _pending.size(), "custard": total, "icon": "trophy"})
+		var total: Dictionary = {}
+		for id: String in _pending:
+			var resolved: Dictionary = GameData.resolve_reward(Achievements.reward(id))
+			for cur_id: String in resolved:
+				total[cur_id] = int(total.get(cur_id, 0)) + int(resolved[cur_id])
+		_queue.append({"count": _pending.size(), "reward": total, "icon": "trophy"})
 	else:
-		for id in _pending:
-			_queue.append(Achievements.by_id(id).duplicate())
+		for id: String in _pending:
+			var item: Dictionary = Achievements.by_id(id).duplicate()
+			item["reward"] = GameData.resolve_reward(Achievements.reward(id))
+			_queue.append(item)
 	_pending.clear()
 	if _current.is_empty():
 		_next()
@@ -104,7 +111,9 @@ func _next() -> void:
 	_title.text = "Новые достижения: %d" % count if count >= 3 else "Достижение!"
 	_name.text = str(_current.get("n", ""))
 	_name.visible = count < 3
-	_reward.text = "+%d пузи-крема" % int(_current.get("custard", 0))
+	var rew: Dictionary = _current.get("reward", {}) as Dictionary
+	_reward.set_reward(rew)
+	_reward.visible = not _reward.is_empty()
 	_icon.texture = UiIcons.get_icon(str(_current.get("icon", "trophy")))
 	_card.show()
 	_reveal = 0.0

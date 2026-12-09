@@ -32,7 +32,6 @@ static func seed_fixture() -> void:
 	GameData.roster.append(legend)
 	GameData.next_uid = 627
 	GameData.team.assign([621, 623, 626])
-	GameData.lab_pair.assign([621, 622])
 	GameData.roster_changed.emit()
 	GameData.team_changed.emit()
 
@@ -56,7 +55,7 @@ func test_heart_resorts_without_changing_selection() -> void:
 	ok(hero._release_btn.disabled, "release disabled")
 	eq(hero._release_btn.text, "Отпустить (в избранном)", "favorite reason takes precedence")
 	eq(hero._release_btn.tooltip_text, "Сними сердечко, чтобы отпустить", "release help")
-	eq(GameData.release(uid), 0, "release refused")
+	ok(GameData.release(uid).is_empty(), "release refused")
 	hero._favorite_btn.button_pressed = false
 	await _frames()
 	eq(hero._favorite_btn.icon, UiIcons.get_icon("heart_outline"), "outline restored")

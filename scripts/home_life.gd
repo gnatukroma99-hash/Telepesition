@@ -11,13 +11,10 @@ const PHASES: Array[String] = ["day", "evening", "night"]
 ## Yard: how much more often creatures fall asleep in each phase (night: much more).
 const SLEEP_WEIGHT: Dictionary = {"day": 1.0, "evening": 2.0, "night": 4.0}
 ## Away time: under 10 minutes gives nothing, more than 8 hours is not counted.
+## Being away at least this long counts as a return (the shell then shows the idle chest).
 const OFFLINE_MIN_SEC: int = 600
-const OFFLINE_CAP_SEC: int = 8 * 3600
-## Custard per hour away = base + per level * average team level (8 h ~ one won battle).
-const OFFLINE_BASE_PER_HOUR: float = 4.0
-const OFFLINE_PER_LEVEL: float = 0.5
-## First petting of a creature per day: this share of its current level's XP (xp_to_next), at least
-## PET_XP_MIN; nothing at the max level (GameData.add_xp ignores it there).
+## First petting of a creature per day: this share of the exp its next level costs
+## (AfkRules.exp_cost), at least PET_XP_MIN; it goes to the wallet.
 const PET_XP_SHARE: float = 0.05
 const PET_XP_MIN: int = 3
 
@@ -42,16 +39,7 @@ static func is_dark(phase: String) -> bool:
 	return phase != "day"
 
 
-## Custard gathered over `elapsed_sec` away with this average team level.
-static func offline_custard(elapsed_sec: int, team_avg_lvl: float) -> int:
-	if elapsed_sec < OFFLINE_MIN_SEC:
-		return 0
-	var sec: int = mini(elapsed_sec, OFFLINE_CAP_SEC)
-	var per_hour: float = OFFLINE_BASE_PER_HOUR + OFFLINE_PER_LEVEL * maxf(team_avg_lvl, 1.0)
-	return int(floor(per_hour * float(sec) / 3600.0))
-
-
-## XP for the first petting of the day, from GameData.xp_to_next(level) of the creature.
+## Exp for the first petting of the day, from the exp cost of the creature's next level.
 static func pet_xp(level_xp: int) -> int:
 	return maxi(PET_XP_MIN, int(round(float(maxi(level_xp, 0)) * PET_XP_SHARE)))
 

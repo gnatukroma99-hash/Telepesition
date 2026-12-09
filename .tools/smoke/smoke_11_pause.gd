@@ -8,14 +8,17 @@ var main
 func _ready() -> void:
 	Settings.set_graphics_3d(true)
 	var saved_spd: int = Settings.battle_speed
+	var saved_auto: bool = GameData.afk.auto_battle
 	Settings.set_battle_speed(1)
+	GameData.afk.auto_battle = false
 	main = await spawn_main()
 	await _test_normal_battle_pause()
 	await _test_speed2x_pause()
 	await _test_ult_cutscene_pause()
 	await _test_notification_pause()
 	await _test_arena_back_steps()
-	await _test_trials_safe_area()
+	await _test_chest_safe_area()
+	GameData.afk.auto_battle = saved_auto
 	Settings.set_battle_speed(saved_spd)
 	finish()
 
@@ -72,7 +75,7 @@ func _open_normal_battle() -> BattleArena:
 	main._show_tab("arena")
 	await frames(3)
 	var scr: ScreenBase = _arena_screen()
-	scr.call("start_normal_battle")
+	scr.call("start_campaign_battle")
 	await frames(4)
 	return main.arena as BattleArena
 
@@ -233,21 +236,21 @@ func _test_arena_back_steps() -> void:
 	main._show_tab("arena")
 	await frames(3)
 	var scr: ScreenBase = _arena_screen()
-	var trials: TrialsPanel = scr.get("trials_panel") as TrialsPanel
+	var chest_dlg: ChestDialog = scr.get("chest_dialog") as ChestDialog
 	var surr: ConfirmationDialog = scr.get("surrender_dialog") as ConfirmationDialog
-	var prep: Control = scr.get("prep") as Control
+	var cmap: Control = scr.get("campaign_map") as Control
 
-	# 1) Trials open -> back closes trials only (stays on Arena prep).
-	scr.call("open_trials")
+	# 1) Chest dialog open -> back closes chest only (stays on Поход map).
+	scr.call("open_chest")
 	await frames(2)
-	check(trials.visible, "back: trials opened")
-	check(main._handle_back(), "back: consumed by trials")
+	check(chest_dlg.visible, "back: chest dialog opened")
+	check(main._handle_back(), "back: consumed by chest dialog")
 	await frames(1)
-	check(not trials.visible and main.current_tab == "arena" and prep.visible,
-		"back: trials closed, still on Arena prep")
+	check(not chest_dlg.visible and main.current_tab == "arena" and cmap.visible,
+		"back: chest dialog closed, still on Поход map")
 
 	# 2) Battle running -> back opens surrender -> back closes surrender (keep fighting).
-	scr.call("start_normal_battle")
+	scr.call("start_campaign_battle")
 	await frames(4)
 	var arena: BattleArena = main.arena as BattleArena
 	check(arena != null and arena.is_active(), "back: battle active")
@@ -258,7 +261,7 @@ func _test_arena_back_steps() -> void:
 	await frames(1)
 	check(not surr.visible and arena.is_active(), "back: surrender closed, keep fighting")
 
-	# 3) Battle finishes -> result visible -> back = main continue action (returns to prep).
+	# 3) Battle finishes -> result visible -> back returns to map.
 	var res: Dictionary = await autoplay(arena)
 	check(not bool(res.get("timed_out", true)), "back: battle finished for result check")
 	await frames(3)
@@ -267,11 +270,11 @@ func _test_arena_back_steps() -> void:
 	check(main._handle_back(), "back: consumed by battle result")
 	await frames(2)
 	check(
-		not is_instance_valid(scr.get("result_panel")) and prep.visible and main.current_tab == "arena",
-		"back: result closed to Arena prep (never two levels)"
+		not is_instance_valid(scr.get("result_panel")) and cmap.visible and main.current_tab == "arena",
+		"back: result closed to Поход map (never two levels)"
 	)
 
-	# 4) Practice result -> back closes to normal prep (never restarts practice).
+	# 4) Practice result -> back closes to Поход map (never restarts practice).
 	var saved_spd: int = Settings.battle_speed
 	Settings.set_battle_speed(2)
 	main._start_practice("8_9_4")
@@ -292,47 +295,45 @@ func _test_arena_back_steps() -> void:
 		await frames(2)
 		check(
 			not is_instance_valid(scr.get("result_panel"))
-			and prep.visible
+			and cmap.visible
 			and main.arena == null
-			and main.current_tab == "arena"
-			and int(scr.get("selected_trial_idx")) == -1,
-			"back: practice result -> Arena prep with no battle running"
+			and main.current_tab == "arena",
+			"back: practice result -> Поход map with no battle running"
 		)
 
-	# 5) Lost trial result -> back closes to prep with that trial selected, no battle running.
-	scr.call("start_trial", 0)
+	# 5) Lost campaign battle result -> back closes to Поход map, no battle running.
+	scr.call("start_campaign_battle")
 	await frames(4)
-	var tr_arena: BattleArena = main.arena as BattleArena
-	check(tr_arena != null and tr_arena.is_active(), "back: trial 0 active")
-	if tr_arena != null:
-		for pf_v in tr_arena.pl_team:
+	var lost_arena: BattleArena = main.arena as BattleArena
+	check(lost_arena != null and lost_arena.is_active(), "back: campaign battle active")
+	if lost_arena != null:
+		for pf_v in lost_arena.pl_team:
 			var pf: Dictionary = pf_v
 			pf["hp"] = 1
-		var tr_ok: bool = await _autoplay_skip_cutscenes(tr_arena)
-		check(tr_ok and not bool(scr.get("last_won")), "back: trial 0 lost cleanly")
+		var lost_ok: bool = await _autoplay_skip_cutscenes(lost_arena)
+		check(lost_ok and not bool(scr.get("last_won")), "back: campaign battle lost cleanly")
 		await frames(3)
-		var tr_res: Control = scr.get("result_panel") as Control
-		check(is_instance_valid(tr_res) and tr_res.visible, "back: lost trial result visible")
-		check(main._handle_back(), "back: consumed by lost trial result")
+		var lost_res: Control = scr.get("result_panel") as Control
+		check(is_instance_valid(lost_res) and lost_res.visible, "back: lost result visible")
+		check(main._handle_back(), "back: consumed by lost result")
 		await frames(2)
 		check(
 			not is_instance_valid(scr.get("result_panel"))
-			and prep.visible
+			and cmap.visible
 			and main.arena == null
-			and main.current_tab == "arena"
-			and int(scr.get("selected_trial_idx")) == 0,
-			"back: lost trial result -> prep with trial 0 selected and no battle running"
+			and main.current_tab == "arena",
+			"back: lost result -> Поход map with no battle running"
 		)
 	Settings.set_battle_speed(saved_spd)
 
-	# 6) Prep -> back returns false from Arena so main goes to previous tab (lab).
+	# 6) Map -> back returns false from Arena so main goes to previous tab (lab).
 	main._show_tab("lab")
 	await frames(2)
 	main._show_tab("arena")
 	await frames(2)
-	check(main._handle_back(), "back: main popped tab history from Arena prep")
+	check(main._handle_back(), "back: main popped tab history from Поход map")
 	await frames(2)
-	check(main.current_tab == "lab", "back: Arena prep returned to previous tab lab (got %s)" % main.current_tab)
+	check(main.current_tab == "lab", "back: Поход map returned to previous tab lab (got %s)" % main.current_tab)
 
 
 func _autoplay_skip_cutscenes(arena: BattleArena, timeout_s: float = 40.0) -> bool:
@@ -348,24 +349,24 @@ func _autoplay_skip_cutscenes(arena: BattleArena, timeout_s: float = 40.0) -> bo
 	return is_instance_valid(arena) and arena.over
 
 
-func _test_trials_safe_area() -> void:
+func _test_chest_safe_area() -> void:
 	main._show_tab("arena")
 	await frames(2)
 	var prev_m: Vector4i = UiWindow.safe_margins
 	UiWindow.safe_margins = Vector4i(96, 0, 96, 0)
 	UiWindow.safe_margins_changed.emit(UiWindow.safe_margins)
 	var scr: ScreenBase = _arena_screen()
-	scr.call("open_trials")
+	scr.call("open_chest")
 	await frames(3)
-	var trials: TrialsPanel = scr.get("trials_panel") as TrialsPanel
-	var card: Control = trials.get("_card") as Control
+	var dlg: ChestDialog = scr.get("chest_dialog") as ChestDialog
+	var card: Control = dlg.get("_card") as Control
 	var vp_sz: Vector2 = get_viewport().get_visible_rect().size
 	var r: Rect2 = card.get_global_rect()
 	check(
 		r.position.x >= 95.0 and r.end.x <= vp_sz.x - 95.0,
-		"safe area: TrialsPanel card inside 96px margins (card=%s, vp=%s)" % [r, vp_sz]
+		"safe area: ChestDialog card inside 96px margins (card=%s, vp=%s)" % [r, vp_sz]
 	)
-	trials.close_panel()
+	dlg.handle_back()
 	UiWindow.safe_margins = prev_m
 	UiWindow.safe_margins_changed.emit(prev_m)
 	await frames(2)

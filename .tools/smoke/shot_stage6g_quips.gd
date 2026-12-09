@@ -8,6 +8,7 @@ func _ready() -> void:
 		if arg.begins_with("--shots="):
 			_out_dir = arg.substr(8)
 	GameData.new_game()
+	GameData.afk.auto_battle = false
 	GameData.skip_tutorial()
 	GameData.claim_daily_gift()
 	Settings.set_fullscreen(false)

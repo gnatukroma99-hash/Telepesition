@@ -116,7 +116,7 @@ func script_const(obj: Object, name: String, fallback: Variant = null) -> Varian
 
 
 func read_save() -> Dictionary:
-	if not FileAccess.file_exists("user://tubbytopia_save.json"):
+	if not FileAccess.file_exists(GameData.save_path):
 		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://tubbytopia_save.json"))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(GameData.save_path))
 	return parsed if parsed is Dictionary else {}

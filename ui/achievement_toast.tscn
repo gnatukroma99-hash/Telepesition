@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/achievement_toast.gd" id="1"]
+[ext_resource type="Script" path="res://ui/currency_row.gd" id="2"]
 
 [node name="AchievementToast" type="Control"]
 anchors_preset = 15
@@ -47,7 +48,7 @@ mouse_filter = 2
 theme_type_variation = &"SubtitleLabel"
 autowrap_mode = 3
 
-[node name="Reward" type="Label" parent="Plaque/Row/Text"]
+[node name="Reward" type="HBoxContainer" parent="Plaque/Row/Text"]
 layout_mode = 2
 mouse_filter = 2
-theme_type_variation = &"DimLabel"
+script = ExtResource("2")

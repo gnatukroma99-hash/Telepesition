@@ -8,42 +8,49 @@ script = ExtResource("1_top_bar")
 
 [node name="Row" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="TitleLabel" type="Label" parent="Row"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TitleLabel"
-text = "Телепузтопия"
+text = "Телепузтопия AFK"
 vertical_alignment = 1
+clip_text = true
 text_overrun_behavior = 3
 
-[node name="CustardChip" type="PanelContainer" parent="Row"]
+[node name="CurrenciesRow" type="HBoxContainer" parent="Row"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="CustardChip" type="PanelContainer" parent="Row/CurrenciesRow"]
 layout_mode = 2
 size_flags_vertical = 4
 tooltip_text = "Пузи-крем"
 theme_type_variation = &"ChipPanel"
 
-[node name="ChipRow" type="HBoxContainer" parent="Row/CustardChip"]
+[node name="ChipRow" type="HBoxContainer" parent="Row/CurrenciesRow/CustardChip"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 alignment = 1
 
-[node name="CustardIcon" type="TextureRect" parent="Row/CustardChip/ChipRow"]
-custom_minimum_size = Vector2(24, 24)
+[node name="CustardIcon" type="TextureRect" parent="Row/CurrenciesRow/CustardChip/ChipRow"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="CustardValue" type="Label" parent="Row/CustardChip/ChipRow"]
+[node name="CustardValue" type="Label" parent="Row/CurrenciesRow/CustardChip/ChipRow"]
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"GoldLabel"
-text = "600"
+text = "0"
 vertical_alignment = 1
 
 [node name="NightButton" type="Button" parent="Row"]

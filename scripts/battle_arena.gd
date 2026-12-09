@@ -8,6 +8,9 @@ signal wait_tick
 const DEFAULT_WIN_HEIGHT: float = 820.0
 const FAST_FORWARD_MULT: float = 2.5
 const MAX_SKILL_SLOTS: int = 4
+const AUTO_TURN_DELAY: float = 0.35
+const AUTO_OVERRIDE_DELAY: float = 0.06
+const SPEED_HINT_DURATION: float = 2.4
 
 var fx: FXManager
 var pl_team: Array = []
@@ -17,7 +20,7 @@ var ei: int = 0
 var busy: bool = false
 var over: bool = false
 var is_practice: bool = false
-var trial_index: int = -1
+var stage_index: int = -1
 var last_result: Dictionary = {}
 
 var stage_host: Control
@@ -29,6 +32,9 @@ var pl_plate: HpPlate
 var en_plate: HpPlate
 var battle_log: BattleLog
 var turn_indicator: TurnIndicator
+var hud_controls: Control
+var auto_btn: BattleHudBtn
+var speed_btn: BattleHudBtn
 var pl_hp_lbl: Label
 var en_hp_lbl: Label
 var pl_bar: ProgressBar
@@ -48,6 +54,11 @@ var _quips: BattleQuips = null
 var _platform_2d: Platform2D
 var _skill_buttons: Array[SkillButton] = []
 var _skip_lbl: Label
+var _speed_hint_lbl: Label
+var _speed_hint_rem: float = 0.0
+var _practice_auto: bool = false
+var _auto_timer: float = -1.0
+var _queued_override: int = -1
 var _is_3d: bool = true
 var _visuals_built: bool = false
 var _presenting: bool = false
@@ -84,26 +95,37 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _paused or not _wait_active:
+	if _speed_hint_rem > 0.0:
+		_speed_hint_rem -= minf(delta, 0.05)
+		if _speed_hint_rem <= 0.0 and is_instance_valid(_speed_hint_lbl):
+			_speed_hint_lbl.visible = false
+	if _paused:
 		return
-	if not _alive_in_tree():
-		_finish_wait()
-		return
-	if _wait_skippable_mode:
-		if _cutscene_skipped:
+	if _wait_active:
+		if not _alive_in_tree():
 			_finish_wait()
 			return
-		if _using_3d():
-			if stage_3d.cutscene_active():
-				_cutscene_seen_active = true
-			elif _cutscene_seen_active:
-				_cutscene_skipped = true
+		if _wait_skippable_mode:
+			if _cutscene_skipped:
 				_finish_wait()
 				return
-	var dt: float = minf(delta, 0.05 * maxf(1.0, Engine.time_scale))
-	_wait_rem -= dt
-	if _wait_rem <= 0.0:
-		_finish_wait()
+			if _using_3d():
+				if stage_3d.cutscene_active():
+					_cutscene_seen_active = true
+				elif _cutscene_seen_active:
+					_cutscene_skipped = true
+					_finish_wait()
+					return
+		var dt: float = minf(delta, 0.05 * maxf(1.0, Engine.time_scale))
+		_wait_rem -= dt
+		if _wait_rem <= 0.0:
+			_finish_wait()
+		return
+	if _auto_timer >= 0.0 and _can_auto_act():
+		_auto_timer -= minf(delta, 0.05)
+		if _auto_timer <= 0.0:
+			_auto_timer = -1.0
+			_run_auto_turn()
 
 
 func _notification(what: int) -> void:
@@ -186,6 +208,8 @@ func is_active() -> bool:
 func surrender() -> void:
 	var was_over: bool = over
 	_celebrating = false
+	_auto_timer = -1.0
+	_queued_override = -1
 	over = true
 	busy = false
 	last_result = {}
@@ -249,6 +273,8 @@ func abort_battle() -> void:
 	_end_battle_music()
 	_aborted = true
 	_celebrating = false
+	_auto_timer = -1.0
+	_queued_override = -1
 	_clear_fx_transient()
 	if _paused:
 		_paused = false
@@ -279,18 +305,62 @@ func fighter_stage_rect(side: String) -> Rect2:
 	return BattleHudLayout.fighter_2d_rect(rig.position, sc)
 
 
+func is_auto_enabled() -> bool:
+	return _practice_auto if is_practice else GameData.afk.auto_battle
+
+
+func toggle_auto() -> void:
+	if is_practice:
+		_practice_auto = not _practice_auto
+	else:
+		GameData.afk.auto_battle = not GameData.afk.auto_battle
+		GameData.save_game()
+	if not is_auto_enabled():
+		_auto_timer = -1.0
+		_queued_override = -1
+	else:
+		_schedule_auto_turn()
+	BattleArenaView.refresh_hud_controls(self)
+	_refresh_moves()
+
+
+func effective_battle_speed() -> int:
+	var spd: int = Settings.battle_speed
+	if spd >= 3 and not CampaignRules.speed_unlocked(3, GameData.campaign_cleared()):
+		return 2
+	return clampi(spd, 1, 3)
+
+
+func cycle_battle_speed() -> void:
+	var cur: int = effective_battle_speed()
+	var x3_open: bool = CampaignRules.speed_unlocked(3, GameData.campaign_cleared())
+	var nxt: int = 1
+	if cur == 1:
+		nxt = 2
+	elif cur == 2 and x3_open:
+		nxt = 3
+	elif cur == 2:
+		nxt = 1
+		_show_speed_lock_hint()
+	Settings.set_battle_speed(nxt)
+	BattleArenaView.refresh_hud_controls(self)
+
+
 func start_battle(
-	player_units: Array, enemy_units: Array, practice: bool = false, p_trial_index: int = -1
+	player_units: Array, enemy_units: Array, practice: bool = false, p_stage_index: int = -1
 ) -> void:
 	_rng.randomize()
 	_quips = BattleQuips.new()
 	_quips.begin(Time.get_ticks_usec())
 	if _presenter != null:
 		_presenter.prepare_quips()
-	trial_index = p_trial_index
+	stage_index = p_stage_index
 	last_result = {}
 	_aborted = false
 	_celebrating = false
+	_practice_auto = false
+	_auto_timer = -1.0
+	_queued_override = -1
 	pl_team.clear()
 	en_team.clear()
 	for u in player_units:
@@ -321,10 +391,16 @@ func start_battle(
 	BattleRules.apply_oath_locks(pl_team[pi], en_team[ei])
 	_sync_visuals_to_state()
 	_refresh_stage()
+	BattleArenaView.refresh_hud_controls(self)
 	_set_turn_state("player", true)
 	var pl_name: String = GameData.display_name(pl_team[pi]["p"])
-	_push_log("Бой начался! Вперёд, %s!" % pl_name, "normal", true)
+	var stage_tag: String = (
+		"Этап %s · " % CampaignRules.label(stage_index)
+		if (not practice and stage_index >= 0) else ""
+	)
+	_push_log("%sБой начался! Вперёд, %s!" % [stage_tag, pl_name], "normal", true)
 	_refresh_moves()
+	_schedule_auto_turn()
 	call_deferred("_layout_plates")
 
 
@@ -339,7 +415,9 @@ func _finish_wait() -> void:
 
 func _apply_battle_speed() -> void:
 	_speed_applied = true
-	Engine.time_scale = float(Settings.battle_speed) * (FAST_FORWARD_MULT if _fast_forward else 1.0)
+	Engine.time_scale = (
+		float(effective_battle_speed()) * (FAST_FORWARD_MULT if _fast_forward else 1.0)
+	)
 
 
 func _trigger_fast_forward() -> void:
@@ -389,8 +467,10 @@ func _on_stage_resized() -> void:
 func _on_settings_changed(key: String) -> void:
 	if key == "graphics_3d" and is_instance_valid(stage):
 		_rebuild_visuals(false)
-	elif key == "battle_speed" and busy and not over and not _in_cutscene and not _paused:
-		_apply_battle_speed()
+	elif key == "battle_speed":
+		BattleArenaView.refresh_hud_controls(self)
+		if busy and not over and not _in_cutscene and not _paused:
+			_apply_battle_speed()
 
 
 func _rebuild_visuals(force: bool) -> void:
@@ -581,14 +661,23 @@ func _wait_skippable(sec: float) -> bool:
 func _is_stage_tap(event: InputEvent) -> bool:
 	if not is_instance_valid(stage):
 		return false
-	var r: Rect2 = stage.get_global_rect()
+	var pressed: bool = false
+	var pos: Vector2 = Vector2.ZERO
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
-		return mb.pressed and r.has_point(mb.global_position)
-	if event is InputEventScreenTouch:
+		pressed = mb.pressed
+		pos = mb.global_position
+	elif event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
-		return st.pressed and r.has_point(st.position)
-	return false
+		pressed = st.pressed
+		pos = st.position
+	if not pressed or not stage.get_global_rect().has_point(pos):
+		return false
+	var on_hud: bool = (
+		is_instance_valid(hud_controls) and hud_controls.visible
+		and hud_controls.get_global_rect().has_point(pos)
+	)
+	return not on_hud
 
 
 func _on_stage_gui_input(event: InputEvent) -> void:
@@ -625,6 +714,10 @@ func _set_hud_cutscene_hidden(hidden: bool) -> void:
 		en_plate.visible = not hidden
 	if is_instance_valid(turn_indicator):
 		turn_indicator.visible = not hidden and not over and not pl_team.is_empty()
+	if is_instance_valid(hud_controls):
+		hud_controls.visible = not hidden and not over
+	if hidden and is_instance_valid(_speed_hint_lbl):
+		_speed_hint_lbl.visible = false
 
 
 func _begin_cutscene_state() -> void:
@@ -655,9 +748,67 @@ func _end_cutscene_state() -> void:
 			_skip_lbl.visible = false
 
 
-func _on_player_skill(idx: int) -> void:
-	if _paused or busy or over or _presenter == null:
+func _can_auto_act() -> bool:
+	return (
+		not _paused and not busy and not over and not _celebrating
+		and not _in_cutscene and not _aborted and is_auto_enabled()
+		and not pl_team.is_empty() and not en_team.is_empty()
+	)
+
+
+func _schedule_auto_turn() -> void:
+	if not _can_auto_act():
+		_auto_timer = -1.0
 		return
+	var pl: Dictionary = pl_team[pi]
+	if _queued_override >= 0 and not _is_valid_player_action(pl, _queued_override):
+		_queued_override = -1
+	if _queued_override >= 0:
+		_auto_timer = AUTO_OVERRIDE_DELAY
+	else:
+		_auto_timer = AUTO_TURN_DELAY / float(effective_battle_speed())
+
+
+func _run_auto_turn() -> void:
+	if not _can_auto_act():
+		return
+	var pl: Dictionary = pl_team[pi]
+	var en: Dictionary = en_team[ei]
+	var idx: int = -1
+	if _queued_override >= 0 and _is_valid_player_action(pl, _queued_override):
+		idx = _queued_override
+		_queued_override = -1
+	else:
+		_queued_override = -1
+		idx = BattleRules.choose_ai_skill(pl, en, _rng)
+	_on_player_skill(idx)
+
+
+func _is_valid_player_action(pl: Dictionary, idx: int) -> bool:
+	if idx == BattleRules.ULT_ACTION:
+		return BattleRules.ult_ready(pl)
+	var skills: Array = pl.get("skills", [])
+	return idx >= 0 and idx < skills.size() and int(pl.get("locked", -1)) != idx
+
+
+func _show_speed_lock_hint() -> void:
+	_speed_hint_rem = SPEED_HINT_DURATION
+	if is_instance_valid(_speed_hint_lbl):
+		_speed_hint_lbl.text = "×3 откроется после главы 2"
+		_speed_hint_lbl.visible = not _in_cutscene and not over
+
+
+func _on_player_skill(idx: int) -> void:
+	if _paused or over or _presenter == null or pl_team.is_empty() or en_team.is_empty():
+		return
+	if busy:
+		if is_auto_enabled() and not _in_cutscene and not _celebrating:
+			if _is_valid_player_action(pl_team[pi], idx):
+				_queued_override = idx
+				_refresh_moves()
+		return
+	_auto_timer = -1.0
+	_queued_override = -1
 	busy = true
 	_fast_forward = false
 	_apply_battle_speed()
@@ -707,11 +858,14 @@ func _on_player_skill(idx: int) -> void:
 	_set_turn_state("player", true)
 	_refresh_stage()
 	_refresh_moves()
+	_schedule_auto_turn()
 
 
 func _finish_battle(won: bool) -> void:
 	if _presenter != null:
 		_presenter.clear_quips()
+	_auto_timer = -1.0
+	_queued_override = -1
 	restore_battle_speed()
 	var winner_side: String = "pl" if won else "en"
 	var rw: int = 0
@@ -725,29 +879,28 @@ func _finish_battle(won: bool) -> void:
 		if won and _presenter != null:
 			_presenter.burst_2d_plain("pl", UiTokens.GOLD, 42, 320.0)
 	else:
-		var player_uids: Array = []
-		for f: Dictionary in pl_team:
-			if int(f["p"].get("uid", 0)) > 0:
-				player_uids.append(int(f["p"]["uid"]))
-		var en_lvls: Array = en_team.map(func(f: Dictionary) -> int: return int(f["p"].get("lvl", 1)))
 		var summary: Dictionary = _tally.summary(won, pl_team) if _tally != null else {}
-		last_result = GameData.apply_battle_result(won, player_uids, en_lvls, trial_index, summary)
-		rw = int(last_result.get("custard", 0))
-		var xp_g: int = int(last_result.get("xp", 0))
-		lu = last_result.get("level_ups", [])
-		var lvl_txt: String = "" if lu.is_empty() else " Повышение уровня!"
+		last_result = GameData.apply_stage_result(won, summary)
+		var reward_map: Dictionary = last_result.get("reward", {})
+		rw = int(reward_map.get("custard", 0))
+		var st_lbl: String = str(last_result.get("label", ""))
 		if won:
-			var fc: bool = bool(last_result.get("first_clear", false))
-			var hdr: String = "ПОБЕДА В ИСПЫТАНИИ!" if fc else "ПОБЕДА!"
-			_push_log("%s +%d пузи-крема · +%d опыта!%s" % [hdr, rw, xp_g, lvl_txt], "ult")
+			var hdr: String = (
+				"ПОБЕДА! Этап %s пройден!" % st_lbl if st_lbl != "" else "ПОБЕДА!"
+			)
+			_push_log(hdr, "ult")
 			if _presenter != null:
 				_presenter.burst_2d_plain("pl", UiTokens.GOLD, 42, 320.0)
 		else:
-			_push_log("Поражение… +%d пузи-крема · +%d опыта.%s" % [rw, xp_g, lvl_txt], "ko")
+			_push_log("Поражение… Улучши питомцев или поменяй команду.", "ko")
 	var celeb_t: float = _presenter.play_victory(winner_side, lu) if _presenter != null else 0.55
 	var wait_ok: bool = await _wait(celeb_t)
 	_celebrating = false
 	over = true
+	if is_instance_valid(hud_controls):
+		hud_controls.visible = false
+	if is_instance_valid(_speed_hint_lbl):
+		_speed_hint_lbl.visible = false
 	_clear_fx_transient()
 	_refresh_stage()
 	_refresh_moves()

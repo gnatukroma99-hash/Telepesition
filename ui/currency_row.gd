@@ -70,16 +70,25 @@ func is_empty() -> bool:
 ## «12 480», «1,2 млн» (short mode only shortens from 10 000).
 static func format_amount(v: int, short: bool = false) -> String:
 	var n: int = absi(v)
+	var sign: String = "-" if v < 0 else ""
 	if short and n >= 1_000_000:
-		return ("%.1f млн" % (float(n) / 1_000_000.0)).replace(".", ",")
+		return sign + _one_decimal(float(n) / 1_000_000.0) + " млн"
 	if short and n >= 10_000:
-		return ("%.1f тыс." % (float(n) / 1000.0)).replace(".", ",").replace(",0 ", " ")
+		return sign + _one_decimal(float(n) / 1000.0) + " тыс."
 	var s: String = str(n)
 	var out: String = ""
 	while s.length() > 3:
 		out = " " + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
-	return ("-" if v < 0 else "") + s + out
+	return sign + s + out
+
+
+## «14,5» or «14» (one decimal with a comma, a trailing zero dropped).
+static func _one_decimal(x: float) -> String:
+	var tenths: int = int(round(x * 10.0))
+	if tenths % 10 == 0:
+		return str(tenths / 10)
+	return "%d,%d" % [tenths / 10, tenths % 10]
 
 
 func _ensure_slots() -> void:

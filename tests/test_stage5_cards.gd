@@ -107,7 +107,7 @@ func test_grid_art_routes_input_through_button_and_keeps_baked_model() -> void:
 	var tile: LegendCard = LEGEND_SCENE.instantiate() as LegendCard
 	add_child(tile)
 	tile.set_compact(true)
-	tile.bind({"key": KEY, "art_mode": true, "progress": {"owned": true}})
+	tile.bind({"key": KEY, "art_mode": true, "owned_count": 1})
 	# Let UiFx finish deferred SceneTree registration before checking and freeing the tile.
 	await get_tree().process_frame
 	var card: ArtCard = tile.find_child("ArtCard", true, false) as ArtCard

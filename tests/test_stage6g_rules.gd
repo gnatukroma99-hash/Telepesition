@@ -77,7 +77,7 @@ func test_season_rates() -> void:
 		var pumpkin: int = 0
 		var ice: int = 0
 		for i in range(n):
-			if GameData._pick_variant(false) == Season.HALLOWEEN_VARIANT:
+			if GameData._pick_variant() == Season.HALLOWEEN_VARIANT:
 				hallo += 1
 			var mid: String = GameData._pick_mut_id(ids)
 			if mid == "pumpkin":
@@ -99,27 +99,30 @@ func test_season_rates() -> void:
 	near(float(dec[0]), float(off[0]), 0.03, "December keeps the colours")
 
 
-func test_season_preview_and_breed_agree() -> void:
-	var a: Dictionary = GameData.roster[0]
-	var b: Dictionary = GameData.roster[1]
-	Season.month_override = Season.NEUTRAL_MONTH
-	var jun: Dictionary = GameData.breed_preview(a, b, false)
+func test_season_summons_follow_the_colour_weights() -> void:
 	Season.month_override = 10
-	var oct: Dictionary = GameData.breed_preview(a, b, false)
-	var total: float = 0.0
-	for r in range(1, 6):
-		total += float(oct["rarity"][r])
-	near(total, 1.0, 0.001, "October preview sums to 1")
-	ok(float(oct["rarity"][4]) > float(jun["rarity"][4]) + 0.005,
-		"October preview shows more legendary hatches (Halloween colour)")
-	GameData.custard = 100000
+	GameData.grant({"scroll": 200})
 	var hallo: int = 0
-	var n: int = 120
-	for i in range(n):
-		var child: Dictionary = GameData.breed(a, b, false)
-		if int(child.get("v", 0)) == Season.HALLOWEEN_VARIANT:
-			hallo += 1
-	near(_share(hallo, n), 0.25, 0.1, "real October breeding follows the colour weights")
+	var n: int = 0
+	for _i in 20:
+		for p: Dictionary in GameData.summon("normal", 10):
+			n += 1
+			if int(p.get("v", 0)) == Season.HALLOWEEN_VARIANT:
+				hallo += 1
+	near(_share(hallo, n), 0.25, 0.1, "October summons follow the Halloween colour weights")
+	Season.month_override = Season.NEUTRAL_MONTH
+
+
+func test_season_campaign_enemies_unchanged() -> void:
+	for stage in [0, 47, 79]:
+		Season.month_override = Season.NEUTRAL_MONTH
+		var plain: Array = GameData.campaign_enemies(stage)
+		Season.month_override = 10
+		var hallo: Array = GameData.campaign_enemies(stage)
+		for i in plain.size():
+			for k in ["e1", "e2", "v", "rar", "genes", "muts"]:
+				eq(hallo[i][k], plain[i][k], "October Поход enemy %s (stage %d)" % [k, stage])
+	Season.month_override = Season.NEUTRAL_MONTH
 
 
 func test_season_wild_enemies_unchanged() -> void:
@@ -403,6 +406,7 @@ func test_tutorial_old_and_garbage_saves() -> void:
 func test_mirrored_2d_rigs_stay_upright() -> void:
 	var prev: bool = Settings.graphics_3d
 	Settings.graphics_3d = false
+	fill_roster()
 	var view := CreatureView.new()
 	view.size = Vector2(240.0, 240.0)
 	add_child(view)

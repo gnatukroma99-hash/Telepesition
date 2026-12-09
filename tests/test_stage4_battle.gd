@@ -185,6 +185,8 @@ func test_edge_reserves_smaller_than_active_and_platforms_consistent() -> void:
 
 func test_ko_enter_and_level_up_happy_on_screen() -> void:
 	Engine.time_scale = 1.0
+	var saved_auto: bool = GameData.afk.auto_battle
+	GameData.afk.auto_battle = false
 	var fx := FXManager.new()
 	add_child(fx)
 	var arena := BattleArena.new()
@@ -194,14 +196,11 @@ func test_ko_enter_and_level_up_happy_on_screen() -> void:
 	await get_tree().process_frame
 
 	var pl_units: Array = GameData.team_units()
-	var hero: Dictionary = pl_units[0]
-	var cur_lvl: int = int(hero["lvl"])
-	hero["xp"] = GameData.xp_to_next(cur_lvl) - 1
+	pl_units[0]["lvl"] = 20
 	var en_unit: Dictionary = founder(9)
-	en_unit["lvl"] = 12
-	arena.start_battle(pl_units, [en_unit], false, -1)
+	en_unit["lvl"] = 1
+	arena.start_battle(pl_units, [en_unit], false, 0)
 	arena.en_team[0]["hp"] = 1
-	arena.en_team[0]["sp"] = 1
 	arena.en_team[0]["skills"] = [skill("hoof")]
 	await get_tree().process_frame
 
@@ -224,14 +223,18 @@ func test_ko_enter_and_level_up_happy_on_screen() -> void:
 		if arena._celebrating and arena.visible and not arena.over:
 			saw_celeb_on_screen = true
 		await get_tree().process_frame
-	ok(saw_celeb_on_screen, "level-up celebration plays while arena/fighter is still on screen")
+	ok(saw_celeb_on_screen, "victory celebration plays while arena/fighter is still on screen")
 	ok(arena.over, "battle finished cleanly after celebration")
 	eq(int(done_info["count"]), 1, "battle_finished emitted once")
 	ok(bool(done_info["won"]), "player won the battle")
-	var lu: Array = arena.last_result.get("level_ups", [])
-	ok(not lu.is_empty(), "hero leveled up (level_ups=%d)" % lu.size())
+	ok(bool(arena.last_result.get("first_clear", false)), "campaign win records first_clear")
+	ok(
+		not (arena.last_result.get("reward", {}) as Dictionary).is_empty(),
+		"campaign win grants reward"
+	)
 	ok(is_equal_approx(Engine.time_scale, 1.0), "time_scale restored after celebration")
 
+	GameData.afk.auto_battle = saved_auto
 	arena.queue_free()
 	fx.queue_free()
 

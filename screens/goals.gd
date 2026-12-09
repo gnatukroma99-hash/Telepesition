@@ -36,7 +36,7 @@ func _ready() -> void:
 		badge.offset_right = -2
 		segment_badges.append(badge)
 	GameData.goals_changed.connect(request_refresh)
-	GameData.custard_changed.connect(_currency_changed)
+	GameData.currency_changed.connect(_currency_changed)
 	Settings.changed.connect(_settings_changed)
 	_apply_compact()
 
@@ -138,7 +138,8 @@ func _claim_quest(index: int, origin: Vector2) -> void:
 	if index < 0 or index >= quests.size() or not DailyQuests.can_claim(quests[index]):
 		request_refresh()
 		return
-	UiFx.reserve_custard_flight(int(quests[index].get("custard", 0)))
+	var expected: Dictionary = quests[index].get("reward", {}) as Dictionary
+	UiFx.reserve_custard_flight(int(expected.get("custard", 0)))
 	_finish_claim(GameData.claim_quest(index), origin)
 
 
@@ -154,7 +155,8 @@ func _claim_milestone(origin: Vector2) -> void:
 	if GameData.milestones_ready() <= 0:
 		request_refresh()
 		return
-	var reward: Dictionary = CollectionBook.milestone_reward(GameData.milestones_claimed() + 1)
+	var raw: Dictionary = CollectionBook.milestone_reward(GameData.milestones_claimed() + 1)
+	var reward: Dictionary = GameData.resolve_reward(raw)
 	UiFx.reserve_custard_flight(int(reward.get("custard", 0)))
 	_finish_claim(GameData.claim_milestone(), origin)
 
@@ -163,7 +165,7 @@ func _finish_claim(reward: Dictionary, origin: Vector2) -> void:
 	if reward.is_empty():
 		UiFx.cancel_reserved_custard_flight()
 	else:
-		UiFx.fly_custard(origin, int(reward.get("custard", 0)))
+		UiFx.fly_reward(origin, reward)
 	request_refresh()
 
 
@@ -172,6 +174,6 @@ func _settings_changed(key: String) -> void:
 		request_refresh()
 
 
-func _currency_changed(_value: int) -> void:
+func _currency_changed(_id: String, _value: int) -> void:
 	if segment == 2:
 		request_refresh()

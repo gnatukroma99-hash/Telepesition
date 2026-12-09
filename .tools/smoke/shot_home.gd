@@ -189,6 +189,7 @@ func _populate_fifty_pets() -> void:
 	GameData.roster.clear()
 	GameData.team.clear()
 	GameData.custard = 450
+	GameData.grant({"crystal": 300, "exp": 2000})
 
 	var uid_seq: int = 100
 	var leg: Dictionary = GameData.make_supreme_demo("0_8_4")
@@ -303,19 +304,20 @@ func _verify_partial_updates_and_features() -> void:
 	for c in cards:
 		card_ids.append(c.get_instance_id())
 
-	# 1) custard_changed partial update
-	GameData.custard = 10
+	# 1) currency_changed partial update (crystals pay for Mutate)
+	var prev_crys: int = GameData.currency("crystal")
+	GameData.spend({"crystal": prev_crys})
 	await frames(3)
 	var mut_btns: Array[Button] = find_buttons(_home, "Мутировать")
 	check(
 		not mut_btns.is_empty() and mut_btns[0].disabled,
-		"Mutate button disabled when custard < 30"
+		"Mutate button disabled when crystals < 30"
 	)
-	GameData.custard = 450
+	GameData.grant({"crystal": maxi(300, prev_crys)})
 	await frames(3)
 	check(
 		not mut_btns.is_empty() and not mut_btns[0].disabled,
-		"Mutate button enabled when custard >= 30"
+		"Mutate button enabled when crystals >= 30"
 	)
 
 	# 2) team_changed partial update

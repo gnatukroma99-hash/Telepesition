@@ -11,7 +11,7 @@ var cells: Array[BookCell] = []
 var claim_button: Button
 var table: GridContainer
 var scroll: ScrollContainer
-var reward_line: RewardLine
+var reward_line: CurrencyRow
 var _count: Label
 var _progress: ProgressBar
 var _next: Label
@@ -67,7 +67,7 @@ func refresh() -> void:
 	if claimed >= CollectionBook.MILESTONE_COUNT:
 		_next.text = "Все награды получены"
 	reward_line.visible = claimed < CollectionBook.MILESTONE_COUNT
-	reward_line.set_reward(int(reward.get("custard", 0)), int(reward.get("mutagen", 0)))
+	reward_line.set_reward(GameData.resolve_reward(reward))
 	claim_button.visible = GameData.milestones_ready() > 0
 	claim_button.disabled = not claim_button.visible
 	for i in _track.size():
@@ -84,7 +84,8 @@ func refresh() -> void:
 
 func set_compact(on: bool) -> void:
 	claim_button.custom_minimum_size.y = 56 if on else 48
-	reward_line.set_compact(on)
+	reward_line.set_icon_px(18.0 if on else 22.0)
+	reward_line.set_short(on or Platform.is_phone())
 
 
 func _build_header() -> void:
@@ -146,7 +147,9 @@ func _build_extras() -> void:
 	var note: PanelContainer = GoalsUi.panel(column, &"InnerPanel")
 	var text: VBoxContainer = GoalsUi.column(note, 4)
 	GoalsUi.label(text, "Каждое открытие остаётся", &"GoldLabel")
-	var hint: Label = GoalsUi.label(text, "Скрещивай стихии, находи мутации и новые окрасы.")
+	var hint: Label = GoalsUi.label(
+		text, "Призывай питомцев, открывай сочетания стихий, мутации и новые окрасы."
+	)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	GoalsUi.label(column, "Мутации · 10", &"SubtitleLabel")
 	_mut_grid = _extra_grid(column)
@@ -255,4 +258,4 @@ func _select(cell: BookCell) -> void:
 
 func _claim() -> void:
 	claim_button.disabled = true
-	milestone_claim_requested.emit(reward_line.cup_icon.get_global_rect().get_center())
+	milestone_claim_requested.emit(reward_line.get_global_rect().get_center())

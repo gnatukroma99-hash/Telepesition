@@ -23,14 +23,14 @@ static func seed_fixture(rich: bool = false, empty: bool = false) -> void:
 			seen.append(CollectionBook.variant_entry(i))
 	var unlocked: Array[String] = []
 	if rich:
-		unlocked.assign(["first_win", "first_hybrid"])
+		unlocked.assign(["first_win", "first_summon"])
 	var today: String = HomeLife.today_key()
 	GameData.goals_state.from_dict({
 		"book": {"seen": seen, "tiers": tiers, "supremes": supremes, "claimed": 0},
 		"daily": {"day": today, "streak": 5, "best_streak": 5, "quests": [
-			{"kind": "breed", "progress": 1, "claimed": false},
-			{"kind": "pet", "progress": 5, "claimed": false},
-			{"kind": "win", "progress": 3, "claimed": true},
+			{"kind": "summon", "goal": 2, "progress": 1, "claimed": false},
+			{"kind": "pet", "goal": 3, "progress": 3, "claimed": false},
+			{"kind": "battle", "goal": 3, "progress": 3, "claimed": true},
 		]},
 		"unlocked": unlocked, "counters": {"pets": 5},
 	})
@@ -41,13 +41,14 @@ static func seed_fixture(rich: bool = false, empty: bool = false) -> void:
 
 
 func test_shared_rewards_and_streak_week() -> void:
-	var reward: RewardLine = load("res://ui/goals/reward_line.tscn").instantiate()
-	reward.set_reward(150, 0)
+	var reward := CurrencyRow.new()
+	reward.set_reward({"custard": 150, "crystal": 0})
 	add_child(reward)
-	ok(not reward.get_node("Mutagen").visible, "zero mutagen is hidden")
-	reward.set_reward(150, 2)
-	eq(reward.get_node("Mutagen/Value").text, "2", "dose count")
-	ok(reward.get_node("Mutagen").visible, "positive doses visible")
+	ok(not (reward._slots["crystal"] as Control).visible, "zero currency is hidden")
+	reward.set_reward({"custard": 150, "crystal": 20})
+	var crys_box: HBoxContainer = reward._slots["crystal"] as HBoxContainer
+	eq((crys_box.get_child(1) as Label).text, "+20", "crystal count")
+	ok(crys_box.visible, "positive currency visible")
 	var strip: StreakStrip = load("res://ui/goals/streak_strip.tscn").instantiate()
 	strip.set_state(10, true)
 	add_child(strip)
@@ -70,11 +71,18 @@ func test_segments_quest_states_and_claim_once() -> void:
 	ok(not cards[0].claim_button.visible, "incomplete quest has no claim")
 	ok(cards[1].claim_button.visible, "complete quest claim")
 	eq(cards[2].state_label.text, "Получено", "claimed quest check")
-	var before: int = GameData.custard
+	var expected: Dictionary = GameData.daily_quests()[1]["reward"] as Dictionary
+	var before: Dictionary = {}
+	for id: String in AfkRules.CURRENCIES:
+		before[id] = GameData.currency(id)
 	cards[1].claim_button.pressed.emit()
 	cards[1].claim_button.pressed.emit()
 	await _frames()
-	eq(GameData.custard, before + 40, "UI double press adds reward once")
+	for id: String in AfkRules.CURRENCIES:
+		eq(
+			GameData.currency(id), int(before[id]) + int(expected.get(id, 0)),
+			"UI double press adds %s once" % id,
+		)
 	ok(not cards[1].claim_button.visible, "claimed button disappears")
 	eq(screen.segment_badges[0].count, 1, "badge drops after claim")
 	screen.select_segment(2)
@@ -106,11 +114,17 @@ func test_book_triangle_tiers_and_milestone() -> void:
 		if cell.best_tier > 0 and not cell.supreme:
 			eq(cell.tier_label.text, BookSamples.ROMAN[cell.best_tier], "best tier")
 	var previous: int = GameData.milestones_claimed()
-	var before: int = GameData.custard
+	var expected_ms: Dictionary = GameData.resolve_reward(
+		CollectionBook.milestone_reward(previous + 1)
+	)
+	var before_crys: int = GameData.currency("crystal")
 	book.claim_button.pressed.emit()
 	await _frames()
 	eq(GameData.milestones_claimed(), previous + 1, "one milestone claimed")
-	eq(GameData.custard, before + 60, "first milestone cream")
+	eq(
+		GameData.currency("crystal"), before_crys + int(expected_ms.get("crystal", 0)),
+		"first milestone crystals",
+	)
 	book.cells[1].pressed.emit()
 	ok(screen.detail.visible, "cell opens its card")
 	ok(screen.handle_back() and not screen.detail.visible, "back closes card first")
@@ -125,7 +139,7 @@ func test_achievements_and_nav_badge() -> void:
 	seed_fixture(true)
 	var screen: GoalsScreen = _screen()
 	screen.select_segment(2)
-	eq(screen.achievements_panel.cards.size(), 28, "all achievements")
+	eq(screen.achievements_panel.cards.size(), Achievements.LIST.size(), "all achievements")
 	for card in screen.achievements_panel.cards:
 		eq(card.unlocked, card.achievement_id in GameData.unlocked_achievements(), "unlock state")
 		if card.unlocked:
@@ -172,7 +186,8 @@ func test_samples_are_stable_and_do_not_allocate_uids() -> void:
 	var pure: Dictionary = BookSamples.creature("0_0", 0)
 	eq(pure["fur"], GameData.FOUNDERS[0]["fur"], "pure founder look")
 	eq(pure["fur2"], GameData.FOUNDERS[0]["fur2"], "founder second colour")
-	eq(BookSamples.recipe("0_8"), "Скрести Пламя и Тень", "undiscovered recipe")
+	ok(BookSamples.recipe("0_8").find("призыв") != -1, "undiscovered uses summon wording")
+	ok(BookSamples.recipe("0_8").find("Скрести") == -1, "no breeding wording in Pedia")
 
 
 func _screen() -> GoalsScreen:

@@ -21,8 +21,8 @@ func _ready() -> void:
 	main._show_tab("arena")
 	await wait(0.3)
 	var arena_scr: ScreenBase = main.get_screen("arena")
-	if arena_scr != null and arena_scr.has_method("start_normal_battle"):
-		arena_scr.call("start_normal_battle")
+	if arena_scr != null and arena_scr.has_method("start_campaign_battle"):
+		arena_scr.call("start_campaign_battle")
 	await wait(0.5)
 	if main.arena != null:
 		await autoplay(main.arena)

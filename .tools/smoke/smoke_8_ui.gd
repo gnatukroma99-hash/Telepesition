@@ -1,7 +1,7 @@
 extends "res://__smoke/smoke_base.gd"
 ## Stage 3 UI smoke (A): persistent screen instances, nav active state, transitions,
 ## settings persistence, 2-step reset confirm, F11 flag, Esc/arrow keys, compact mode,
-## Arena prep/trials/surrender/routing hooks, full visible-tree scans on all tabs and
+## Поход map/chest/surrender/routing hooks, full visible-tree scans on all tabs and
 ## §2.5 overlay entry points (night/day, normal/compact), and 50-pet frame time.
 
 var _emoji_re: RegEx
@@ -40,7 +40,7 @@ func _test_persistent_screens_and_transitions(main) -> void:
 		if i % 5 == 0:
 			GameData.team_move(int(GameData.team[0]), 1)
 		await get_tree().process_frame
-	GameData.breed(GameData.roster[0], GameData.roster[1], false)
+	GameData.summon("normal", 1)
 	await wait(0.35)
 
 	var same_ids: bool = true
@@ -202,7 +202,8 @@ func _test_stage3_hooks_and_arena_flow(main) -> void:
 	check(main.has_method("request_tab"), "hook: main.request_tab")
 	check(arena_scr.has_method("can_leave"), "hook: ScreenBase.can_leave")
 	check(arena_scr.has_method("show_prep"), "hook: ArenaScreen.show_prep")
-	check(arena_scr.has_method("open_trials"), "hook: ArenaScreen.open_trials")
+	check(arena_scr.has_method("start_campaign_battle"), "hook: ArenaScreen.start_campaign_battle")
+	check(arena_scr.has_method("open_chest"), "hook: ArenaScreen.open_chest")
 	check(arena_scr.has_method("ask_surrender"), "hook: ArenaScreen.ask_surrender")
 	check(home_scr.has_method("select_uid"), "hook: HomeScreen.select_uid")
 	check(home_scr.has_method("open_mutate_dialog"), "hook: HomeScreen.open_mutate_dialog")
@@ -211,30 +212,27 @@ func _test_stage3_hooks_and_arena_flow(main) -> void:
 		lab_scr.has_signal("view_creature_requested"),
 		"hook: LabScreen.view_creature_requested"
 	)
-	check(lab_scr.has_method("open_picker"), "hook: LabScreen.open_picker")
+	check(lab_scr.has_method("get_results_overlay"), "hook: LabScreen.get_results_overlay")
 	check(lab_scr.has_method("show_reveal"), "hook: LabScreen.show_reveal")
-	check(leg_scr.has_signal("recipe_requested"), "hook: LegendsScreen.recipe_requested")
 	check(leg_scr.has_method("open_detail"), "hook: LegendsScreen.open_detail")
 
-	# Prep enemies persist across tab switches until fought or team_changed
+	# Поход enemies are fixed per stage: the same team after tab switches
 	main._show_tab("arena")
 	await frames(3)
-	var en1: Array = arena_scr.prep_enemies.duplicate(false)
-	check(not en1.is_empty(), "arena prep generates enemies")
+	var en1: Array = GameData.campaign_enemies()
 	main.request_tab("home")
 	await wait(0.25)
-	check(main.current_tab == "home", "request_tab leaves arena prep freely")
+	check(main.current_tab == "home", "request_tab leaves the Поход map freely")
 	main.request_tab("arena")
 	await wait(0.25)
-	var en2: Array = arena_scr.prep_enemies
+	var en2: Array = GameData.campaign_enemies()
 	var same_enemies: bool = en1.size() == en2.size()
 	for i in range(mini(en1.size(), en2.size())):
-		if en1[i] != en2[i]:
+		if str(en1[i]["name"]) != str(en2[i]["name"]) or en1[i]["genes"] != en2[i]["genes"]:
 			same_enemies = false
-	check(same_enemies, "prep enemies kept across tab switch until fought/team_changed")
-
+	check(same_enemies, "the next stage keeps the same enemies across tab switches")
 	# Surrender flow via NavBar/request_tab and Esc during active battle
-	arena_scr.start_normal_battle()
+	arena_scr.start_campaign_battle()
 	await frames(3)
 	check(main.arena != null and main.arena.is_active(), "active battle started for surrender check")
 	var c0: int = GameData.custard
@@ -257,7 +255,7 @@ func _test_stage3_hooks_and_arena_flow(main) -> void:
 	check(dlg.visible, "Esc during active battle opens surrender dialog")
 	dlg.confirmed.emit()
 	await frames(3)
-	check(main.arena == null, "confirming Esc surrender ends battle and returns to prep")
+	check(main.arena == null, "confirming Esc surrender ends battle and returns to the map")
 	check(GameData.custard == c0 and GameData.wins == w0, "surrender grants no rewards/wins")
 
 	# Practice surrender wording + navigating to target tab on confirm
@@ -283,14 +281,6 @@ func _test_stage3_hooks_and_arena_flow(main) -> void:
 				int(home_scr.call("get_selected_uid")) == target_uid,
 				"view_creature_requested selects target uid"
 			)
-
-	# §2.4 routing: Legends recipe_requested -> apply_recipe_to_lab + lab tab
-	if leg_scr.has_signal("recipe_requested"):
-		main._show_tab("supremes")
-		await wait(0.25)
-		leg_scr.emit_signal("recipe_requested", "2_6_4")
-		await wait(0.25)
-		check(main.current_tab == "lab", "recipe_requested navigates to lab")
 
 
 func _check_btn_above_fold(main: Control, btn_text: String, ctx: String) -> void:
@@ -328,19 +318,14 @@ func _test_compact_primary_above_fold(main) -> void:
 	main._show_tab("arena")
 	await wait(0.25)
 	await frames(3)
-	_check_btn_above_fold(main, "В бой", "compact/arena_prep")
-
-	arena_scr.select_trial_for_prep(0)
-	await frames(3)
-	_check_btn_above_fold(main, "В бой", "compact/arena_prep_trial")
-	arena_scr.selected_trial_idx = -1
+	_check_btn_above_fold(main, "В бой", "compact/campaign_map")
 	arena_scr.show_prep()
 	await frames(2)
 
 	main._show_tab("lab")
 	await wait(0.25)
 	await frames(3)
-	_check_btn_above_fold(main, "Скрестить", "compact/lab")
+	_check_btn_above_fold(main, "Призыв ×10", "compact/summon")
 
 	UiWindow.set_override(false, 1.0)
 	root_win.size = orig_sz
@@ -348,33 +333,11 @@ func _test_compact_primary_above_fold(main) -> void:
 
 
 func _make_sample_result() -> Dictionary:
-	var fighters: Array = []
-	var team_u: Array = GameData.team_units()
-	for i in range(team_u.size()):
-		var p: Dictionary = team_u[i]
-		var lvl0: int = int(p.get("lvl", 1))
-		var xp0: int = int(p.get("xp", 0))
-		var lvl1: int = mini(GameData.MAX_LVL, lvl0 + (1 if i == 0 else 0))
-		fighters.append({
-			"uid": int(p["uid"]),
-			"name": GameData.display_name(p),
-			"xp_gain": 64,
-			"lvl_from": lvl0,
-			"xp_from": xp0,
-			"lvl_to": lvl1,
-			"xp_to": 14 if lvl1 > lvl0 else mini(xp0 + 18, maxi(1, GameData.xp_to_next(lvl0) - 1)),
-		})
 	return {
-		"won": true,
-		"custard": 120,
-		"xp": 64,
-		"level_ups": [],
-		"fighters": fighters,
-		"trial_index": 0,
-		"trial_passed": true,
-		"first_clear": true,
+		"won": true, "stage": 0, "label": "1-1", "first_clear": true,
+		"reward": {"custard": 120, "exp": 140, "crystal": 5}, "chapter_done": false,
+		"next_label": "1-2", "stars": 3, "star_flags": [true, true, true],
 	}
-
 
 func _test_scans(main) -> void:
 	var orig_night: bool = GameData.night_mode
@@ -428,13 +391,13 @@ func _test_scans(main) -> void:
 		check(main.quit_dialog.handle_back(), "Esc closes QuitDialog (%s)" % tag)
 		await frames(2)
 
-		# Arena overlays & states: trials, surrender, result
+		# Поход overlays & states: chest, surrender, result
 		main._show_tab("arena")
 		await wait(0.25)
-		arena_scr.open_trials()
+		arena_scr.open_chest()
 		await frames(3)
-		_scan_tree(main, "%s/arena_trials" % tag, is_compact, buckets)
-		check(arena_scr.handle_back(), "Esc closes TrialsPanel (%s)" % tag)
+		_scan_tree(main, "%s/arena_chest" % tag, is_compact, buckets)
+		check(arena_scr.handle_back(), "Esc closes the chest (%s)" % tag)
 		await frames(2)
 
 		arena_scr.ask_surrender("home")
@@ -472,12 +435,19 @@ func _test_scans(main) -> void:
 		# §2.5 Lab overlays (L)
 		main._show_tab("lab")
 		await wait(0.25)
-		if lab_scr.has_method("open_picker"):
-			lab_scr.call("open_picker", 0)
-			await frames(3)
-			_scan_tree(main, "%s/lab_picker" % tag, is_compact, buckets)
-			check(lab_scr.handle_back(), "Esc closes lab picker (%s)" % tag)
-			await frames(2)
+		var rates: SummonRatesDialog = lab_scr.call("get_rates_dialog")
+		rates.open_rates("normal")
+		await frames(3)
+		_scan_tree(main, "%s/summon_rates" % tag, is_compact, buckets)
+		check(lab_scr.handle_back(), "Esc closes the rates (%s)" % tag)
+		await frames(2)
+		var results: SummonResults = lab_scr.call("get_results_overlay")
+		results.show_results(GameData.summon("normal", 10), "normal", true)
+		await frames(3)
+		_scan_tree(main, "%s/summon_x10" % tag, is_compact, buckets)
+		check(lab_scr.handle_back(), "Esc closes the x10 results (%s)" % tag)
+		await frames(2)
+		GameData.grant({"scroll": 10})
 		if lab_scr.has_method("show_reveal"):
 			lab_scr.call("show_reveal", GameData.roster[0], true)
 			await frames(3)

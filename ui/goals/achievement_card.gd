@@ -9,7 +9,7 @@ var _description: Label
 var _icon: TextureRect
 var _check: TextureRect
 var _count: Label
-var _reward: RewardLine
+var _reward: CurrencyRow
 
 
 func _ready() -> void:
@@ -29,7 +29,8 @@ func _ready() -> void:
 	progress_bar = GoalsUi.bar(footer)
 	_count = GoalsUi.label(footer, "")
 	_reward = GoalsUi.reward(footer)
-	_reward.set_compact(true)
+	_reward.set_icon_px(18.0)
+	_reward.set_short(true)
 
 
 func bind(achievement: Dictionary, stats: Dictionary, is_unlocked: bool) -> void:
@@ -46,5 +47,5 @@ func bind(achievement: Dictionary, stats: Dictionary, is_unlocked: bool) -> void
 	progress_bar.max_value = progress[1]
 	progress_bar.value = progress[1] if unlocked else progress[0]
 	_count.text = "%d / %d" % [int(progress_bar.value), progress[1]]
-	_reward.set_reward(int(achievement.get("custard", 0)), 0)
+	_reward.set_reward(GameData.resolve_reward(Achievements.reward(achievement_id)))
 	tooltip_text = "Награда уже получена" if unlocked else "Награда придёт сразу после открытия"

@@ -48,8 +48,9 @@ func _ready() -> void:
 				await frames(8)
 				var lab: ScreenBase = main.get_screen("lab")
 				check(lab._season_banner.visible, "season banner shown")
-				check(lab._breed_btn.get_global_rect().end.y <= main.nav_bar.global_position.y + 1.0,
-					"season keeps breeding above fold")
+				var x10: Control = lab.call("get_summon_button", 10)
+				check(x10.get_global_rect().end.y <= main.nav_bar.global_position.y + 1.0,
+					"the season banner keeps the x10 summon above the fold")
 				await _shot("lab_%s_%s_%s" % [Season.current(), size_tag, phase])
 	Portraits.clear()
 	ParticlePresets.clear_caches()

@@ -10,6 +10,7 @@ const PARTICLE_POOL_CAP: int = 64
 const PRIMARY_RAYS: int = 10
 const SECONDARY_RAYS: int = 10
 const EGG_PTS: int = 32
+const RUNE_TEX: Texture2D = preload("res://assets/afk/summon/rune_circle.jpg")
 const CRACK_VECS: Array = [
 	[Vector2(-0.28, -0.24), Vector2(-0.36, -0.38)],
 	[Vector2(0.24, -0.24), Vector2(0.40, -0.34)],
@@ -22,6 +23,8 @@ var aura_strength: float = 0.0
 var aura_radius: float = 160.0
 var rays_alpha: float = 0.0
 var rays_angle: float = 0.0
+var rune_alpha: float = 0.0
+var rune_angle: float = 0.0
 var screen_glow: float = 0.35
 var crack_progress: float = 0.0
 var rarity_col: Color = Color.WHITE
@@ -63,6 +66,7 @@ func reset() -> void:
 	_particles_alive = 0
 	_p_life.fill(0.0)
 	rays_alpha = 0.0
+	rune_alpha = 0.0
 	aura_strength = 0.0
 	screen_glow = 0.35
 	crack_progress = 0.0
@@ -189,6 +193,16 @@ func _draw_fx(canvas: Control) -> void:
 			canvas, center, secondary_n, half_diag * 0.48, -rays_angle * 0.65 + 0.16, 0.12,
 			rarity_col.lerp(Color.WHITE, 0.45), rays_alpha * 0.38
 		)
+
+	if rune_alpha > 0.005 and RUNE_TEX != null:
+		var r_rune: float = (176.0 if compact else 248.0) * (1.0 + 0.02 * sin(fx_time * 3.0))
+		canvas.draw_set_transform(center, rune_angle, Vector2.ONE)
+		var rune_col: Color = rarity_col.lerp(Color("#ffe082"), 0.52)
+		rune_col.a = rune_alpha
+		canvas.draw_texture_rect(
+			RUNE_TEX, Rect2(-r_rune, -r_rune, r_rune * 2.0, r_rune * 2.0), false, rune_col
+		)
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	if aura_strength > 0.005 and _bloom_tex != null:
 		var pulse: float = 1.0 + 0.04 * sin(fx_time * 4.5)

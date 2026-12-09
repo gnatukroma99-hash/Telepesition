@@ -48,10 +48,40 @@ text = "Команда (0/3)"
 
 [node name="TeamHint" type="Label" parent="Content/TeamCard/TeamVBox/TeamHeader"]
 layout_mode = 2
-size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_type_variation = &"DimLabel"
 text = "— порядок выхода в бой"
+
+[node name="TeamSpacer" type="Control" parent="Content/TeamCard/TeamVBox/TeamHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="TeamPowerChip" type="PanelContainer" parent="Content/TeamCard/TeamVBox/TeamHeader"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"ChipPanel"
+
+[node name="TeamPowerRow" type="HBoxContainer" parent="Content/TeamCard/TeamVBox/TeamHeader/TeamPowerChip"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="TeamPowerIcon" type="TextureRect" parent="Content/TeamCard/TeamVBox/TeamHeader/TeamPowerChip/TeamPowerRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TeamPowerLabel" type="Label" parent="Content/TeamCard/TeamVBox/TeamHeader/TeamPowerChip/TeamPowerRow"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"GoldLabel"
+text = "Сила команды 0"
+vertical_alignment = 1
 
 [node name="TeamSlotsRow" type="GridContainer" parent="Content/TeamCard/TeamVBox"]
 layout_mode = 2

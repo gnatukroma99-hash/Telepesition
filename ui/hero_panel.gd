@@ -1,6 +1,6 @@
 class_name HeroPanel
 extends PanelContainer
-## Hero showcase and detail inspector panel for Супердом.
+## Hero showcase and detail inspector panel for Супердом (AFK-1 levels, stars, power, refund).
 
 signal browse_requested(dir: int)
 signal mutate_requested(uid: int)
@@ -21,6 +21,7 @@ var hero_view: CreatureView:
 		return _creature_view
 
 var _uid: int = -1
+var _shown_lvl: int = 1
 var _compact: bool = false
 var _show_art: bool = false
 var _last_visual_sig: String = ""
@@ -30,6 +31,9 @@ var _drag_swiped: bool = false
 var _gesture := YardGesture.new()
 var _pressed_uid: int = -1
 var _pet_fx: YardPetFx
+var _lvl_pop_lbl: Label
+var _pop_tw: Tween
+var _hop_tw: Tween
 
 var _main_row: HBoxContainer
 var _showcase_col: VBoxContainer
@@ -48,13 +52,22 @@ var _favorite_btn: Button
 var _breed_lbl: Label
 var _rarity_plate: PanelContainer
 var _rarity_icon: TextureRect
-var _rarity_stars: RarityStars
+var _stars_row: HBoxContainer
+var _star_icons: Array[TextureRect] = []
 var _rarity_lbl: Label
 var _el1_chip: IconChip
 var _el2_chip: IconChip
-var _xp_icon: TextureRect
-var _xp_lbl: Label
-var _xp_bar: ProgressBar
+var _level_panel: PanelContainer
+var _level_lbl: Label
+var _power_chip: PanelContainer
+var _power_icon: TextureRect
+var _power_lbl: Label
+var _upgrade_row: HFlowContainer
+var _cost_chip: PanelContainer
+var _cost_row: CurrencyRow
+var _level_up_btn: Button
+var _level_up_multi_btn: Button
+var _cap_box: VBoxContainer
 var _stat_bars: StatBars
 var _bio_lbl: Label
 var _mega_plate: PanelContainer
@@ -77,8 +90,17 @@ func _ready() -> void:
 	_ensure_nodes()
 	_pet_fx = YardPetFx.new()
 	_stage_area.add_child(_pet_fx)
+	_setup_level_pop()
 	_connect_signals()
 	visibility_changed.connect(_cancel_gesture)
+	if not GameData.creature_leveled_up.is_connected(_on_creature_leveled_up):
+		GameData.creature_leveled_up.connect(_on_creature_leveled_up)
+
+
+func _exit_tree() -> void:
+	if GameData.creature_leveled_up.is_connected(_on_creature_leveled_up):
+		GameData.creature_leveled_up.disconnect(_on_creature_leveled_up)
+	_kill_fx_tweens()
 
 
 func set_holo_material(mat: ShaderMaterial) -> void:
@@ -113,8 +135,13 @@ func set_compact(on: bool) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER if on else HORIZONTAL_ALIGNMENT_LEFT
 	)
 	_postcard_btn.theme_type_variation = &"IconButton" if on else &"Button"
-	var actions: Control = _details_col.get_node("ActionsRow") as Control
-	_details_col.move_child(actions, 1 if on else _details_col.get_child_count() - 1)
+	_level_up_btn.custom_minimum_size = Vector2(128.0 if on else 140.0, btn_h)
+	_level_up_multi_btn.custom_minimum_size = Vector2(144.0 if on else 156.0, btn_h)
+	_cost_row.set_icon_px(18.0 if on else 22.0)
+	_cost_row.set_short(on or Platform.is_phone())
+	var star_px: float = 16.0 if on else 18.0
+	for star: TextureRect in _star_icons:
+		star.custom_minimum_size = Vector2(star_px, star_px)
 	var act_sz := Vector2(btn_h, btn_h)
 	_team_btn.custom_minimum_size = act_sz
 	_mutate_btn.custom_minimum_size = act_sz
@@ -143,11 +170,14 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 	var prev_uid: int = _uid
 	_last_creature = p
 	_uid = int(p.get("uid", -1))
-	if _uid != prev_uid and _pet_fx != null:
-		_pet_fx.clear()
+	_shown_lvl = int(p.get("lvl", 1))
+	if _uid != prev_uid:
+		if _pet_fx != null:
+			_pet_fx.clear()
+		_reset_level_fx()
 	_show_art = show_art
 
-	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
+	var rar: int = AfkRules.rarity_of(p)
 	var rar_cfg: Dictionary = GameData.RARITIES.get(rar, GameData.RARITIES[1])
 	var disp_name: String = GameData.display_name(p)
 	theme_type_variation = StringName("CardPanelR%d" % rar)
@@ -162,7 +192,7 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 
 	_rarity_plate.theme_type_variation = StringName("RarityPlateR%d" % rar)
 	_rarity_icon.texture = UiIcons.rarity(rar)
-	_rarity_stars.set_rarity(rar)
+	_bind_stars(p, rar)
 	_rarity_lbl.text = str(rar_cfg["n"])
 
 	_index_lbl.text = "%d / %d" % [idx + 1, maxi(1, total)]
@@ -172,24 +202,36 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 
 	_bind_showcase(p, show_art)
 	_bind_elements(p)
-	_bind_xp(p)
+	_bind_level_section(p)
 	_stat_bars.bind(GameData.calc_stats(p), prev_uid >= 0 and prev_uid != _uid)
 	_bind_bio(p)
 	_bind_passives(p)
-	update_custard(GameData.custard)
+	update_currencies()
 	update_team_and_release(p)
 
 
-func update_custard(custard: int) -> void:
+func update_custard(_custard: int) -> void:
+	update_currencies()
+
+
+func update_currencies() -> void:
 	_ensure_nodes()
+	var cur_id: String = GameData.MUTATE_CURRENCY
 	var cost: int = GameData.MUTATE_COST
-	var enough: bool = custard >= cost
+	var bal: int = GameData.currency(cur_id)
+	var enough: bool = bal >= cost
 	_mutate_btn.disabled = not enough
 	_mutate_btn.text = "Мутировать (%d)" % cost
+	var cur_word: String = RuPlural.pick(cost, "кристалл", "кристалла", "кристаллов")
 	if enough:
-		_mutate_btn.tooltip_text = "Добавить или изменить мутацию за %d пузи-крема" % cost
+		_mutate_btn.tooltip_text = "Добавить или изменить мутацию за %d %s" % [cost, cur_word]
 	else:
-		_mutate_btn.tooltip_text = "Не хватает %d пузи-крема" % (cost - custard)
+		var need: int = cost - bal
+		var need_word: String = RuPlural.pick(need, "кристалл", "кристалла", "кристаллов")
+		_mutate_btn.tooltip_text = "Не хватает %d %s" % [need, need_word]
+	var p: Dictionary = GameData.get_by_uid(_uid) if _uid >= 0 else _last_creature
+	if not p.is_empty():
+		_bind_level_section(p)
 
 
 func update_team_and_release(p: Dictionary) -> void:
@@ -212,10 +254,10 @@ func update_team_and_release(p: Dictionary) -> void:
 		_team_btn.tooltip_text = "Добавить персонажа в боевую команду"
 
 	if GameData.can_release(p_uid):
-		var refund: int = int(GameData.release_refund(p).get("custard", 0))
+		var refund_txt: String = format_refund(GameData.release_refund(p))
 		_release_btn.disabled = false
-		_release_btn.text = "Отпустить (+%d)" % refund
-		_release_btn.tooltip_text = "Отпустить персонажа и вернуть %d пузи-крема" % refund
+		_release_btn.text = "Отпустить"
+		_release_btn.tooltip_text = "Отпустить питомца. " + refund_txt
 	else:
 		_release_btn.disabled = true
 		if GameData.is_favorite(p_uid):
@@ -227,6 +269,74 @@ func update_team_and_release(p: Dictionary) -> void:
 		else:
 			_release_btn.text = "Отпустить (последний)"
 			_release_btn.tooltip_text = "Нельзя отпустить последнего персонажа"
+
+
+static func format_refund(refund: Dictionary) -> String:
+	var parts: Array[String] = []
+	var exp_v: int = int(refund.get("exp", 0))
+	if exp_v > 0:
+		parts.append("%s опыта" % CurrencyRow.format_amount(exp_v))
+	var cust_v: int = int(refund.get("custard", 0))
+	if cust_v > 0:
+		parts.append("%s пузи-крема" % CurrencyRow.format_amount(cust_v))
+	var crys_v: int = int(refund.get("crystal", 0))
+	if crys_v > 0:
+		var word: String = RuPlural.pick(crys_v, "кристалл", "кристалла", "кристаллов")
+		parts.append("%s %s" % [CurrencyRow.format_amount(crys_v), word])
+	if parts.is_empty():
+		return ""
+	if parts.size() == 1:
+		return "Вернётся " + parts[0]
+	if parts.size() == 2:
+		return "Вернётся %s и %s" % [parts[0], parts[1]]
+	return "Вернётся %s, %s и %s" % [parts[0], parts[1], parts[2]]
+
+
+func _bind_stars(p: Dictionary, rar: int) -> void:
+	var filled_cnt: int = AfkRules.stars_of(p)
+	var max_cnt: int = AfkRules.max_stars(rar)
+	var filled: Texture2D = UiIcons.get_icon("star")
+	var empty: Texture2D = UiIcons.get_icon("star_empty")
+	for i: int in range(_star_icons.size()):
+		var tr: TextureRect = _star_icons[i]
+		tr.visible = i < max_cnt
+		if i < max_cnt:
+			tr.texture = filled if i < filled_cnt else empty
+	_rarity_plate.tooltip_text = "Звёзды: %d из %d · предел ур. %d" % [
+		filled_cnt, max_cnt, GameData.level_cap(p),
+	]
+
+
+func _bind_level_section(p: Dictionary) -> void:
+	var lvl: int = int(p.get("lvl", 1))
+	var cap: int = GameData.level_cap(p)
+	var pwr: int = GameData.power(p)
+	_shown_lvl = lvl
+	_level_lbl.text = "Ур. %d / %d" % [lvl, cap]
+	_power_lbl.text = "Сила %s" % CurrencyRow.format_amount(pwr)
+	_power_chip.tooltip_text = "Боевая сила питомца: %s" % CurrencyRow.format_amount(pwr)
+	var at_cap: bool = lvl >= cap
+	_upgrade_row.visible = not at_cap
+	_cap_box.visible = at_cap
+	if at_cap:
+		return
+	var cost1: Dictionary = GameData.level_up_cost(p, 1)
+	_cost_row.set_price(cost1)
+	var aff1: int = GameData.affordable_levels(p, 1)
+	var aff10: int = GameData.affordable_levels(p, 10)
+	_level_up_btn.disabled = aff1 < 1
+	_level_up_btn.tooltip_text = (
+		"Повысить уровень питомца на 1" if aff1 >= 1 else "Не хватает опыта или пузи-крема"
+	)
+	_level_up_multi_btn.visible = aff10 >= 2
+	if aff10 >= 2:
+		_level_up_multi_btn.text = "Улучшить ×%d" % aff10
+		var cost_n: Dictionary = GameData.level_up_cost(p, aff10)
+		_level_up_multi_btn.tooltip_text = "Сразу +%d ур. (%s опыта, %s пузи-крема)" % [
+			aff10,
+			CurrencyRow.format_amount(int(cost_n.get("exp", 0))),
+			CurrencyRow.format_amount(int(cost_n.get("custard", 0))),
+		]
 
 
 func _bind_showcase(p: Dictionary, show_art: bool) -> void:
@@ -277,20 +387,6 @@ func _setup_element_chip(chip: IconChip, el: int) -> void:
 	chip.set_clickable(true)
 
 
-func _bind_xp(p: Dictionary) -> void:
-	var lvl: int = int(p.get("lvl", 1))
-	var xp: int = int(p.get("xp", 0))
-	var need: int = GameData.xp_to_next(lvl)
-	if lvl >= GameData.MAX_LVL:
-		_xp_lbl.text = "Ур. %d · максимум" % lvl
-		_xp_bar.max_value = 1.0
-		_xp_bar.value = 1.0
-	else:
-		_xp_lbl.text = "Ур. %d · опыт %d/%d" % [lvl, xp, need]
-		_xp_bar.max_value = float(maxi(1, need))
-		_xp_bar.value = clampf(float(xp), 0.0, _xp_bar.max_value)
-
-
 func _bind_bio(p: Dictionary) -> void:
 	var bio_txt: String = str(p.get("bio", ""))
 	_bio_lbl.text = bio_txt
@@ -299,7 +395,7 @@ func _bind_bio(p: Dictionary) -> void:
 
 func _bind_passives(p: Dictionary) -> void:
 	var ps: Dictionary = p.get("pass", {})
-	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
+	var rar: int = AfkRules.rarity_of(p)
 	var mega_id: String = str(ps.get("m", ""))
 	var has_mega: bool = false
 	if not mega_id.is_empty():
@@ -400,14 +496,23 @@ func _ensure_nodes() -> void:
 	_breed_lbl = get_node(dc + "/HeaderBox/BreedLabel") as Label
 	_rarity_plate = get_node(dc + "/HeaderBox/BadgesRow/RarityPlate") as PanelContainer
 	_rarity_icon = get_node(rar_row + "/RarityIcon") as TextureRect
-	_rarity_stars = get_node(rar_row + "/RarityStars") as RarityStars
+	_stars_row = get_node(rar_row + "/StarsRow") as HBoxContainer
 	_rarity_lbl = get_node(rar_row + "/RarityLabel") as Label
 	_el1_chip = get_node(dc + "/HeaderBox/BadgesRow/El1Chip") as IconChip
 	_el2_chip = get_node(dc + "/HeaderBox/BadgesRow/El2Chip") as IconChip
 
-	_xp_icon = get_node(dc + "/XpRow/XpIcon") as TextureRect
-	_xp_lbl = get_node(dc + "/XpRow/XpLabel") as Label
-	_xp_bar = get_node(dc + "/XpRow/XpBar") as ProgressBar
+	var lv: String = dc + "/LevelPanel/LevelVBox"
+	_level_panel = get_node(dc + "/LevelPanel") as PanelContainer
+	_level_lbl = get_node(lv + "/LevelTopRow/LevelLabel") as Label
+	_power_chip = get_node(lv + "/LevelTopRow/PowerChip") as PanelContainer
+	_power_icon = get_node(lv + "/LevelTopRow/PowerChip/PowerRow/PowerIcon") as TextureRect
+	_power_lbl = get_node(lv + "/LevelTopRow/PowerChip/PowerRow/PowerLabel") as Label
+	_upgrade_row = get_node(lv + "/UpgradeRow") as HFlowContainer
+	_cost_chip = get_node(lv + "/UpgradeRow/CostChip") as PanelContainer
+	_cost_row = get_node(lv + "/UpgradeRow/CostChip/CostRow") as CurrencyRow
+	_level_up_btn = get_node(lv + "/UpgradeRow/LevelUpBtn") as Button
+	_level_up_multi_btn = get_node(lv + "/UpgradeRow/LevelUpMultiBtn") as Button
+	_cap_box = get_node(lv + "/CapBox") as VBoxContainer
 	_stat_bars = get_node(dc + "/StatsBox/StatBars") as StatBars
 
 	_bio_lbl = get_node(dc + "/BioLabel") as Label
@@ -426,7 +531,21 @@ func _ensure_nodes() -> void:
 	_release_btn = get_node(dc + "/ActionsRow/ReleaseBtn") as Button
 	_postcard_btn = get_node(dc + "/ActionsRow/PostcardBtn") as Button
 
-	_rarity_stars.set_star_size(18)
+	_star_icons.clear()
+	for i: int in range(AfkRules.MAX_STARS):
+		var tr := TextureRect.new()
+		tr.name = "Star%d" % (i + 1)
+		tr.custom_minimum_size = Vector2(18.0, 18.0)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_stars_row.add_child(tr)
+		_star_icons.append(tr)
+
+	_power_icon.texture = UiIcons.get_icon("swords")
+	_level_up_btn.icon = UiIcons.get_icon("exp")
+	CoachTarget.tag(_level_up_btn, "level_up")
 	_prev_btn.icon = UiIcons.get_icon("arrow_left")
 	_prev_btn.tooltip_text = "Предыдущий персонаж"
 	_next_btn.icon = UiIcons.get_icon("arrow_right")
@@ -437,22 +556,33 @@ func _ensure_nodes() -> void:
 	_favorite_btn.tooltip_text = "В избранное"
 	_postcard_btn.icon = UiIcons.get_icon("postcard")
 	_postcard_btn.tooltip_text = "Сохранить карточку"
-	_xp_icon.texture = UiIcons.get_icon("xp")
 	_mega_icon.texture = UiIcons.get_icon("crown")
 	_mega_plate.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_team_btn.icon = UiIcons.get_icon("team")
-	_mutate_btn.icon = UiIcons.get_icon("dna")
+	_mutate_btn.icon = UiIcons.get_icon("crystal")
 	_rename_btn.icon = UiIcons.get_icon("rename")
 	_rename_btn.tooltip_text = "Задать своё имя персонажу"
 	_art_btn.icon = UiIcons.get_icon("art")
 	_art_btn.tooltip_text = "Переключить показ объёмной модели и арта"
 	_release_btn.icon = UiIcons.get_icon("release")
 	for ctrl: Control in [
-		_showcase_panel, _stage_area, _rarity_plate, _mega_plate,
-		_prev_btn, _next_btn, _rename_icon_btn, _favorite_btn, _postcard_btn,
-		_team_btn, _mutate_btn, _rename_btn, _art_btn, _release_btn,
+		_showcase_panel, _stage_area, _rarity_plate, _level_panel, _power_chip, _cost_chip,
+		_mega_plate, _prev_btn, _next_btn, _rename_icon_btn, _favorite_btn, _postcard_btn,
+		_level_up_btn, _level_up_multi_btn, _team_btn, _mutate_btn, _rename_btn,
+		_art_btn, _release_btn,
 	]:
 		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+func _setup_level_pop() -> void:
+	_lvl_pop_lbl = Label.new()
+	_lvl_pop_lbl.name = "LevelPopLabel"
+	_lvl_pop_lbl.theme_type_variation = &"TitleLabel"
+	_lvl_pop_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lvl_pop_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lvl_pop_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lvl_pop_lbl.visible = false
+	_stage_area.add_child(_lvl_pop_lbl)
 
 
 func _connect_signals() -> void:
@@ -466,6 +596,10 @@ func _connect_signals() -> void:
 		_favorite_btn.toggled.connect(_on_favorite_toggled)
 	if not _postcard_btn.pressed.is_connected(_on_postcard_pressed):
 		_postcard_btn.pressed.connect(_on_postcard_pressed)
+	if not _level_up_btn.pressed.is_connected(_on_level_up_one):
+		_level_up_btn.pressed.connect(_on_level_up_one)
+	if not _level_up_multi_btn.pressed.is_connected(_on_level_up_multi):
+		_level_up_multi_btn.pressed.connect(_on_level_up_multi)
 	if not _mutate_btn.pressed.is_connected(_on_mutate_pressed):
 		_mutate_btn.pressed.connect(_on_mutate_pressed)
 	if not _rename_btn.pressed.is_connected(_on_rename_pressed):
@@ -480,6 +614,89 @@ func _connect_signals() -> void:
 		_stage_area.gui_input.connect(_on_stage_gui_input)
 	if not _mega_plate.gui_input.is_connected(_on_mega_gui_input):
 		_mega_plate.gui_input.connect(_on_mega_gui_input)
+
+
+func _on_level_up_one() -> void:
+	if _uid >= 0:
+		GameData.level_up(_uid, 1)
+
+
+func _on_level_up_multi() -> void:
+	if _uid >= 0:
+		GameData.level_up(_uid, 10)
+
+
+func _on_creature_leveled_up(uid: int, new_lvl: int) -> void:
+	if uid != _uid:
+		return
+	var p: Dictionary = GameData.get_by_uid(uid)
+	if p.is_empty():
+		return
+	var gained: int = maxi(1, new_lvl - _shown_lvl)
+	_last_creature = p
+	_bind_level_section(p)
+	_stat_bars.bind(GameData.calc_stats(p), true)
+	update_team_and_release(p)
+	_play_level_up_fx(gained)
+
+
+func _play_level_up_fx(gained: int) -> void:
+	Sfx.play("level_up")
+	if is_instance_valid(_creature_view) and _creature_view.visible:
+		_creature_view.play("happy")
+		if _hop_tw != null and _hop_tw.is_valid():
+			_hop_tw.kill()
+		_creature_view.position.y = 0.0
+		_hop_tw = create_tween()
+		_hop_tw.tween_property(
+			_creature_view, "position:y", -16.0, 0.14
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_hop_tw.tween_property(
+			_creature_view, "position:y", 0.0, 0.18
+		).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(_lvl_pop_lbl) and is_visible_in_tree():
+		if _pop_tw != null and _pop_tw.is_valid():
+			_pop_tw.kill()
+		_lvl_pop_lbl.text = "+%d ур." % gained
+		_lvl_pop_lbl.reset_size()
+		var sz: Vector2 = _lvl_pop_lbl.get_combined_minimum_size()
+		var start_y: float = _stage_area.size.y * 0.28
+		_lvl_pop_lbl.size = sz
+		_lvl_pop_lbl.pivot_offset = sz * 0.5
+		_lvl_pop_lbl.position = Vector2((_stage_area.size.x - sz.x) * 0.5, start_y)
+		_lvl_pop_lbl.scale = Vector2(0.7, 0.7)
+		_lvl_pop_lbl.modulate = UiTokens.GOLD
+		_lvl_pop_lbl.visible = true
+		_pop_tw = create_tween()
+		_pop_tw.set_parallel(true)
+		_pop_tw.tween_property(
+			_lvl_pop_lbl, "scale", Vector2(1.12, 1.12), 0.16
+		).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_pop_tw.tween_property(
+			_lvl_pop_lbl, "position:y", start_y - 46.0, 0.78
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_pop_tw.tween_property(_lvl_pop_lbl, "modulate:a", 0.0, 0.30).set_delay(0.48)
+		_pop_tw.chain().tween_callback(func() -> void: _lvl_pop_lbl.visible = false)
+	if is_visible_in_tree():
+		TweenFX.pulsate(_level_lbl, 0.24, 1.10)
+		TweenFX.pulsate(_power_chip, 0.24, 1.08)
+
+
+func _kill_fx_tweens() -> void:
+	if _pop_tw != null and _pop_tw.is_valid():
+		_pop_tw.kill()
+	_pop_tw = null
+	if _hop_tw != null and _hop_tw.is_valid():
+		_hop_tw.kill()
+	_hop_tw = null
+
+
+func _reset_level_fx() -> void:
+	_kill_fx_tweens()
+	if is_instance_valid(_lvl_pop_lbl):
+		_lvl_pop_lbl.visible = false
+	if is_instance_valid(_creature_view):
+		_creature_view.position.y = 0.0
 
 
 func _on_prev_pressed() -> void:
@@ -605,7 +822,7 @@ func _pet_hero() -> void:
 	_creature_view.play("happy")
 	_pet_fx.position = _stage_area.size * Vector2(0.5, 0.25)
 	_pet_fx.burst(YardPetFx.award(pet))
-	_bind_xp(pet)
+	_bind_level_section(pet)
 
 
 func _try_swipe(delta: Vector2) -> bool:

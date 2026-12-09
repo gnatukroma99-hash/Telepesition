@@ -85,21 +85,21 @@ func _show_yard() -> void:
 func _check_gestures(first: YardActor) -> void:
 	var meadow: Control = _yard.get_node("Column/Meadow") as Control
 	var point: Vector2 = meadow.global_position + first.feet - Vector2(0, 32)
-	var pet: Dictionary = GameData.get_by_uid(first.uid)
-	var xp: int = int(pet["xp"])
+	var exp_before: int = GameData.currency("exp")
 	var scroll_before: int = _scroll.scroll_vertical
 	await _gesture(point, Vector2(0, -145), 10)
 	check(_scroll.scroll_vertical > scroll_before, "drag over actor scrolls (%d -> %d)" % [
 		scroll_before, _scroll.scroll_vertical,
 	])
-	check(int(pet["xp"]) == xp, "drag does not pet the actor")
+	check(GameData.currency("exp") == exp_before, "drag does not pet the actor")
 	await _show_yard()
 	point = meadow.global_position + first.feet - Vector2(0, 32)
 	await _gesture(point, Vector2.ZERO, 0)
-	check(int(pet["xp"]) > xp and first.feedback.visible, "tap grants XP and spawns hearts")
-	xp = int(pet["xp"])
+	check(GameData.currency("exp") > exp_before and first.feedback.visible,
+		"tap grants exp to wallet and spawns hearts")
+	exp_before = GameData.currency("exp")
 	await _gesture(point, Vector2.ZERO, 0)
-	check(int(pet["xp"]) == xp, "same-day tap only celebrates")
+	check(GameData.currency("exp") == exp_before, "same-day tap only celebrates")
 
 
 func _check_hero(home: ScreenBase, main: Node) -> void:
@@ -109,10 +109,10 @@ func _check_hero(home: ScreenBase, main: Node) -> void:
 	var uid: int = int(hero.get("_uid"))
 	var pet: Dictionary = GameData.get_by_uid(uid)
 	pet.erase("pet_day")
-	var xp: int = int(pet["xp"])
+	var exp_before: int = GameData.currency("exp")
 	var point: Vector2 = hero.get_showcase_center()
 	await _gesture(point, Vector2.ZERO, 0)
-	check(int(pet["xp"]) > xp, "hero model also pets on touch")
+	check(GameData.currency("exp") > exp_before, "hero model also pets on touch")
 	var index: int = int(main.get("hero_idx"))
 	await _gesture(point, Vector2(110, 0), 7)
 	check(int(main.get("hero_idx")) != index, "hero model still browses on horizontal swipe")

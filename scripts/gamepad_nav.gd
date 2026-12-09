@@ -104,6 +104,12 @@ func _input(event: InputEvent) -> void:
 			and reveal.get_phase() != RevealOverlay.Phase.FINAL and not reveal.is_app_paused()):
 			reveal.skip_to_result()
 			root.set_input_as_handled()
+	elif _modal is SummonResults and event is InputEventJoypadButton:
+		var results: SummonResults = _modal as SummonResults
+		var button: InputEventJoypadButton = event
+		if button.pressed and button.button_index == JOY_BUTTON_A and results.is_revealing():
+			results.reveal_all()
+			root.set_input_as_handled()
 
 
 func _unhandled_input(_event: InputEvent) -> void:

@@ -47,7 +47,7 @@ func _popups(main: Control, prefix: String) -> void:
 	toast._set_reveal(1.0)
 	await _shot(prefix + "_toast")
 	toast.clear()
-	for id: String in ["first_win", "first_hybrid", "flawless"]:
+	for id: String in ["first_win", "first_summon", "flawless"]:
 		toast.enqueue(id)
 	await frames(3)
 	toast._set_reveal(1.0)
@@ -62,11 +62,14 @@ func _popups(main: Control, prefix: String) -> void:
 	await _shot(prefix + "_gift")
 	main.daily_gift_dialog.hide()
 	main.request_tab("lab")
-	var child: Dictionary = GameData.breed(GameData.roster[0], GameData.roster[1], true)
-	child.merge(GameData._build_hybrid(int(child["uid"]), 0, 1, {
-		"tier": 1, "v": 2, "rar": 3, "lvl": 11,
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6701
+	var child: Dictionary = GameData.make_summoned(3, rng)
+	GameData.roster.append(child)
+	child.merge({
+		"e1": 0, "e2": 1, "tier": 1, "v": 2, "rar": 3, "lvl": 11,
 		"genes": [18, 18, 18, 18, 18], "muts": ["horns"],
-	}), true)
+	}, true)
 	# Each shot is an independent first discovery, including mutation and colour details.
 	var key: String = CollectionBook.combo_key(int(child["e1"]), int(child["e2"]))
 	GameData.goals_state.book.seen.erase(CollectionBook.combo_entry(key))

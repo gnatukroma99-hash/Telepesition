@@ -24,7 +24,7 @@ var _slot_descs: Array[Label] = []
 var _slot_locks: Array[Button] = []
 var _result_lbl: Label
 var _preview_lbl: Label
-var _cost_lbl: Label
+var _cost_row: CurrencyRow
 var _short_lbl: Label
 var _cancel_btn: Button
 var _confirm_btn: Button
@@ -175,6 +175,7 @@ func refresh_state() -> void:
 	var prev: Dictionary = GameData.mutate_preview(p, _lock_idx)
 	var mode: String = str(prev.get("mode", "add"))
 	var cost: int = int(prev.get("cost", GameData.MUTATE_COST))
+	var cur_id: String = str(prev.get("currency", GameData.MUTATE_CURRENCY))
 	var can_afford: bool = bool(prev.get("can_afford", false))
 
 	if mode == "add":
@@ -189,13 +190,15 @@ func refresh_state() -> void:
 	else:
 		_preview_lbl.text = "Обе мутации сменятся"
 
-	_cost_lbl.text = "Стоимость: %d пузи-крема" % cost
+	_cost_row.set_price({cur_id: cost})
 	if can_afford:
 		_short_lbl.visible = false
 	else:
 		_short_lbl.visible = true
-		_short_lbl.text = "Не хватает %d" % maxi(0, cost - GameData.custard)
+		var need: int = maxi(0, cost - GameData.currency(cur_id))
+		_short_lbl.text = "Не хватает %s" % CurrencyRow.format_amount(need)
 
+	_confirm_btn.icon = UiIcons.get_icon(str(AfkRules.ICONS.get(cur_id, "crystal")))
 	_confirm_btn.disabled = not can_afford
 	_confirm_btn.text = "Мутировать (%d)" % cost
 
@@ -341,27 +344,24 @@ func _ensure_built() -> void:
 	_preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	prev_vb.add_child(_preview_lbl)
 
-	var cost_row := HBoxContainer.new()
-	cost_row.add_theme_constant_override("separation", 8)
-	prev_vb.add_child(cost_row)
+	var cost_line := HBoxContainer.new()
+	cost_line.add_theme_constant_override("separation", 8)
+	prev_vb.add_child(cost_line)
 
-	var cust_icon := TextureRect.new()
-	cust_icon.custom_minimum_size = Vector2(22.0, 22.0)
-	cust_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cust_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cust_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	cust_icon.texture = UiIcons.get_icon("custard")
-	cost_row.add_child(cust_icon)
+	var cost_title := Label.new()
+	cost_title.theme_type_variation = &"DimLabel"
+	cost_title.text = "Стоимость:"
+	cost_line.add_child(cost_title)
 
-	_cost_lbl = Label.new()
-	_cost_lbl.theme_type_variation = &"GoldLabel"
-	_cost_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cost_row.add_child(_cost_lbl)
+	_cost_row = CurrencyRow.new()
+	_cost_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_cost_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cost_line.add_child(_cost_row)
 
 	_short_lbl = Label.new()
 	_short_lbl.theme_type_variation = &"DangerLabel"
 	_short_lbl.visible = false
-	cost_row.add_child(_short_lbl)
+	cost_line.add_child(_short_lbl)
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 10)
@@ -378,7 +378,7 @@ func _ensure_built() -> void:
 	_confirm_btn = Button.new()
 	_confirm_btn.name = "MutateConfirmBtn"
 	_confirm_btn.theme_type_variation = &"PrimaryButton"
-	_confirm_btn.icon = UiIcons.get_icon("custard")
+	_confirm_btn.icon = UiIcons.get_icon(str(AfkRules.ICONS.get(GameData.MUTATE_CURRENCY, "crystal")))
 	_confirm_btn.text = "Мутировать"
 	_confirm_btn.pressed.connect(_on_confirm_pressed)
 	actions.add_child(_confirm_btn)

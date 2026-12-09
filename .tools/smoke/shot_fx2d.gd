@@ -386,22 +386,13 @@ func _build_custard_scene(compact: bool) -> void:
 
 	GameData.custard = 685
 	bar.hold_custard_at(600)
-	var f0: Dictionary = GameData.roster[0]
 	card.bind({
 		"won": true,
 		"is_practice": false,
 		"result": {
-			"custard": 85,
-			"trial_index": -1,
-			"fighters": [{
-				"uid": int(f0["uid"]),
-				"name": GameData.display_name(f0),
-				"xp_gain": 42,
-				"lvl_from": 4,
-				"xp_from": 10,
-				"lvl_to": 5,
-				"xp_to": 14,
-			}],
+			"won": true, "label": "1-1", "next_label": "1-2", "first_clear": true,
+			"reward": {"custard": 85, "exp": 60, "crystal": 10}, "stars": 3,
+			"star_flags": [true, true, true],
 		},
 	})
 	# Wait 0.28 s so cups are gracefully mid-arc toward TopBar

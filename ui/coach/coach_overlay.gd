@@ -358,8 +358,10 @@ func _invalidate_layout() -> void:
 	_last_size = Vector2.ZERO
 
 
+## The bubble button finishes only the steps that have one (TutorialSteps "button"); the others
+## finish by doing the action.
 func _advance() -> void:
-	if _step == 0 or _step == 3:
+	if not str(TutorialSteps.step(_step).get("button", "")).is_empty():
 		GameData.set_tutorial_step(_step + 1)
 
 

@@ -1,7 +1,7 @@
 extends "res://__smoke/smoke_base.gd"
-## Stage 3 Arena flow screenshots (A):
-## prep (night/day/compact, trial selected, empty team), trials panel (night/compact),
-## surrender dialog, result win mid-count + final with level-up, loss, practice.
+## Arena flow screenshots (AFK-1):
+## Поход map (night/day/compact, empty team), chest dialog (night/compact),
+## surrender dialog, AFK result win mid-count + final with chapter unlock, loss, practice.
 
 var out_dir: String = ""
 
@@ -10,10 +10,13 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			out_dir = a.substr(8)
+	GameData.afk.auto_battle = false
 	var main = await spawn_main()
+	if is_instance_valid(main.daily_gift_dialog) and main.daily_gift_dialog.visible:
+		main.daily_gift_dialog.hide()
 	var arena_scr: ScreenBase = main.get_screen("arena")
 
-	# 1) Prep: night, day, compact
+	# 1) Map: night, day, compact
 	await _set_view(Vector2i(1280, 820), false, 1.0, true)
 	main._show_tab("arena")
 	await wait(0.55)
@@ -28,21 +31,9 @@ func _ready() -> void:
 	await frames(5)
 	await _shot("aflow_prep_compact")
 
-	# 2) Prep with Trial 1 selected (normal + compact)
+	# 2) Map with empty team
 	await _set_view(Vector2i(1280, 820), false, 1.0, true)
-	arena_scr.select_trial_for_prep(0)
-	await wait(0.45)
-	await frames(5)
-	await _shot("aflow_prep_trial")
-
-	await _set_view(Vector2i(1280, 820), true, 1.5, true)
-	await frames(5)
-	await _shot("aflow_prep_trial_compact")
-	await _set_view(Vector2i(1280, 820), false, 1.0, true)
-
-	# 3) Prep with empty team
 	var saved_team: Array = GameData.team.duplicate()
-	arena_scr.selected_trial_idx = -1
 	GameData.team.clear()
 	GameData.team_changed.emit()
 	arena_scr.show_prep()
@@ -52,24 +43,21 @@ func _ready() -> void:
 	GameData.team = saved_team
 	GameData.team_changed.emit()
 
-	# 4) Trials panel (show all 3 states: done, open, locked)
-	var saved_trials: Array = GameData.trials_done.duplicate()
-	GameData.trials_done = [0]
+	# 3) Chest dialog (normal + compact)
 	arena_scr.show_prep()
 	await frames(3)
-	arena_scr.open_trials()
+	arena_scr.open_chest()
 	await frames(5)
-	await _shot("aflow_trials_night")
+	await _shot("aflow_chest_night")
 
 	await _set_view(Vector2i(1280, 820), true, 1.5, true)
 	await frames(5)
-	await _shot("aflow_trials_compact")
+	await _shot("aflow_chest_compact")
 	arena_scr.handle_back()
-	GameData.trials_done = saved_trials
 
-	# 5) Surrender dialog over active battle
+	# 4) Surrender dialog over active battle
 	await _set_view(Vector2i(1280, 820), false, 1.0, true)
-	arena_scr.start_normal_battle()
+	arena_scr.start_campaign_battle()
 	await wait(0.45)
 	await frames(4)
 	arena_scr.ask_surrender("home")
@@ -78,66 +66,41 @@ func _ready() -> void:
 	arena_scr.handle_back()
 	await frames(2)
 
-	# 6) Result: Win mid-count + Win final with level-up & first trial clear
-	var win_res: Dictionary = _build_result_data(true, 465, 95, true)
+	# 5) Result: Win mid-count + Win final with chapter unlock
+	var win_res: Dictionary = {
+		"won": true, "stage": 19, "label": "1-20", "first_clear": true,
+		"reward": {"custard": 180, "exp": 210, "crystal": 40, "scroll": 1, "star_scroll": 1},
+		"chapter_done": true, "next_label": "2-1",
+		"stars": 3, "star_flags": [true, true, true], "en_count": 3,
+	}
 	var card: BattleResult = arena_scr.show_result_preview(true, win_res, false)
 	await wait(0.24)
 	await frames(2)
 	await _shot("aflow_result_win_mid")
-	await wait(1.1)
+	await wait(0.7)
 	card.finish_animations()
+	UiFx.cancel_custard_flights()
 	await frames(3)
 	await _shot("aflow_result_win_final")
 
-	# 7) Result: Loss
-	var loss_res: Dictionary = _build_result_data(false, 14, 18, false)
+	# 6) Result: Loss
+	var loss_res: Dictionary = {
+		"won": false, "stage": 20, "label": "2-1", "first_clear": false,
+		"reward": {}, "chapter_done": false, "next_label": "2-1",
+		"stars": 0, "star_flags": [false, false, false], "en_count": 3,
+	}
 	var loss_card: BattleResult = arena_scr.show_result_preview(false, loss_res, false)
 	loss_card.finish_animations()
 	await frames(4)
 	await _shot("aflow_result_loss")
 
-	# 8) Result: Practice
+	# 7) Result: Practice
 	arena_scr.show_result_preview(true, {}, true)
 	await frames(4)
 	await _shot("aflow_result_practice")
 
 	UiWindow.clear_override()
 	finish()
-
-
-func _build_result_data(won: bool, custard: int, xp_gain: int, with_level_up: bool) -> Dictionary:
-	var fighters: Array = []
-	var units: Array = GameData.team_units()
-	for i in range(units.size()):
-		var p: Dictionary = units[i]
-		var lvl0: int = clampi(int(p.get("lvl", 5)), 1, GameData.MAX_LVL - 2)
-		var need0: int = maxi(1, GameData.xp_to_next(lvl0))
-		var xp0: int = int(floor(float(need0) * (0.65 if (with_level_up and i == 0) else 0.25)))
-		var lvl1: int = lvl0 + (1 if (with_level_up and i == 0) else 0)
-		var need1: int = maxi(1, GameData.xp_to_next(lvl1))
-		var xp1: int = (
-			int(floor(float(need1) * 0.42)) if lvl1 > lvl0
-			else mini(need0 - 2, xp0 + xp_gain)
-		)
-		fighters.append({
-			"uid": int(p["uid"]),
-			"name": GameData.display_name(p),
-			"xp_gain": xp_gain,
-			"lvl_from": lvl0,
-			"xp_from": xp0,
-			"lvl_to": lvl1,
-			"xp_to": xp1,
-		})
-	return {
-		"won": won,
-		"custard": custard,
-		"xp": xp_gain,
-		"level_ups": [],
-		"fighters": fighters,
-		"trial_index": 0 if with_level_up else -1,
-		"trial_passed": won and with_level_up,
-		"first_clear": won and with_level_up,
-	}
 
 
 func _set_view(win_size: Vector2i, compact: bool, scale_val: float, is_night: bool) -> void:

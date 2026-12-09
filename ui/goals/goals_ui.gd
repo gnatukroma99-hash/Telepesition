@@ -2,8 +2,6 @@ class_name GoalsUi
 extends RefCounted
 ## Small themed building blocks shared by the goals panels.
 
-const REWARD: PackedScene = preload("res://ui/goals/reward_line.tscn")
-
 
 static func label(parent: Node, text: String, style: StringName = &"DimLabel") -> Label:
 	var node := Label.new()
@@ -46,8 +44,8 @@ static func bar(parent: Node) -> ProgressBar:
 	return node
 
 
-static func reward(parent: Node) -> RewardLine:
-	var node: RewardLine = REWARD.instantiate()
+static func reward(parent: Node) -> CurrencyRow:
+	var node := CurrencyRow.new()
 	parent.add_child(node)
 	return node
 

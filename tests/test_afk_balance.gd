@@ -34,6 +34,8 @@ func test_daily_player_reaches_chapter_four() -> void:
 
 ## Runs the player for `days` days; returns readable lines (chapter times, stalls, the team).
 func simulate(days: int, seed_v: int) -> Array[String]:
+	# Passives and looks of new pets use the global RNG: pin it so every run is the same.
+	seed(seed_v)
 	_rng = make_rng(seed_v)
 	_wallet = AfkRules.START_WALLET.duplicate()
 	_cleared = 0

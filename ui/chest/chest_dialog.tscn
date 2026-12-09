@@ -1,0 +1,191 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://ui/chest/chest_dialog.gd" id="1_dlg"]
+[ext_resource type="Script" path="res://ui/campaign/campaign_ribbon.gd" id="2_rib"]
+[ext_resource type="Script" path="res://ui/currency_row.gd" id="3_cur"]
+
+[node name="ChestDialog" type="PanelContainer"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"OverlayPanel"
+script = ExtResource("1_dlg")
+
+[node name="SafePad" type="MarginContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Center" type="CenterContainer" parent="SafePad"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ChestCard" type="PanelContainer" parent="SafePad/Center"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CardPanelR4"
+
+[node name="Body" type="VBoxContainer" parent="SafePad/Center/ChestCard"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafePad/Center/ChestCard/Body"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LeftSpacer" type="Control" parent="SafePad/Center/ChestCard/Body/HeaderRow"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="HeaderRibbon" type="Control" parent="SafePad/Center/ChestCard/Body/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_rib")
+
+[node name="RightSpacer" type="Control" parent="SafePad/Center/ChestCard/Body/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="CloseButton" type="Button" parent="SafePad/Center/ChestCard/Body/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Закрыть"
+theme_type_variation = &"IconButton"
+
+[node name="TopFlow" type="BoxContainer" parent="SafePad/Center/ChestCard/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+vertical = true
+
+[node name="ArtCenter" type="CenterContainer" parent="SafePad/Center/ChestCard/Body/TopFlow"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ChestArt" type="CenterContainer" parent="SafePad/Center/ChestCard/Body/TopFlow/ArtCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 104)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ChestIcon" type="TextureRect" parent="SafePad/Center/ChestCard/Body/TopFlow/ArtCenter/ChestArt"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(82, 82)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ProgressVBox" type="VBoxContainer" parent="SafePad/Center/ChestCard/Body/TopFlow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 8
+
+[node name="FillLabel" type="Label" parent="SafePad/Center/ChestCard/Body/TopFlow/ProgressVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SubtitleLabel"
+text = "Добыча за 1 ч из 12 ч"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="FillBar" type="Control" parent="SafePad/Center/ChestCard/Body/TopFlow/ProgressVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="LootPanel" type="PanelContainer" parent="SafePad/Center/ChestCard/Body/TopFlow/ProgressVBox"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="LootVBox" type="VBoxContainer" parent="SafePad/Center/ChestCard/Body/TopFlow/ProgressVBox/LootPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LootRow" type="HBoxContainer" parent="SafePad/Center/ChestCard/Body/TopFlow/ProgressVBox/LootPanel/LootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+script = ExtResource("3_cur")
+
+[node name="EmptyLabel" type="Label" parent="SafePad/Center/ChestCard/Body/TopFlow/ProgressVBox/LootPanel/LootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Пока пусто — сундук уже копит добычу"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="RatesPanel" type="PanelContainer" parent="SafePad/Center/ChestCard/Body"]
+layout_mode = 2
+theme_type_variation = &"InnerPanel"
+
+[node name="RatesBox" type="HBoxContainer" parent="SafePad/Center/ChestCard/Body/RatesPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="PopLabel" type="Label" parent="SafePad/Center/ChestCard/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"SuccessLabel"
+text = "Получено!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ActionsRow" type="HBoxContainer" parent="SafePad/Center/ChestCard/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="FastCol" type="VBoxContainer" parent="SafePad/Center/ChestCard/Body/ActionsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="FastButton" type="Button" parent="SafePad/Center/ChestCard/Body/ActionsRow/FastCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+text = "Быстрый поход · Бесплатно"
+
+[node name="FastSubLabel" type="Label" parent="SafePad/Center/ChestCard/Body/ActionsRow/FastCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "2 ч добычи · осталось 3 из 3 сегодня"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ClaimCol" type="VBoxContainer" parent="SafePad/Center/ChestCard/Body/ActionsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ClaimButton" type="Button" parent="SafePad/Center/ChestCard/Body/ActionsRow/ClaimCol"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Забрать"
+
+[node name="ClaimSubLabel" type="Label" parent="SafePad/Center/ChestCard/Body/ActionsRow/ClaimCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"DimLabel"
+text = "Копится до 12 ч"
+horizontal_alignment = 1
+autowrap_mode = 3

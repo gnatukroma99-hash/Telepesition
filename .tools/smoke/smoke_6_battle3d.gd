@@ -11,6 +11,8 @@ var record_3d: bool = false
 
 func _ready() -> void:
 	Settings.set_graphics_3d(true)
+	var saved_auto: bool = GameData.afk.auto_battle
+	GameData.afk.auto_battle = false
 	main = await spawn_main()
 	var arena: BattleArena = await _open_arena_battle()
 	check(arena != null, "arena opened")
@@ -58,6 +60,7 @@ func _ready() -> void:
 	await _test_speed_fast_forward_and_restore()
 	await _test_surrender()
 	await _practice_legend()
+	GameData.afk.auto_battle = saved_auto
 	UiWindow.clear_override()
 	finish()
 
@@ -375,8 +378,8 @@ func _open_arena_battle() -> BattleArena:
 	await frames(3)
 	if main.arena == null:
 		var scr: Node = main.get_screen("arena")
-		if scr != null and scr.has_method("start_normal_battle"):
-			scr.start_normal_battle()
+		if scr != null and scr.has_method("start_campaign_battle"):
+			scr.start_campaign_battle()
 			await frames(3)
 	return main.arena as BattleArena
 

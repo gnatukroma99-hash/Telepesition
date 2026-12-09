@@ -1,22 +1,16 @@
 class_name GoalsState
 extends RefCounted
 ## Goals transaction boundary. GameData only forwards calls and persists this optional block.
+## (AFK-1: rewards go to the wallet through GameData.grant; summons and the chest are recorded.)
 
 var read_day: Callable = HomeLife.today_key
 var book: GoalsBook = GoalsBook.new()
 var daily: GoalsDaily = GoalsDaily.new()
-var mutagen_doses: int = 0
 var counters: Dictionary = {}
 var unlocked: Array[String] = []
-var best_stars: Array[int] = []
 var _needs_check: bool = true
 var _awarding: bool = false
 var _gift_notice_pending: bool = false
-
-
-func _init() -> void:
-	best_stars.resize(GameData.TRIALS.size())
-	best_stars.fill(0)
 
 
 func restore(raw: Variant, roster: Array) -> void:
@@ -40,23 +34,12 @@ func refresh_day(game: Node) -> bool:
 	return ready
 
 
-func breed_cost(mutagen: bool) -> int:
-	return GameData.BREED_COST + (GameData.MUTAGEN_COST if mutagen and mutagen_doses == 0 else 0)
-
-
-func use_dose(mutagen: bool) -> void:
-	if mutagen and mutagen_doses > 0:
-		mutagen_doses -= 1
-
-
+## A gameplay event for the quests and counters: "pet", "chest", "fast", "level_up" ({"levels"}),
+## "mutate" (with the pet: its new mutations go to the Pedia).
 func record(game: Node, kind: String, data: Dictionary = {}, p: Dictionary = {}) -> void:
 	_refresh(game)
-	if kind == "breed":
-		book.begin_reveal()
-	if kind == "breed" or kind == "mutate":
-		book.record(p, kind == "breed")
-	if kind == "breed":
-		_count_pet(p)
+	if kind == "mutate":
+		book.record(p)
 	elif kind == "pet":
 		_increment("pets", 1)
 	elif kind == "chest":
@@ -77,7 +60,9 @@ func summoned(game: Node, pets: Array[Dictionary]) -> void:
 	publish(game)
 
 
-func battle(game: Node, won: bool, summary: Dictionary, enemy_count: int, trial: int) -> Dictionary:
+## A finished Поход battle: stars, battle counters and quests. Returns {"stars", "star_flags",
+## "en_count", "turn_limit"}.
+func battle(game: Node, won: bool, summary: Dictionary, enemy_count: int) -> Dictionary:
 	_refresh(game)
 	var data: Dictionary = summary.duplicate(true)
 	data["won"] = won
@@ -86,10 +71,6 @@ func battle(game: Node, won: bool, summary: Dictionary, enemy_count: int, trial:
 	if not summary.is_empty():
 		flags = BattleStars.flags(data)
 	var stars: int = flags.count(true)
-	var valid_trial: bool = trial >= 0 and trial < best_stars.size()
-	var before: int = best_stars[trial] if valid_trial else -1
-	if valid_trial:
-		best_stars[trial] = maxi(before, stars)
 	if not summary.is_empty():
 		data["stars"] = stars
 		_increment("crits", maxi(0, int(data.get("crits", 0))))
@@ -99,7 +80,7 @@ func battle(game: Node, won: bool, summary: Dictionary, enemy_count: int, trial:
 			_increment("three_star_wins", 1 if stars == BattleStars.MAX_STARS else 0)
 		_increment("quests_done", daily.event("battle", data))
 	else:
-		# Old callers know only the win: no inferred flawless win, KO, crit or quest stars.
+		# Callers without a tally know only the result: no inferred flawless win, KO or crit.
 		_increment("quests_done", daily.event("battle", {"won": won, "pl_lost": 1}))
 	counters["win_streak"] = int(counters.get("win_streak", 0)) + 1 if won else 0
 	counters["best_win_streak"] = maxi(
@@ -109,8 +90,6 @@ func battle(game: Node, won: bool, summary: Dictionary, enemy_count: int, trial:
 	return {
 		"stars": stars, "star_flags": flags, "en_count": int(data["en_count"]),
 		"turn_limit": BattleStars.turn_limit(int(data["en_count"])),
-		"best_stars": best_stars[trial] if valid_trial else -1,
-		"new_best": valid_trial and stars > before,
 	}
 
 
@@ -139,10 +118,6 @@ func currency_changed(game: Node) -> void:
 	var rich: Dictionary = Achievements.by_id("custard_rich")
 	if not _awarding and not "custard_rich" in unlocked and int(game.custard) >= int(rich["goal"]):
 		publish(game)
-
-
-func trial_stars(index: int) -> int:
-	return best_stars[index] if index >= 0 and index < best_stars.size() else 0
 
 
 func achievement_stats(game: Node) -> Dictionary:
@@ -181,16 +156,15 @@ func publish(game: Node) -> void:
 
 func to_dict() -> Dictionary:
 	return {
-		"book": book.to_dict(), "daily": daily.to_dict(), "mutagen_doses": mutagen_doses,
+		"book": book.to_dict(), "daily": daily.to_dict(),
 		"counters": counters.duplicate(), "unlocked": unlocked.duplicate(),
-		"trial_stars": best_stars.duplicate(), "gift_notice_pending": _gift_notice_pending,
+		"gift_notice_pending": _gift_notice_pending,
 	}
 
 
 func from_dict(raw: Dictionary) -> void:
 	book.from_dict(GoalsCodec.object(raw.get("book")))
 	daily.from_dict(GoalsCodec.object(raw.get("daily")))
-	mutagen_doses = GoalsCodec.number(raw.get("mutagen_doses"))
 	counters.clear()
 	var saved_counters: Dictionary = GoalsCodec.object(raw.get("counters"))
 	for key in Achievements.STAT_KEYS + ["win_streak"]:
@@ -199,12 +173,6 @@ func from_dict(raw: Dictionary) -> void:
 	for id in GoalsCodec.array(raw.get("unlocked")):
 		if id is String and not Achievements.by_id(id).is_empty() and not id in unlocked:
 			unlocked.append(id)
-	var saved_stars: Array = GoalsCodec.array(raw.get("trial_stars"))
-	for index in best_stars.size():
-		best_stars[index] = (
-			mini(BattleStars.MAX_STARS, GoalsCodec.number(saved_stars[index]))
-			if index < saved_stars.size() else 0
-		)
 	_needs_check = true
 	_gift_notice_pending = GoalsCodec.flag(raw.get("gift_notice_pending")) and daily.gift_ready()
 

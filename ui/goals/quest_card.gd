@@ -4,16 +4,16 @@ extends PanelContainer
 signal claim_requested(index: int, origin: Vector2)
 
 const ICONS: Dictionary = {
-	"win": "swords", "win_element": "target", "flawless": "heal", "stars": "star",
-	"crit": "stat_atk", "breed": "breed", "breed_mutagen": "mutagen",
-	"mutate": "mutation", "pet": "heart", "level_up": "xp",
+	"battle": "swords", "win": "swords", "win_element": "target", "flawless": "heal",
+	"stars": "star", "crit": "stat_atk", "chest": "chest", "fast": "hourglass",
+	"summon": "scroll", "mutate": "mutation", "pet": "heart", "level_up": "exp",
 }
 
 var quest_index: int = 0
 var claim_button: Button
 var progress_bar: ProgressBar
 var state_label: Label
-var reward_line: RewardLine
+var reward_line: CurrencyRow
 var _icon: TextureRect
 var _text: Label
 var _count: Label
@@ -37,13 +37,23 @@ func _ready() -> void:
 	var progress: HBoxContainer = GoalsUi.row(_column)
 	progress_bar = GoalsUi.bar(progress)
 	_count = GoalsUi.label(progress, "0 / 1")
-	var bottom: HBoxContainer = GoalsUi.row(_column)
+	var bottom := HFlowContainer.new()
+	bottom.mouse_filter = Control.MOUSE_FILTER_PASS
+	bottom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_theme_constant_override("h_separation", 6)
+	bottom.add_theme_constant_override("v_separation", 4)
+	_column.add_child(bottom)
 	reward_line = GoalsUi.reward(bottom)
 	reward_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reward_line.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_check = GoalsUi.icon(bottom, UiIcons.get_icon("check"), 20)
-	state_label = GoalsUi.label(bottom, "", &"SuccessLabel")
-	claim_button = GoalsUi.button(bottom, "Забрать")
+	var status_row := HBoxContainer.new()
+	status_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	status_row.add_theme_constant_override("separation", 6)
+	status_row.alignment = BoxContainer.ALIGNMENT_END
+	bottom.add_child(status_row)
+	_check = GoalsUi.icon(status_row, UiIcons.get_icon("check"), 20)
+	state_label = GoalsUi.label(status_row, "", &"SuccessLabel")
+	claim_button = GoalsUi.button(status_row, "Забрать")
 	claim_button.pressed.connect(_claim)
 
 
@@ -58,8 +68,13 @@ func bind(index: int, quest: Dictionary) -> void:
 	progress_bar.max_value = goal
 	progress_bar.value = current
 	_count.text = "%d / %d" % [current, goal]
-	var reward: Dictionary = DailyQuests.reward(quest)
-	reward_line.set_reward(int(reward.get("custard", 0)), int(reward.get("mutagen", 0)))
+	var reward: Dictionary = quest.get("reward", {}) as Dictionary
+	if reward.is_empty():
+		reward = GameData.resolve_reward(DailyQuests.reward(quest))
+	reward_line.set_reward(reward)
+	reward_line.set_icon_px(16.0 if _compact else 22.0)
+	reward_line.add_theme_constant_override("separation", 6 if _compact else 10)
+	reward_line.set_short(_compact or Platform.is_phone())
 	claim_button.visible = ready
 	claim_button.disabled = not ready
 	_check.visible = claimed
@@ -76,7 +91,9 @@ func set_compact(on: bool) -> void:
 	_compact = on
 	claim_button.custom_minimum_size.y = 56 if on else 48
 	state_label.custom_minimum_size.y = claim_button.custom_minimum_size.y
-	reward_line.set_compact(on)
+	reward_line.set_icon_px(16.0 if on else 22.0)
+	reward_line.add_theme_constant_override("separation", 6 if on else 10)
+	reward_line.set_short(on or Platform.is_phone())
 	_text.custom_minimum_size.y = 40 if on else 44
 	_column.add_theme_constant_override("separation", 4 if on else 6)
 	_apply_style()
@@ -92,4 +109,4 @@ func _claim() -> void:
 	if claim_button.disabled or not claim_button.visible:
 		return
 	claim_button.disabled = true
-	claim_requested.emit(quest_index, reward_line.cup_icon.get_global_rect().get_center())
+	claim_requested.emit(quest_index, reward_line.get_global_rect().get_center())

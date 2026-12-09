@@ -9,8 +9,10 @@ var ach_custard: int = 0
 
 func _ready() -> void:
 	Engine.time_scale = 6.0
+	GameData.afk.auto_battle = false
 	GameData.achievement_unlocked.connect(
-		func(id: String) -> void: ach_custard += int(Achievements.by_id(id).get("custard", 0))
+		func(id: String) -> void:
+			ach_custard += int(GameData.resolve_reward(Achievements.reward(id)).get("custard", 0))
 	)
 	check(not GameData.roster.is_empty(), "new game has a roster")
 	var main = await spawn_main()
@@ -30,7 +32,7 @@ func _ready() -> void:
 	await _test_normal_battle(main)
 	await _test_practice_battle(main)
 	await _test_tab_switch_mid_battle(main)
-	await _test_breeding(main)
+	await _test_summon(main)
 	await _test_fx(main)
 	_test_day_mode(main)
 
@@ -86,15 +88,14 @@ func _test_normal_battle(main) -> void:
 	await frames(2)
 	main._show_tab("arena")
 	await frames(3)
-	var arena_scr: ScreenBase = main.get_screen("arena")
-	var shown_enemies: Array = arena_scr.prep_enemies.duplicate(false)
+	var shown_enemies: Array = GameData.campaign_enemies()
 	var fight_btns: Array[Button] = find_buttons(main, "В бой")
-	check(not fight_btns.is_empty(), "normal battle: «В бой» button on prep")
+	check(not fight_btns.is_empty(), "normal battle: «В бой» button on map")
 	if fight_btns.is_empty():
 		return
 	fight_btns[0].pressed.emit()
 	await frames(3)
-	check(main.arena != null, "normal battle launches from prep")
+	check(main.arena != null, "normal battle launches from map")
 	if main.arena == null:
 		return
 	check(
@@ -115,7 +116,12 @@ func _test_normal_battle(main) -> void:
 		"normal battle pays its reward (+ achievements %d)" % ach_custard
 	)
 	check(GameData.wins == w0 + (1 if bool(res["won"]) else 0), "wins counter matches result")
-	check((main.custard_lbl as Label).text.find(str(GameData.custard)) != -1, "HUD custard updated after battle")
+	var formatted_c: String = CurrencyRow.format_amount(GameData.custard)
+	var hud_txt: String = (main.custard_lbl as Label).text
+	check(
+		hud_txt.find(formatted_c) != -1 or hud_txt.find(str(GameData.custard)) != -1,
+		"HUD custard updated after battle"
+	)
 
 
 func _test_practice_battle(main) -> void:
@@ -145,7 +151,12 @@ func _test_practice_battle(main) -> void:
 	check(int(res["reward"]) == 0, "practice reward is 0 (got %d)" % int(res["reward"]))
 	check(GameData.custard == c0, "practice battle does not pay custard (%d -> %d)" % [c0, GameData.custard])
 	check(GameData.wins == w0, "practice battle does not change wins")
-	check((main.custard_lbl as Label).text.find(str(GameData.custard)) != -1, "HUD custard correct after practice")
+	var fmt_c: String = CurrencyRow.format_amount(GameData.custard)
+	var hud_p: String = (main.custard_lbl as Label).text
+	check(
+		hud_p.find(fmt_c) != -1 or hud_p.find(str(GameData.custard)) != -1,
+		"HUD custard correct after practice"
+	)
 
 
 func _test_tab_switch_mid_battle(main) -> void:
@@ -168,23 +179,19 @@ func _test_tab_switch_mid_battle(main) -> void:
 	check(main.current_tab == "supremes", "UI alive after leaving a battle mid-turn")
 
 
-func _test_breeding(main) -> void:
+func _test_summon(main) -> void:
 	main._show_tab("lab")
 	await frames(3)
-	var btns: Array[Button] = find_buttons(main, "Скрестить")
-	check(not btns.is_empty(), "breed button exists")
-	if btns.is_empty():
-		return
 	var n0: int = GameData.roster.size()
-	var c0: int = GameData.custard
-	ach_custard = 0
-	btns[0].pressed.emit()
-	await frames(4)
-	check(GameData.roster.size() == n0 + 1, "breeding adds a creature (%d -> %d)" % [n0, GameData.roster.size()])
-	check(GameData.custard - ach_custard < c0, "breeding costs custard")
+	var s0: int = GameData.currency("scroll")
+	var pulled: Array[Dictionary] = GameData.summon("normal", 1)
+	await frames(3)
+	check(pulled.size() == 1, "summon x1 returns 1 pet")
+	check(GameData.roster.size() == n0 + 1, "summon adds a creature (%d -> %d)" % [n0, GameData.roster.size()])
+	check(GameData.currency("scroll") == s0 - 1, "summon spends 1 scroll")
 	var child: Dictionary = GameData.roster[GameData.roster.size() - 1]
 	for k in ["uid", "name", "e1", "e2", "tier", "rar", "lvl", "pass"]:
-		check(child.has(k), "child has field " + k)
+		check(child.has(k), "summoned pet has field " + k)
 	main._show_tab("home")
 	await frames(3)
 

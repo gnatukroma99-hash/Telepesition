@@ -1,0 +1,146 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://ui/campaign/campaign_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://ui/campaign/campaign_ribbon.gd" id="2_rib"]
+[ext_resource type="Script" path="res://ui/campaign/campaign_path.gd" id="3_path"]
+[ext_resource type="Script" path="res://ui/chest/chest_button.gd" id="4_chest"]
+[ext_resource type="Script" path="res://ui/campaign/stage_card.gd" id="5_card"]
+
+[node name="CampaignMap" type="Control"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+clip_contents = true
+script = ExtResource("1_map")
+
+[node name="Backdrop" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Scrim" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Pad" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MainVBox" type="VBoxContainer" parent="Pad"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="TopStrip" type="HBoxContainer" parent="Pad/MainVBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="LeftSpacer" type="Control" parent="Pad/MainVBox/TopStrip"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="PrevChapterBtn" type="Button" parent="Pad/MainVBox/TopStrip"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Предыдущая глава"
+theme_type_variation = &"IconButton"
+
+[node name="ChapterRibbon" type="Control" parent="Pad/MainVBox/TopStrip"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("2_rib")
+
+[node name="NextChapterBtn" type="Button" parent="Pad/MainVBox/TopStrip"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Следующая глава"
+theme_type_variation = &"IconButton"
+
+[node name="RightAlign" type="HBoxContainer" parent="Pad/MainVBox/TopStrip"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+alignment = 2
+
+[node name="ProgressPill" type="PanelContainer" parent="Pad/MainVBox/TopStrip/RightAlign"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"ChipPanel"
+
+[node name="ProgRow" type="HBoxContainer" parent="Pad/MainVBox/TopStrip/RightAlign/ProgressPill"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ProgressIcon" type="TextureRect" parent="Pad/MainVBox/TopStrip/RightAlign/ProgressPill/ProgRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(22, 22)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ProgressLabel" type="Label" parent="Pad/MainVBox/TopStrip/RightAlign/ProgressPill/ProgRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GoldLabel"
+text = "0 из 20"
+vertical_alignment = 1
+
+[node name="BodySplit" type="HBoxContainer" parent="Pad/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="MapCol" type="VBoxContainer" parent="Pad/MainVBox/BodySplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.5
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="CampaignPath" type="Control" parent="Pad/MainVBox/BodySplit/MapCol"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("3_path")
+
+[node name="BottomRow" type="HBoxContainer" parent="Pad/MainVBox/BodySplit/MapCol"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ChestButton" type="Button" parent="Pad/MainVBox/BodySplit/MapCol/BottomRow"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("4_chest")
+
+[node name="StageCard" type="PanelContainer" parent="Pad/MainVBox/BodySplit"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("5_card")

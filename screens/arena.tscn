@@ -1,8 +1,8 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://screens/arena.gd" id="1_arena"]
-[ext_resource type="PackedScene" path="res://ui/arena_prep.tscn" id="2_prep"]
-[ext_resource type="PackedScene" path="res://ui/trials_panel.tscn" id="3_trials"]
+[ext_resource type="PackedScene" path="res://ui/campaign/campaign_map.tscn" id="2_map"]
+[ext_resource type="PackedScene" path="res://ui/chest/chest_dialog.tscn" id="3_chest"]
 
 [node name="ArenaScreen" type="MarginContainer"]
 size_flags_horizontal = 3
@@ -15,11 +15,15 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 12
 
-[node name="ArenaPrep" parent="Content" instance=ExtResource("2_prep")]
+[node name="CampaignMap" parent="Content" instance=ExtResource("2_map")]
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="TrialsPanel" parent="." instance=ExtResource("3_trials")]
+[node name="ModalLayer" type="CanvasLayer" parent="."]
+layer = 30
+
+[node name="ChestDialog" parent="ModalLayer" instance=ExtResource("3_chest")]
 visible = false
 
 [node name="SurrenderDialog" type="ConfirmationDialog" parent="."]

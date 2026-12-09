@@ -1,25 +1,22 @@
 class_name RevealOverlay
 extends PanelContainer
-## Lab breeding reveal sequence (2.5-3.6 s, click/Space skips to the final card):
-## 1) parents slide together with heart/DNA emblem;
-## 2) on-brand Teletubby TV-egg capsule (antenna + glowing belly screen) wobbles 3 times;
-## 3) rarity glow + cracks + additive radial-falloff rays & bloom (+ flash for R4/R5);
-## 4) opens into child CreatureView (play happy) or holo art for Supreme Legend.
-## Pure _process state machine: zero Tweens, zero coroutines, zero per-frame allocations, 0 leaks.
-## Procedural canvas FX & capsule drawing live in RevealFx (ui/reveal_fx.gd).
+## Summon reveal sequence (click/Space/A skips to the final card):
+## 1) glowing Teletubby capsule over the rotating rune circle wobbles;
+## 2) rarity glow + cracks + additive rays & bloom (+ flash for R4/R5);
+## 3) final pet card with CreatureView or Supreme holo art, stars (AfkRules.stars_of),
+##    «Новое!» badge, and «Рассмотреть» / «Ещё раз» (when affordable) / «Готово».
+## Pure _process state machine: zero Tweens, zero coroutines, zero per-frame allocations.
 
 signal view_creature_requested(uid: int)
-signal breed_again_requested
+signal summon_again_requested(kind: String, count: int)
 signal closed
 
-enum Phase { IDLE, CONVERGE, WOBBLE, GLOW, FINAL }
+enum Phase { IDLE, WOBBLE, GLOW, FINAL }
 
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
-const ROMAN: Array[String] = ["0", "I", "II", "III", "IV"]
 const SKIP_ARM_SEC: float = 0.08
-const CONVERGE_DUR: float = 0.82
 const WOBBLE_POP_DUR: float = 0.22
-const WOBBLE_BEAT_DUR: float = 0.34
+const WOBBLE_BEAT_DUR: float = 0.30
 const FLASH_IN_DUR: float = 0.10
 const FLASH_OUT_DUR: float = 0.36
 const CARD_POP_DUR: float = 0.24
@@ -35,10 +32,10 @@ var _flash_alpha: float = 0.0
 var _flash_fading: bool = false
 var _card_pop_t: float = 1.0
 var _shake_trauma: float = 0.0
-var _child: Dictionary = {}
-var _parent_a: Dictionary = {}
-var _parent_b: Dictionary = {}
-var _breed_cost: int = 25
+var _pet: Dictionary = {}
+var _summon_kind: String = ""
+var _summon_count: int = 1
+var _allow_again: bool = false
 var _rarity: int = 1
 var _rarity_col: Color = Color.WHITE
 var _compact: bool = false
@@ -47,34 +44,29 @@ var _resume_skip_frames: int = 0
 var _was_processing_before_pause: bool = false
 
 var _fx: RevealFx
-var _child_view: CreatureView
+var _pet_view: CreatureView
 var _art_card: ArtCard
 
 @onready var _stage_root: Control = $StageRoot
 @onready var _stage_backdrop: ColorRect = $StageRoot/StageBackdrop
 @onready var _anim_stage: Control = $StageRoot/AnimStage
-@onready var _par_a_card: PanelContainer = $StageRoot/AnimStage/ParentAFrame
-@onready var _par_a_tex: TextureRect = $StageRoot/AnimStage/ParentAFrame/Portrait
-@onready var _par_b_card: PanelContainer = $StageRoot/AnimStage/ParentBFrame
-@onready var _par_b_tex: TextureRect = $StageRoot/AnimStage/ParentBFrame/Portrait
-@onready var _fusion_box: Control = $StageRoot/AnimStage/FusionEmblem
 @onready var _capsule_pivot: Control = $StageRoot/AnimStage/CapsulePivot
 @onready var _skip_hint: Label = $StageRoot/AnimStage/SkipHint
 @onready var _flash_rect: ColorRect = $StageRoot/FlashRect
 @onready var _result_center: CenterContainer = $StageRoot/ResultCenter
 @onready var _result_card: PanelContainer = $StageRoot/ResultCenter/RevealCard
 @onready var _body_row: HBoxContainer = $StageRoot/ResultCenter/RevealCard/CardVBox/BodyRow
-@onready var _showcase_frame: PanelContainer = _body_row.get_node("ShowcaseFrame") as PanelContainer
+@onready var _showcase_frame: PanelContainer = (
+	_body_row.get_node("ShowcaseFrame") as PanelContainer
+)
 @onready var _celebration_lbl: Label = (
 	_result_card.get_node("CardVBox/HeaderRow/CelebrationLabel") as Label
 )
 @onready var _close_btn: Button = _result_card.get_node("CardVBox/HeaderRow/CloseBtn") as Button
 @onready var _info_vb: VBoxContainer = _body_row.get_node("InfoVBox") as VBoxContainer
-@onready var _team_btn: Button = _result_card.get_node("CardVBox/ActionsRow/AddTeamBtn") as Button
 @onready var _view_btn: Button = _result_card.get_node("CardVBox/ActionsRow/ViewBtn") as Button
-@onready var _again_btn: Button = (
-	_result_card.get_node("CardVBox/ActionsRow/BreedAgainBtn") as Button
-)
+@onready var _again_btn: Button = _result_card.get_node("CardVBox/ActionsRow/AgainBtn") as Button
+@onready var _done_btn: Button = _result_card.get_node("CardVBox/ActionsRow/DoneBtn") as Button
 
 
 func _ready() -> void:
@@ -87,25 +79,24 @@ func _ready() -> void:
 
 	var holder: Control = _showcase_frame.get_node("Holder") as Control
 	_art_card = ArtCard.replace_slot(holder.get_node("SupremeArt") as TextureRect)
-	_child_view = CreatureView.new()
-	_child_view.set_anchors_preset(Control.PRESET_FULL_RECT)
-	holder.add_child(_child_view)
-	holder.move_child(_child_view, 0)
+	_pet_view = CreatureView.new()
+	_pet_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(_pet_view)
+	holder.move_child(_pet_view, 0)
 
-	(_fusion_box.get_node("DnaIcon") as TextureRect).texture = UiIcons.get_icon("dna")
-	(_fusion_box.get_node("HeartIcon") as TextureRect).texture = UiIcons.get_icon("heart")
-	var btn_icons: Array = [
-		[_close_btn, "close"], [_team_btn, "team"], [_view_btn, "eye"], [_again_btn, "retry"],
-	]
-	for pair_v in btn_icons:
-		var pair: Array = pair_v
-		(pair[0] as Button).icon = UltButton.sized_icon(UiIcons.get_icon(str(pair[1])), 22)
+	_close_btn.icon = UltButton.sized_icon(UiIcons.get_icon("close"), 22)
+	_view_btn.icon = UltButton.sized_icon(UiIcons.get_icon("eye"), 22)
+	_again_btn.icon = UltButton.sized_icon(UiIcons.get_icon("scroll"), 22)
+	_done_btn.icon = UltButton.sized_icon(UiIcons.get_icon("check"), 22)
+
 	_close_btn.pressed.connect(close)
-	_team_btn.pressed.connect(_on_team_pressed)
 	_view_btn.pressed.connect(_on_view_pressed)
-	_again_btn.pressed.connect(breed_again_requested.emit)
+	_again_btn.pressed.connect(_on_again_pressed)
+	_done_btn.pressed.connect(close)
 	if not GameData.night_mode_changed.is_connected(_apply_theme):
 		GameData.night_mode_changed.connect(_apply_theme)
+	if not GameData.currency_changed.is_connected(_on_currency_changed):
+		GameData.currency_changed.connect(_on_currency_changed)
 	if not UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
 		UiWindow.safe_margins_changed.connect(_on_safe_margins_changed)
 	if not resized.is_connected(_sync_if_visible):
@@ -118,6 +109,8 @@ func _exit_tree() -> void:
 	set_process(false)
 	if GameData.night_mode_changed.is_connected(_apply_theme):
 		GameData.night_mode_changed.disconnect(_apply_theme)
+	if GameData.currency_changed.is_connected(_on_currency_changed):
+		GameData.currency_changed.disconnect(_on_currency_changed)
 	if UiWindow.safe_margins_changed.is_connected(_on_safe_margins_changed):
 		UiWindow.safe_margins_changed.disconnect(_on_safe_margins_changed)
 
@@ -125,7 +118,7 @@ func _exit_tree() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible or _app_paused or _seq_elapsed < SKIP_ARM_SEC:
 		return
-	if _phase != Phase.CONVERGE and _phase != Phase.WOBBLE and _phase != Phase.GLOW:
+	if _phase != Phase.WOBBLE and _phase != Phase.GLOW:
 		return
 	var do_skip: bool = false
 	if event is InputEventKey:
@@ -158,10 +151,7 @@ func _process(delta: float) -> void:
 	var need_fx: bool = false
 	var need_cap: bool = false
 
-	if _phase == Phase.CONVERGE:
-		_tick_converge()
-		need_fx = true
-	elif _phase == Phase.WOBBLE:
+	if _phase == Phase.WOBBLE:
 		_tick_wobble()
 		need_fx = true
 		need_cap = true
@@ -185,6 +175,9 @@ func _process(delta: float) -> void:
 		var spd: float = 0.14 if _phase == Phase.FINAL else (0.44 if _rarity >= 5 else 0.34)
 		_fx.rays_angle += dt * spd
 		need_fx = true
+	if _fx.rune_alpha > 0.005:
+		_fx.rune_angle = fmod(_fx.rune_angle + dt * (0.20 if _phase == Phase.FINAL else 0.45), TAU)
+		need_fx = true
 	if _fx.aura_strength > 0.005:
 		need_fx = true
 
@@ -204,21 +197,22 @@ func _process(delta: float) -> void:
 
 	if (
 		_phase == Phase.FINAL and _card_pop_t >= 1.0 and not _flash_fading
-		and not _fx.has_particles() and _fx.rays_alpha <= 0.005 and _shake_trauma <= 0.001
+		and not _fx.has_particles() and _fx.rays_alpha <= 0.005
+		and _fx.rune_alpha <= 0.005 and _shake_trauma <= 0.001
 	):
 		set_process(false)
 
 
-func show_reveal(
-	child: Dictionary, parent_a: Dictionary, parent_b: Dictionary,
-	breed_cost: int, instant: bool = false,
+func show_summon(
+	pet: Dictionary, kind: String = "", count: int = 1,
+	instant: bool = false, allow_again: bool = true,
 ) -> void:
-	_child = child
-	_parent_a = parent_a
-	_parent_b = parent_b
-	_breed_cost = breed_cost
-	_rarity = clampi(int(child.get("rar", 1)), 1, 5)
-	_rarity_col = UiTokens.rarity_color(_rarity)
+	_pet = pet
+	_summon_kind = kind
+	_summon_count = maxi(1, count)
+	_allow_again = allow_again and SummonRules.is_kind(kind)
+	_rarity = AfkRules.rarity_of(pet)
+	_rarity_col = Color(str(GameData.RARITIES[_rarity]["c"]))
 	_fx.rarity_col = _rarity_col
 
 	_app_paused = false
@@ -227,7 +221,6 @@ func show_reveal(
 	_apply_theme(GameData.night_mode)
 	_reset_fx_state()
 	_populate_result_card()
-	_bind_parent_portraits()
 	visible = true
 	_sync_layout()
 
@@ -235,12 +228,26 @@ func show_reveal(
 		_play_reveal_sound()
 		_enter_final(true)
 		return
-	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.56)
-	_set_stage_vis(true, true, false)
-	_phase = Phase.CONVERGE
-	_fx.show_ring = false
-	_tick_converge()
+	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.62)
+	_set_stage_vis(true, true)
+	_capsule_pivot.scale = Vector2(0.2, 0.2)
+	_capsule_pivot.rotation_degrees = 0.0
+	_phase = Phase.WOBBLE
+	_fx.show_ring = true
+	_fx.rune_alpha = 0.56
+	_fx.screen_glow = 0.45
+	_fx.crack_progress = 0.0
+	_fx.spawn_burst(_safe_center(), 12, 135.0)
+	_tick_wobble()
 	set_process(true)
+
+
+## Compatibility helper for legacy tests calling show_reveal(pet, ...).
+func show_reveal(
+	pet: Dictionary, _a: Variant = null, _b: Variant = null,
+	_c: Variant = null, instant: bool = false,
+) -> void:
+	show_summon(pet, "", 1, instant, false)
 
 
 func skip_to_result() -> void:
@@ -254,27 +261,14 @@ func set_shot_phase(phase_name: String) -> void:
 	_sync_layout()
 	var center: Vector2 = _safe_center()
 	_reset_fx_state()
-	if phase_name == "converge":
-		_phase = Phase.CONVERGE
-		_fx.show_ring = false
-		_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.56)
-		_set_stage_vis(true, true, false)
-		for card: PanelContainer in [_par_a_card, _par_b_card]:
-			card.modulate = Color.WHITE
-			card.scale = Vector2.ONE
-		_par_a_card.position = center + Vector2(-152.0, -56.0)
-		_par_b_card.position = center + Vector2(40.0, -56.0)
-		_fusion_box.scale = Vector2.ONE
-		_fusion_box.modulate = Color.WHITE
-		_fx.aura_strength = 0.30
-		_fx.aura_radius = 150.0
-	elif phase_name == "wobble" or phase_name == "glow":
+	if phase_name == "wobble" or phase_name == "glow":
 		var is_glow: bool = phase_name == "glow"
 		var soft: float = 0.62 if Settings.reduce_shake else 1.0
 		_phase = Phase.GLOW if is_glow else Phase.WOBBLE
 		_fx.show_ring = true
-		_stage_backdrop.color = Color(0.025, 0.012, 0.07, 0.68 if is_glow else 0.58)
-		_set_stage_vis(true, false, true)
+		_fx.rune_alpha = 0.72 if is_glow else 0.56
+		_stage_backdrop.color = Color(0.025, 0.012, 0.07, 0.70 if is_glow else 0.60)
+		_set_stage_vis(true, true)
 		_capsule_pivot.scale = Vector2(1.14, 1.14) if is_glow else Vector2(1.06, 0.95)
 		_capsule_pivot.rotation_degrees = 0.0 if is_glow else -14.0
 		_fx.screen_glow = 1.0 if is_glow else 0.65
@@ -364,12 +358,6 @@ func set_compact(on: bool) -> void:
 		_sync_layout()
 
 
-func refresh_team_and_custard(breed_cost: int) -> void:
-	_breed_cost = breed_cost
-	if is_node_ready() and not _child.is_empty():
-		_update_action_buttons()
-
-
 func _reset_fx_state() -> void:
 	if _fx != null:
 		_fx.reset()
@@ -383,64 +371,10 @@ func _reset_fx_state() -> void:
 	_last_wobble_beat = -1
 
 
-func _set_stage_vis(anim_on: bool, parents_on: bool, capsule_on: bool) -> void:
+func _set_stage_vis(anim_on: bool, capsule_on: bool) -> void:
 	_anim_stage.visible = anim_on
 	_result_center.visible = not anim_on
-	_par_a_card.visible = parents_on
-	_par_b_card.visible = parents_on
-	_fusion_box.visible = parents_on
 	_capsule_pivot.visible = capsule_on
-
-
-func _tick_converge() -> void:
-	var safe_sz: Vector2 = _safe_size()
-	var center: Vector2 = _safe_center()
-	var p_sz: Vector2 = _par_a_card.size
-	var off_x: float = minf(210.0, safe_sz.x * 0.24)
-	var t: float = _phase_t
-	var py: float = center.y - p_sz.y * 0.5
-	if t < 0.52:
-		var e: float = 1.0 - pow(1.0 - clampf(t / 0.48, 0.0, 1.0), 3.0)
-		var col := Color(1.0, 1.0, 1.0, clampf(t / 0.18, 0.0, 1.0))
-		var sc: float = lerpf(0.85, 1.0, clampf(t / 0.24, 0.0, 1.0))
-		_par_a_card.modulate = col
-		_par_b_card.modulate = col
-		_par_a_card.scale = Vector2(sc, sc)
-		_par_b_card.scale = Vector2(sc, sc)
-		var ax0: float = center.x - off_x - p_sz.x * 0.5
-		var bx0: float = center.x + off_x - p_sz.x * 0.5
-		_par_a_card.position = Vector2(lerpf(ax0, center.x - p_sz.x - 36.0, e), py)
-		_par_b_card.position = Vector2(lerpf(bx0, center.x + 36.0, e), py)
-		var fu: float = clampf((t - 0.12) / 0.30, 0.0, 1.0)
-		var fsc: float = _ease_back_out(fu, 0.2, 1.15)
-		_fusion_box.scale = Vector2(fsc, fsc)
-		_fusion_box.modulate = Color(1.0, 1.0, 1.0, clampf(fu * 1.4, 0.0, 1.0))
-		_fx.aura_strength = 0.25 * fu
-		_fx.aura_radius = 150.0
-	elif t < CONVERGE_DUR:
-		var u: float = clampf((t - 0.52) / (CONVERGE_DUR - 0.52), 0.0, 1.0)
-		var e: float = u * u * u
-		var cx: float = center.x - p_sz.x * 0.5
-		_par_a_card.position = Vector2(lerpf(center.x - p_sz.x - 36.0, cx, e), py)
-		_par_b_card.position = Vector2(lerpf(center.x + 36.0, cx, e), py)
-		var col := Color(1.0, 1.0, 1.0, 1.0 - clampf(u * 1.25, 0.0, 1.0))
-		_par_a_card.modulate = col
-		_par_b_card.modulate = col
-		var fsc: float = lerpf(1.15, 1.48, u)
-		_fusion_box.scale = Vector2(fsc, fsc)
-		_fusion_box.modulate = col
-		_fx.aura_strength = lerpf(0.25, 0.42, u)
-	else:
-		_set_stage_vis(true, false, true)
-		_capsule_pivot.scale = Vector2(0.2, 0.2)
-		_capsule_pivot.rotation_degrees = 0.0
-		_phase = Phase.WOBBLE
-		_fx.show_ring = true
-		_phase_t = 0.0
-		_last_wobble_beat = -1
-		_fx.screen_glow = 0.42
-		_fx.crack_progress = 0.0
-		_fx.spawn_burst(center, 12, 130.0)
 
 
 func _tick_wobble() -> void:
@@ -453,8 +387,8 @@ func _tick_wobble() -> void:
 		var sc: float = _ease_back_out(u, 0.2, 1.0)
 		_capsule_pivot.scale = Vector2(sc, sc)
 		_capsule_pivot.rotation_degrees = 0.0
-		_fx.aura_strength = lerpf(0.32, 0.42, u)
-		_fx.aura_radius = 165.0
+		_fx.aura_strength = lerpf(0.32, 0.45, u)
+		_fx.aura_radius = 170.0
 		return
 	if t >= total_dur:
 		_capsule_pivot.rotation_degrees = 0.0
@@ -497,7 +431,7 @@ func _tick_wobble() -> void:
 
 func _tick_glow() -> void:
 	var hi_rar: bool = _rarity >= 4
-	var glow_dur: float = 0.76 if hi_rar else 0.48
+	var glow_dur: float = 0.72 if hi_rar else 0.46
 	var soft: float = 0.62 if Settings.reduce_shake else 1.0
 	var t: float = _phase_t
 	if t < glow_dur:
@@ -509,6 +443,7 @@ func _tick_glow() -> void:
 		_fx.crack_progress = lerpf(0.20, 1.0, u)
 		_fx.aura_strength = lerpf(0.65, 1.0 if hi_rar else 0.82, u) * soft
 		_fx.aura_radius = lerpf(210.0, 310.0 if hi_rar else 240.0, u)
+		_fx.rune_alpha = lerpf(0.56, 0.84, u) * soft
 		if hi_rar:
 			_fx.rays_alpha = lerpf(0.0, 0.72, clampf(u * 1.3, 0.0, 1.0)) * soft
 		return
@@ -530,21 +465,22 @@ func _enter_final(instant: bool) -> void:
 	_phase = Phase.FINAL
 	_fx.show_ring = false
 	_phase_t = 0.0
-	_set_stage_vis(false, false, false)
+	_set_stage_vis(false, false)
 	_stage_root.position = Vector2.ZERO
-	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.42)
+	_stage_backdrop.color = Color(0.03, 0.015, 0.08, 0.48)
 	var soft: float = 0.62 if Settings.reduce_shake else 1.0
-	_fx.aura_strength = (0.52 if _rarity >= 4 else 0.28) * soft
-	_fx.aura_radius = 270.0 if _rarity >= 4 else 200.0
-	_fx.rays_alpha = (0.28 if _rarity >= 5 else (0.22 if _rarity == 4 else 0.0)) * soft
+	_fx.aura_strength = (0.54 if _rarity >= 4 else 0.30) * soft
+	_fx.aura_radius = 275.0 if _rarity >= 4 else 210.0
+	_fx.rays_alpha = (0.30 if _rarity >= 5 else (0.22 if _rarity == 4 else 0.0)) * soft
+	_fx.rune_alpha = (0.42 if _rarity >= 4 else 0.24) * soft
 
-	if _child_view.visible:
-		_child_view.show_creature(_child, 1.0)
-		_child_view.play("happy")
+	if _pet_view.visible:
+		_pet_view.show_creature(_pet, 1.0)
+		_pet_view.play("happy")
 
 	if not instant:
 		_play_reveal_sound()
-		if bool(_child.get("supreme", false)) or _rarity >= 5:
+		if bool(_pet.get("supreme", false)) or _rarity >= 5:
 			Settings.vibrate(40)
 		_fx.spawn_burst(
 			_safe_center(), RevealFx.BASE_MAX_PARTICLES if _rarity >= 4 else 22, 260.0
@@ -562,39 +498,25 @@ func _enter_final(instant: bool) -> void:
 		_card_pop_t = 1.0
 		_result_card.scale = Vector2.ONE
 		_result_card.modulate = Color.WHITE
-		set_process(not _app_paused and (_fx.rays_alpha > 0.005 or _fx.has_particles()))
+		var keep_anim: bool = _fx.rays_alpha > 0.005 or _fx.rune_alpha > 0.005
+		set_process(not _app_paused and (keep_anim or _fx.has_particles()))
 	_fx.queue_redraw(true, false)
 
 
 func _play_reveal_sound() -> void:
-	Sfx.play("reveal_%d" % (5 if bool(_child.get("supreme", false)) else _rarity))
-
-
-func _bind_parent_portraits() -> void:
-	if not _parent_a.is_empty():
-		var ra: int = clampi(int(_parent_a.get("rar", 1)), 1, 5)
-		_par_a_card.theme_type_variation = StringName("CardPanelR%d" % ra)
-		Portraits.bind_portrait(_par_a_tex, _parent_a, 128)
-	if not _parent_b.is_empty():
-		var rb: int = clampi(int(_parent_b.get("rar", 1)), 1, 5)
-		_par_b_card.theme_type_variation = StringName("CardPanelR%d" % rb)
-		Portraits.bind_portrait(_par_b_tex, _parent_b, 128)
+	Sfx.play("reveal_%d" % (5 if bool(_pet.get("supreme", false)) else _rarity))
 
 
 func _populate_result_card() -> void:
 	var rar: int = _rarity
-	var is_sup: bool = bool(_child.get("supreme", false))
-	var tier_i: int = clampi(int(_child.get("tier", 1)), 0, 4)
+	var is_sup: bool = bool(_pet.get("supreme", false))
 	var rar_cfg: Dictionary = GameData.RARITIES.get(rar, GameData.RARITIES[1])
 
 	_result_card.theme_type_variation = StringName("CardPanelR%d" % rar)
-	var cel_titles: Dictionary = {
-		5: ["ВЫСШАЯ ЛЕГЕНДА!", &"NameLabelR5"],
-		4: ["ЛЕГЕНДАРНЫЙ ГЕРОЙ!", &"NameLabelR4"],
-	}
-	var cel: Array = cel_titles.get(5 if is_sup else rar, ["Новый персонаж!", &"TitleLabel"])
-	_celebration_lbl.text = str(cel[0])
-	_celebration_lbl.theme_type_variation = cel[1] as StringName
+	_celebration_lbl.text = "Новый питомец!"
+	_celebration_lbl.theme_type_variation = (
+		&"NameLabelR5" if is_sup else (&"NameLabelR4" if rar == 4 else &"TitleLabel")
+	)
 
 	var name_lbl: Label = _info_vb.get_node("ChildName") as Label
 	var rar_plate: PanelContainer = _info_vb.get_node("RarityRow/RarityPlate") as PanelContainer
@@ -605,19 +527,30 @@ func _populate_result_card() -> void:
 	var mega_lbl: Label = _info_vb.get_node("MegaPassiveLabel") as Label
 
 	name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
-	name_lbl.text = GameData.display_name(_child)
+	name_lbl.text = GameData.display_name(_pet)
 	rar_plate.theme_type_variation = StringName("RarityPlateR%d" % rar)
 	(rar_plate.get_node("HBox/Icon") as TextureRect).texture = UiIcons.rarity(rar)
 	(rar_plate.get_node("HBox/Label") as Label).text = str(rar_cfg["n"])
-	stars.set_rarity(rar)
+	stars.set_rarity(AfkRules.stars_of(_pet))
 	stars.set_star_size(18 if _compact else 20)
+	var pwr: String = CurrencyRow.format_amount(GameData.power(_pet))
 	(_info_vb.get_node("MetaLabel") as Label).text = (
-		"Ступень %s · Ур. %d" % [ROMAN[tier_i], int(_child.get("lvl", 1))]
+		"Ур. %d · Сила %s" % [int(_pet.get("lvl", 1)), pwr]
 	)
 
+	_populate_elements(els_flow)
+	_populate_mutations(muts_title, muts_flow)
+	_populate_mega(is_sup, mega_lbl)
+
+	name_lbl.visible = not _bind_art(is_sup)
+	_populate_discovery()
+	_update_action_buttons()
+
+
+func _populate_elements(els_flow: HFlowContainer) -> void:
 	_clear_children(els_flow)
-	var e1: int = int(_child.get("e1", 0))
-	var e2: int = int(_child.get("e2", e1))
+	var e1: int = int(_pet.get("e1", 0))
+	var e2: int = int(_pet.get("e2", e1))
 	var els: Array[int] = [e1]
 	if e2 != e1:
 		els.append(e2)
@@ -631,9 +564,11 @@ func _populate_result_card() -> void:
 		)
 		els_flow.add_child(chip)
 
+
+func _populate_mutations(muts_title: Label, muts_flow: HFlowContainer) -> void:
 	_clear_children(muts_flow)
-	var muts: Array = _child.get("muts", [])
-	muts_title.text = "Без мутаций" if muts.is_empty() else "Мутации:"
+	var muts: Array = _pet.get("muts", [])
+	muts_title.visible = not muts.is_empty()
 	muts_flow.visible = not muts.is_empty()
 	for m_v in muts:
 		var m_id: String = str(m_v)
@@ -649,7 +584,9 @@ func _populate_result_card() -> void:
 		chip.set_clickable(true)
 		muts_flow.add_child(chip)
 
-	var pass_d: Dictionary = _child.get("pass", {})
+
+func _populate_mega(is_sup: bool, mega_lbl: Label) -> void:
+	var pass_d: Dictionary = _pet.get("pass", {})
 	var mega_id: String = str(pass_d.get("m", ""))
 	if is_sup and mega_id != "":
 		var mega_cfg: Dictionary = _find_by_id(GameData.PASS_MEGA, mega_id)
@@ -661,13 +598,9 @@ func _populate_result_card() -> void:
 	else:
 		mega_lbl.visible = false
 
-	name_lbl.visible = not _bind_art(is_sup)
-	_populate_discovery()
-	_update_action_buttons()
-
 
 func _populate_discovery() -> void:
-	var found: Dictionary = GameData.discovery_of(int(_child.get("uid", -1)))
+	var found: Dictionary = GameData.discovery_of(int(_pet.get("uid", -1)))
 	var badge: Label = _result_card.get_node("CardVBox/HeaderRow/NewBadge") as Label
 	badge.visible = bool(found.get("combo", false))
 	var lines: PackedStringArray = []
@@ -677,7 +610,7 @@ func _populate_discovery() -> void:
 		var mutation: Dictionary = _find_by_id(GameData.MUTATIONS, id)
 		lines.append("Новая мутация: " + str(mutation.get("n", id)))
 	if bool(found.get("variant", false)):
-		var variant: int = clampi(int(_child.get("v", 0)), 0, GameData.VARIANTS.size() - 1)
+		var variant: int = clampi(int(_pet.get("v", 0)), 0, GameData.VARIANTS.size() - 1)
 		lines.append("Новый окрас: " + str(GameData.VARIANTS[variant]["n"]))
 	var label: Label = _info_vb.get_node("DiscoveryLabel") as Label
 	label.text = "\n".join(lines)
@@ -685,12 +618,12 @@ func _populate_discovery() -> void:
 
 
 func _bind_art(is_sup: bool) -> bool:
-	var tex: Texture2D = ArtCard.load_art(str(_child.get("art", ""))) if is_sup else null
+	var tex: Texture2D = ArtCard.load_art(str(_pet.get("art", ""))) if is_sup else null
 	var has_art: bool = tex != null
 	if has_art:
-		_art_card.bind(_child, tex, false, holo_mat)
+		_art_card.bind(_pet, tex, false, holo_mat)
 	_art_card.visible = has_art
-	_child_view.visible = not has_art
+	_pet_view.visible = not has_art
 	_showcase_frame.self_modulate.a = 0.0 if has_art else 1.0
 	return has_art
 
@@ -710,28 +643,19 @@ func _find_by_id(arr: Array, item_id: String) -> Dictionary:
 
 
 func _update_action_buttons() -> void:
-	var uid: int = int(_child.get("uid", -1))
-	var in_team: bool = uid >= 0 and GameData.is_in_team(uid)
-	var team_full: bool = GameData.team.size() >= GameData.TEAM_SIZE
-	_team_btn.disabled = in_team or team_full
-	_team_btn.icon = UltButton.sized_icon(UiIcons.get_icon("check" if in_team else "team"), 22)
-	if in_team:
-		_team_btn.text = "В команде"
-		_team_btn.tooltip_text = "Персонаж уже в команде"
-	elif team_full:
-		_team_btn.text = "Команда заполнена"
-		_team_btn.tooltip_text = "Убери кого-то из команды в Супердоме"
-	else:
-		_team_btn.text = "В команду"
-		_team_btn.tooltip_text = "Добавить в боевую команду"
+	var uid: int = int(_pet.get("uid", -1))
+	_view_btn.visible = uid >= 0 and not GameData.get_by_uid(uid).is_empty()
+	_view_btn.text = "Рассмотреть"
+	_view_btn.tooltip_text = "Открыть питомца в Супердоме"
 
-	var short: int = maxi(0, _breed_cost - GameData.custard)
-	_again_btn.disabled = short > 0
-	_again_btn.text = ("Не хватает %d" % short) if short > 0 else ("Ещё раз (%d)" % _breed_cost)
-	_again_btn.tooltip_text = (
-		("Для повторного скрещивания нужно %d пузи-крема (не хватает %d)" % [_breed_cost, short])
-		if short > 0 else "Скрестить тех же родителей ещё раз"
-	)
+	var can_again: bool = _allow_again and GameData.can_summon(_summon_kind, _summon_count)
+	_again_btn.visible = can_again
+	if can_again:
+		var icon_id: String = str(SummonRules.CURRENCY.get(_summon_kind, "scroll"))
+		_again_btn.icon = UltButton.sized_icon(UiIcons.get_icon(icon_id), 22)
+		_again_btn.text = "Ещё раз" if _summon_count == 1 else ("Ещё ×%d" % _summon_count)
+		_again_btn.tooltip_text = "Призвать ещё раз"
+	_done_btn.theme_type_variation = &"Button" if can_again else &"PrimaryButton"
 
 
 func _apply_theme(is_night: bool = true) -> void:
@@ -740,18 +664,21 @@ func _apply_theme(is_night: bool = true) -> void:
 		theme = th
 
 
-func _on_team_pressed() -> void:
-	var uid: int = int(_child.get("uid", -1))
-	if uid >= 0:
-		GameData.team_add(uid)
+func _on_currency_changed(_id: String, _val: int) -> void:
+	if visible and is_node_ready() and not _pet.is_empty():
 		_update_action_buttons()
 
 
 func _on_view_pressed() -> void:
-	var uid: int = int(_child.get("uid", -1))
+	var uid: int = int(_pet.get("uid", -1))
 	close()
 	if uid >= 0:
 		view_creature_requested.emit(uid)
+
+
+func _on_again_pressed() -> void:
+	if _allow_again and GameData.can_summon(_summon_kind, _summon_count):
+		summon_again_requested.emit(_summon_kind, _summon_count)
 
 
 func _on_safe_margins_changed(_margins: Vector4i) -> void:
@@ -796,7 +723,6 @@ func _sync_layout() -> void:
 	_capsule_pivot.size = cap_sz
 	_capsule_pivot.pivot_offset = Vector2(cap_sz.x * 0.5, cap_sz.y * 0.56)
 	_capsule_pivot.position = safe_ctr - _capsule_pivot.pivot_offset
-	_fusion_box.position = safe_ctr - _fusion_box.size * 0.5
 
 
 func _apply_compact() -> void:
@@ -804,7 +730,7 @@ func _apply_compact() -> void:
 		return
 	var bh: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
 	_close_btn.custom_minimum_size = Vector2(bh, bh)
-	for b: Button in [_team_btn, _view_btn, _again_btn]:
+	for b: Button in [_view_btn, _again_btn, _done_btn]:
 		b.custom_minimum_size = Vector2(0.0, bh)
 	_art_card.set_compact(_compact)
 	_body_row.add_theme_constant_override("separation", 12 if _compact else 16)

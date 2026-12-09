@@ -109,6 +109,11 @@ func set_compact(on: bool) -> void:
 		_ring_ctrl.queue_redraw()
 
 
+func set_auto_dim(auto_on: bool, queued: bool = false) -> void:
+	if is_instance_valid(_margin):
+		_margin.modulate.a = 1.0 if (not auto_on or queued) else 0.76
+
+
 func update_state(
 	art_path: String, ult_name: String, p_ratio: float, is_ready: bool, col: Color
 ) -> void:

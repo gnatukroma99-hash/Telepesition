@@ -212,7 +212,7 @@ theme_override_constants/separation = 2
 
 [node name="UltNameLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/UltPanel/UltRow/UltVBox"]
 layout_mode = 2
-theme_type_variation = &"ChipLabel"
+theme_type_variation = &"NameLabelR5"
 text = "Ульта"
 autowrap_mode = 3
 
@@ -227,19 +227,19 @@ layout_mode = 2
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 6
 
-[node name="RecipePanel" type="PanelContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox"]
+[node name="WherePanel" type="PanelContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox"]
 layout_mode = 2
 theme_type_variation = &"InnerPanel"
 
-[node name="RecipeVBox" type="VBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel"]
+[node name="WhereVBox" type="VBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="RecipeTitleRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+[node name="WhereTitleRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="RecipeIcon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/RecipeTitleRow"]
+[node name="WhereIcon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/WhereTitleRow"]
 custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
 size_flags_vertical = 4
@@ -247,30 +247,69 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="RecipeHeader" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox/RecipeTitleRow"]
+[node name="WhereHeader" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/WhereTitleRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"SubtitleLabel"
-text = "Прогресс рецепта"
+text = "Где найти"
 
-[node name="RecipeFormulaLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+[node name="StarSummonRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox"]
 layout_mode = 2
-theme_type_variation = &"DimLabel"
-text = "Рецепт"
+theme_override_constants/separation = 8
+
+[node name="Icon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/StarSummonRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/StarSummonRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Звёздный призыв — 4 %"
 autowrap_mode = 3
 
-[node name="ElChipsFlow" type="HFlowContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+[node name="NormalSummonRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 6
+theme_override_constants/separation = 8
 
-[node name="TierTrack" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+[node name="Icon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/NormalSummonRow"]
+custom_minimum_size = Vector2(20, 20)
 layout_mode = 2
-theme_override_constants/separation = 6
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
 
-[node name="ProgressHintLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/RecipePanel/RecipeVBox"]
+[node name="Label" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/NormalSummonRow"]
 layout_mode = 2
-theme_type_variation = &"ChipLabel"
+size_flags_horizontal = 3
+text = "Обычный призыв — 0,5 %"
+autowrap_mode = 3
+
+[node name="BossRow" type="HBoxContainer" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Icon" type="TextureRect" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/BossRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox/BossRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Босс главы Похода"
+autowrap_mode = 3
+
+[node name="OwnedStatusLabel" type="Label" parent="Center/Card/VBox/BodyRow/RightScroll/InfoVBox/WherePanel/WhereVBox"]
+layout_mode = 2
+theme_type_variation = &"DimLabel"
 text = ""
 autowrap_mode = 3
 
@@ -278,15 +317,9 @@ autowrap_mode = 3
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="RecipeBtn" type="Button" parent="Center/Card/VBox/ActionsRow"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"PrimaryButton"
-text = "Подставить рецепт в Лабораторию"
-
 [node name="PracticeBtn" type="Button" parent="Center/Card/VBox/ActionsRow"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"PrimaryButton"
 text = "Тренировочный бой (без наград)"

@@ -50,6 +50,8 @@ func bind_skill(
 	skill_index = idx
 	is_locked = bool(flags.get("locked", false))
 	var is_busy: bool = bool(flags.get("busy", false))
+	var auto_on: bool = bool(flags.get("auto", false))
+	var is_queued: bool = bool(flags.get("queued", false))
 	var el_i: int = int(sk.get("e", -1))
 	var is_heal: bool = str(sk.get("k", "p")) == "s"
 	var pw: int = int(sk.get("pw", 0))
@@ -59,8 +61,12 @@ func bind_skill(
 	theme_type_variation = (
 		StringName("SkillButton_" + UiTokens.element_id(el_i)) if el_i >= 0 else &""
 	)
-	disabled = is_busy or is_locked
-	_margin.modulate.a = 0.55 if disabled else 1.0
+	if auto_on:
+		disabled = is_locked
+		_margin.modulate.a = 0.45 if is_locked else (1.0 if is_queued else 0.72)
+	else:
+		disabled = is_busy or is_locked
+		_margin.modulate.a = 0.55 if disabled else 1.0
 
 	var ic: Texture2D = UiIcons.element(el_i) if el_i >= 0 else UiIcons.get_icon("swords")
 	if is_locked:

@@ -39,6 +39,24 @@
   (agents P Поход+battle+chest, S summon+legends, E economy+goals UI). Phase 3 (orchestrator): main.gd return flow ->
   ChestDialog, delete breeding/trials/mutagen/xp code + dead files, rewrite test_stage6g_intro + the integration smokes
   (smoke_2/3/4/8/9/10/12/19), full check, audit, merge into afk, APK telepuztopia-afk-0.1-<code>.apk.
+  Branch afk-1 (phase 1 commit c41c1f0). Agents launched 2026-12-08 on google/antigravity-gemini-4-neon-xhigh (session
+  moved to this folder first): P ses_daa63ed9fffeqfO2IdRegrvm1T, S ses_daa63c505ffeUf7e7aheXqRkcb,
+  E ses_daa6398f7ffeeGnwxHnGNIb4s0 (continue a stuck one with subagent + the same sessionID).
+  Audit: python -I .tools/audit_agents.py --since "2026-12-08 14:10" --project-only --subagents-only --code c41c1f0
+  --out <scratch>
+- AFK-1 phase 2 (agents) DONE: P = Поход map (ui/campaign: ribbon, path of 20 stage nodes, stage card, chapter
+  backdrops), chest (ui/chest: ChestButton + ChestDialog), auto battle + speed x1/x2/x3 (x3 after 40 cleared), AFK battle
+  result (centered card, team showcase, rewards, «Дальше · X-Y»), painted chapter backdrop in 2D battles; S = summon
+  screen (screens/lab.gd: painted lab room + additive rune portal, banners, rates dialog, x1 reveal, x10 results
+  ui/summon/*), legends «Где найти»; E = top bar currency pills, hero panel levels/stars/power/«Улучшить ×N», rewards
+  everywhere via CurrencyRow, UiFx.fly_reward/pop_reward. Phase 3 (orchestrator) DONE: main.gd return flow = ChestDialog
+  in ShellModals (away >= 10 min and >= 10 min of loot; chest first, then the daily gift), daily gift flies every
+  currency, trial/recipe wiring removed; GameData breeding/trials/mutagen/battle-XP code deleted (game_data.gd 1854 ->
+  ~1500 lines), GoalsState without doses/trial stars, HomeLifeState.away_sec instead of offline custard, coach bubble
+  button data-driven, dead files deleted (arena_prep, trials_panel, trial_row, creature_picker, mutagen_toggle,
+  rarity_chance_bar, offline_dialog, reward_line, test_breeding/test_xp/test_balance), integration smokes rewritten
+  (smoke_2/3/4/8/9/12/15/19, shot_stage6b_time, shot_fx2d, shot_stage6g_season, test_stage6a_gamepad, test_stage6g_intro).
+  Audit after phase 2: AUDIT OK (4 sessions, 710 calls, 0 outside/network/sensitive), CODE OK.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.

@@ -41,7 +41,6 @@ func _showcase_roster() -> void:
 		GameData.roster.append(p)
 		if GameData.team.size() < 3:
 			GameData.team.append(int(p["uid"]))
-	GameData.lab_pair = GameData.team.slice(0, 2)
 	GameData.save_game()
 
 

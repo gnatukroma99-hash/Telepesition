@@ -45,14 +45,15 @@ func test_supreme_and_ordinary_init() -> void:
 	ok((wild.get("ult", {}) as Dictionary).is_empty(), "wild has no ult")
 	eq(int(wild["energy"]), 0, "wild has 0 energy")
 
-	for idx in GameData.TRIALS.size():
-		var enemies: Array = GameData.trial_enemies(idx)
+	for chapter in [4, 6, 8, 10, 12]:
+		var stage: int = CampaignRules.first_stage_of(chapter) + CampaignRules.FINAL_INDEX
+		var enemies: Array = GameData.campaign_enemies(stage)
 		var boss_p: Dictionary = enemies[enemies.size() - 1]
-		ok(bool(boss_p.get("boss", false)), "trial %d boss marked boss=true" % (idx + 1))
+		ok(bool(boss_p.get("boss", false)), "chapter %d boss marked boss=true" % chapter)
 		var boss_f: Dictionary = _f(boss_p)
-		ok(not (boss_f.get("ult", {}) as Dictionary).is_empty(), "trial %d boss has ult" % (idx + 1))
-		eq(int(boss_f["energy"]), 0, "trial %d boss starts at 0 energy" % (idx + 1))
-		ok(not BattleRules.ult_ready(boss_f), "trial %d boss not ready at start" % (idx + 1))
+		ok(not (boss_f.get("ult", {}) as Dictionary).is_empty(), "chapter %d boss has ult" % chapter)
+		eq(int(boss_f["energy"]), 0, "chapter %d boss starts at 0 energy" % chapter)
+		ok(not BattleRules.ult_ready(boss_f), "chapter %d boss not ready at start" % chapter)
 
 
 func test_ult_total_power_at_least_1_5x_best_skill() -> void:
