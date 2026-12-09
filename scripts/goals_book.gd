@@ -19,6 +19,9 @@ func record(p: Dictionary, reveal: bool = false) -> void:
 	if p.is_empty():
 		return
 	var key: String = CollectionBook.combo_key(int(p.get("e1", 0)), int(p.get("e2", 0)))
+	var species: String = CollectionBook.species_entry(p)
+	var sup: bool = species.begins_with("s:")
+	var new_species: bool = not seen.has(species)
 	var before: int = int(tiers.get(key, -1))
 	var tier: int = CollectionBook.tier_of(p)
 	var muts: Array[String] = []
@@ -32,14 +35,14 @@ func record(p: Dictionary, reveal: bool = false) -> void:
 			muts.append(entry.trim_prefix("m:"))
 		elif entry.begins_with("v:"):
 			variant = true
-	if key in CollectionBook.combo_keys():
+	if sup:
+		supremes[key] = true
+	elif key in CollectionBook.combo_keys():
 		tiers[key] = maxi(before, tier)
-		if bool(p.get("supreme", false)) and CollectionBook.has_supreme(key):
-			supremes[key] = true
-	if reveal and (before < 0 or tier > before or not muts.is_empty() or variant):
+	var tier_up: bool = not sup and before >= 0 and tier > before
+	if reveal and (new_species or tier_up or not muts.is_empty() or variant):
 		_discoveries[int(p.get("uid", 0))] = {
-			"combo": before < 0, "tier": before >= 0 and tier > before,
-			"muts": muts, "variant": variant,
+			"combo": new_species, "tier": tier_up, "muts": muts, "variant": variant,
 		}
 
 
@@ -96,8 +99,9 @@ func from_dict(raw: Dictionary) -> void:
 	for key in CollectionBook.combo_keys():
 		if seen.has(CollectionBook.combo_entry(key)):
 			tiers[key] = mini(CollectionBook.MAX_TIER, GoalsCodec.number(saved_tiers.get(key)))
-			if key in saved_supremes and CollectionBook.has_supreme(key):
-				supremes[key] = true
+		var sup_seen: bool = seen.has(CollectionBook.supreme_entry(key + "_4"))
+		if CollectionBook.has_supreme(key) and (key in saved_supremes or sup_seen):
+			supremes[key] = true
 	claimed = mini(
 		CollectionBook.milestones_reached(seen.size()), GoalsCodec.number(raw.get("claimed"))
 	)

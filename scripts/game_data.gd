@@ -2,6 +2,7 @@
 extends Node
 
 signal creature_leveled_up(uid: int, new_lvl: int)
+signal creature_ascended(uid: int, stars: int)
 signal custard_changed(value: int)
 signal roster_changed
 signal team_changed
@@ -602,6 +603,72 @@ func level_up(uid: int, times: int = 1) -> int:
 	creature_leveled_up.emit(uid, lvl + n)
 	goals_state.record(self, "level_up", {"levels": n})
 	return n
+
+# --- AFK-2: stars by ascension (AscendRules) ---
+
+## Pets that ascension never uses: the team and the favourites (uids).
+func ascend_blocked() -> Array:
+	var out: Array = team.duplicate()
+	for p: Dictionary in roster:
+		if bool(p.get("fav", false)) and not int(p["uid"]) in out:
+			out.append(int(p["uid"]))
+	return out
+
+## {"material": m, "fodder": f} for the pet's next star; {} at its highest star or unknown uid.
+func ascend_cost(uid: int) -> Dictionary:
+	var p: Dictionary = get_by_uid(uid)
+	return {} if p.is_empty() else AscendRules.next_cost(p)
+
+## Pets that may feed the next star, cheapest first (never the team or favourites):
+## {"material": Array[Dictionary], "fodder": Array[Dictionary]}; a pet may be in both lists.
+func ascend_candidates(uid: int) -> Dictionary:
+	var p: Dictionary = get_by_uid(uid)
+	if p.is_empty():
+		return {"material": [], "fodder": []}
+	return AscendRules.candidates(p, roster, ascend_blocked())
+
+## «Вознести лучшего»: the cheapest full pick {"material": uids, "fodder": uids}; {} = not enough.
+func ascend_auto_pick(uid: int) -> Dictionary:
+	var p: Dictionary = get_by_uid(uid)
+	return {} if p.is_empty() else AscendRules.auto_pick(p, roster, ascend_blocked())
+
+func can_ascend(uid: int, material: Array, fodder: Array) -> bool:
+	var p: Dictionary = get_by_uid(uid)
+	if p.is_empty():
+		return false
+	return AscendRules.is_valid_pick(p, material, fodder, roster, ascend_blocked())
+
+## Gives the pet its next star, using up the material and fodder pets (uids); their levels come
+## back to the wallet. Returns {"stars", "cap", "cap_before", "refund" (added), "used" (the pets
+## that are gone)}; {} when the pick is not valid. Emits creature_ascended and roster_changed.
+func ascend(uid: int, material: Array, fodder: Array) -> Dictionary:
+	if not can_ascend(uid, material, fodder):
+		return {}
+	var p: Dictionary = get_by_uid(uid)
+	var used_uids: Array = material + fodder
+	var used: Array[Dictionary] = []
+	for q: Dictionary in roster:
+		if int(q["uid"]) in used_uids:
+			used.append(q)
+	roster = roster.filter(func(q: Dictionary) -> bool: return not int(q["uid"]) in used_uids)
+	var cap_before: int = level_cap(p)
+	p["stars"] = AfkRules.stars_of(p) + 1
+	var got: Dictionary = grant(AscendRules.refund_of(used))
+	goals_state.record(self, "ascend", {"stars": int(p["stars"])}, p)
+	save_game()
+	creature_ascended.emit(uid, int(p["stars"]))
+	roster_changed.emit()
+	return {
+		"stars": int(p["stars"]), "cap": level_cap(p), "cap_before": cap_before, "refund": got,
+		"used": used,
+	}
+
+## «Вознести лучшего»: one star with the cheapest pick (ascend_auto_pick); {} = not enough pets.
+func ascend_best(uid: int) -> Dictionary:
+	var pick: Dictionary = ascend_auto_pick(uid)
+	if pick.is_empty():
+		return {}
+	return ascend(uid, pick["material"], pick["fodder"])
 
 # --- AFK: summon (SummonRules) ---
 

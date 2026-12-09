@@ -35,7 +35,7 @@ func refresh_day(game: Node) -> bool:
 
 
 ## A gameplay event for the quests and counters: "pet", "chest", "fast", "level_up" ({"levels"}),
-## "mutate" (with the pet: its new mutations go to the Pedia).
+## "mutate" (with the pet: its new mutations go to the Pedia), "ascend" ({"stars"}).
 func record(game: Node, kind: String, data: Dictionary = {}, p: Dictionary = {}) -> void:
 	_refresh(game)
 	if kind == "mutate":
@@ -44,6 +44,8 @@ func record(game: Node, kind: String, data: Dictionary = {}, p: Dictionary = {})
 		_increment("pets", 1)
 	elif kind == "chest":
 		_increment("chests", 1)
+	elif kind == "ascend":
+		_increment("ascends", 1)
 	_increment("quests_done", daily.event(kind, data))
 	publish(game)
 
@@ -134,6 +136,7 @@ func achievement_stats(game: Node) -> Dictionary:
 	out["best_login_streak"] = daily.best_streak
 	for p: Dictionary in game.roster:
 		out["max_lvl"] = maxi(int(out["max_lvl"]), int(p.get("lvl", 1)))
+		out["max_stars"] = maxi(int(out["max_stars"]), AfkRules.stars_of(p))
 	return out
 
 

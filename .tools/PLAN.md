@@ -90,6 +90,22 @@
   (exact-species dupes too rare), level cap 80 until stars, missing refs R11 + R18_glava_09..12,
   tab ids lab/arena kept until the AFK-3 navigation. Never run the project directly in the real folder
   (its user:// save is the PC AFK save): use check.ps1.
+- AFK-2 «Призыв как в гаче» IN PROGRESS (user «дальше» 2026-12-09; branch afk-2 from afk 31870ff). User chose the
+  stars rule «Повтор + корм, как в AFK Arena». Phase 1 (orchestrator): AscendRules (scripts/afk/ascend_rules.gd:
+  material = same element pair with rarity <= target, a Supreme counts as its pair and never feeds a hybrid; fodder
+  = rarity >= target, Legendary+ for a Supreme, a Supreme is never fodder; cost material 1 + fodder 1 for every
+  star - double fodder for 6*/7* made 5-6 day walls), GameData ascend API (ascend_blocked/ascend_cost/ascend_candidates/ascend_auto_pick/
+  can_ascend/ascend/ascend_best + signal creature_ascended; team + favourites never used; used pets' levels come
+  back), Pedia 60 species (CollectionBook TOTAL 77, Supreme species "s:lo_hi_4", supreme_keys in Поход order),
+  achievements 39 (+first_ascend, stars_6, stars_7, ascends_25; stats ascends/max_stars), Season.days_left +
+  day_override, CampaignRules: the 3 enemies of a stage lead with different chapter elements (mono-pair stages were
+  walls), chest exp/custard got a square term (+4 % at L20, +40 % at L190). Balance sim tests/test_afk2_balance.gd
+  (60 days, 3 seeds; player ascends a «core» of the 3 pets with the most reachable stars, fights with the 3
+  strongest at their cap): whole Поход in 23-28 days; worst stall before ch5 12.5-14 h, before ch9 24-48 h, before
+  the end 38-58 h (limits in the test 24/48/72 h - the spec's «сутки» holds only to ch5, reported to the user); the
+  AFK-1 sim (test_afk_balance) still passes. Tests tests/test_afk2_ascend.gd (+ test_stage6v_goals/rules updated
+  for the 77-entry Pedia: a Supreme no longer sets its pair's hybrid tier). Contract
+  .tools/afk2_contract.md: S summon ceremony (R02-R05 + season banner), E ascension (R08), P Pedia 60 species.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.

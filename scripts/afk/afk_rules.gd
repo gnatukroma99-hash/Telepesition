@@ -27,9 +27,11 @@ const STAR_BONUS: float = 0.12
 ## Level L -> L + 1 costs A + B * L + C * L^2 of each currency (rounded).
 const EXP_COST: Array[float] = [10.0, 2.0, 1.5]
 const CUSTARD_COST: Array[float] = [8.0, 1.5, 1.1]
-## Chest loot per minute: A + B * level of the last cleared stage (custard, exp).
-const CHEST_CUSTARD: Array[float] = [2.0, 0.45]
-const CHEST_EXP: Array[float] = [2.0, 0.5]
+## Chest loot per minute: A + B * L + C * L^2, L = level of the last cleared stage (custard, exp).
+## The square term (AFK-2 simulation) keeps the late Поход from slowing down: level costs grow as
+## L^2 too, so late levels take about as long as the middle ones (+4 % at L 20, +40 % at L 190).
+const CHEST_CUSTARD: Array[float] = [2.0, 0.45, 0.0011]
+const CHEST_EXP: Array[float] = [2.0, 0.5, 0.0012]
 ## Minutes per summon scroll in the chest; faster from CHEST_SCROLL_FAST_AT cleared stages.
 const CHEST_SCROLL_MIN: Array[int] = [360, 240]
 const CHEST_SCROLL_FAST_AT: int = 100
@@ -127,8 +129,8 @@ static func loot_per_min(cleared: int) -> Dictionary:
 	var lvl: float = float(CampaignRules.loot_level(cleared))
 	var scroll_min: int = CHEST_SCROLL_MIN[1 if cleared >= CHEST_SCROLL_FAST_AT else 0]
 	return {
-		"custard": CHEST_CUSTARD[0] + CHEST_CUSTARD[1] * lvl,
-		"exp": CHEST_EXP[0] + CHEST_EXP[1] * lvl,
+		"custard": CHEST_CUSTARD[0] + CHEST_CUSTARD[1] * lvl + CHEST_CUSTARD[2] * lvl * lvl,
+		"exp": CHEST_EXP[0] + CHEST_EXP[1] * lvl + CHEST_EXP[2] * lvl * lvl,
 		"scroll": 1.0 / float(scroll_min),
 		"crystal": CHEST_CRYSTAL_PER_MIN,
 	}

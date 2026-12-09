@@ -1,6 +1,6 @@
 class_name Achievements
 extends RefCounted
-## Shared rules (orchestrator; stage 6В, AFK-1 list): 35 achievements. Each one unlocks once, when
+## Shared rules (orchestrator; stage 6В, AFK-1/2 list): 39 achievements. Each one unlocks once, when
 ## stats[stat] >= goal, and adds its raw reward right away (crystals, summon scrolls, star scrolls).
 ## GoalsState builds the stats (STAT_KEYS) from its counters and from GameData. Pure functions.
 
@@ -9,6 +9,7 @@ const STAT_KEYS: Array[String] = [
 	"summons", "legends", "supremes", "top_tier", "muts_found", "vars_found", "discovered",
 	"wins", "stages", "chapters", "best_win_streak", "flawless_wins", "three_star_wins", "crits",
 	"ults", "max_lvl", "pets", "best_login_streak", "quests_done", "chests", "custard",
+	"ascends", "max_stars",
 ]
 ## id, name (n), description (d), stat, goal, raw reward, icon (UiIcons id). Display order.
 const LIST: Array[Dictionary] = [
@@ -29,9 +30,9 @@ const LIST: Array[Dictionary] = [
 	{"id": "all_vars", "n": "Все окрасы", "d": "Открой все 7 окрасов",
 		"stat": "vars_found", "goal": 7, "reward": {"scroll": 2}, "icon": "art"},
 	{"id": "book_half", "n": "Коллекционер", "d": "Заполни половину Пузипедии",
-		"stat": "discovered", "goal": 36, "reward": {"scroll": 2}, "icon": "recipe"},
+		"stat": "discovered", "goal": 39, "reward": {"scroll": 2}, "icon": "recipe"},
 	{"id": "book_full", "n": "Вся Пузипедия", "d": "Открой всё в Пузипедии",
-		"stat": "discovered", "goal": 72, "reward": {"star_scroll": 1}, "icon": "recipe"},
+		"stat": "discovered", "goal": 77, "reward": {"star_scroll": 1}, "icon": "recipe"},
 	{"id": "first_win", "n": "Первая победа", "d": "Пройди первый этап Похода",
 		"stat": "stages", "goal": 1, "reward": {"crystal": 20}, "icon": "flag"},
 	{"id": "chapter_1", "n": "Холмы позади", "d": "Пройди главу 1 Похода",
@@ -72,6 +73,14 @@ const LIST: Array[Dictionary] = [
 		"stat": "max_lvl", "goal": 80, "reward": {"scroll": 2}, "icon": "xp"},
 	{"id": "level_120", "n": "Живая легенда", "d": "Подними питомца до 120 уровня",
 		"stat": "max_lvl", "goal": 120, "reward": {"star_scroll": 1}, "icon": "xp"},
+	{"id": "first_ascend", "n": "Первое вознесение", "d": "Вознеси питомца",
+		"stat": "ascends", "goal": 1, "reward": {"crystal": 100}, "icon": "star"},
+	{"id": "stars_6", "n": "Шесть звёзд", "d": "Вознеси питомца до 6 звёзд",
+		"stat": "max_stars", "goal": 6, "reward": {"scroll": 2}, "icon": "star"},
+	{"id": "stars_7", "n": "Семь звёзд", "d": "Вознеси питомца до 7 звёзд",
+		"stat": "max_stars", "goal": 7, "reward": {"star_scroll": 1}, "icon": "star"},
+	{"id": "ascends_25", "n": "Мастер вознесения", "d": "Вознеси питомцев 25 раз",
+		"stat": "ascends", "goal": 25, "reward": {"scroll": 3}, "icon": "star"},
 	{"id": "petting", "n": "Ласковые руки", "d": "Погладь питомцев 30 раз",
 		"stat": "pets", "goal": 30, "reward": {"crystal": 60}, "icon": "heart"},
 	{"id": "login_week", "n": "Неделя вместе", "d": "Заходи в игру 7 дней подряд",

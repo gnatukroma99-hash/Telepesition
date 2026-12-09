@@ -91,7 +91,7 @@ func test_collection_book() -> void:
 	eq(CollectionBook.ELEMENT_COUNT, GameData.ELEMENTS.size(), "element count")
 	eq(CollectionBook.MUTATION_COUNT, GameData.MUTATIONS.size(), "mutation count")
 	eq(CollectionBook.VARIANT_COUNT, GameData.VARIANTS.size(), "variant count")
-	eq(CollectionBook.all_entries().size(), CollectionBook.TOTAL, "72 entries")
+	eq(CollectionBook.all_entries().size(), CollectionBook.TOTAL, "77 entries")
 	same(CollectionBook.entries_of(founder(3)), ["c:3_3", "v:0"], "founder entries")
 	var h: Dictionary = {"e1": 6, "e2": 1, "tier": 3, "v": 4, "muts": ["horns", "pumpkin"]}
 	same(
@@ -104,11 +104,11 @@ func test_collection_book() -> void:
 		ok(CollectionBook.has_supreme(k), "supreme combination " + k)
 	ok(not CollectionBook.has_supreme("0_0"), "no supreme for a pure combination")
 	eq(CollectionBook.percent(0), 0, "0 %")
-	eq(CollectionBook.percent(36), 50, "50 %")
-	eq(CollectionBook.percent(72), 100, "100 %")
+	eq(CollectionBook.percent(39), 50, "50 %")
+	eq(CollectionBook.percent(77), 100, "100 %")
 	eq(CollectionBook.milestones_reached(9), 0, "9 discoveries: no milestone")
 	eq(CollectionBook.milestones_reached(10), 1, "10: first milestone")
-	eq(CollectionBook.milestones_reached(72), 7, "72: all seven")
+	eq(CollectionBook.milestones_reached(77), 7, "77: all seven")
 	eq(CollectionBook.milestone_reward(1), {"crystal": 40, "at": 10}, "first reward")
 	eq(int(CollectionBook.milestone_reward(2)["scroll"]), 1, "a scroll on even milestones")
 	eq(int(CollectionBook.milestone_reward(7)["star_scroll"]), 1, "a star scroll for the last")

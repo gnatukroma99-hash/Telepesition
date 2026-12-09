@@ -130,6 +130,7 @@ static func enemy_specs(s: int) -> Array[Dictionary]:
 	var lvl: int = stage_level(st)
 	var kind: String = boss_kind(st)
 	var out: Array[Dictionary] = []
+	var lead: int = rng.randi_range(0, (info["els"] as Array).size() - 1)
 	for i in ENEMY_COUNT:
 		var is_boss: bool = kind != "" and i == ENEMY_COUNT - 1
 		var spec: Dictionary = {
@@ -142,7 +143,7 @@ static func enemy_specs(s: int) -> Array[Dictionary]:
 			spec["lvl"] = boss_level(lvl, base_tier, mult_idx, kind)
 			if kind == "supreme":
 				spec["sup"] = str(info["sup"])
-		_fill_spec(spec, info["els"], rng)
+		_fill_spec(spec, info["els"], lead + i, rng)
 		out.append(spec)
 	return out
 
@@ -172,9 +173,12 @@ static func speed_unlocked(speed: int, cleared: int) -> bool:
 	return speed <= 2 or cleared >= SPEED3_AT
 
 
-static func _fill_spec(spec: Dictionary, els: Array, rng: RandomNumberGenerator) -> void:
+## `lead`: this enemy's own chapter element (index into els, wrapped): the three enemies of a stage
+## lead with different elements, so no stage fields one pair three times (a hard wall for a team
+## that this pair resists).
+static func _fill_spec(spec: Dictionary, els: Array, lead: int, rng: RandomNumberGenerator) -> void:
 	var tier: int = int(spec["tier"])
-	var e1: int = int(els[rng.randi_range(0, els.size() - 1)])
+	var e1: int = int(els[posmod(lead, els.size())])
 	var e2: int = int(els[rng.randi_range(0, els.size() - 1)])
 	if spec["sup"] != "":
 		var parts: PackedStringArray = str(spec["sup"]).split("_")

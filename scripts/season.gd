@@ -1,8 +1,9 @@
 class_name Season
 extends RefCounted
-## Seasonal events from the device calendar. October = Хэллоуин: breeding gives the Halloween
+## Seasonal events from the device calendar. October = Хэллоуин: summons give the Halloween
 ## colour and the Pumpkin spirit more often. December = winter: snow falls on the sky and
-## breeding/mutating gives the Ice spikes more often. Wild enemies never change with the season.
+## summoning/mutating gives the Ice spikes more often. The summon screen shows the season's banner
+## with the days left. Wild enemies never change with the season.
 
 const NONE: String = ""
 const HALLOWEEN: String = "halloween"
@@ -22,12 +23,28 @@ const HINTS: Dictionary = {
 
 ## 1-12 forces a month (tests, screenshots); 0 = the device calendar.
 static var month_override: int = 0
+## 1-31 forces the day of the month (tests, screenshots); 0 = the device calendar.
+static var day_override: int = 0
 
 
 static func month() -> int:
 	if month_override >= 1 and month_override <= 12:
 		return month_override
 	return int(Time.get_date_dict_from_system().get("month", NEUTRAL_MONTH))
+
+
+## Days of the event month left, today included (the season banner's countdown).
+static func days_left() -> int:
+	var d: Dictionary = Time.get_date_dict_from_system()
+	var day: int = day_override if day_override >= 1 else int(d.get("day", 1))
+	var total: int = days_in_month(month(), int(d.get("year", 2026)))
+	return clampi(total - day + 1, 1, total)
+
+
+static func days_in_month(m: int, year: int) -> int:
+	if m == 2:
+		return 29 if (year % 4 == 0 and year % 100 != 0) or year % 400 == 0 else 28
+	return 30 if m in [4, 6, 9, 11] else 31
 
 
 static func of_month(m: int) -> String:

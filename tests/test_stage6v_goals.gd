@@ -79,7 +79,8 @@ func test_discovery_tiers_mutations_and_supreme() -> void:
 	book.record(supreme)
 	var key: String = CollectionBook.combo_key(int(supreme["e1"]), int(supreme["e2"]))
 	ok(GameData.combo_supreme(key), "obtained Supreme recorded")
-	eq(GameData.combo_tier(key), CollectionBook.MAX_TIER, "Supreme tier")
+	ok(book.seen.has(CollectionBook.supreme_entry("2_6_4")), "the Supreme is its own species")
+	eq(GameData.combo_tier(key), -1, "a Supreme does not open the hybrid tiers of its pair (AFK-2)")
 
 
 func test_pet_level_chest_hooks() -> void:
