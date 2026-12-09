@@ -4,11 +4,12 @@ extends RefCounted
 ## coordinates as fractions of stage size, and non-overlapping Pokemon-style HP plate positions.
 
 const STAGE_HEIGHT_RATIO: float = 0.55
+const STAGE_COMPACT_RATIO: float = 0.48
 const STAGE_HEIGHT_MIN: float = 340.0
 const STAGE_HEIGHT_MAX: float = 540.0
 const STAGE_COMPACT_MIN: float = 210.0
 const STAGE_COMPACT_MAX: float = 290.0
-const STAGE_COMPACT_CHROME: float = 304.0
+const STAGE_COMPACT_CHROME: float = 316.0
 const STAGE_PC_CHROME_3: float = 398.0
 const STAGE_PC_CHROME_4: float = 420.0
 
@@ -18,7 +19,7 @@ static func compute_stage_budget(win_h: float, compact: bool) -> Dictionary:
 	var h: float
 	if compact:
 		var min_c: float = maxf(STAGE_COMPACT_MIN, ceilf(win_h * 0.45))
-		var max_c: float = maxf(min_c, roundf(win_h * STAGE_HEIGHT_RATIO))
+		var max_c: float = maxf(min_c, roundf(win_h * STAGE_COMPACT_RATIO))
 		h = clampf(roundf(win_h - STAGE_COMPACT_CHROME), min_c, max_c)
 	else:
 		var chrome: float = STAGE_PC_CHROME_4 if log_lines >= 4 else STAGE_PC_CHROME_3

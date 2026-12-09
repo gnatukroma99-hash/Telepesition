@@ -30,8 +30,6 @@ var _m_size: PackedFloat32Array = PackedFloat32Array()
 var _bloom_tex: GradientTexture2D
 var _vignette_tex: GradientTexture2D
 var _add_layer: Control
-var _rune_rect: TextureRect
-var _rune_echo: TextureRect
 
 
 func _ready() -> void:
@@ -41,14 +39,12 @@ func _ready() -> void:
 	_vignette_tex = _make_bottom_vignette()
 	_init_motes()
 	_build_additive_stage()
-	resized.connect(_layout_runes)
-	_layout_runes()
+	resized.connect(_on_resized)
 	set_process(false)
 
 
 func set_banner_kind(kind: String) -> void:
 	_kind = kind
-	_apply_rune_tint()
 	queue_redraw()
 	if is_instance_valid(_add_layer):
 		_add_layer.queue_redraw()
@@ -56,7 +52,6 @@ func set_banner_kind(kind: String) -> void:
 
 func set_center_ratio(ratio: Vector2) -> void:
 	_center_ratio = ratio
-	_layout_runes()
 	queue_redraw()
 	if is_instance_valid(_add_layer):
 		_add_layer.queue_redraw()
@@ -65,8 +60,9 @@ func set_center_ratio(ratio: Vector2) -> void:
 func set_compact(on: bool) -> void:
 	_compact = on
 	_refresh_mote_budget()
-	_layout_runes()
 	queue_redraw()
+	if is_instance_valid(_add_layer):
+		_add_layer.queue_redraw()
 
 
 func set_animating(on: bool) -> void:
@@ -74,7 +70,8 @@ func set_animating(on: bool) -> void:
 	set_process(on)
 	if on:
 		_refresh_mote_budget()
-		_layout_runes()
+		if is_instance_valid(_add_layer):
+			_add_layer.queue_redraw()
 
 
 func pulse_portal() -> void:
@@ -93,10 +90,6 @@ func _process(delta: float) -> void:
 	_angle = fmod(_angle + dt * rot_spd, TAU)
 	if _flash > 0.001:
 		_flash = maxf(0.0, _flash - dt * 2.2)
-	if is_instance_valid(_rune_rect):
-		_rune_rect.rotation = _angle
-	if is_instance_valid(_rune_echo):
-		_rune_echo.rotation = -_angle * 0.62 + 0.4
 	_step_motes(dt)
 	if is_instance_valid(_add_layer):
 		_add_layer.queue_redraw()
@@ -112,8 +105,7 @@ func _draw() -> void:
 		var src_sz: Vector2 = sz / scale_f
 		var src_pos: Vector2 = (tsz - src_sz) * 0.5
 		draw_texture_rect_region(ROOM_TEX, Rect2(Vector2.ZERO, sz), Rect2(src_pos, src_sz))
-	var tint: Color = _mood_tint()
-	draw_rect(Rect2(Vector2.ZERO, sz), tint, true)
+	draw_rect(Rect2(Vector2.ZERO, sz), _mood_tint(), true)
 	if _vignette_tex != null:
 		draw_texture_rect(_vignette_tex, Rect2(Vector2.ZERO, sz), false)
 
@@ -144,29 +136,11 @@ func _build_additive_stage() -> void:
 	(_add_layer as _PortalGlowCanvas).draw_cb = _draw_additive
 	add_child(_add_layer)
 
-	_rune_rect = _make_rune_rect(add_mat)
-	add_child(_rune_rect)
-	_rune_echo = _make_rune_rect(add_mat)
-	add_child(_rune_echo)
-	_apply_rune_tint()
 
-
-func _make_rune_rect(mat: CanvasItemMaterial) -> TextureRect:
-	var tr := TextureRect.new()
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tr.texture = RUNE_TEX
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.material = mat
-	return tr
-
-
-func _apply_rune_tint() -> void:
-	var is_star: bool = _kind == "star"
-	if is_instance_valid(_rune_rect):
-		_rune_rect.modulate = Color("#e8b8ff", 0.92) if is_star else Color("#ffe082", 0.90)
-	if is_instance_valid(_rune_echo):
-		_rune_echo.modulate = Color("#a855f7", 0.46) if is_star else Color("#fb923c", 0.38)
+func _on_resized() -> void:
+	queue_redraw()
+	if is_instance_valid(_add_layer):
+		_add_layer.queue_redraw()
 
 
 func _portal_center() -> Vector2:
@@ -175,23 +149,7 @@ func _portal_center() -> Vector2:
 
 func _rune_diameter() -> float:
 	var min_d: float = minf(size.x * 0.62, size.y * 0.84)
-	return clampf(min_d, 210.0, 440.0 if not _compact else 300.0)
-
-
-func _layout_runes() -> void:
-	if size.x <= 2.0 or size.y <= 2.0:
-		return
-	var ctr: Vector2 = _portal_center()
-	var d: float = _rune_diameter()
-	if is_instance_valid(_rune_rect):
-		_rune_rect.size = Vector2(d, d)
-		_rune_rect.pivot_offset = Vector2(d * 0.5, d * 0.5)
-		_rune_rect.position = ctr - Vector2(d * 0.5, d * 0.5)
-	var d2: float = d * 0.68
-	if is_instance_valid(_rune_echo):
-		_rune_echo.size = Vector2(d2, d2)
-		_rune_echo.pivot_offset = Vector2(d2 * 0.5, d2 * 0.5)
-		_rune_echo.position = ctr - Vector2(d2 * 0.5, d2 * 0.5)
+	return clampf(min_d, 200.0, 440.0 if not _compact else 290.0)
 
 
 func _draw_additive(canvas: Control) -> void:
@@ -226,6 +184,19 @@ func _draw_additive(canvas: Control) -> void:
 		false,
 		Color(1.0, 0.98, 0.92, 0.78)
 	)
+
+	if RUNE_TEX != null:
+		var r1: float = d * 0.5
+		var col1: Color = Color("#e8b8ff", 0.92) if is_star else Color("#ffe082", 0.90)
+		canvas.draw_set_transform(ctr, _angle, Vector2.ONE)
+		canvas.draw_texture_rect(RUNE_TEX, Rect2(-r1, -r1, d, d), false, col1)
+
+		var d2: float = d * 0.68
+		var r2: float = d2 * 0.5
+		var col2: Color = Color("#a855f7", 0.46) if is_star else Color("#fb923c", 0.38)
+		canvas.draw_set_transform(ctr, -_angle * 0.62 + 0.4, Vector2.ONE)
+		canvas.draw_texture_rect(RUNE_TEX, Rect2(-r2, -r2, d2, d2), false, col2)
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	var r_span: float = d * 0.46
 	for i in range(_mote_count):

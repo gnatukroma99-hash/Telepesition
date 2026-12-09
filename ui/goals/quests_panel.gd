@@ -81,7 +81,7 @@ func set_compact(on: bool) -> void:
 	_compact = on
 	add_theme_constant_override("separation", 6 if on else 10)
 	gift_button.custom_minimum_size.y = 56 if on else 48
-	_strip_scroll.custom_minimum_size.y = 66.0 if on else 82.0
+	_strip_scroll.custom_minimum_size.y = 84.0 if on else 82.0
 	streak_strip.set_compact(on)
 	for card in cards:
 		card.set_compact(on)

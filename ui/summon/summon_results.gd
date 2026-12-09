@@ -61,6 +61,9 @@ func _ready() -> void:
 		UiWindow.safe_margins_changed.connect(_apply_safe_margins)
 	if not resized.is_connected(_sync_layout):
 		resized.connect(_sync_layout)
+	var vp_node: Viewport = get_viewport()
+	if vp_node != null and not vp_node.size_changed.is_connected(_sync_layout):
+		vp_node.size_changed.connect(_sync_layout)
 	_sync_theme()
 	_apply_safe_margins(UiWindow.safe_margins)
 	_apply_compact()
@@ -74,6 +77,9 @@ func _exit_tree() -> void:
 		GameData.currency_changed.disconnect(_on_currency_changed)
 	if UiWindow.safe_margins_changed.is_connected(_apply_safe_margins):
 		UiWindow.safe_margins_changed.disconnect(_apply_safe_margins)
+	var vp_node: Viewport = get_viewport()
+	if vp_node != null and vp_node.size_changed.is_connected(_sync_layout):
+		vp_node.size_changed.disconnect(_sync_layout)
 
 
 func _input(event: InputEvent) -> void:
@@ -163,6 +169,7 @@ func show_results(pets: Array[Dictionary], kind: String, instant: bool = false) 
 
 	visible = true
 	_refresh_actions()
+	_apply_safe_margins(UiWindow.safe_margins)
 	_sync_layout()
 	if instant:
 		_revealed = _pets.size()
@@ -298,39 +305,43 @@ func _refresh_actions() -> void:
 func _sync_layout() -> void:
 	if not is_node_ready() or not visible:
 		return
-	var vp: Vector2 = size if (size.x > 1.0 and size.y > 1.0) else get_viewport_rect().size
+	var vp: Vector2 = get_viewport_rect().size
+	if vp.x <= 4.0 or vp.y <= 4.0:
+		vp = size
 	if vp.x <= 4.0 or vp.y <= 4.0:
 		return
 	var m: Vector4i = UiWindow.safe_margins
-	var pad_x: float = 16.0 if _compact else 36.0
-	var pad_y: float = 10.0 if _compact else 20.0
-	var avail_w: float = maxf(300.0, vp.x - float(m.x + m.z) - pad_x * 2.0)
-	var avail_h: float = maxf(240.0, vp.y - float(m.y + m.w) - pad_y * 2.0)
+	var pad_x: float = 8.0 if _compact else 36.0
+	var pad_y: float = 8.0 if _compact else 20.0
+	var avail_w: float = maxf(240.0, vp.x - float(m.x + m.z) - pad_x * 2.0)
+	var avail_h: float = maxf(200.0, vp.y - float(m.y + m.w) - pad_y * 2.0)
 
-	var h_sep: float = 8.0 if _compact else 14.0
-	var v_sep: float = 8.0 if _compact else 14.0
+	var h_sep: float = 6.0 if _compact else 14.0
+	var v_sep: float = 6.0 if _compact else 14.0
 	var header_h: float = 56.0 if _compact else 52.0
-	var actions_h: float = 64.0 if _compact else 74.0
+	var actions_h: float = 68.0 if _compact else 78.0
 	var vbox_sep: float = 8.0 if _compact else 14.0
-	var grid_h: float = maxf(160.0, avail_h - header_h - actions_h - vbox_sep * 2.0)
+	var grid_h: float = maxf(150.0, avail_h - header_h - actions_h - vbox_sep * 2.0)
 
-	var max_card_w: float = (minf(avail_w, 1080.0) - h_sep * 4.0) / 5.0
-	var max_card_h: float = (grid_h - v_sep) / 2.0
-	var card_w: float = clampf(max_card_w, 100.0, 196.0)
-	var card_h: float = clampf(minf(max_card_h, card_w * 1.24), 116.0, 236.0)
-	card_w = minf(card_w, card_h * 1.18)
+	var max_card_w: float = floorf((minf(avail_w, 1080.0) - h_sep * 4.0) / 5.0)
+	var max_card_h: float = floorf((grid_h - v_sep) / 2.0)
+	var card_w: float = clampf(max_card_w, 56.0, 196.0)
+	var card_h: float = clampf(minf(max_card_h, floorf(card_w * 1.35)), 96.0, 236.0)
+	card_w = minf(card_w, maxf(56.0, floorf(card_h * 1.24)))
 
 	_grid.add_theme_constant_override("h_separation", int(h_sep))
 	_grid.add_theme_constant_override("v_separation", int(v_sep))
 	for card: SummonResultCard in _cards:
 		card.custom_minimum_size = Vector2(card_w, card_h)
+	position = Vector2.ZERO
+	size = vp
 
 
 func _apply_safe_margins(m: Vector4i) -> void:
 	if not is_instance_valid(_safe_pad):
 		return
-	var px: int = 16 if _compact else 36
-	var py: int = 10 if _compact else 20
+	var px: int = 8 if _compact else 36
+	var py: int = 8 if _compact else 20
 	_safe_pad.add_theme_constant_override("margin_left", m.x + px)
 	_safe_pad.add_theme_constant_override("margin_right", m.z + px)
 	_safe_pad.add_theme_constant_override("margin_top", m.y + py)

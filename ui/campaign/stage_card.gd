@@ -10,6 +10,7 @@ signal change_team_pressed
 signal jump_to_current_pressed
 
 var _compact: bool = false
+var _narrow: bool = false
 var _can_fight: bool = false
 var _is_read_only: bool = false
 var _stage: int = 0
@@ -47,6 +48,14 @@ func set_compact(on: bool) -> void:
 	if _compact == on:
 		return
 	_compact = on
+	if is_node_ready():
+		_apply_compact()
+
+
+func set_narrow(on: bool) -> void:
+	if _narrow == on:
+		return
+	_narrow = on
 	if is_node_ready():
 		_apply_compact()
 
@@ -226,6 +235,8 @@ func _build_ui() -> void:
 	hdr.add_child(_boss_badge)
 
 	_power_lbl = Label.new()
+	_power_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_power_lbl.clip_text = true
 	_power_lbl.theme_type_variation = &"SuccessLabel"
 	_power_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_vbox.add_child(_power_lbl)
@@ -382,13 +393,22 @@ func _make_enemy_slot() -> Dictionary:
 
 
 func _apply_compact() -> void:
-	custom_minimum_size = Vector2(380.0, 0.0) if _compact else Vector2(416.0, 0.0)
+	var card_w: float = 416.0
+	if _compact:
+		card_w = 324.0 if _narrow else 376.0
+	custom_minimum_size = Vector2(card_w, 0.0)
 	_vbox.add_theme_constant_override("separation", 4 if _compact else 10)
+	_enemies_row.add_theme_constant_override("separation", 4 if _narrow else 8)
+	_team_row.add_theme_constant_override("separation", 4 if _narrow else 6)
 	_title_lbl.theme_type_variation = &"SubtitleLabel" if _compact else &"TitleLabel"
-	var p_sz: float = 40.0 if _compact else 64.0
+	_reward_lbl.visible = not _narrow
+	var p_sz: float = (34.0 if _narrow else 40.0) if _compact else 64.0
+	var el_px: float = 14.0 if _narrow else 18.0
 	for slot: Dictionary in _enemy_slots:
 		(slot["stack"] as Control).custom_minimum_size = Vector2(p_sz, p_sz)
-	var tp_sz: float = 32.0 if _compact else 44.0
+		(slot["el1"] as TextureRect).custom_minimum_size = Vector2(el_px, el_px)
+		(slot["el2"] as TextureRect).custom_minimum_size = Vector2(el_px, el_px)
+	var tp_sz: float = (26.0 if _narrow else 32.0) if _compact else 44.0
 	for rect: TextureRect in _team_portraits:
 		rect.custom_minimum_size = Vector2(tp_sz, tp_sz)
 	if is_instance_valid(_team_panel):
@@ -396,4 +416,4 @@ func _apply_compact() -> void:
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else 52)
 	_fight_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_jump_btn.custom_minimum_size = Vector2(0.0, btn_h)
-	_team_btn.custom_minimum_size = Vector2(112.0, btn_h)
+	_team_btn.custom_minimum_size = Vector2(100.0 if _narrow else 112.0, btn_h)

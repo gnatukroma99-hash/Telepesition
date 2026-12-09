@@ -45,6 +45,8 @@ size_flags_horizontal = 3
 theme_type_variation = &"GoldLabel"
 text = "Обычный призыв"
 vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="SkipAllBtn" type="Button" parent="SafePad/MainVBox/HeaderRow"]
 visible = false

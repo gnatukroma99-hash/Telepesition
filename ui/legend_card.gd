@@ -14,6 +14,7 @@ const SHOWCASE_H_NORMAL: float = 212.0
 const SHOWCASE_H_COMPACT: float = 154.0
 const ART_H_NORMAL: float = 278.0
 const ART_H_COMPACT: float = 228.0
+const TOUCH_DRAG_SLOP_PX: float = 18.0
 
 const SILHOUETTE_CODE: String = (
 	"shader_type canvas_item;\n"
@@ -41,6 +42,11 @@ var _portrait_foil: ShaderMaterial = null
 var _demo: Dictionary = {}
 var _art_texture: Texture2D = null
 var _status_chip: IconChip = null
+var _touch_active: bool = false
+var _touch_index: int = -1
+var _touch_pos: Vector2 = Vector2.ZERO
+var _touch_canceled: bool = false
+var _last_activate_frame: int = -100
 
 @onready var _margin: MarginContainer = $Margin
 @onready var _showcase: PanelContainer = $Margin/VBox/Showcase
@@ -251,6 +257,43 @@ func _apply_compact() -> void:
 		_populate_elements()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_SCROLL_BEGIN:
+		_touch_canceled = true
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.device != InputEvent.DEVICE_ID_EMULATION:
+			if st.pressed:
+				_touch_active = true
+				_touch_index = st.index
+				_touch_pos = st.position
+				_touch_canceled = false
+			elif _touch_active and st.index == _touch_index:
+				_touch_active = false
+				var in_card: bool = Rect2(Vector2.ZERO, size).has_point(st.position)
+				if (
+					not _touch_canceled and in_card
+					and st.position.distance_to(_touch_pos) <= TOUCH_DRAG_SLOP_PX
+				):
+					_activate()
+					accept_event()
+	elif event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event
+		if _touch_active and sd.index == _touch_index:
+			if sd.position.distance_to(_touch_pos) > TOUCH_DRAG_SLOP_PX:
+				_touch_canceled = true
+
+
 func _on_pressed() -> void:
-	if _sup_key != "":
-		card_pressed.emit(_sup_key)
+	_activate()
+
+
+func _activate() -> void:
+	var frame: int = Engine.get_process_frames()
+	if _sup_key == "" or frame - _last_activate_frame <= 2:
+		return
+	_last_activate_frame = frame
+	card_pressed.emit(_sup_key)

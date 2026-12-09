@@ -8,9 +8,12 @@ signal fight_pressed
 signal chest_pressed
 signal change_team_pressed
 
+const NARROW_WIDTH_PX: float = 920.0
+
 static var _bg_cache: Dictionary = {}
 
 var _compact: bool = false
+var _narrow: bool = false
 var _viewed_chapter: int = 1
 
 @onready var path_view: CampaignPath = %CampaignPath
@@ -42,6 +45,7 @@ func _ready() -> void:
 	stage_card.change_team_pressed.connect(func() -> void: change_team_pressed.emit())
 	stage_card.jump_to_current_pressed.connect(_jump_to_current_chapter)
 	_scrim.draw.connect(_draw_scrim)
+	resized.connect(_on_resized)
 	_apply_compact()
 	_jump_to_current_chapter()
 
@@ -160,19 +164,35 @@ func _on_current_tapped() -> void:
 		fight_pressed.emit()
 
 
+func _on_resized() -> void:
+	var want_narrow: bool = _compute_narrow()
+	if want_narrow != _narrow:
+		_narrow = want_narrow
+		_apply_compact()
+
+
+func _compute_narrow() -> bool:
+	if not _compact:
+		return false
+	var w: float = size.x if size.x > 0.0 else get_viewport_rect().size.x
+	return w > 0.0 and w < NARROW_WIDTH_PX
+
+
 func _apply_compact() -> void:
-	var pad_x: int = 8 if _compact else 14
+	_narrow = _compute_narrow()
+	var pad_x: int = 6 if _narrow else (8 if _compact else 14)
 	var pad_y: int = 4 if _compact else 10
 	_pad.add_theme_constant_override("margin_left", pad_x)
 	_pad.add_theme_constant_override("margin_right", pad_x)
 	_pad.add_theme_constant_override("margin_top", pad_y)
 	_pad.add_theme_constant_override("margin_bottom", pad_y)
-	var target_parent: Node = _map_col if _compact else _main_vbox
+	var top_inside_map: bool = _compact and not _narrow
+	var target_parent: Node = _map_col if top_inside_map else _main_vbox
 	if is_instance_valid(_top_strip) and _top_strip.get_parent() != target_parent:
 		_top_strip.reparent(target_parent, false)
 		target_parent.move_child(_top_strip, 0)
 	if is_instance_valid(_left_spacer):
-		_left_spacer.visible = not _compact
+		_left_spacer.visible = not top_inside_map
 	var nav_sz: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
 	_prev_btn.custom_minimum_size = Vector2(nav_sz, nav_sz)
 	_next_btn.custom_minimum_size = Vector2(nav_sz, nav_sz)
@@ -180,6 +200,7 @@ func _apply_compact() -> void:
 	path_view.set_compact(_compact)
 	chest_button.set_compact(_compact)
 	stage_card.set_compact(_compact)
+	stage_card.set_narrow(_narrow)
 
 
 func _draw_scrim() -> void:

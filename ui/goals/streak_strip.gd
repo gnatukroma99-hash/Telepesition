@@ -6,9 +6,11 @@ var _streak: int = 1
 var _gift_ready: bool = false
 var _compact: bool = false
 var _days: Array[PanelContainer] = []
+var _columns: Array[VBoxContainer] = []
 var _labels: Array[Label] = []
 var _checks: Array[TextureRect] = []
 var _rewards: Array[CurrencyRow] = []
+var _rewards_extra: Array[CurrencyRow] = []
 
 
 func _ready() -> void:
@@ -21,8 +23,10 @@ func _ready() -> void:
 		_days.append(card)
 		var column := VBoxContainer.new()
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.alignment = BoxContainer.ALIGNMENT_CENTER
 		column.add_theme_constant_override("separation", 4)
 		card.add_child(column)
+		_columns.append(column)
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -44,6 +48,11 @@ func _ready() -> void:
 		reward.add_theme_constant_override("separation", 5)
 		column.add_child(reward)
 		_rewards.append(reward)
+		var extra := CurrencyRow.new()
+		extra.add_theme_constant_override("separation", 4)
+		extra.visible = false
+		column.add_child(extra)
+		_rewards_extra.append(extra)
 	_apply()
 
 
@@ -61,8 +70,11 @@ func set_compact(on: bool) -> void:
 
 
 func _apply() -> void:
+	add_theme_constant_override("separation", 4 if _compact else 6)
 	var today: int = (_streak - 1) % 7
 	var week: int = _streak - today
+	var icon_px: float = 15.0 if _compact else 18.0
+	var rew_sep: int = 4 if _compact else 5
 	for i in 7:
 		var current: bool = i == today
 		var claimed: bool = i < today or (current and not _gift_ready)
@@ -70,14 +82,43 @@ func _apply() -> void:
 		if current and _gift_ready:
 			_days[i].theme_type_variation = &"RarityPlateR4"
 		_days[i].modulate.a = 1.0 if i <= today else 0.66
+		_columns[i].add_theme_constant_override("separation", 2 if _compact else 4)
 		_labels[i].text = str(week + i) if _compact else "День %d" % (week + i)
 		_labels[i].theme_type_variation = &"GoldLabel" if current else &"DimLabel"
 		_checks[i].visible = claimed
 		var reward: Dictionary = GameData.resolve_reward(DailyQuests.gift_for(i + 1))
-		_rewards[i].set_icon_px(16.0 if _compact else 18.0)
-		_rewards[i].set_short(true)
-		_rewards[i].set_reward(reward)
+		_bind_day_reward(i, reward, icon_px, rew_sep)
 		_days[i].tooltip_text = "Сегодня" if current else "День %d" % (week + i)
 		# The reward theme's soft shadow gives today a static, inexpensive glow.
 		if current and _gift_ready:
 			_days[i].tooltip_text = "Подарок ждёт тебя"
+
+
+func _bind_day_reward(i: int, reward: Dictionary, icon_px: float, sep: int) -> void:
+	var row1: CurrencyRow = _rewards[i]
+	var row2: CurrencyRow = _rewards_extra[i]
+	row1.set_icon_px(icon_px)
+	row1.add_theme_constant_override("separation", sep)
+	row1.set_short(true)
+	row2.set_icon_px(icon_px)
+	row2.add_theme_constant_override("separation", sep)
+	row2.set_short(true)
+	if not _compact or reward.size() <= 2:
+		row1.set_reward(reward)
+		row2.visible = false
+		return
+	var first: Dictionary = {}
+	var second: Dictionary = {}
+	var taken: int = 0
+	for id: String in AfkRules.CURRENCIES:
+		var v: int = int(reward.get(id, 0))
+		if v <= 0:
+			continue
+		if taken < 2:
+			first[id] = v
+		else:
+			second[id] = v
+		taken += 1
+	row1.set_reward(first)
+	row2.set_reward(second)
+	row2.visible = not second.is_empty()

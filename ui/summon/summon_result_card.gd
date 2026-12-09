@@ -165,13 +165,14 @@ func _apply_pet() -> void:
 
 
 func _apply_compact() -> void:
-	var pad: int = 5 if _compact else 8
+	var pad: int = 4 if _compact else 8
 	_margin.add_theme_constant_override("margin_left", pad)
 	_margin.add_theme_constant_override("margin_right", pad)
 	_margin.add_theme_constant_override("margin_top", pad)
 	_margin.add_theme_constant_override("margin_bottom", pad)
 	_vbox.add_theme_constant_override("separation", 2 if _compact else 4)
-	_stars.set_star_size(12 if _compact else 15)
+	_stars.add_theme_constant_override("separation", 2 if _compact else 4)
+	_stars.set_star_size(11 if _compact else 15)
 
 
 func _draw() -> void:

@@ -10,6 +10,7 @@ var _subtitle: String = ""
 var _tone: String = "gold"
 var _compact: bool = false
 
+var _pad: MarginContainer
 var _vbox: VBoxContainer
 var _title_lbl: Label
 var _sub_lbl: Label
@@ -56,20 +57,20 @@ func set_compact(on: bool) -> void:
 
 
 func _build_labels() -> void:
-	var pad := MarginContainer.new()
-	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_theme_constant_override("margin_left", 42)
-	pad.add_theme_constant_override("margin_right", 42)
-	pad.add_theme_constant_override("margin_top", 6)
-	pad.add_theme_constant_override("margin_bottom", 12)
-	add_child(pad)
+	_pad = MarginContainer.new()
+	_pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pad.add_theme_constant_override("margin_left", 42)
+	_pad.add_theme_constant_override("margin_right", 42)
+	_pad.add_theme_constant_override("margin_top", 6)
+	_pad.add_theme_constant_override("margin_bottom", 12)
+	add_child(_pad)
 
 	_vbox = VBoxContainer.new()
 	_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vbox.add_theme_constant_override("separation", 0)
-	pad.add_child(_vbox)
+	_pad.add_child(_vbox)
 
 	_title_lbl = Label.new()
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -88,9 +89,13 @@ func _build_labels() -> void:
 
 
 func _apply_style() -> void:
+	if is_instance_valid(_pad):
+		var mx: int = 28 if _compact else 42
+		_pad.add_theme_constant_override("margin_left", mx)
+		_pad.add_theme_constant_override("margin_right", mx)
 	var ts := LabelSettings.new()
 	ts.font = FONT_BOLD
-	ts.font_size = 19 if _compact else 23
+	ts.font_size = 18 if _compact else 23
 	if _tone == "slate":
 		ts.font_color = Color("#f5eefc")
 		ts.outline_size = 4
@@ -116,7 +121,7 @@ func _apply_style() -> void:
 
 
 func _update_min_size() -> void:
-	var fsz: int = 19 if _compact else 23
+	var fsz: int = 18 if _compact else 23
 	var w_title: float = FONT_BOLD.get_string_size(
 		_title, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz
 	).x
@@ -126,7 +131,8 @@ func _update_min_size() -> void:
 			_subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, 16
 		).x
 	var content_w: float = maxf(w_title, w_sub)
-	var min_w: float = maxf(220.0 if _compact else 300.0, content_w + 88.0)
+	var extra_w: float = 64.0 if _compact else 88.0
+	var min_w: float = maxf(180.0 if _compact else 300.0, content_w + extra_w)
 	var h: float = (42.0 if _compact else 54.0) + (26.0 if not _subtitle.is_empty() else 0.0)
 	custom_minimum_size = Vector2(min_w, h)
 

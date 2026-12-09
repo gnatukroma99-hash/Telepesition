@@ -1,6 +1,6 @@
 extends "res://__smoke/smoke_base.gd"
-## Loop UI smoke (AFK): team block, release with confirmation, a summon, a Поход battle and its result,
-## empty team. Drives the real buttons by their texts.
+## Loop UI smoke (AFK): team block, release with confirmation, a summon, a Поход battle and its
+## result, empty team. Drives the real buttons.
 
 
 func _ready() -> void:
@@ -26,7 +26,8 @@ func _show_hero(main, idx: int) -> void:
 	main._show_tab("home")
 	await frames(2)
 	var home_scr: ScreenBase = main.get_screen("home")
-	if idx >= 0 and idx < GameData.roster.size() and home_scr != null and home_scr.has_method("select_uid"):
+	var known: bool = idx >= 0 and idx < GameData.roster.size()
+	if known and home_scr != null and home_scr.has_method("select_uid"):
 		home_scr.call("select_uid", int(GameData.roster[idx]["uid"]))
 	else:
 		main.hero_idx = idx
@@ -112,15 +113,17 @@ func _test_summon(main) -> void:
 	await frames(3)
 	var texts: String = " | ".join(ui_texts(main))
 	check(texts.find("не позже") != -1, "the summon screen shows the guarantee counter")
-	var x1: Array[Button] = find_buttons(main, "Призыв ×1")
-	check(not x1.is_empty() and not x1[0].disabled, "«Призыв ×1» is ready with scrolls")
-	if x1.is_empty():
+	var lab_scr: ScreenBase = main.get_screen("lab")
+	lab_scr.call("select_banner", "normal")
+	var x1: Button = lab_scr.call("get_summon_button", 1)
+	check(x1 != null and x1.is_visible_in_tree() and not x1.disabled,
+		"«Призыв ×1» is ready with scrolls")
+	if x1 == null:
 		return
 	var n: int = GameData.roster.size()
-	await _press(x1[0])
+	await _press(x1)
 	await wait(0.3)
 	check(GameData.roster.size() == n + 1, "a summon adds a pet")
-	var lab_scr: ScreenBase = main.get_screen("lab")
 	var reveal: RevealOverlay = lab_scr.call("get_reveal_overlay")
 	check(reveal != null and reveal.is_open(), "the new pet is revealed")
 	if reveal != null:

@@ -71,8 +71,11 @@ func _test_nav_and_compact(main) -> void:
 	await frames(3)
 	check(UiWindow.compact, "compact mode enabled via override")
 	var nav_txt: String = " | ".join(ui_texts(main.nav_bar))
+	var short_ok: bool = true
+	for want: String in ["Дом", "Призыв", "Поход", "Леги", "Цели"]:
+		short_ok = short_ok and nav_txt.find(want) != -1
 	check(
-		nav_txt.find("Дом") != -1 and nav_txt.find("Лаба") != -1 and nav_txt.find("Леги") != -1,
+		short_ok and nav_txt.find("Супердом") == -1,
 		"compact nav shows short labels (%s)" % nav_txt
 	)
 	UiWindow.set_override(false, 1.0)
@@ -187,7 +190,11 @@ func _test_settings_and_reset(main) -> void:
 			if not ok2.is_empty():
 				ok2[0].pressed.emit()
 				await frames(3)
-				check(GameData.custard == 600, "step 2 resets custard to 600")
+				var start_custard: int = int(AfkRules.START_WALLET["custard"])
+				check(
+					GameData.custard == start_custard,
+					"step 2 resets custard to %d" % start_custard
+				)
 				check(main.current_tab == "home", "reset navigates to home")
 				check(not main.settings_panel.visible, "reset closes settings panel")
 
@@ -288,7 +295,14 @@ func _check_btn_above_fold(main: Control, btn_text: String, ctx: String) -> void
 	check(not btns.is_empty(), "%s: button «%s» exists" % [ctx, btn_text])
 	if btns.is_empty():
 		return
-	var btn: Button = btns[0]
+	_check_ctrl_above_fold(main, btns[0], btn_text, ctx)
+
+
+## The same check for a button found by the caller (custom-drawn buttons have no text).
+func _check_ctrl_above_fold(main: Control, btn: Control, btn_text: String, ctx: String) -> void:
+	check(btn != null, "%s: button «%s» exists" % [ctx, btn_text])
+	if btn == null:
+		return
 	var vp_rect: Rect2 = main.get_viewport_rect()
 	var nav_rect: Rect2 = main.nav_bar.get_global_rect()
 	var r: Rect2 = btn.get_global_rect()
@@ -325,7 +339,8 @@ func _test_compact_primary_above_fold(main) -> void:
 	main._show_tab("lab")
 	await wait(0.25)
 	await frames(3)
-	_check_btn_above_fold(main, "Призыв ×10", "compact/summon")
+	var x10: Control = main.get_screen("lab").call("get_summon_button", 10)
+	_check_ctrl_above_fold(main, x10, "Призыв ×10", "compact/summon")
 
 	UiWindow.set_override(false, 1.0)
 	root_win.size = orig_sz
@@ -478,13 +493,29 @@ func _test_scans(main) -> void:
 		% [a_issues.size(), h_issues.size(), l_issues.size(), g_issues.size()]
 	)
 	for key: String in ["A", "H", "L", "G"]:
-		var arr: Array = buckets[key]
-		for msg in arr.slice(0, 30):
-			print("SMOKE info: [%s] %s" % [key, str(msg)])
+		_print_issue_groups(key, buckets[key])
 	check(a_issues.is_empty(), "shell + arena (A) has 0 UI scan issues (%d)" % a_issues.size())
 	check(h_issues.is_empty(), "home (H) has 0 UI scan issues (%d)" % h_issues.size())
 	check(l_issues.is_empty(), "lab (L) has 0 UI scan issues (%d)" % l_issues.size())
 	check(g_issues.is_empty(), "legends (G) has 0 UI scan issues (%d)" % g_issues.size())
+
+
+## Every kind of issue once per screen state, with a count and the first example, so a fix
+## round sees all of them (a raw list is dominated by one kind).
+func _print_issue_groups(key: String, issues: Array) -> void:
+	var counts: Dictionary = {}
+	var first: Dictionary = {}
+	for msg_v in issues:
+		var msg: String = str(msg_v)
+		var parts: PackedStringArray = msg.split(" on ", true, 1)
+		var kind: String = parts[0].get_slice(" [", 0).get_slice(" (", 0)
+		var where: String = parts[1].get_slice(" ", 0) if parts.size() > 1 else ""
+		var group: String = "%s on %s" % [kind, where]
+		counts[group] = int(counts.get(group, 0)) + 1
+		if not first.has(group):
+			first[group] = msg
+	for group: String in counts:
+		print("SMOKE info: [%s] %dx %s | e.g. %s" % [key, int(counts[group]), group, first[group]])
 
 
 func _owner_of(node: Node) -> String:
