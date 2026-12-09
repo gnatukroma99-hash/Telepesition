@@ -2,6 +2,10 @@ class_name CoachOverlay
 extends Control
 ## Nonmodal guidance: the shader and finger pass every pointer event through.
 
+## Refresh ticks (0.2 s each) after a tab or target change that keep scrolling the target into
+## view: a screen shown for the first time builds and sorts its cards a few frames later.
+const SCROLL_TICKS: int = 5
+
 var target: Control
 var target_id: String = ""
 var hole_rect: Rect2
@@ -20,6 +24,7 @@ var _shade: ColorRect
 var _material: ShaderMaterial
 var _scrolls: Array[ScrollContainer] = []
 var _refresh_left: float = 0.0
+var _scroll_ticks: int = 0
 var _last_tab: String = ""
 var _presented: bool = false
 var _fade: Tween
@@ -109,9 +114,14 @@ func _process(delta: float) -> void:
 		return
 	_refresh_left -= delta
 	if _refresh_left <= 0.0 or _last_tab != _shell.current_tab:
+		if _last_tab != _shell.current_tab:
+			_scroll_ticks = SCROLL_TICKS
 		_refresh_left = 0.2
 		_last_tab = _shell.current_tab
 		_resolve_target()
+		if _scroll_ticks > 0:
+			_scroll_ticks -= 1
+			_scroll_into_view(target)
 	var allowed: bool = is_instance_valid(target) and target.is_visible_in_tree()
 	allowed = allowed and not _blocked()
 	if allowed:
@@ -159,6 +169,7 @@ func _resolve_target() -> void:
 		if parent is ScrollContainer:
 			_scrolls.append(parent as ScrollContainer)
 		parent = parent.get_parent()
+	_scroll_ticks = SCROLL_TICKS
 	_scroll_into_view.call_deferred(target)
 	if _presented:
 		_bind_focus_links()
@@ -168,6 +179,10 @@ func _resolve_target() -> void:
 
 func _scroll_into_view(ctrl: Control) -> void:
 	if not is_instance_valid(ctrl) or ctrl != target or not ctrl.is_visible_in_tree():
+		return
+	# Not sorted into its container yet (an empty grid, a card added this frame): scrolling now
+	# lands on a wrong spot, so a later refresh tick retries.
+	if not ctrl.get_global_rect().has_area():
 		return
 	for scroll: ScrollContainer in _scrolls:
 		if is_instance_valid(scroll) and not scroll.get_global_rect().encloses(

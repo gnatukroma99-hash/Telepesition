@@ -128,6 +128,9 @@ func test_gaze_offset_clamped() -> void:
 
 func test_2d_api_durations_and_beats() -> void:
 	var rig: TubbyRig = _spawn_2d(founder(0), 1.0)
+	# Let the first draw pass: in a long suite its hitch delays the tween start but not the timer.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var t_atk: float = rig.play_attack(false)
 	ok(is_equal_approx(t_atk, 0.20), "2D play_attack impact time is 0.20 s (got %.3f)" % t_atk)
 	await get_tree().create_timer(0.11).timeout

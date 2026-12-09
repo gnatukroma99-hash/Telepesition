@@ -5,6 +5,8 @@ extends "res://__smoke/smoke_base.gd"
 
 func _ready() -> void:
 	Engine.time_scale = 6.0
+	# A check run shares user:// between steps: start from the AFK start, not a save left by smoke_2/3.
+	GameData.new_game()
 	GameData.summon("normal", 1)
 	var main = await spawn_main()
 	await _test_team_buttons(main)

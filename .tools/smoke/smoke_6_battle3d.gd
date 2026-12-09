@@ -10,6 +10,9 @@ var record_3d: bool = false
 
 
 func _ready() -> void:
+	# A check run shares user:// between steps: start from the AFK start (1-1, level-1 founders);
+	# the level-30 team smoke_4 leaves wins before the compact check and hides the arena.
+	GameData.new_game()
 	Settings.set_graphics_3d(true)
 	var saved_auto: bool = GameData.afk.auto_battle
 	GameData.afk.auto_battle = false
@@ -291,6 +294,8 @@ func _test_battle_ui_features(arena: BattleArena) -> void:
 
 
 func _test_compact_layout(arena: BattleArena) -> void:
+	# A finished battle is hidden under its result and keeps its old layout: measure a live one.
+	check(not bool(arena.over), "the battle is still running for the compact layout check")
 	UiWindow.set_override(true, 1.5)
 	await frames(4)
 	var vp_h: float = main.get_viewport_rect().size.y

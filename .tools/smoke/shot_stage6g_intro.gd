@@ -43,6 +43,15 @@ func _ready() -> void:
 					await get_tree().process_frame
 				await wait(0.22)
 				var coach: CoachOverlay = main.coach
+				# The coach re-resolves its target every 0.2 s; a tab built on the first visit
+				# (the legends grid) can need a few more ticks before the hole has an area.
+				var extra: int = 0
+				while not coach.is_showing() and extra < 30:
+					await wait(0.05)
+					extra += 1
+				if extra > 0:
+					print("SMOKE info: coach %d (%s %s) shown after +%.2f s"
+						% [step, size_tag, mode, 0.05 * extra])
 				check(coach.is_showing(), "coach visible " + str(step))
 				check(not coach.bubble.get_global_rect().intersects(coach.hole_rect),
 					"target uncovered " + size_tag + " " + str(step))

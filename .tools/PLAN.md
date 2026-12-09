@@ -57,6 +57,14 @@
   rarity_chance_bar, offline_dialog, reward_line, test_breeding/test_xp/test_balance), integration smokes rewritten
   (smoke_2/3/4/8/9/12/15/19, shot_stage6b_time, shot_fx2d, shot_stage6g_season, test_stage6a_gamepad, test_stage6g_intro).
   Audit after phase 2: AUDIT OK (4 sessions, 710 calls, 0 outside/network/sensitive), CODE OK.
+- AFK-1 full check 1 (commit 61cf64b) -> fix round on narrow compact 853x546 (1280x820 window at UiWindow 1.5):
+  P = Поход map (TopStrip full width below 920 px, StageCard.set_narrow 324/376/416 px, ribbon font 18), compact battle
+  (battle_hud_layout STAGE_COMPACT_RATIO 0.48, end.y 903 -> 695 of 853); S = x10 results sized from the viewport +
+  safe margins (cards 104..748 inside 96..757), rune circle drawn in PortalBackdrop._draw_additive, finger tap/drag on
+  LegendCard; E = StreakStrip compact (smaller cells, 3-currency days in 2 rows). Orchestrator: smoke_4 uses
+  lab.get_summon_button(1), smoke_8 short nav labels + get_summon_button(10) + grouped scan issues. Commit f442b8b.
+  Audit after the fix round: AUDIT OK (4 sessions, 786 calls, 0 outside/network/sensitive), CODE OK (162 files).
+  Full check 2 started 2026-12-09 on f442b8b.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
