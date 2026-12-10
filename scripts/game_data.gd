@@ -230,6 +230,8 @@ const SUPREME_LEGENDS := {
 
 ## Ultimates of the Supreme Legends (stage 3D-3), keyed like SUPREME_LEGENDS.
 ## els: the legend's two elements (the more effective one vs the target is used), pw: power per hit.
+## The Valley chest's red dot: this many minutes of loot (or a full chest).
+const VALLEY_CHEST_DOT_MIN: float = 60.0
 const ULTS: Dictionary = {
 	"8_9_4": {
 		"id": "u_eclipse", "n": "Галактическое Затмение", "els": [8, 9], "k": "m", "pw": 160, "hits": 1,
@@ -430,6 +432,8 @@ var afk: AfkState = AfkState.new()
 var tutorial_step: int = TutorialSteps.DONE
 var _suppress_signals: bool = false
 var _wild_uid_seq: int = -1000
+## (stage, power) of the last campaign_enemy_power() build.
+var _enemy_power_cache: Vector2i = Vector2i(-1, 0)
 var _re_nick_bad: RegEx = null
 var _re_nick_ws: RegEx = null
 
@@ -827,6 +831,37 @@ func fast_loot() -> Dictionary:
 	goals_state.record(self, "fast")
 	chest_changed.emit()
 	return loot
+
+# --- AFK-3: red dots of the Valley buildings and the nav buttons ---
+
+## The next Поход stage's enemy power (built once per stage: building enemies is not free).
+func campaign_enemy_power() -> int:
+	var s: int = campaign_next()
+	if _enemy_power_cache.x != s:
+		var total: int = 0
+		for e: Dictionary in campaign_enemies(s):
+			total += power(e)
+		_enemy_power_cache = Vector2i(s, total)
+	return _enemy_power_cache.y
+
+## {"home": a team pet can take a level or a star now, "summon": scrolls for a summon, "campaign":
+## the team is at least as strong as the next stage, "chest": an hour of loot or more waits,
+## "goals": a reward to claim} -> bool. The nav's «Поход» lights for "campaign" or "chest".
+func valley_badges() -> Dictionary:
+	var home: bool = false
+	for p: Dictionary in team_units():
+		if affordable_levels(p, 1) > 0 or not ascend_auto_pick(int(p["uid"])).is_empty():
+			home = true
+			break
+	var chest: Dictionary = chest_pending()
+	var chest_min: float = float(chest.get("minutes", 0.0))
+	return {
+		"home": home,
+		"summon": can_summon("normal", 1) or can_summon("star", 1),
+		"campaign": not campaign_done() and team_power() >= campaign_enemy_power(),
+		"chest": bool(chest.get("full", false)) or chest_min >= VALLEY_CHEST_DOT_MIN,
+		"goals": claimable_count() > 0,
+	}
 
 ## AFK start: three founders at level 1 in the team (Тинки-Винки, По, Дипси), the starting wallet,
 ## an hour of loot in the chest and the tutorial from its first step.

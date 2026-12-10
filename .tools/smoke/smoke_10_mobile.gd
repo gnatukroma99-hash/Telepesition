@@ -78,9 +78,9 @@ func _test_back_chain(main, mode: String) -> void:
 	main._show_tab_internal("home", false, false)
 	main._tab_history.clear()
 	await frames(2)
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await wait(0.25)
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await wait(0.25)
 	main.open_settings()
 	await frames(2)
@@ -89,7 +89,7 @@ func _test_back_chain(main, mode: String) -> void:
 
 	check(UiFx.is_tooltip_visible(), "%s: tooltip open" % mode)
 	check(main.settings_panel.visible, "%s: settings open" % mode)
-	check(main.current_tab == "arena", "%s: on arena prep" % mode)
+	check(main.current_tab == "campaign", "%s: on arena prep" % mode)
 
 	_send_back(main, mode)
 	await frames(2)
@@ -99,11 +99,11 @@ func _test_back_chain(main, mode: String) -> void:
 	_send_back(main, mode)
 	await frames(2)
 	check(not main.settings_panel.visible, "%s: back #2 closes settings" % mode)
-	check(main.current_tab == "arena", "%s: still on arena after closing settings" % mode)
+	check(main.current_tab == "campaign", "%s: still on arena after closing settings" % mode)
 
 	_send_back(main, mode)
 	await wait(0.25)
-	check(main.current_tab == "lab", "%s: back #3 Arena(prep) -> Lab" % mode)
+	check(main.current_tab == "summon", "%s: back #3 Arena(prep) -> Lab" % mode)
 
 	_send_back(main, mode)
 	await wait(0.25)
@@ -136,7 +136,7 @@ func _test_same_frame_double_back(main) -> void:
 	main._show_tab_internal("home", false, false)
 	main._tab_history.clear()
 	await frames(2)
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await wait(0.25)
 	main.open_settings()
 	await frames(2)
@@ -145,7 +145,7 @@ func _test_same_frame_double_back(main) -> void:
 	main.back_pressed()
 	await frames(2)
 	check(not main.settings_panel.visible, "double-back in one frame closes settings")
-	check(main.current_tab == "lab", "double-back in one frame does NOT also leave Lab")
+	check(main.current_tab == "summon", "double-back in one frame does NOT also leave Lab")
 
 	main._show_tab_internal("home", false, false)
 	await frames(2)

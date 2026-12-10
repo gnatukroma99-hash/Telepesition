@@ -244,7 +244,7 @@ func test_season_sky_yard_banner_refresh_and_compact_fold() -> void:
 		var expected: float = 1.0 if month == 12 else 0.0
 		eq(float(sky.get_shader_parameter("snow")), expected, "main sky follows month")
 		eq(float(yard._material.get_shader_parameter("snow")), expected, "yard follows month")
-	var lab: ScreenBase = main.get_screen("lab")
+	var lab: ScreenBase = main.get_screen("summon")
 	for compact: bool in [false, true]:
 		Platform.force_phone(compact)
 		UiWindow.set_override(compact, 1.5 if compact else 1.0)
@@ -252,7 +252,7 @@ func test_season_sky_yard_banner_refresh_and_compact_fold() -> void:
 		for month: int in [10, 12, 6]:
 			Season.month_override = month
 			main._show_tab("home")
-			main._show_tab("lab")
+			main._show_tab("summon")
 			await _frames(8)
 			var banner: SeasonBanner = lab._season_banner
 			var season: String = Season.current()

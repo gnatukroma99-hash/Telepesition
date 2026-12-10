@@ -14,7 +14,7 @@ func _ready() -> void:
 	Settings.set_graphics_3d(false)
 	Settings.set_battle_speed(2)
 	var main: Control = await spawn_main()
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(4)
 	var fighter: Dictionary = GameData.roster[0]
 	fighter["lvl"] = 40

@@ -34,7 +34,7 @@ func _ready() -> void:
 		GameData.make_founder_instance(GameData.FOUNDERS[5]),
 	]
 	en_team[0]["lvl"] = 13
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(4)
 	var arena: BattleArena = main.arena as BattleArena
 	if arena == null:
@@ -107,7 +107,7 @@ func _ready() -> void:
 	await frames(3)
 	await _shot("bui_2d_compact_night")
 
-	var arena_scr: Node = main.get_screen("arena")
+	var arena_scr: Node = main.get_screen("campaign")
 	if arena_scr != null and arena_scr.has_method("clear_arena"):
 		arena_scr.clear_arena()
 	await frames(2)

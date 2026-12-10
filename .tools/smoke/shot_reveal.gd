@@ -26,9 +26,9 @@ func _ready() -> void:
 	await _apply_theme(true)
 	await _set_viewport(Vector2i(1280, 820), 1.0, false)
 
-	_main._show_tab("lab")
+	_main._show_tab("summon")
 	await frames(6)
-	var lab_scr: ScreenBase = _main.get_screen("lab")
+	var lab_scr: ScreenBase = _main.get_screen("summon")
 	check(lab_scr != null, "lab screen exists")
 	if lab_scr == null:
 		finish()

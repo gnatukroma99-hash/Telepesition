@@ -24,11 +24,11 @@ func _ready() -> void:
 		main.daily_gift_dialog.hide()
 	if is_instance_valid(main.chest_dialog) and main.chest_dialog.visible:
 		main.chest_dialog.hide()
-	var arena_scr = main.get_screen("arena")
+	var arena_scr = main.get_screen("campaign")
 
 	# 1) Chapter 1 map: day normal, night normal, compact, phone 1600x720
 	GameData.afk.cleared = 7
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await _set_view(Vector2i(1280, 820), false, 1.0, false)
 	arena_scr.show_prep()
 	await wait(0.6)

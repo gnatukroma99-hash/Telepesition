@@ -54,7 +54,7 @@ func _ready() -> void:
 
 
 func _start_prep_battle(main) -> void:
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	var fight_btns: Array[Button] = find_buttons(main, "В бой")
 	check(not fight_btns.is_empty(), "arena prep shows «В бой» button")
@@ -86,7 +86,7 @@ func _test_statuses(main) -> void:
 func _test_normal_battle(main) -> void:
 	main._show_tab("home")
 	await frames(2)
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	var shown_enemies: Array = GameData.campaign_enemies()
 	var fight_btns: Array[Button] = find_buttons(main, "В бой")
@@ -180,7 +180,7 @@ func _test_tab_switch_mid_battle(main) -> void:
 
 
 func _test_summon(main) -> void:
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(3)
 	var n0: int = GameData.roster.size()
 	var s0: int = GameData.currency("scroll")

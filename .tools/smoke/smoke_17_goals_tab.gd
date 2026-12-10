@@ -18,7 +18,7 @@ func _ready() -> void:
 	for id: String in AfkRules.CURRENCIES:
 		before[id] = GameData.currency(id)
 	screen.quests_panel.cards[1].claim_button.pressed.emit()
-	main.call("_show_tab_internal", "lab", false, false)
+	main.call("_show_tab_internal", "summon", false, false)
 	await frames(3)
 	for id: String in AfkRules.CURRENCIES:
 		check(
@@ -182,7 +182,7 @@ func _performance(main: Control, screen: GoalsScreen) -> void:
 	Engine.max_fps = cap
 	print("SMOKE info: goals book / 50 pets / headless mean frame %.3f ms" % mean)
 	check(mean < 16.67, "open book below frame budget")
-	main.call("_show_tab_internal", "lab", false, false)
+	main.call("_show_tab_internal", "summon", false, false)
 	await frames(4)
 	check(screen.book_panel._lazy.is_stopped(), "hidden tab stops portrait timer")
 	check(screen.quests_panel._clock.is_stopped(), "hidden quests stop countdown timer")

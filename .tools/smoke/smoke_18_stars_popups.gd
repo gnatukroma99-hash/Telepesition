@@ -30,17 +30,17 @@ func _ready() -> void:
 	Engine.time_scale = 1.0
 	check(bool(outcome["won"]) and not bool(outcome["timed_out"]), "real campaign battle won")
 	check("first_win" in awarded, "real victory unlocked achievement")
-	var card: BattleResult = main.get_screen("arena").result_panel
+	var card: BattleResult = main.get_screen("campaign").result_panel
 	check(is_instance_valid(card), "real battle opens result card")
 	if is_instance_valid(card):
 		card.finish_animations()
 		check(card._stars_box.visible, "result shows stars")
 		check(card._star_flags[0], "win star is earned")
 		check(card._next_btn.visible, "campaign win shows next stage button")
-	main.get_screen("arena").show_prep()
+	main.get_screen("campaign").show_prep()
 	check(GameData.campaign_cleared() == 1, "campaign stage cleared persisted")
-	main.get_screen("arena").open_chest()
-	var chest_dlg: ChestDialog = main.get_screen("arena").chest_dialog
+	main.get_screen("campaign").open_chest()
+	var chest_dlg: ChestDialog = main.get_screen("campaign").chest_dialog
 	check(chest_dlg.visible, "chest dialog opens from arena")
 	chest_dlg.handle_back()
 	main.achievement_toast.clear()

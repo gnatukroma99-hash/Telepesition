@@ -82,7 +82,7 @@ func _set_view(win_size: Vector2i, compact: bool, scale_val: float, is_night: bo
 
 func _snap_tab(main, tab: String, shot_name: String) -> void:
 	main._show_tab(tab)
-	await wait(0.45 if tab == "arena" else 0.35)
+	await wait(0.45 if tab == "campaign" else 0.35)
 	await frames(3)
 	await _shot(shot_name)
 

@@ -14,9 +14,9 @@ func _ready() -> void:
 	Settings.set_battle_speed(2)
 
 	var main = await spawn_main()
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(4)
-	var arena_scr = main.get_screen("arena")
+	var arena_scr = main.get_screen("campaign")
 	check(arena_scr != null, "arena screen found")
 	check(arena_scr.campaign_map.visible, "campaign map visible on Поход tab")
 	check(CoachTarget.find(get_tree(), "fight") != null, "CoachTarget 'fight' visible")

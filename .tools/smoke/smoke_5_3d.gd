@@ -39,7 +39,7 @@ func _check_screens(main, want_3d: bool) -> void:
 		if tab == "home" and not views.is_empty():
 			views[0].look_at_screen_point(Vector2(100, 100))
 			views[0].play("happy")
-		if tab == "lab" and want_3d and views.size() >= 2:
+		if tab == "summon" and want_3d and views.size() >= 2:
 			var l = views[0].creature()
 			var r = views[1].creature()
 			var lz: float = (l as Node3D).global_transform.basis.z.x

@@ -18,9 +18,9 @@ func _ready() -> void:
 	GameData.afk.auto_battle = false
 	main = await spawn_main()
 	main._apply_sky()
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
-	var arena_scr: Node = main.get_screen("arena")
+	var arena_scr: Node = main.get_screen("campaign")
 	if arena_scr != null and arena_scr.has_method("start_campaign_battle"):
 		arena_scr.call("start_campaign_battle")
 	await wait(1.8)
@@ -125,7 +125,7 @@ func _shots_2d() -> void:
 		GameData.make_founder_instance(GameData.FOUNDERS[8]),
 	]
 	main._clear_content()
-	main.current_tab = "arena"
+	main.current_tab = "campaign"
 	main._launch_arena_battle(pl_units, en_units, true, -1)
 	await wait(0.4)
 	var arena: BattleArena = main.arena as BattleArena
@@ -184,7 +184,7 @@ func _level_up_shot() -> void:
 	var en_u: Dictionary = GameData.make_founder_instance(GameData.FOUNDERS[9])
 	en_u["lvl"] = 12
 	main._clear_content()
-	main.current_tab = "arena"
+	main.current_tab = "campaign"
 	main._launch_arena_battle(pl_units, [en_u], false, -1)
 	await wait(1.5)
 	var arena: BattleArena = main.arena as BattleArena

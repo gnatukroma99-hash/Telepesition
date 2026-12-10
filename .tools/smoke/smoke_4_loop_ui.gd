@@ -111,11 +111,11 @@ func _test_release(main) -> void:
 
 
 func _test_summon(main) -> void:
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(3)
 	var texts: String = " | ".join(ui_texts(main))
 	check(texts.find("не позже") != -1, "the summon screen shows the guarantee counter")
-	var lab_scr: ScreenBase = main.get_screen("lab")
+	var lab_scr: ScreenBase = main.get_screen("summon")
 	lab_scr.call("select_banner", "normal")
 	var x1: Button = lab_scr.call("get_summon_button", 1)
 	check(x1 != null and x1.is_visible_in_tree() and not x1.disabled,
@@ -135,7 +135,7 @@ func _test_summon(main) -> void:
 
 
 func _test_campaign_results(main) -> void:
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	check(main.arena == null, "the Поход opens on the map (no auto-start)")
 	var fight_btns: Array[Button] = find_buttons(main, "В бой")
@@ -168,7 +168,7 @@ func _test_empty_team(main) -> void:
 	var saved: Array = GameData.team.duplicate()
 	GameData.team.clear()
 	GameData.team_changed.emit()
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	check(" | ".join(ui_texts(main)).find("Команда пуста") != -1, "empty team message")
 	var fight_btns: Array[Button] = find_buttons(main, "В бой")

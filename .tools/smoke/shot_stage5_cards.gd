@@ -189,9 +189,9 @@ func _push_touch(event: InputEvent) -> void:
 
 
 func _shot_reveal(legend: Dictionary, tag: String) -> void:
-	_main.call("_show_tab", "lab")
+	_main.call("_show_tab", "summon")
 	await wait(0.32)
-	var lab: ScreenBase = _main.call("get_screen", "lab") as ScreenBase
+	var lab: ScreenBase = _main.call("get_screen", "summon") as ScreenBase
 	lab.call("show_reveal", legend, true)
 	var reveal: RevealOverlay = lab.call("get_reveal_overlay") as RevealOverlay
 	await frames(6)

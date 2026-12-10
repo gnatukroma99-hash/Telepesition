@@ -14,9 +14,9 @@ func _ready() -> void:
 	DisplayServer.window_set_size(Vector2i(1280, 820))
 	UiWindow.set_override(false, 1.0)
 	var main = await spawn_main()
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await wait(0.33)
-	var screen: Node = main.get_screen("arena")
+	var screen: Node = main.get_screen("campaign")
 	var opponents: Array[Dictionary] = []
 	for i: int in range(3):
 		opponents.append(_founder(i))

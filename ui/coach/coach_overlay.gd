@@ -142,7 +142,7 @@ func _process(delta: float) -> void:
 
 
 func _blocked() -> bool:
-	var arena_screen: ScreenBase = _shell.get_screen("arena")
+	var arena_screen: ScreenBase = _shell.get_screen("campaign")
 	var result: Control = arena_screen.result_panel
 	return is_instance_valid(_shell.splash) or _shell._app_paused \
 		or _shell.is_transitioning() or _shell.gamepad_nav.modal() != null \

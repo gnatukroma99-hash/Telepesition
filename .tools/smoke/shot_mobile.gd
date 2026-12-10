@@ -28,7 +28,7 @@ func _ready() -> void:
 
 		for tab: String in TABS:
 			main._show_tab(tab)
-			await wait(0.45 if tab == "arena" else 0.35)
+			await wait(0.45 if tab == "campaign" else 0.35)
 			await frames(3)
 			await _shot("mobile_%s_%s" % [tab, tag])
 

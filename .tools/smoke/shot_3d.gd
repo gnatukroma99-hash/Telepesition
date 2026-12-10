@@ -45,7 +45,7 @@ func _ready() -> void:
 	var main = await spawn_main()
 	await wait(1.0)
 	await shot("3d_home")
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await wait(0.8)
 	await shot("3d_lab")
 	main._show_tab("supremes")

@@ -1,5 +1,5 @@
 extends ScreenBase
-## Портал призыва (tab id "lab"): painted alchemy room with rotating additive rune portal,
+## Портал призыва (tab id "summon"): painted alchemy room with rotating additive rune portal,
 ## «Обычный призыв» / «Звёздный призыв» banners, pity counter, scroll + crystal balance,
 ## «Шансы» modal, «Купить свиток · 300», gold «Призыв ×1» & «Призыв ×10» buttons,
 ## RevealOverlay (x1 & inspect) and SummonResults (x10).
@@ -70,7 +70,7 @@ var _reveal: RevealOverlay
 
 
 func _ready() -> void:
-	screen_id = "lab"
+	screen_id = "summon"
 	_setup_controls()
 	_build_overlays()
 	_connect_signals()

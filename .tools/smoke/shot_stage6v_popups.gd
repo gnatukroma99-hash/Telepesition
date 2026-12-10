@@ -61,7 +61,7 @@ func _popups(main: Control, prefix: String) -> void:
 		"gift action visible " + prefix)
 	await _shot(prefix + "_gift")
 	main.daily_gift_dialog.hide()
-	main.request_tab("lab")
+	main.request_tab("summon")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6701
 	var child: Dictionary = GameData.make_summoned(3, rng)
@@ -78,7 +78,7 @@ func _popups(main: Control, prefix: String) -> void:
 	GameData.goals_state.book.seen.erase("m:horns")
 	GameData.goals_state.book.record(child, true)
 	main.achievement_toast.clear()
-	var lab: ScreenBase = main.get_screen("lab")
+	var lab: ScreenBase = main.get_screen("summon")
 	lab.show_reveal(child, true)
 	var reveal: RevealOverlay = lab.get_reveal_overlay()
 	reveal.set_shot_phase("final")

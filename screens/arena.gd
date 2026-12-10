@@ -1,5 +1,5 @@
 extends ScreenBase
-## Поход screen (tab id "arena"): chapter map (CampaignMap) + idle chest modal (ChestDialog),
+## Поход screen (tab id "campaign"): chapter map (CampaignMap) + idle chest modal (ChestDialog),
 ## BattleArena per battle (campaign auto/manual & legends practice), themed SurrenderDialog,
 ## and AFK BattleResult summary.
 
@@ -22,7 +22,7 @@ var _pause_epoch: int = 0
 
 
 func _ready() -> void:
-	screen_id = "arena"
+	screen_id = "campaign"
 	campaign_map.fight_pressed.connect(start_campaign_battle)
 	campaign_map.chest_pressed.connect(open_chest)
 	campaign_map.change_team_pressed.connect(func() -> void: navigate_requested.emit("home"))
@@ -383,7 +383,7 @@ func _on_surrender_confirmed() -> void:
 	if is_instance_valid(arena) and arena.is_active():
 		arena.surrender()
 	clear_arena()
-	if not target.is_empty() and target != "arena":
+	if not target.is_empty() and target != "campaign":
 		navigate_requested.emit(target)
 	else:
 		show_prep()

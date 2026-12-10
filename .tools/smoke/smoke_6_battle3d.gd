@@ -379,10 +379,10 @@ func _practice_legend() -> void:
 
 
 func _open_arena_battle() -> BattleArena:
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	if main.arena == null:
-		var scr: Node = main.get_screen("arena")
+		var scr: Node = main.get_screen("campaign")
 		if scr != null and scr.has_method("start_campaign_battle"):
 			scr.start_campaign_battle()
 			await frames(3)

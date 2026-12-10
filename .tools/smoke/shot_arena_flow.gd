@@ -14,11 +14,11 @@ func _ready() -> void:
 	var main = await spawn_main()
 	if is_instance_valid(main.daily_gift_dialog) and main.daily_gift_dialog.visible:
 		main.daily_gift_dialog.hide()
-	var arena_scr: ScreenBase = main.get_screen("arena")
+	var arena_scr: ScreenBase = main.get_screen("campaign")
 
 	# 1) Map: night, day, compact
 	await _set_view(Vector2i(1280, 820), false, 1.0, true)
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await wait(0.55)
 	await frames(6)
 	await _shot("aflow_prep_night")

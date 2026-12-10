@@ -50,10 +50,10 @@ func _test_persistent_screens_and_transitions(main) -> void:
 			same_ids = false
 	check(same_ids, "all 4 screens keep the same instance_id after 20 switches + mutations")
 
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await wait(0.35)
 	check(not main.is_transitioning(), "transition finishes cleanly")
-	var lab_scr: ScreenBase = main.get_screen("lab")
+	var lab_scr: ScreenBase = main.get_screen("summon")
 	check(
 		absf(lab_scr.position.x) < 0.5 and absf(lab_scr.modulate.a - 1.0) < 0.01,
 		"active screen snapped to x=0, alpha=1 after transition"
@@ -95,7 +95,7 @@ func _test_keys_f11_esc_browse(main) -> void:
 
 	main._show_tab("home")
 	await frames(2)
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await wait(0.25)
 	main.open_settings()
 	await frames(2)
@@ -114,7 +114,7 @@ func _test_keys_f11_esc_browse(main) -> void:
 	await frames(1)
 	main._input(esc)
 	check(not main.settings_panel.visible, "Esc #2 closes settings")
-	check(main.current_tab == "lab", "stays on lab after closing settings")
+	check(main.current_tab == "summon", "stays on lab after closing settings")
 
 	await frames(1)
 	main._input(esc)
@@ -201,8 +201,8 @@ func _test_settings_and_reset(main) -> void:
 
 func _test_stage3_hooks_and_arena_flow(main) -> void:
 	var home_scr: ScreenBase = main.get_screen("home")
-	var lab_scr: ScreenBase = main.get_screen("lab")
-	var arena_scr: ScreenBase = main.get_screen("arena")
+	var lab_scr: ScreenBase = main.get_screen("summon")
+	var arena_scr: ScreenBase = main.get_screen("campaign")
 	var leg_scr: ScreenBase = main.get_screen("supremes")
 
 	# §2.4 & §2.5 hook presence checks (missing hook from another owner = failed check)
@@ -224,13 +224,13 @@ func _test_stage3_hooks_and_arena_flow(main) -> void:
 	check(leg_scr.has_method("open_detail"), "hook: LegendsScreen.open_detail")
 
 	# Поход enemies are fixed per stage: the same team after tab switches
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	var en1: Array = GameData.campaign_enemies()
 	main.request_tab("home")
 	await wait(0.25)
 	check(main.current_tab == "home", "request_tab leaves the Поход map freely")
-	main.request_tab("arena")
+	main.request_tab("campaign")
 	await wait(0.25)
 	var en2: Array = GameData.campaign_enemies()
 	var same_enemies: bool = en1.size() == en2.size()
@@ -247,7 +247,7 @@ func _test_stage3_hooks_and_arena_flow(main) -> void:
 	main.request_tab("home")
 	await frames(2)
 	var dlg: ConfirmationDialog = arena_scr.surrender_dialog
-	check(main.current_tab == "arena", "request_tab blocked while battle is active")
+	check(main.current_tab == "campaign", "request_tab blocked while battle is active")
 	check(dlg.visible, "surrender dialog opens on request_tab during battle")
 	check(dlg.dialog_text.find("Сдаться?") != -1, "normal surrender wording shown")
 	check(arena_scr.handle_back(), "Esc closes open surrender dialog")
@@ -277,7 +277,7 @@ func _test_stage3_hooks_and_arena_flow(main) -> void:
 
 	# §2.4 routing: Lab view_creature_requested -> Home select_uid + home tab
 	if lab_scr.has_signal("view_creature_requested") and GameData.roster.size() >= 2:
-		main._show_tab("lab")
+		main._show_tab("summon")
 		await wait(0.25)
 		var target_uid: int = int(GameData.roster[GameData.roster.size() - 1]["uid"])
 		lab_scr.emit_signal("view_creature_requested", target_uid)
@@ -327,19 +327,19 @@ func _test_compact_primary_above_fold(main) -> void:
 	root_win.size = Vector2i(1280, 820)
 	UiWindow.set_override(true, 1.5)
 	await frames(4)
-	var arena_scr: ScreenBase = main.get_screen("arena")
+	var arena_scr: ScreenBase = main.get_screen("campaign")
 
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await wait(0.25)
 	await frames(3)
 	_check_btn_above_fold(main, "В бой", "compact/campaign_map")
 	arena_scr.show_prep()
 	await frames(2)
 
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await wait(0.25)
 	await frames(3)
-	var x10: Control = main.get_screen("lab").call("get_summon_button", 10)
+	var x10: Control = main.get_screen("summon").call("get_summon_button", 10)
 	_check_ctrl_above_fold(main, x10, "Призыв ×10", "compact/summon")
 
 	UiWindow.set_override(false, 1.0)
@@ -358,8 +358,8 @@ func _test_scans(main) -> void:
 	var orig_night: bool = GameData.night_mode
 	var buckets: Dictionary = {"A": [], "H": [], "L": [], "G": []}
 	var home_scr: ScreenBase = main.get_screen("home")
-	var lab_scr: ScreenBase = main.get_screen("lab")
-	var arena_scr: ScreenBase = main.get_screen("arena")
+	var lab_scr: ScreenBase = main.get_screen("summon")
+	var arena_scr: ScreenBase = main.get_screen("campaign")
 	var leg_scr: ScreenBase = main.get_screen("supremes")
 
 	for mode_cfg: Array in [
@@ -407,7 +407,7 @@ func _test_scans(main) -> void:
 		await frames(2)
 
 		# Поход overlays & states: chest, surrender, result
-		main._show_tab("arena")
+		main._show_tab("campaign")
 		await wait(0.25)
 		arena_scr.open_chest()
 		await frames(3)
@@ -448,7 +448,7 @@ func _test_scans(main) -> void:
 			await frames(2)
 
 		# §2.5 Lab overlays (L)
-		main._show_tab("lab")
+		main._show_tab("summon")
 		await wait(0.25)
 		var rates: SummonRatesDialog = lab_scr.call("get_rates_dialog")
 		rates.open_rates("normal")

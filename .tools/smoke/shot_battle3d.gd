@@ -15,10 +15,10 @@ func _ready() -> void:
 	GameData.afk.auto_battle = false
 	main = await spawn_main()
 	main._apply_sky()
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	if main.arena == null:
-		var arena_scr: Node = main.get_screen("arena")
+		var arena_scr: Node = main.get_screen("campaign")
 		if arena_scr != null and arena_scr.has_method("start_campaign_battle"):
 			arena_scr.start_campaign_battle()
 	await wait(0.5)
@@ -119,7 +119,7 @@ func _tints() -> void:
 			if int(f["e"]) == e:
 				enemies.append(GameData.make_founder_instance(f))
 		main._clear_content()
-		main.current_tab = "arena"
+		main.current_tab = "campaign"
 		main._launch_arena_battle(GameData.team_units(), enemies, true, -1)
 		await wait(2.4)
 		await shot("b3d_tint_" + str(GameData.ELEMENTS[e]["id"]))

@@ -12,10 +12,10 @@ func _ready() -> void:
 	Settings.set_graphics_3d(true)
 	GameData.afk.auto_battle = false
 	var main = await spawn_main()
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	if main.arena == null:
-		var arena_scr: Node = main.get_screen("arena")
+		var arena_scr: Node = main.get_screen("campaign")
 		if arena_scr != null and arena_scr.has_method("start_campaign_battle"):
 			arena_scr.start_campaign_battle()
 	await frames(6)

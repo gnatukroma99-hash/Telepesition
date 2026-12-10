@@ -44,9 +44,9 @@ func _ready() -> void:
 				GameData.day_phase = phase
 				main._apply_sky()
 				main._show_tab("home")
-				main._show_tab("lab")
+				main._show_tab("summon")
 				await frames(8)
-				var lab: ScreenBase = main.get_screen("lab")
+				var lab: ScreenBase = main.get_screen("summon")
 				check(lab._season_banner.visible, "season banner shown")
 				var x10: Control = lab.call("get_summon_button", 10)
 				check(x10.get_global_rect().end.y <= main.nav_bar.global_position.y + 1.0,

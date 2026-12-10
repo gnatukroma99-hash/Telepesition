@@ -58,7 +58,7 @@ func _ready() -> void:
 	home.on_app_resumed()
 	await frames(4)
 	check(t != _yard.get("_clock"), "app resume advances yard clock")
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(4)
 	var frozen: bool = vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
 	check(not first.model.can_process() and frozen,

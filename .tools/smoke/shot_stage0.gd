@@ -15,7 +15,7 @@ func _ready() -> void:
 	await wait(0.5)
 	await shot("s0_home_day")
 	main._toggle_night()
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await wait(0.8)
 	var marker := ColorRect.new()  # red dot = exact target point of pop_text
 	marker.color = Color.RED

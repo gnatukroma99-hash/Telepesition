@@ -25,8 +25,8 @@ func _ready() -> void:
 	Input.flush_buffered_events()
 	await wait(0.5)
 	check(main.coach.is_showing(), "step 1 after splash")
-	check(main.coach.target_id == "tab_arena", "step 1 points at the Поход tab")
-	main.nav_bar.get_button("arena").pressed.emit()
+	check(main.coach.target_id == "tab_campaign", "step 1 points at the Поход tab")
+	main.nav_bar.get_button("campaign").pressed.emit()
 	await wait(0.3)
 	for pet: Dictionary in GameData.team_units():
 		pet["lvl"] = 30
@@ -42,7 +42,7 @@ func _ready() -> void:
 	check(GameData.tutorial_step == 1, "a real Поход battle advances to the chest step")
 	check(GameData.campaign_cleared() == 1, "the first stage is cleared")
 	await _close_modals(main)
-	main.get_screen("arena").show_prep()
+	main.get_screen("campaign").show_prep()
 	await wait(0.4)
 	check(main.coach.is_showing() and main.coach.target_id == "chest", "the coach points at the chest")
 	var chest: Button = CoachTarget.find(get_tree(), "chest") as Button
@@ -56,7 +56,7 @@ func _ready() -> void:
 	await wait(0.3)
 	check(GameData.tutorial_step == 2, "claiming the chest advances to the summon step")
 	await _close_modals(main)
-	main.nav_bar.get_button("lab").pressed.emit()
+	main.nav_bar.get_button("summon").pressed.emit()
 	await wait(0.4)
 	var x10: Button = CoachTarget.find(get_tree(), "summon") as Button
 	check(x10 != null and main.coach.target == x10, "the coach points at the x10 summon")

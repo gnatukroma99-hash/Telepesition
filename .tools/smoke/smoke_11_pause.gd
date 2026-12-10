@@ -24,7 +24,7 @@ func _ready() -> void:
 
 
 func _arena_screen() -> ScreenBase:
-	return main.get_screen("arena") as ScreenBase
+	return main.get_screen("campaign") as ScreenBase
 
 
 func _snapshot(arena: BattleArena) -> Dictionary:
@@ -72,7 +72,7 @@ func _check_frozen(a: Dictionary, b: Dictionary, tag: String) -> void:
 
 
 func _open_normal_battle() -> BattleArena:
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	var scr: ScreenBase = _arena_screen()
 	scr.call("start_campaign_battle")
@@ -231,9 +231,9 @@ func _test_notification_pause() -> void:
 func _test_arena_back_steps() -> void:
 	main._show_tab("home")
 	await frames(2)
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(2)
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(3)
 	var scr: ScreenBase = _arena_screen()
 	var chest_dlg: ChestDialog = scr.get("chest_dialog") as ChestDialog
@@ -246,7 +246,7 @@ func _test_arena_back_steps() -> void:
 	check(chest_dlg.visible, "back: chest dialog opened")
 	check(main._handle_back(), "back: consumed by chest dialog")
 	await frames(1)
-	check(not chest_dlg.visible and main.current_tab == "arena" and cmap.visible,
+	check(not chest_dlg.visible and main.current_tab == "campaign" and cmap.visible,
 		"back: chest dialog closed, still on Поход map")
 
 	# 2) Battle running -> back opens surrender -> back closes surrender (keep fighting).
@@ -270,7 +270,7 @@ func _test_arena_back_steps() -> void:
 	check(main._handle_back(), "back: consumed by battle result")
 	await frames(2)
 	check(
-		not is_instance_valid(scr.get("result_panel")) and cmap.visible and main.current_tab == "arena",
+		not is_instance_valid(scr.get("result_panel")) and cmap.visible and main.current_tab == "campaign",
 		"back: result closed to Поход map (never two levels)"
 	)
 
@@ -297,7 +297,7 @@ func _test_arena_back_steps() -> void:
 			not is_instance_valid(scr.get("result_panel"))
 			and cmap.visible
 			and main.arena == null
-			and main.current_tab == "arena",
+			and main.current_tab == "campaign",
 			"back: practice result -> Поход map with no battle running"
 		)
 
@@ -321,19 +321,19 @@ func _test_arena_back_steps() -> void:
 			not is_instance_valid(scr.get("result_panel"))
 			and cmap.visible
 			and main.arena == null
-			and main.current_tab == "arena",
+			and main.current_tab == "campaign",
 			"back: lost result -> Поход map with no battle running"
 		)
 	Settings.set_battle_speed(saved_spd)
 
 	# 6) Map -> back returns false from Arena so main goes to previous tab (lab).
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(2)
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(2)
 	check(main._handle_back(), "back: main popped tab history from Поход map")
 	await frames(2)
-	check(main.current_tab == "lab", "back: Поход map returned to previous tab lab (got %s)" % main.current_tab)
+	check(main.current_tab == "summon", "back: Поход map returned to previous tab lab (got %s)" % main.current_tab)
 
 
 func _autoplay_skip_cutscenes(arena: BattleArena, timeout_s: float = 40.0) -> bool:
@@ -350,7 +350,7 @@ func _autoplay_skip_cutscenes(arena: BattleArena, timeout_s: float = 40.0) -> bo
 
 
 func _test_chest_safe_area() -> void:
-	main._show_tab("arena")
+	main._show_tab("campaign")
 	await frames(2)
 	var prev_m: Vector4i = UiWindow.safe_margins
 	UiWindow.safe_margins = Vector4i(96, 0, 96, 0)

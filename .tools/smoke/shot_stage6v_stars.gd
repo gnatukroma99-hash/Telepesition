@@ -15,7 +15,7 @@ func _ready() -> void:
 	GameData.claim_daily_gift()
 	var main: Control = await spawn_main()
 	main.achievement_toast.clear()
-	main.request_tab("arena")
+	main.request_tab("campaign")
 	for compact: bool in [false, true]:
 		Platform.force_phone(compact)
 		DisplayServer.window_set_size(Vector2i(1600, 720) if compact else Vector2i(1280, 820))
@@ -36,7 +36,7 @@ func _ready() -> void:
 
 func _results(main: Control, prefix: String) -> void:
 	check(not main.daily_gift_dialog.visible, "stars preview is unobscured " + prefix)
-	var screen: ScreenBase = main.get_screen("arena")
+	var screen: ScreenBase = main.get_screen("campaign")
 	for stars in range(1, 4):
 		var result: Dictionary = {
 			"won": true, "stage": 19 if stars == 3 else 4,

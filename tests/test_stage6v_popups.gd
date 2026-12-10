@@ -176,9 +176,9 @@ func test_gift_defers_battle_reveal_and_resume() -> void:
 	_today = "2040-02-11"
 	main.notification(NOTIFICATION_APPLICATION_RESUMED)
 	ok(main._daily_pending and not main.daily_gift_dialog.visible, "resume defers during battle")
-	main.get_screen("arena").call("clear_arena")
-	main._show_tab("lab")
-	var lab: ScreenBase = main.get_screen("lab")
+	main.get_screen("campaign").call("clear_arena")
+	main._show_tab("summon")
+	var lab: ScreenBase = main.get_screen("summon")
 	lab.call("show_reveal", GameData.roster[0], false)
 	main._return_retry.timeout.emit()
 	ok(not main.daily_gift_dialog.visible, "reveal also defers gift")

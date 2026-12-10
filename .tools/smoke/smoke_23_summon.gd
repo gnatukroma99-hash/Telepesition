@@ -6,10 +6,10 @@ func _ready() -> void:
 	GameData.new_game()
 	GameData.grant({"scroll": 20})
 	var main = await spawn_main()
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(4)
 
-	var lab: ScreenBase = main.get_screen("lab")
+	var lab: ScreenBase = main.get_screen("summon")
 	check(lab != null, "lab screen exists")
 	if lab == null:
 		finish()

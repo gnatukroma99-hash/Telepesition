@@ -7,22 +7,24 @@ extends RefCounted
 ## Supreme Legend card opens.
 
 const DONE: int = 5
+## Tabs opened by a Valley building, not by a nav button (the building's id = the tab id).
+const VALLEY_ONLY: Array[String] = ["supremes"]
 const SKIP_TEXT: String = "Пропустить обучение"
 const STEPS: Array[Dictionary] = [
 	{
-		"id": "battle", "tab": "arena", "target": "fight", "button": "",
+		"id": "battle", "tab": "campaign", "target": "fight", "button": "",
 		"title": "Первый поход",
 		"text": "Открой Поход и нажми «В бой». Питомцы сражаются сами, "
 			+ "а бой можно ускорить.",
 	},
 	{
-		"id": "chest", "tab": "arena", "target": "chest", "button": "",
+		"id": "chest", "tab": "campaign", "target": "chest", "button": "",
 		"title": "Сундук с добычей",
 		"text": "Пока ты в походе или отдыхаешь, сундук копит пузи-крем, опыт и свитки. "
 			+ "Нажми на него и забери добычу.",
 	},
 	{
-		"id": "summon", "tab": "lab", "target": "summon", "button": "",
+		"id": "summon", "tab": "summon", "target": "summon", "button": "",
 		"title": "Призыв",
 		"text": "Свитки призывают новых питомцев. Призови десять сразу: "
 			+ "среди них точно будет Эпический.",
@@ -56,11 +58,15 @@ static func header(i: int) -> String:
 	return "Шаг %d из %d" % [clampi(i + 1, 1, STEPS.size()), STEPS.size()]
 
 
-## The CoachTarget id the finger points at: the step's control on its tab, else the tab button.
+## The CoachTarget id the finger points at: the step's control on its tab, else the tab button;
+## a tab without a nav button (the Valley's buildings) goes through «Долина» and the building.
 static func route_target(i: int, current_tab: String) -> String:
 	var s: Dictionary = step(i)
 	if s.is_empty():
 		return ""
-	if current_tab != str(s["tab"]):
-		return CoachTarget.tab_id(str(s["tab"]))
-	return str(s["target"])
+	var tab: String = str(s["tab"])
+	if current_tab == tab:
+		return str(s["target"])
+	if tab in VALLEY_ONLY:
+		return ValleyRules.coach_id(tab) if current_tab == "valley" else CoachTarget.tab_id("valley")
+	return CoachTarget.tab_id(tab)

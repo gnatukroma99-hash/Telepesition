@@ -5,11 +5,11 @@ extends PanelContainer
 signal tab_selected(tab: String)
 
 const TABS: Array[Dictionary] = [
-	{"id": "home", "icon": "tab_home", "full": "Супердом", "short": "Дом"},
-	{"id": "lab", "icon": "scroll", "full": "Призыв", "short": "Призыв"},
-	{"id": "arena", "icon": "flag", "full": "Поход", "short": "Поход"},
-	{"id": "supremes", "icon": "tab_legends", "full": "Высш. леги", "short": "Леги"},
-	{"id": "goals", "icon": "tab_goals", "full": "Цели", "short": "Цели"},
+	{"id": "valley", "icon": "tab_home", "full": "Долина", "short": "Долина"},
+	{"id": "home", "icon": "team", "full": "Питомцы", "short": "Питомцы"},
+	{"id": "campaign", "icon": "flag", "full": "Поход", "short": "Поход"},
+	{"id": "summon", "icon": "scroll", "full": "Призыв", "short": "Призыв"},
+	{"id": "goals", "icon": "tab_goals", "full": "Задания", "short": "Задания"},
 ]
 const ACTIVE_ICON_SCALE: float = 1.15
 const ICON_PX: float = 24.0
@@ -19,7 +19,7 @@ var _buttons: Dictionary = {}
 var _icons: Dictionary = {}
 var _labels: Dictionary = {}
 var _icon_tweens: Dictionary = {}
-var _active_tab: String = "home"
+var _active_tab: String = "valley"
 var _compact: bool = false
 
 @onready var _row: HBoxContainer = $Row

@@ -16,6 +16,8 @@ func test_actions_and_trigger_repeat() -> void:
 				eq(event.button_index, GamepadNav.BUTTON_ACTIONS[action], str(action))
 				eq(event.device, -1, "all controller devices are mapped")
 		eq(count, 1, "%s registered exactly once" % action)
+	main._show_tab("home")
+	await _frames()
 	var start_idx: int = main.hero_idx
 	_axis(JOY_AXIS_TRIGGER_RIGHT, 0.70)
 	await _frames()
@@ -39,9 +41,9 @@ func test_tabs_and_pointer_focus() -> void:
 	await _frames()
 	ok(_owner() == null, "initial pointer UI is unfocused")
 	_press(JOY_BUTTON_RIGHT_SHOULDER)
-	for pair: Array in [["lab", JOY_BUTTON_RIGHT_SHOULDER], ["arena", JOY_BUTTON_RIGHT_SHOULDER],
-		["supremes", JOY_BUTTON_RIGHT_SHOULDER], ["goals", JOY_BUTTON_RIGHT_SHOULDER],
-		["home", JOY_BUTTON_LEFT_SHOULDER]]:
+	for pair: Array in [["home", JOY_BUTTON_RIGHT_SHOULDER], ["campaign", JOY_BUTTON_RIGHT_SHOULDER],
+		["summon", JOY_BUTTON_RIGHT_SHOULDER], ["goals", JOY_BUTTON_RIGHT_SHOULDER],
+		["valley", JOY_BUTTON_LEFT_SHOULDER]]:
 		await _frames()
 		eq(main.current_tab, pair[0], "bumper selects adjacent tab")
 		_focus_inside(main.get_screen(pair[0]), "tab %s" % pair[0])
@@ -96,6 +98,8 @@ func test_shell_and_home_modals() -> void:
 	_focus_inside(main.quit_dialog, "quit dialog")
 	await _back()
 	ok(not main.quit_dialog.visible, "B closes quit dialog")
+	main._show_tab("home")
+	await _frames()
 	var home: ScreenBase = main.get_screen("home")
 	var pet: Dictionary = GameData.roster[0]
 	home.call("open_rename_dialog", int(pet["uid"]))
@@ -142,9 +146,12 @@ func test_lab_legends_and_result_modals() -> void:
 	var main = MAIN.instantiate()
 	add_child(main)
 	await _frames()
-	_press(JOY_BUTTON_RIGHT_SHOULDER)
+	_press(JOY_BUTTON_LEFT_SHOULDER)
 	await _frames()
-	var lab: ScreenBase = main.get_screen("lab")
+	_press(JOY_BUTTON_LEFT_SHOULDER)
+	await _frames()
+	eq(main.current_tab, "summon", "LB twice: Долина -> Задания -> Призыв")
+	var lab: ScreenBase = main.get_screen("summon")
 	var rates: SummonRatesDialog = lab.call("get_rates_dialog")
 	rates.open_rates("normal")
 	await _frames()
@@ -182,8 +189,8 @@ func test_lab_legends_and_result_modals() -> void:
 	_focus_inside(main.gamepad_nav.modal(), "legend detail")
 	await _back()
 	_focus_inside(legends, "legends refocused")
-	main._show_tab("arena")
-	var screen: ScreenBase = main.get_screen("arena")
+	main._show_tab("campaign")
+	var screen: ScreenBase = main.get_screen("campaign")
 	var result: BattleResult = screen.call("show_result_preview", true, {}, true)
 	await _frames()
 	_focus_inside(result, "battle result")

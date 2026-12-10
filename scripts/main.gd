@@ -16,8 +16,12 @@ const LAB_SCENE: PackedScene = preload("res://screens/lab.tscn")
 const ARENA_SCENE: PackedScene = preload("res://screens/arena.tscn")
 const LEGENDS_SCENE: PackedScene = preload("res://screens/legends.tscn")
 const GOALS_SCENE: PackedScene = preload("res://screens/goals.tscn")
+const VALLEY_SCENE: PackedScene = preload("res://screens/valley.tscn")
 
-const TAB_ORDER: Array[String] = ["home", "lab", "arena", "supremes", "goals"]
+## The main screen: «Назад» ends here and asks «Выйти?»; opening it forgets the tab history.
+const MAIN_TAB: String = "valley"
+## Nav order (slide direction of the screen change); "supremes" opens from the Valley's temple.
+const TAB_ORDER: Array[String] = ["valley", "home", "campaign", "summon", "goals", "supremes"]
 const SLIDE_PX: float = 48.0
 
 var sky_rect: ColorRect
@@ -57,6 +61,9 @@ var hero_view: CreatureView:
 	get:
 		return _home_screen.hero_view if is_instance_valid(_home_screen) else null
 
+## Full-window layer between the sky and the shell: the current screen's painted backdrop
+## (ScreenBase.get_backdrop), shown under the content area and the bars.
+var backdrop_slot: Control
 var _safe_pad: MarginContainer
 var _scroll: ScrollContainer
 var _content_pad: MarginContainer
@@ -66,6 +73,8 @@ var _lab_screen: ScreenBase
 var _arena_screen: ScreenBase
 var _legends_screen: ScreenBase
 var _goals_screen: ScreenBase
+var _valley_screen: ScreenBase
+var _backdrops: Dictionary = {}
 var _tab_history: Array[String] = []
 var _transition_tween: Tween
 var _transition_target: ScreenBase
@@ -90,7 +99,7 @@ func _ready() -> void:
 	_connect_global_signals()
 	_apply_safe_margins(UiWindow.safe_margins)
 	_apply_compact(UiWindow.compact)
-	_show_tab_internal("home", false, false)
+	_show_tab_internal(MAIN_TAB, false, false)
 	_day_clock = _make_timer(60.0, _on_minute)
 	_day_clock.start()
 	_return_retry = _make_timer(0.25, _show_return_rewards)
@@ -203,6 +212,13 @@ func get_screen(tab: String) -> ScreenBase:
 	return null
 
 
+## The idle chest (the Valley's chest): the shell's ChestDialog, not over the daily gift.
+func open_chest() -> void:
+	if is_instance_valid(chest_dialog) and not _gift_visible():
+		UiFx.hide_tooltip()
+		chest_dialog.open_dialog()
+
+
 func is_transitioning() -> bool:
 	return _transition_tween != null and _transition_tween.is_valid()
 
@@ -239,6 +255,12 @@ func _build_root_layout() -> void:
 	sky_mat.shader = load("res://shaders/bg_sky.gdshader")
 	sky_rect.material = sky_mat
 	add_child(sky_rect)
+
+	backdrop_slot = Control.new()
+	backdrop_slot.name = "BackdropSlot"
+	backdrop_slot.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop_slot)
 
 	_safe_pad = MarginContainer.new()
 	_safe_pad.name = "SafeArea"
@@ -340,11 +362,13 @@ func _build_screens() -> void:
 	_arena_screen = ARENA_SCENE.instantiate() as ScreenBase
 	_legends_screen = LEGENDS_SCENE.instantiate() as ScreenBase
 	_goals_screen = GOALS_SCENE.instantiate() as ScreenBase
+	_valley_screen = VALLEY_SCENE.instantiate() as ScreenBase
 
 	_screens = {
+		"valley": _valley_screen,
 		"home": _home_screen,
-		"lab": _lab_screen,
-		"arena": _arena_screen,
+		"summon": _lab_screen,
+		"campaign": _arena_screen,
 		"supremes": _legends_screen,
 		"goals": _goals_screen,
 	}
@@ -357,7 +381,15 @@ func _build_screens() -> void:
 		scr.navigate_requested.connect(_show_tab)
 		scr.minimum_size_changed.connect(_on_screen_min_size_changed.bind(str(tab_k)))
 		content_box.add_child(scr)
+		var backdrop: Control = scr.get_backdrop()
+		if backdrop != null:
+			backdrop.visible = false
+			backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			backdrop_slot.add_child(backdrop)
+			_backdrops[str(tab_k)] = backdrop
 
+	_valley_screen.connect("chest_requested", open_chest)
 	if _lab_screen.has_signal("view_creature_requested"):
 		_lab_screen.connect("view_creature_requested", _on_view_creature_requested)
 	_legends_screen.practice_requested.connect(_start_practice)
@@ -502,7 +534,7 @@ func _on_progress_reset() -> void:
 
 func _on_reset_confirmed() -> void:
 	_tab_history.clear()
-	_show_tab_internal("home", false, false)
+	_show_tab_internal(MAIN_TAB, false, false)
 
 
 ## Legacy smoke/preview entry point; the actual toolbar cycles all three modes.
@@ -645,6 +677,8 @@ func _snap_transition() -> void:
 		_transition_target.position.x = 0.0
 		_transition_target.modulate.a = 1.0
 	_transition_target = null
+	for bd: Control in _backdrops.values():
+		bd.modulate.a = 1.0
 
 
 func _play_transition(scr: ScreenBase, prev_tab: String, next_tab: String) -> void:
@@ -653,6 +687,7 @@ func _play_transition(scr: ScreenBase, prev_tab: String, next_tab: String) -> vo
 		scr.position.x = 0.0
 		scr.modulate.a = 1.0
 		return
+	var backdrop: Control = _backdrops.get(next_tab) as Control
 	var prev_idx: int = TAB_ORDER.find(prev_tab)
 	var next_idx: int = TAB_ORDER.find(next_tab)
 	var dir: float = 1.0 if next_idx >= prev_idx else -1.0
@@ -664,6 +699,9 @@ func _play_transition(scr: ScreenBase, prev_tab: String, next_tab: String) -> vo
 	_transition_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_transition_tween.tween_property(scr, "position:x", 0.0, UiTokens.T_SCREEN)
 	_transition_tween.tween_property(scr, "modulate:a", 1.0, UiTokens.T_SCREEN)
+	if backdrop != null:
+		backdrop.modulate.a = 0.0
+		_transition_tween.tween_property(backdrop, "modulate:a", 1.0, UiTokens.T_SCREEN)
 	_transition_tween.finished.connect(_on_transition_finished, CONNECT_ONE_SHOT)
 
 
@@ -673,6 +711,8 @@ func _on_transition_finished() -> void:
 		_transition_target.position.x = 0.0
 		_transition_target.modulate.a = 1.0
 	_transition_target = null
+	for bd: Control in _backdrops.values():
+		bd.modulate.a = 1.0
 
 
 func _activate_tab_node(tab: String, record_history: bool = true) -> ScreenBase:
@@ -686,11 +726,13 @@ func _activate_tab_node(tab: String, record_history: bool = true) -> ScreenBase:
 		prev_scr.position.x = 0.0
 		prev_scr.modulate.a = 1.0
 		if record_history:
-			if tab == "home":
+			if tab == MAIN_TAB:
 				_tab_history.clear()
 			elif prev_tab != "":
 				_tab_history.append(prev_tab)
 	current_tab = tab
+	for bd_tab: String in _backdrops:
+		(_backdrops[bd_tab] as Control).visible = bd_tab == tab
 	if is_instance_valid(_scroll):
 		_scroll.scroll_vertical = 0
 	if is_instance_valid(nav_bar):
@@ -732,20 +774,20 @@ func _show_tab(tab: String) -> void:
 
 func _start_practice(sup_k: String) -> void:
 	var prev_tab: String = current_tab
-	_activate_tab_node("arena", true)
+	_activate_tab_node("campaign", true)
 	if is_instance_valid(_arena_screen):
 		_arena_screen.mark_shown()
 		_arena_screen.start_practice(sup_k)
 		_sync_content_size()
 		call_deferred("_sync_content_size")
-		if prev_tab != "" and prev_tab != "arena":
-			_play_transition(_arena_screen, prev_tab, "arena")
+		if prev_tab != "" and prev_tab != "campaign":
+			_play_transition(_arena_screen, prev_tab, "campaign")
 
 
 func _launch_arena_battle(
 	my_team: Array, enemies: Array, practice: bool = false, trial_idx: int = -1
 ) -> void:
-	_activate_tab_node("arena", false)
+	_activate_tab_node("campaign", false)
 	if is_instance_valid(_arena_screen):
 		_arena_screen.mark_shown()
 		_arena_screen.launch_battle(my_team, enemies, practice, trial_idx)
@@ -821,9 +863,9 @@ func _handle_back() -> bool:
 
 
 func _navigate_back_tab() -> bool:
-	if current_tab == "home":
+	if current_tab == MAIN_TAB:
 		return false
-	var target: String = "home"
+	var target: String = MAIN_TAB
 	var pop_idx: int = -1
 	for i in range(_tab_history.size() - 1, -1, -1):
 		var cand: String = _tab_history[i]

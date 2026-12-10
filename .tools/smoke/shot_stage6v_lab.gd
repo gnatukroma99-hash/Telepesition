@@ -16,7 +16,7 @@ func _ready() -> void:
 	GameData.grant({"scroll": 10, "star_scroll": 10, "crystal": 350})
 	Settings.set_graphics_3d(false)
 	var main: Control = await spawn_main()
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(6)
 	for compact: bool in [false, true]:
 		Platform.force_phone(compact)
@@ -28,7 +28,7 @@ func _ready() -> void:
 			Settings.set_value("time_mode", phase)
 			GameData.day_phase = phase
 			for banner: String in ["normal", "star"]:
-				var lab: ScreenBase = main.get_screen("lab")
+				var lab: ScreenBase = main.get_screen("summon")
 				lab.call("select_banner", banner)
 				await frames(6)
 				var b10: SummonActionButton = lab.call("get_summon_button", 10)

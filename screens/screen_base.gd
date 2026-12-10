@@ -58,6 +58,12 @@ func uses_viewport_height() -> bool:
 	return false
 
 
+## A painted full-window picture for this screen (AFK-3): the shell puts it under the bars and the
+## content once, at start (mouse ignored), and shows it while this screen is open. null = the sky.
+func get_backdrop() -> Control:
+	return null
+
+
 func handle_browse(_dir: int) -> bool:
 	return false
 

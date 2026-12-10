@@ -35,8 +35,8 @@ func _ready() -> void:
 	# 3) Wide 1600x900 Night
 	await _apply_theme(true)
 	await _set_viewport(Vector2i(1600, 900), 1.0, false)
-	_main._show_tab("lab")
-	var lab_scr: ScreenBase = _main.get_screen("lab")
+	_main._show_tab("summon")
+	var lab_scr: ScreenBase = _main.get_screen("summon")
 	lab_scr.call("select_banner", "star")
 	await frames(6)
 	await _shot("lab_night_1600")
@@ -44,7 +44,7 @@ func _ready() -> void:
 	# 4) Strictest Compact: 1280x820 @ 1.5x (~853x547 logical) Night
 	await _apply_theme(true)
 	await _set_viewport(Vector2i(1280, 820), 1.5, true)
-	_main._show_tab("lab")
+	_main._show_tab("summon")
 	lab_scr.call("select_banner", "normal")
 	await frames(6)
 	await _shot("lab_compact_night")
@@ -80,8 +80,8 @@ func _set_viewport(sz: Vector2i, scale_f: float, compact: bool) -> void:
 
 
 func _capture_lab_full(tag: String) -> void:
-	_main._show_tab("lab")
-	var lab_scr: ScreenBase = _main.get_screen("lab")
+	_main._show_tab("summon")
+	var lab_scr: ScreenBase = _main.get_screen("summon")
 	lab_scr.call("select_banner", "normal")
 	await frames(6)
 	await _shot("lab_" + tag)

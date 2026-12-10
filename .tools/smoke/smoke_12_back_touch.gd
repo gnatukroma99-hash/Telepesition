@@ -84,9 +84,9 @@ func _test_back_overlays(main) -> void:
 	check(not sfb.is_popup_open(), "Home: SortFilterBar popup closed on back")
 
 	# 2) Summon overlays: the rates dialog, the x10 results (1st back shows all, 2nd closes), Reveal
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(4)
-	var lab_scr: ScreenBase = main.get_screen("lab")
+	var lab_scr: ScreenBase = main.get_screen("summon")
 	lab_scr.call("select_banner", "normal")
 	var rates: SummonRatesDialog = lab_scr.call("get_rates_dialog")
 	rates.open_rates("normal")
@@ -135,9 +135,9 @@ func _test_back_overlays(main) -> void:
 
 
 func _test_reveal_particles_save_pause(main) -> void:
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(4)
-	var lab_scr: ScreenBase = main.get_screen("lab")
+	var lab_scr: ScreenBase = main.get_screen("summon")
 	var rev: RevealOverlay = lab_scr.call("get_reveal_overlay") as RevealOverlay
 
 	# Particle count: phone = half of PC at same quality
@@ -371,9 +371,9 @@ func _test_safe_area_overlays(main) -> void:
 	await frames(2)
 
 	# Summon: the x10 results + RevealOverlay final card
-	main._show_tab("lab")
+	main._show_tab("summon")
 	await frames(3)
-	var lab_scr: ScreenBase = main.get_screen("lab")
+	var lab_scr: ScreenBase = main.get_screen("summon")
 	GameData.grant({"scroll": 10})
 	var results: SummonResults = lab_scr.call("get_results_overlay")
 	results.show_results(GameData.summon("normal", 10), "normal", true)
