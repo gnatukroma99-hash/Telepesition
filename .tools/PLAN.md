@@ -137,6 +137,18 @@
   APK built first try (v1-v3, signer 74420b32..., versionCode 2 / 0.2, 32.5 MB); zip 7.1 MB, fresh import + 120
   frames clean with a custom user dir. Caution: quick tests via t.ps1 in the real folder rewrite the PC AFK
   settings.cfg (Settings saves); prefer check.ps1 -Tests when that matters.
+- AFK-3 «Долина и стиль AFK» started 2026-12-10 (user «дальше»), branch afk-3. The clean plates were already made
+  by the user (Downloads\telepuztopia_gacha\originals\plate_*). Phase 1 (orchestrator, commit 1a + contract):
+  .tools/afk3_assets.py (python -P -E; -I hides the user site with numpy/PIL) -> assets/afk/valley/{day,night,
+  winter}.jpg 2400x1350 + chest.png, assets/afk/ui/* = R16 keyed + cut by XY-cut (35 pieces incl. medal_empty,
+  nav_valley, ribbon_wide), app icons from R17 (clear corners; adaptive = badge on its blurred sky); kit/valley
+  imports mipmapped, canvas filter linear+mipmaps, PC window icon icon_256. UiKit (ui/ui_kit.gd). Tab ids "lab" ->
+  "summon", "arena" -> "campaign" (171 places, file names kept); new "valley" = MAIN_TAB (start, history clear,
+  back -> «Выйти?»), "supremes" left the nav (Valley temple; tutorial routes tab_valley -> valley_supremes);
+  ScreenBase.get_backdrop + main.backdrop_slot; main.open_chest; ValleyRules; GameData.valley_badges +
+  campaign_enemy_power; base screens/valley.gd; tests test_afk3_valley/test_afk3_kit + gamepad/intro/rules fixes.
+  Contract .tools/afk3_contract.md: N shell+theme (NEW agent), S Valley+temple+portal, E pets+card+quests, P
+  Поход+battle+victory+chest+Pedia.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
