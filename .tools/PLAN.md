@@ -148,7 +148,17 @@
   ScreenBase.get_backdrop + main.backdrop_slot; main.open_chest; ValleyRules; GameData.valley_badges +
   campaign_enemy_power; base screens/valley.gd; tests test_afk3_valley/test_afk3_kit + gamepad/intro/rules fixes.
   Contract .tools/afk3_contract.md: N shell+theme (NEW agent), S Valley+temple+portal, E pets+card+quests, P
-  Поход+battle+victory+chest+Pedia.
+  Поход+battle+victory+chest+Pedia. Phase-1 commit f78f2e2. Agents launched 2026-12-10 13:56 (Neon xhigh):
+  N ses_da030187cfferKEwOLw1B6o460 (new), S ses_daa63c505ffeUf7e7aheXqRkcb, E ses_daa6398f7ffeeGnwxHnGNIb4s0,
+  P ses_daa63ed9fffeqfO2IdRegrvm1T. Audit: --since "2026-12-10 13:50" --code f78f2e2.
+  ~15:00 all agents stopped on «Quota protection: over 90 % usage for gemini» (reset ~4 h); automation
+  aut_2600cb672001npoWbOSghGBnEj at 19:02 resumes them (same sessions). Meanwhile (orchestrator): integration
+  smokes fixed for the Valley start (smoke_8/9/10/19/21, smoke_base.TABS + "valley"), test_stage6v_goals Supreme
+  flake fixed (species_entry), UiKit._scaled copies the Image (headless get_image is the texture's own Image: N
+  found the in-place shrink), baked panel_night.png + btn_red.png (afk3_assets.py variants; N's ThemeKitBoxes
+  picks them up). Told E: smoke_14_yard + smoke_17 «right bumper» are theirs. N's theme no longer loops pixels.
+  My smokes 1/2/3/8/10/16/19/21 green after the fixes except smoke_8 UI scan: N's top bar LeaderRow sits at
+  Y -17..85 (17 px above the window) on every screen -> TELL N on resume (keep the top bar inside the safe area).
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.

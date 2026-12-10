@@ -75,7 +75,7 @@ func _to_pointer_mode() -> void:
 
 
 func _test_back_chain(main, mode: String) -> void:
-	main._show_tab_internal("home", false, false)
+	main._show_tab_internal("valley", false, false)
 	main._tab_history.clear()
 	await frames(2)
 	main._show_tab("summon")
@@ -107,12 +107,12 @@ func _test_back_chain(main, mode: String) -> void:
 
 	_send_back(main, mode)
 	await wait(0.25)
-	check(main.current_tab == "home", "%s: back #4 Lab -> Home" % mode)
+	check(main.current_tab == "valley", "%s: back #4 Lab -> Valley" % mode)
 	check(not main.quit_dialog.visible, "%s: quit dialog not open yet" % mode)
 
 	_send_back(main, mode)
 	await frames(2)
-	check(main.quit_dialog.visible, "%s: back #5 on Home opens quit dialog" % mode)
+	check(main.quit_dialog.visible, "%s: back #5 in the Valley opens quit dialog" % mode)
 	if mode == "joypad_b":
 		check(
 			main.quit_dialog.get_stay_button().has_focus(),
@@ -129,11 +129,11 @@ func _test_back_chain(main, mode: String) -> void:
 	_send_back(main, mode)
 	await frames(2)
 	check(not main.quit_dialog.visible, "%s: back #6 closes quit dialog" % mode)
-	check(main.current_tab == "home", "%s: game still running on Home" % mode)
+	check(main.current_tab == "valley", "%s: game still running in the Valley" % mode)
 
 
 func _test_same_frame_double_back(main) -> void:
-	main._show_tab_internal("home", false, false)
+	main._show_tab_internal("valley", false, false)
 	main._tab_history.clear()
 	await frames(2)
 	main._show_tab("summon")
@@ -147,7 +147,7 @@ func _test_same_frame_double_back(main) -> void:
 	check(not main.settings_panel.visible, "double-back in one frame closes settings")
 	check(main.current_tab == "summon", "double-back in one frame does NOT also leave Lab")
 
-	main._show_tab_internal("home", false, false)
+	main._show_tab_internal("valley", false, false)
 	await frames(2)
 
 

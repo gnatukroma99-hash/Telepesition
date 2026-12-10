@@ -46,8 +46,10 @@ func test_founders_and_summon_discovery() -> void:
 	var found: int = -1
 	for p in pets:
 		var key: String = CollectionBook.combo_key(int(p["e1"]), int(p["e2"]))
-		ok(GameData.collection_has(CollectionBook.combo_entry(key)), "summon recorded")
-		ok(GameData.combo_tier(key) >= int(p["tier"]), "best tier recorded")
+		# A Supreme Legend (0.5 % per summon) is its own species and has no hybrid tier.
+		ok(GameData.collection_has(CollectionBook.species_entry(p)), "summon recorded")
+		if not bool(p.get("supreme", false)):
+			ok(GameData.combo_tier(key) >= int(p["tier"]), "best tier recorded")
 		if found < 0 and not GameData.discovery_of(int(p["uid"])).is_empty():
 			found = int(p["uid"])
 	ok(found > 0, "a first x10 discovers something")

@@ -48,7 +48,7 @@ func _test_persistent_screens_and_transitions(main) -> void:
 		var scr: ScreenBase = main.get_screen(tab)
 		if scr == null or scr.get_instance_id() != int(ids0.get(tab, -1)):
 			same_ids = false
-	check(same_ids, "all 4 screens keep the same instance_id after 20 switches + mutations")
+	check(same_ids, "all screens keep the same instance_id after 20 switches + mutations")
 
 	main._show_tab("summon")
 	await wait(0.35)
@@ -61,23 +61,24 @@ func _test_persistent_screens_and_transitions(main) -> void:
 
 
 func _test_nav_and_compact(main) -> void:
-	for tab: String in TABS:
+	for cfg: Dictionary in NavBar.TABS:
+		var tab: String = str(cfg["id"])
 		main._show_tab(tab)
 		await frames(2)
 		var btn: Button = main.nav_bar.get_button(tab)
 		check(btn != null and btn.button_pressed, "nav button active for tab " + tab)
+	main._show_tab("supremes")
+	await frames(2)
+	check(main.nav_bar.get_button("supremes") == null, "the temple has no nav button")
 
 	UiWindow.set_override(true, 1.5)
 	await frames(3)
 	check(UiWindow.compact, "compact mode enabled via override")
 	var nav_txt: String = " | ".join(ui_texts(main.nav_bar))
 	var short_ok: bool = true
-	for want: String in ["Дом", "Призыв", "Поход", "Леги", "Цели"]:
-		short_ok = short_ok and nav_txt.find(want) != -1
-	check(
-		short_ok and nav_txt.find("Супердом") == -1,
-		"compact nav shows short labels (%s)" % nav_txt
-	)
+	for cfg: Dictionary in NavBar.TABS:
+		short_ok = short_ok and nav_txt.find(str(cfg["short"])) != -1
+	check(short_ok, "compact nav shows short labels (%s)" % nav_txt)
 	UiWindow.set_override(false, 1.0)
 	await frames(3)
 	check(not UiWindow.compact, "compact mode disabled via override")
@@ -93,7 +94,7 @@ func _test_keys_f11_esc_browse(main) -> void:
 	UiWindow._input(f11)
 	check(Settings.fullscreen == fs0, "F11 restores Settings.fullscreen")
 
-	main._show_tab("home")
+	main._show_tab("valley")
 	await frames(2)
 	main._show_tab("summon")
 	await wait(0.25)
@@ -119,18 +120,20 @@ func _test_keys_f11_esc_browse(main) -> void:
 	await frames(1)
 	main._input(esc)
 	await wait(0.25)
-	check(main.current_tab == "home", "Esc #3 returns to previous tab (home)")
+	check(main.current_tab == "valley", "Esc #3 returns to previous tab (the Valley)")
 
 	await frames(1)
 	main._input(esc)
-	check(main.current_tab == "home", "Esc #4 on home stays on home")
+	check(main.current_tab == "valley", "Esc #4 in the Valley stays there")
 	if main.can_quit_app():
-		check(main.quit_dialog.visible, "Esc #4 on home opens quit dialog")
+		check(main.quit_dialog.visible, "Esc #4 in the Valley opens quit dialog")
 		await frames(1)
 		main._input(esc)
 		check(not main.quit_dialog.visible, "Esc #5 closes quit dialog")
-	check(main.current_tab == "home", "still on home after closing quit dialog")
+	check(main.current_tab == "valley", "still in the Valley after closing quit dialog")
 
+	main._show_tab("home")
+	await frames(2)
 	var idx0: int = main.hero_idx
 	var nav_home: Button = main.nav_bar.get_button("home")
 	nav_home.grab_focus()
@@ -195,7 +198,7 @@ func _test_settings_and_reset(main) -> void:
 					GameData.custard == start_custard,
 					"step 2 resets custard to %d" % start_custard
 				)
-				check(main.current_tab == "home", "reset navigates to home")
+				check(main.current_tab == "valley", "reset navigates to the Valley")
 				check(not main.settings_panel.visible, "reset closes settings panel")
 
 

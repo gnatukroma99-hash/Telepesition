@@ -74,8 +74,15 @@ func _ready() -> void:
 		level.pressed.emit()
 	await wait(0.3)
 	check(GameData.tutorial_step == 4, "a level up advances to the goal step")
-	main.nav_bar.get_button("supremes").pressed.emit()
+	check(main.coach.target_id == "tab_valley", "the temple step points at «Долина»")
+	main.nav_bar.get_button("valley").pressed.emit()
 	await wait(0.4)
+	var temple: Button = CoachTarget.find(get_tree(), "valley_supremes") as Button
+	check(temple != null and main.coach.target == temple, "then at the Valley's temple")
+	if temple != null:
+		temple.pressed.emit()
+	await wait(0.4)
+	check(main.current_tab == "supremes", "the temple opens the legends")
 	main.coach.next_button.pressed.emit()
 	check(GameData.tutorial_step == TutorialSteps.DONE, "all five steps done")
 	var saved: Dictionary = read_save().get("tutorial", {})

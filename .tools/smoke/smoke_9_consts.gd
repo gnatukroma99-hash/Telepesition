@@ -3,7 +3,10 @@ extends "res://__smoke/smoke_base.gd"
 ## (fixtures/old_game_data.gd), except the explicitly listed additions, value changes and removals.
 
 ## Added since the snapshot: stage 3 (nicks, sorting) and AFK-1 (AFK save layout, starting founders, mutate price).
-const ADDED: Array = ["NICK_MAX", "SORT_KEYS", "AFK_VERSION", "START_FOUNDERS", "MUTATE_CURRENCY"]
+const ADDED: Array = [
+	"NICK_MAX", "SORT_KEYS", "AFK_VERSION", "START_FOUNDERS", "MUTATE_CURRENCY",
+	"VALLEY_CHEST_DOT_MIN",
+]
 ## Deliberate value changes: stage 5 save version (hybrid recolour), AFK-1 save file and level cap 200.
 const CHANGED: Dictionary = {
 	"SAVE_VERSION": 3, "SAVE_PATH": "user://afk_save.json", "MAX_LVL": 200,

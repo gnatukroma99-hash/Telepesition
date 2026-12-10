@@ -1,7 +1,9 @@
 """AFK-3 art from the user's Gemini pictures (Downloads/telepuztopia_gacha/originals).
 
-  python -I .tools/afk3_assets.py scan <originals> <sheet.png>   R16 pieces with their numbers on a contact sheet
-  python -I .tools/afk3_assets.py build <originals> <project>    writes assets/afk/{valley,ui} and assets/app_icon
+  python -P -E .tools/afk3_assets.py scan <originals> <sheet.png>   R16 pieces numbered on a contact sheet
+  python -P -E .tools/afk3_assets.py build <originals> <project>    assets/afk/{valley,ui} and assets/app_icon
+  python -P -E .tools/afk3_assets.py variants <project>             only the recoloured pieces (bake_variants)
+(-P -E, not -I: numpy and PIL live in the user site that -I hides.)
 
 The R16 kit, the chest and the ribbon are painted on flat green: the green is keyed out (alpha from how much green
 outweighs red/blue, colour unmixed from the green), the kit is cut into pieces by empty rows/columns.
@@ -187,9 +189,53 @@ def build(orig: Path, project: Path) -> None:
     # Супердом hill with its round door (the valley's home), for the «Долина» nav button.
     home = (440 * k, 330 * k, 740 * k, 630 * k)
     round_crop(day, tuple(round(v) for v in home), 128).save(ui / "nav_valley.png", optimize=True)
+    bake_variants(ui)
     fit(trim(key_green(Image.open(orig / "plate_chest.jpg"))), 512).save(valley / "chest.png", optimize=True)
     fit(trim(key_green(Image.open(orig / "plate_ribbon.jpg"))), 900).save(ui / "ribbon_wide.png", optimize=True)
     app_icons(Image.open(orig / "R17_znachok.jpg").convert("RGB"), icons)
+
+
+def _soft(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    return np.clip((x - lo) / (hi - lo), 0.0, 1.0)
+
+
+def bake_variants(ui: Path) -> None:
+    """Recoloured kit pieces the theme needs (no per-pixel work in the game):
+    panel_night = the parchment panel with a dark velvet-purple inside, the gold trim and gems kept;
+    btn_red = the bronze button with a crimson plate inside its bronze rim (danger actions)."""
+    panel = Image.open(ui / "panel_parchment.png").convert("RGBA")
+    alpha = panel.getchannel("A")
+    hsv = np.asarray(panel.convert("RGB").convert("HSV")).astype(np.float32)
+    s, v = hsv[..., 1] / 255.0, hsv[..., 2] / 255.0
+    paper = _soft(0.40 - s, 0.0, 0.14) * _soft(v, 0.52, 0.70)
+    out = hsv.copy()
+    out[..., 0] = 192.0  # violet
+    out[..., 1] = 118.0 + 40.0 * (1.0 - v)
+    out[..., 2] = 34.0 + 46.0 * _soft(v, 0.55, 1.0)
+    night = Image.fromarray(_mix_rgb(hsv, out, paper), "RGB").convert("RGBA")
+    night.putalpha(alpha)
+    night.save(ui / "panel_night.png", optimize=True)
+
+    btn = Image.open(ui / "btn_bronze.png").convert("RGBA")
+    a = btn.getchannel("A")
+    inner = np.asarray(a.filter(ImageFilter.MinFilter(15)).filter(ImageFilter.GaussianBlur(2.5))) / 255.0
+    hsv = np.asarray(btn.convert("RGB").convert("HSV")).astype(np.float32)
+    red = hsv.copy()
+    red[..., 0] = 250.0  # crimson
+    red[..., 1] = np.clip(hsv[..., 1] * 1.25 + 30.0, 0.0, 235.0)
+    red[..., 2] = np.clip(hsv[..., 2] * 0.92, 0.0, 255.0)
+    rgb = Image.fromarray(_mix_rgb(hsv, red, inner), "RGB").convert("RGBA")
+    rgb.putalpha(a)
+    rgb.save(ui / "btn_red.png", optimize=True)
+
+
+def _mix_rgb(hsv_a: np.ndarray, hsv_b: np.ndarray, k: np.ndarray) -> np.ndarray:
+    """Blend two HSV pictures by weight k in RGB (mixing hues directly would pass through green)."""
+    def rgb(h: np.ndarray) -> np.ndarray:
+        img = Image.fromarray(np.clip(h, 0.0, 255.0).round().astype(np.uint8), "HSV")
+        return np.asarray(img.convert("RGB")).astype(np.float32)
+    mixed = rgb(hsv_a) * (1.0 - k[..., None]) + rgb(hsv_b) * k[..., None]
+    return mixed.round().astype(np.uint8)
 
 
 def app_icons(src: Image.Image, out: Path) -> None:
@@ -222,9 +268,11 @@ def app_icons(src: Image.Image, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 or sys.argv[1] not in ("scan", "build"):
-        raise SystemExit(__doc__)
-    if sys.argv[1] == "scan":
+    if len(sys.argv) == 3 and sys.argv[1] == "variants":
+        bake_variants(Path(sys.argv[2]) / "assets/afk/ui")
+    elif len(sys.argv) == 4 and sys.argv[1] == "scan":
         scan(Path(sys.argv[2]), Path(sys.argv[3]))
-    else:
+    elif len(sys.argv) == 4 and sys.argv[1] == "build":
         build(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        raise SystemExit(__doc__)

@@ -22,7 +22,7 @@ const MARGINS: Dictionary = {
 	"frame_common": [40, 40, 40, 40], "frame_rare": [40, 40, 40, 40], "frame_epic": [40, 40, 40, 40],
 	"frame_legendary": [44, 64, 44, 44], "frame_supreme": [44, 64, 44, 44],
 	"ribbon": [150, 40, 150, 40], "ribbon_wide": [230, 60, 230, 60],
-	"panel_parchment": [44, 44, 44, 44], "plate_winged": [150, 44, 150, 44],
+	"panel_parchment": [76, 68, 76, 68], "plate_winged": [150, 44, 150, 44],
 	"bar_empty": [44, 20, 44, 20], "bar_fill": [44, 20, 44, 20],
 	"btn_gold_big": [96, 52, 96, 52], "btn_bronze": [56, 40, 56, 40], "btn_gold": [36, 36, 36, 36],
 }
@@ -117,9 +117,11 @@ static func _scaled(piece: String, k: float) -> Texture2D:
 	if _cache.has(key):
 		return _cache[key] as Texture2D
 	var src: Texture2D = tex(piece)
-	if src == null:
+	if src == null or src.get_image() == null:
 		return null
-	var img: Image = src.get_image()
+	# A copy: the headless renderer hands out the texture's own Image, resizing it in place
+	# would shrink the piece for everyone.
+	var img: Image = src.get_image().duplicate() as Image
 	if img.is_compressed():
 		img.decompress()
 	img.clear_mipmaps()

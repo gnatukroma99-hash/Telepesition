@@ -11,6 +11,9 @@ func _ready() -> void:
 	GameData.claim_daily_gift()
 	CASE.seed_fixture()
 	var main: Control = await spawn_main()
+	# The game opens in the Valley (AFK-3): the hero card lives on «Питомцы».
+	main._show_tab("home")
+	await frames(3)
 	var home: ScreenBase = main.get_screen("home")
 	var uid: int = 624
 	home.select_uid(uid)
