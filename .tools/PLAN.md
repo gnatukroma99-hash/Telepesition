@@ -170,6 +170,16 @@
   every mode (the gift dialog's week was wider than the card at 1280); probes deleted; version 0.3 code 3.
   Audit 12-11: AUDIT OK (4 sessions, 726 calls), only finding = my .tools/afk3_assets.py. check.ps1 -ShotFilter is a
   [string] comma list (an array is space-joined and matches nothing); -Scenes takes an array.
+- AFK-3 full check #1 (commit f87a39d): 83 steps, 349 tests, gdlint 0; only red shot_stage6b_yard «actor count»
+  (the shot did not open «Питомцы» after the Valley start) -> fixed + rerun PASS (da2a4e9); no game code changed
+  after the check, so no second full run. One import crash (0xC0000005) during a shot run, the harness retry passed.
+- AFK-3 DELIVERED 2026-12-11: APK Downloads\telepuztopia-afk-0.3-3.apk (v1-v3, signer 74420b32..., versionCode 3 /
+  0.3, 38.6 MB), zip Downloads\telepuztopia_afk3.zip (12.1 MB, fresh import + 120 frames clean), screens
+  Downloads\telepuztopia_afk_0.3_screens (65). NEXT: user plays 0.3, says «дальше» -> AFK-4 «Башня и Турнир»
+  (spec 4.7/4.8, R13/R14; the Valley's Arena building gets its entry). BEFORE AFK-4: the user picks the agents'
+  model (Neon gone). Carry-overs: late-chapter stalls up to 2.5 days; missing refs R11 (built from R16 instead) and
+  R18_glava_09..12 (chapters 9-12 borrow ch02/ch05/ch04/ch08); long pet names cut on cards; 2560x1440 UI looks
+  small next to the painted plates (readable); shot_stage6v_goals portrait-wait flake.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.
