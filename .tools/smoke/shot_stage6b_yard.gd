@@ -15,6 +15,9 @@ func _ready() -> void:
 	Settings.set_quality("medium")
 	get_window().size = Vector2i(1280, 820)
 	var main = await spawn_main()
+	# The game opens in the Valley (AFK-3): the yard lives on «Питомцы».
+	main._show_tab("home")
+	await frames(4)
 	var home: ScreenBase = main.get_screen("home")
 	_yard = home.get_node("Content/YardCard") as YardCard
 	_scroll = main.get_node("SafeArea/ShellVBox/ContentScroll") as ScrollContainer
