@@ -9,6 +9,7 @@ var _compact: bool = false
 var _safe_margins: Vector4i = Vector4i.ZERO
 var _safe_pad: MarginContainer
 var _card: PanelContainer
+var _title_lbl: Label
 var _stay_btn: Button
 var _quit_btn: Button
 
@@ -107,42 +108,26 @@ func _build_ui() -> void:
 	vb.add_theme_constant_override("separation", UiTokens.SP_2)
 	_card.add_child(vb)
 
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", UiTokens.SP_1)
-	vb.add_child(hdr)
-
-	var icon := TextureRect.new()
-	icon.texture = UiIcons.get_icon("warning")
-	icon.custom_minimum_size = Vector2(28.0, 28.0)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hdr.add_child(icon)
-
-	var title := Label.new()
-	title.name = "TitleLabel"
-	title.text = "Выйти?"
-	title.theme_type_variation = &"TitleLabel"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hdr.add_child(title)
+	var banner: PanelContainer = ThemeKit.make_title_banner("Выйти?", "plate_winged", _compact)
+	vb.add_child(banner)
+	_title_lbl = banner.get_node("BannerLabel") as Label
+	_title_lbl.name = "TitleLabel"
 
 	var body := Label.new()
 	body.name = "BodyLabel"
 	body.text = "Весь прогресс будет сохранён."
 	body.theme_type_variation = &"DimLabel"
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(body)
 
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 12)
-	btns.alignment = BoxContainer.ALIGNMENT_END
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(btns)
 
 	_stay_btn = Button.new()
 	_stay_btn.name = "StayButton"
-	_stay_btn.theme_type_variation = &"GhostButton"
 	_stay_btn.text = "Остаться"
 	_stay_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stay_btn.pressed.connect(close_dialog)
@@ -174,6 +159,10 @@ func _apply_safe_margins() -> void:
 func _apply_compact() -> void:
 	if not is_instance_valid(_stay_btn):
 		return
+	if is_instance_valid(_title_lbl):
+		_title_lbl.theme_type_variation = (
+			&"BannerTitleCompactLabel" if _compact else &"BannerTitleLabel"
+		)
 	var h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
 	_stay_btn.custom_minimum_size = Vector2(140.0, h)
 	_quit_btn.custom_minimum_size = Vector2(140.0, h)

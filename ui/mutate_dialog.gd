@@ -198,7 +198,10 @@ func refresh_state() -> void:
 		var need: int = maxi(0, cost - GameData.currency(cur_id))
 		_short_lbl.text = "Не хватает %s" % CurrencyRow.format_amount(need)
 
-	_confirm_btn.icon = UiIcons.get_icon(str(AfkRules.ICONS.get(cur_id, "crystal")))
+	var cur_tex: Texture2D = UiKit.currency_icon(cur_id)
+	_confirm_btn.icon = (
+		cur_tex if cur_tex != null else UiIcons.get_icon(str(AfkRules.ICONS.get(cur_id, "crystal")))
+	)
 	_confirm_btn.disabled = not can_afford
 	_confirm_btn.text = "Мутировать (%d)" % cost
 

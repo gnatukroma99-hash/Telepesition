@@ -92,6 +92,27 @@ func _apply() -> void:
 		# The reward theme's soft shadow gives today a static, inexpensive glow.
 		if current and _gift_ready:
 			_days[i].tooltip_text = "Подарок ждёт тебя"
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _days.size() < 2:
+		return
+	var y: float = size.y * 0.5
+	var x0: float = _days[0].position.x + _days[0].size.x * 0.5
+	var x1: float = _days[-1].position.x + _days[-1].size.x * 0.5
+	if x1 > x0:
+		draw_line(Vector2(x0, y), Vector2(x1, y), Color("#d8a648", 0.55), 4.0)
+	if _gift_ready:
+		var today: int = (_streak - 1) % 7
+		if today >= 0 and today < _days.size():
+			var d: PanelContainer = _days[today]
+			var dot: Texture2D = UiKit.tex("dot_red")
+			if dot != null:
+				draw_texture_rect(
+					dot, Rect2(d.position.x + d.size.x - 16.0, d.position.y - 4.0, 18.0, 18.0),
+					false
+				)
 
 
 func _bind_day_reward(i: int, reward: Dictionary, icon_px: float, sep: int) -> void:
@@ -103,7 +124,8 @@ func _bind_day_reward(i: int, reward: Dictionary, icon_px: float, sep: int) -> v
 	row2.set_icon_px(icon_px)
 	row2.add_theme_constant_override("separation", sep)
 	row2.set_short(true)
-	if not _compact or reward.size() <= 2:
+	# Two rewards per row: a day with three in one row made the week wider than the gift card.
+	if reward.size() <= 2:
 		row1.set_reward(reward)
 		row2.visible = false
 		return

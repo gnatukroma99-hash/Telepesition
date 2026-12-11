@@ -1,10 +1,11 @@
 class_name ChestButton
 extends Button
-## Idle chest button (bottom-left on the Поход map, R09): shows the chest icon, elapsed time or
-## «Сундук полон!», fill progress bar, and a red notification dot when >= 1 hour of loot or a
-## free fast loot is ready. Refreshes once a minute via Timer (never _process).
+## Idle chest button (bottom-left on the Поход map, R09): painted cupcake chest picture,
+## UiKit gold fill bar, elapsed time or «Сундук полон!», and UiKit red notification dot when
+## >= 1 hour of loot or a free fast loot is ready. Refreshes once a minute via Timer (no _process).
 
 const FONT_BOLD: Font = preload("res://assets/fonts/Nunito-ExtraBold.ttf")
+const CHEST_ART: Texture2D = preload("res://assets/afk/valley/chest.png")
 
 var _compact: bool = false
 var _minutes: float = 0.0
@@ -15,6 +16,11 @@ var _has_loot: bool = false
 var _timer: Timer
 var _icon_rect: TextureRect
 var _time_lbl: Label
+var _bar_host: Control
+var _bar_empty: NinePatchRect
+var _bar_clip: Control
+var _bar_fill: NinePatchRect
+var _dot_rect: TextureRect
 
 
 func _ready() -> void:
@@ -54,6 +60,7 @@ func set_compact(on: bool) -> void:
 	_compact = on
 	if is_node_ready():
 		_apply_compact()
+		_update_bar()
 		queue_redraw()
 
 
@@ -66,6 +73,9 @@ func refresh() -> void:
 	_show_dot = _minutes >= 60.0 or int(fast.get("free_left", 0)) > 0
 	if is_instance_valid(_time_lbl):
 		_time_lbl.text = format_duration(_minutes, _full)
+	if is_instance_valid(_dot_rect):
+		_dot_rect.visible = _show_dot
+	_update_bar()
 	queue_redraw()
 
 
@@ -104,10 +114,10 @@ func _build_children() -> void:
 	var pad := MarginContainer.new()
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_theme_constant_override("margin_left", 10)
+	pad.add_theme_constant_override("margin_left", 8)
 	pad.add_theme_constant_override("margin_right", 14)
-	pad.add_theme_constant_override("margin_top", 6)
-	pad.add_theme_constant_override("margin_bottom", 8)
+	pad.add_theme_constant_override("margin_top", 5)
+	pad.add_theme_constant_override("margin_bottom", 7)
 	add_child(pad)
 
 	var row := HBoxContainer.new()
@@ -116,7 +126,7 @@ func _build_children() -> void:
 	pad.add_child(row)
 
 	_icon_rect = TextureRect.new()
-	_icon_rect.texture = UiIcons.get_icon("chest")
+	_icon_rect.texture = CHEST_ART
 	_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -127,7 +137,7 @@ func _build_children() -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 18)
+	col.add_theme_constant_override("separation", 4)
 	row.add_child(col)
 
 	_time_lbl = Label.new()
@@ -143,17 +153,57 @@ func _build_children() -> void:
 	_time_lbl.label_settings = ls
 	col.add_child(_time_lbl)
 
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0.0, 2.0)
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(spacer)
+	_bar_host = Control.new()
+	_bar_host.custom_minimum_size = Vector2(96.0, 14.0)
+	_bar_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_host.resized.connect(_update_bar)
+	col.add_child(_bar_host)
+
+	_bar_empty = UiKit.nine("bar_empty", 0.30)
+	_bar_empty.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bar_host.add_child(_bar_empty)
+
+	_bar_clip = Control.new()
+	_bar_clip.clip_contents = true
+	_bar_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_host.add_child(_bar_clip)
+
+	_bar_fill = UiKit.nine("bar_fill", 0.30)
+	_bar_clip.add_child(_bar_fill)
+
+	_dot_rect = UiKit.icon_rect("dot_red", 20.0)
+	_dot_rect.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_dot_rect.offset_left = -16.0
+	_dot_rect.offset_top = -4.0
+	_dot_rect.offset_right = 4.0
+	_dot_rect.offset_bottom = 16.0
+	_dot_rect.visible = false
+	add_child(_dot_rect)
+
+
+func _update_bar() -> void:
+	if not is_instance_valid(_bar_host) or not is_instance_valid(_bar_clip):
+		return
+	var w: float = _bar_host.size.x
+	var h: float = _bar_host.size.y
+	if w < 8.0 or h < 4.0:
+		return
+	var frac: float = clampf(_minutes / float(AfkRules.CHEST_CAP_MIN), 0.0, 1.0)
+	_bar_clip.visible = frac > 0.005
+	_bar_clip.position = Vector2.ZERO
+	_bar_clip.size = Vector2(maxf(12.0, w * frac), h)
+	_bar_fill.position = Vector2.ZERO
+	_bar_fill.size = Vector2(w, h)
 
 
 func _apply_compact() -> void:
-	custom_minimum_size = Vector2(204.0, 56.0) if _compact else Vector2(236.0, 72.0)
-	var px: float = 40.0 if _compact else 52.0
+	custom_minimum_size = Vector2(204.0, 56.0) if _compact else Vector2(244.0, 74.0)
+	var px: float = 46.0 if _compact else 58.0
 	if is_instance_valid(_icon_rect):
 		_icon_rect.custom_minimum_size = Vector2(px, px)
+	if is_instance_valid(_bar_host):
+		_bar_host.custom_minimum_size = Vector2(96.0, 13.0 if _compact else 16.0)
 
 
 func _draw() -> void:
@@ -162,9 +212,7 @@ func _draw() -> void:
 	if w < 40.0 or h < 30.0:
 		return
 	var r: float = 14.0
-	# Drop shadow
 	_draw_round_rect(Rect2(2.0, 5.0, w - 4.0, h - 5.0), r, Color(0.06, 0.02, 0.10, 0.48))
-	# Warm chocolate wood plaque + gold border (R09 style)
 	var body := Rect2(2.0, 2.0, w - 4.0, h - 6.0)
 	_draw_round_rect(body, r, Color("#422515"))
 	_draw_round_rect(
@@ -173,37 +221,10 @@ func _draw() -> void:
 	)
 	_draw_round_outline(body.grow(-2.0), r - 2.0, Color("#e8b24c"), 2.4)
 	_draw_round_outline(body, r, Color("#231338"), 2.4)
-
-	# Warm glow behind chest icon when loot waits
 	if _has_loot:
-		var ic_c := Vector2(34.0 if _compact else 38.0, h * 0.48)
-		draw_circle(ic_c, 26.0, Color(1.0, 0.85, 0.35, 0.22))
-		draw_circle(ic_c, 16.0, Color(1.0, 0.92, 0.55, 0.28))
-
-	# Recessed fill bar under time text
-	var bar_l: float = 64.0 if _compact else 72.0
-	var bar_r: float = w - 16.0
-	var bar_h: float = 11.0
-	var bar_y: float = h - 22.0
-	var bar_rect := Rect2(bar_l, bar_y, maxf(24.0, bar_r - bar_l), bar_h)
-	_draw_round_rect(bar_rect, 5.5, Color("#23130a"))
-	var frac: float = clampf(_minutes / float(AfkRules.CHEST_CAP_MIN), 0.0, 1.0)
-	if frac > 0.01:
-		var fill_w: float = maxf(10.0, bar_rect.size.x * frac)
-		var fill_col: Color = Color("#ffd23f") if _full else Color("#4ade80")
-		var hi_col: Color = Color("#fff6b8") if _full else Color("#a7f3d0")
-		var fill_r := Rect2(bar_rect.position.x, bar_rect.position.y, fill_w, bar_h)
-		_draw_round_rect(fill_r, 5.5, fill_col)
-		_draw_round_rect(Rect2(fill_r.position.x + 2.0, fill_r.position.y + 1.5,
-			maxf(4.0, fill_w - 4.0), bar_h * 0.38), 3.0, hi_col)
-	_draw_round_outline(bar_rect, 5.5, Color("#c99438"), 1.6)
-
-	# Red notification dot top-right
-	if _show_dot:
-		var dot_c := Vector2(w - 10.0, 10.0)
-		draw_circle(dot_c, 9.5, Color("#231338"))
-		draw_circle(dot_c, 7.6, Color("#fff5f5"))
-		draw_circle(dot_c, 5.8, Color("#ef4444"))
+		var ic_c := Vector2(34.0 if _compact else 40.0, h * 0.48)
+		draw_circle(ic_c, 28.0, Color(1.0, 0.85, 0.35, 0.24))
+		draw_circle(ic_c, 18.0, Color(1.0, 0.94, 0.62, 0.30))
 
 
 func _draw_round_rect(rect: Rect2, radius: float, col: Color) -> void:

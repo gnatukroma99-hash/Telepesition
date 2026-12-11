@@ -1,9 +1,13 @@
 class_name BattleResult
 extends PanelContainer
-## AFK post-battle summary card (R11 idea): cheering team pets (bouncing on win, dim on loss),
-## ornate gold ribbon («Победа!» / «Поражение» / «Тренировка»), animated 3-star breakdown,
-## CurrencyRow reward with count-up + custard flight, chapter-unlock celebration banner, and
-## AFK action buttons («Дальше · X-Y», «На карту», «Улучшить», «Ещё раз»).
+## AFK-3 Victory / Defeat summary card (R11 built from R16 UiKit):
+## - Big winged kit ribbon («Победа!» / «Поражение» / «Тренировка»)
+## - 3 cheering team pets in UiKit rarity frames (bouncing on win, dim/tilted on loss)
+## - 3 animated painted kit stars (star_full / star_empty)
+## - Reward slots in gold UiKit frames with kit currency icons and counting-up numbers
+## - Chapter-unlock winged gold plate
+## - «Дальше» (big gold PrimaryButton) & «На карту» (bronze GhostButton); loss: «Улучшить»,
+##   «Ещё раз», «На карту».
 
 signal next_stage_pressed
 signal again_pressed
@@ -17,11 +21,14 @@ var _tweens: Array[Tween] = []
 var _target_reward: Dictionary = {}
 var _flight_pending: bool = false
 var _star_icons: Array[TextureRect] = []
+var _star_kit_icons: Array[TextureRect] = []
 var _star_labels: Array[Label] = []
 var _star_particles: Array[CPUParticles2D] = []
 var _star_flags: Array[bool] = [false, false, false]
-var _pet_frames: Array[PanelContainer] = []
+var _pet_frames: Array[Control] = []
+var _pet_kit_frames: Array[NinePatchRect] = []
 var _pet_portraits: Array[TextureRect] = []
+var _reward_slots: Dictionary = {}
 var _last_won: bool = false
 var _last_stage_lbl: String = ""
 var _last_is_practice: bool = false
@@ -34,7 +41,7 @@ var _last_is_practice: bool = false
 @onready var _practice_lbl: Label = %PracticeLabel
 @onready var _loss_hint_lbl: Label = %LossHintLabel
 @onready var _reward_box: VBoxContainer = %RewardBox
-@onready var _reward_row: CurrencyRow = %RewardRow
+@onready var _reward_slots_row: HBoxContainer = %RewardSlotsRow
 @onready var _chapter_banner: PanelContainer = %ChapterBanner
 @onready var _chapter_icon: TextureRect = %ChapterIcon
 @onready var _chapter_lbl: Label = %ChapterLabel
@@ -46,6 +53,7 @@ var _last_is_practice: bool = false
 
 
 func _ready() -> void:
+	_ribbon.set_piece("ribbon_wide")
 	_chapter_icon.texture = UiIcons.get_icon("trophy")
 	_next_btn.icon = UltButton.sized_icon(UiIcons.get_icon("swords"), 24)
 	_upgrade_btn.icon = UltButton.sized_icon(UiIcons.get_icon("tab_home"), 24)
@@ -57,6 +65,7 @@ func _ready() -> void:
 	_map_btn.pressed.connect(func() -> void: back_pressed.emit())
 	_build_team_slots()
 	_build_stars()
+	_build_reward_slots()
 	_apply_compact()
 
 
@@ -130,13 +139,13 @@ func finish_animations() -> void:
 	for i in range(_star_icons.size()):
 		_set_star(i, _star_flags[i])
 		_star_particles[i].emitting = false
-	for frame: PanelContainer in _pet_frames:
+	for frame: Control in _pet_frames:
 		frame.scale = Vector2.ONE
 	if _flight_pending:
 		_flight_pending = false
 		UiFx.cancel_reserved_custard_flight()
 	if not _target_reward.is_empty():
-		_reward_row.set_reward(_target_reward)
+		_apply_reward_values(_target_reward)
 
 
 func handle_back() -> bool:
@@ -154,6 +163,14 @@ func set_compact(on: bool) -> void:
 	if is_node_ready():
 		_apply_compact()
 		_apply_ribbon_text()
+
+
+func visible_reward_slot_count() -> int:
+	var n: int = 0
+	for id: String in AfkRules.CURRENCIES:
+		if _reward_slots.has(id) and ((_reward_slots[id] as Dictionary)["root"] as Control).visible:
+			n += 1
+	return n
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -183,17 +200,35 @@ func _apply_ribbon_text() -> void:
 
 
 func _build_team_slots() -> void:
-	for i in range(GameData.TEAM_SIZE):
-		var frame := PanelContainer.new()
-		frame.size_flags_vertical = Control.SIZE_SHRINK_END
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for _i in range(GameData.TEAM_SIZE):
+		var holder := Control.new()
+		holder.size_flags_vertical = Control.SIZE_SHRINK_END
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_team_row.add_child(holder)
+
+		var bg := PanelContainer.new()
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg.theme_type_variation = &"InnerPanel"
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(bg)
+
 		var port := TextureRect.new()
+		port.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		port.offset_left = 5.0
+		port.offset_top = 5.0
+		port.offset_right = -5.0
+		port.offset_bottom = -5.0
 		port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		port.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.add_child(port)
-		_team_row.add_child(frame)
-		_pet_frames.append(frame)
+		holder.add_child(port)
+
+		var kit_f: NinePatchRect = UiKit.nine("frame_common", 0.16)
+		kit_f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		holder.add_child(kit_f)
+
+		_pet_frames.append(holder)
+		_pet_kit_frames.append(kit_f)
 		_pet_portraits.append(port)
 
 
@@ -202,7 +237,6 @@ func _bind_team_showcase(team_units: Array, won: bool) -> void:
 	_team_row.visible = n > 0
 	if n == 0:
 		return
-	# Center the team leader (index 0) between the two teammates when 3 pets are shown.
 	var ordered: Array = []
 	if n == 3:
 		ordered = [team_units[1], team_units[0], team_units[2]]
@@ -211,7 +245,7 @@ func _bind_team_showcase(team_units: Array, won: bool) -> void:
 			ordered.append(team_units[i])
 	var leader_slot: int = 1 if n == 3 else 0
 	for i in range(_pet_frames.size()):
-		var frame: PanelContainer = _pet_frames[i]
+		var frame: Control = _pet_frames[i]
 		if i >= ordered.size():
 			frame.visible = false
 			continue
@@ -219,11 +253,22 @@ func _bind_team_showcase(team_units: Array, won: bool) -> void:
 		var p: Dictionary = ordered[i]
 		var is_leader: bool = i == leader_slot
 		var rar: int = AfkRules.rarity_of(p)
-		frame.theme_type_variation = StringName("CardPanelR%d" % (4 if won and is_leader else rar))
-		var port: TextureRect = _pet_portraits[i]
+		var piece: String = (
+			"frame_legendary" if (won and is_leader and rar < 5)
+			else UiKit.RARITY_FRAMES[clampi(rar, 1, 5) - 1]
+		)
+		var fresh: NinePatchRect = UiKit.nine(piece, 0.16)
+		var kf: NinePatchRect = _pet_kit_frames[i]
+		kf.texture = fresh.texture
+		kf.patch_margin_left = fresh.patch_margin_left
+		kf.patch_margin_top = fresh.patch_margin_top
+		kf.patch_margin_right = fresh.patch_margin_right
+		kf.patch_margin_bottom = fresh.patch_margin_bottom
+		fresh.free()
+
 		var sz: float = _pet_portrait_size(is_leader)
-		port.custom_minimum_size = Vector2(sz, sz)
-		Portraits.bind_portrait(port, p, 128)
+		frame.custom_minimum_size = Vector2(sz, sz)
+		Portraits.bind_portrait(_pet_portraits[i], p, 128)
 		frame.scale = Vector2.ONE
 		frame.rotation = 0.0
 		if won:
@@ -236,14 +281,14 @@ func _bind_team_showcase(team_units: Array, won: bool) -> void:
 
 func _pet_portrait_size(is_leader: bool) -> float:
 	if _compact:
-		return 50.0 if is_leader else 40.0
-	return 88.0 if is_leader else 72.0
+		return 56.0 if is_leader else 46.0
+	return 94.0 if is_leader else 78.0
 
 
-func _animate_happy_pet(frame: PanelContainer, slot_idx: int) -> void:
+func _animate_happy_pet(frame: Control, slot_idx: int) -> void:
 	if not is_inside_tree():
 		return
-	frame.pivot_offset = frame.get_combined_minimum_size() * 0.5
+	frame.pivot_offset = frame.custom_minimum_size * 0.5
 	var tw: Tween = create_tween()
 	tw.tween_interval(0.06 + float(slot_idx) * 0.09)
 	for _hop in range(2):
@@ -256,11 +301,52 @@ func _animate_happy_pet(frame: PanelContainer, slot_idx: int) -> void:
 	_tweens.append(tw)
 
 
+func _build_reward_slots() -> void:
+	for id: String in AfkRules.CURRENCIES:
+		var slot := Control.new()
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.visible = false
+		slot.tooltip_text = AfkRules.currency_name(id)
+		_reward_slots_row.add_child(slot)
+
+		var bg := PanelContainer.new()
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg.theme_type_variation = &"InnerPanel"
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(bg)
+
+		var gold_f: NinePatchRect = UiKit.nine("frame_legendary", 0.14)
+		gold_f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		slot.add_child(gold_f)
+
+		var col := VBoxContainer.new()
+		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 2)
+		slot.add_child(col)
+
+		var ic := TextureRect.new()
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var kit_ic: Texture2D = UiKit.currency_icon(id)
+		ic.texture = kit_ic if kit_ic != null else UiIcons.get_icon(str(AfkRules.ICONS[id]))
+		col.add_child(ic)
+
+		var lbl := Label.new()
+		lbl.theme_type_variation = &"GoldLabel"
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(lbl)
+
+		_reward_slots[id] = {"root": slot, "icon": ic, "label": lbl}
+
+
 func _bind_win_reward(res: Dictionary) -> void:
 	var raw_rew: Dictionary = res.get("reward", {})
 	_target_reward = raw_rew.duplicate()
-	_reward_row.set_icon_px(22.0 if _compact else 28.0)
-	_reward_row.set_short(_compact)
 	var has_any: bool = false
 	for id: String in AfkRules.CURRENCIES:
 		if int(_target_reward.get(id, 0)) > 0:
@@ -275,6 +361,16 @@ func _bind_win_reward(res: Dictionary) -> void:
 		_flight_pending = true
 		UiFx.reserve_custard_flight(cust)
 		call_deferred("_launch_custard_flight", cust)
+
+
+func _apply_reward_values(vals: Dictionary) -> void:
+	for id: String in AfkRules.CURRENCIES:
+		var entry: Dictionary = _reward_slots[id]
+		var v: int = int(vals.get(id, 0))
+		var root: Control = entry["root"]
+		root.visible = v > 0
+		if v > 0:
+			(entry["label"] as Label).text = "+" + CurrencyRow.format_amount(v, _compact)
 
 
 func _bind_chapter_banner(res: Dictionary) -> void:
@@ -299,7 +395,9 @@ func _configure_buttons(
 	_upgrade_btn.visible = not is_win and not is_practice
 	_again_btn.visible = not is_win
 	_map_btn.visible = true
-	_map_btn.theme_type_variation = &"PrimaryButton" if (is_win and not has_next) else &""
+	_map_btn.theme_type_variation = (
+		&"PrimaryButton" if (is_win and not has_next) else &"GhostButton"
+	)
 	if _next_btn.visible:
 		_next_btn.grab_focus()
 	elif _upgrade_btn.visible:
@@ -312,13 +410,13 @@ func _configure_buttons(
 
 func _start_reward_count(target: Dictionary) -> void:
 	if not is_inside_tree():
-		_reward_row.set_reward(target)
+		_apply_reward_values(target)
 		return
 	_apply_reward_progress(0.0)
 	var tw: Tween = create_tween()
 	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(_apply_reward_progress, 0.0, 1.0, COUNT_DURATION)
-	tw.tween_callback(func() -> void: _reward_row.set_reward(_target_reward))
+	tw.tween_callback(func() -> void: _apply_reward_values(_target_reward))
 	_tweens.append(tw)
 
 
@@ -328,7 +426,7 @@ func _apply_reward_progress(t: float) -> void:
 		var v: int = int(_target_reward.get(id, 0))
 		if v > 0:
 			cur[id] = maxi(1, int(round(float(v) * t))) if t > 0.02 else 1
-	_reward_row.set_reward(cur)
+	_apply_reward_values(cur)
 
 
 func _launch_custard_flight(amount: int) -> void:
@@ -339,8 +437,10 @@ func _launch_custard_flight(amount: int) -> void:
 		UiFx.cancel_reserved_custard_flight()
 		return
 	var origin: Vector2 = get_viewport_rect().size * 0.5
-	if is_instance_valid(_reward_row) and _reward_row.size.x > 0.0:
-		origin = _reward_row.get_global_rect().get_center()
+	if _reward_slots.has("custard"):
+		var c_root: Control = (_reward_slots["custard"] as Dictionary)["root"]
+		if c_root.visible and c_root.size.x > 0.0:
+			origin = c_root.get_global_rect().get_center()
 	elif size.x > 0.0:
 		origin = get_global_rect().get_center()
 	UiFx.fly_custard(origin, amount)
@@ -354,21 +454,30 @@ func _kill_tweens() -> void:
 
 
 func _build_stars() -> void:
-	for i in range(BattleStars.MAX_STARS):
+	for _i in range(BattleStars.MAX_STARS):
 		var cell := VBoxContainer.new()
 		cell.custom_minimum_size.x = 132.0
 		cell.add_theme_constant_override("separation", 2)
 		_stars_box.add_child(cell)
 
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(46.0, 46.0)
+		icon.custom_minimum_size = Vector2(48.0, 48.0)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.self_modulate.a = 0.0
 		cell.add_child(icon)
 		_star_icons.append(icon)
+
+		var kit_star := TextureRect.new()
+		kit_star.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		kit_star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		kit_star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		kit_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.add_child(kit_star)
+		_star_kit_icons.append(kit_star)
 
 		var label := Label.new()
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -398,6 +507,7 @@ func _bind_stars(res: Dictionary, hide_stars: bool) -> void:
 	if hide_stars:
 		for i in range(BattleStars.MAX_STARS):
 			_star_flags[i] = false
+			_set_star(i, false)
 			_star_particles[i].emitting = false
 		return
 	var star_count: int = clampi(int(res.get("stars", 0)), 0, BattleStars.MAX_STARS)
@@ -418,7 +528,8 @@ func _bind_stars(res: Dictionary, hide_stars: bool) -> void:
 
 func _set_star(i: int, earned: bool) -> void:
 	_star_icons[i].texture = UiIcons.get_icon("star" if earned else "star_empty")
-	_star_icons[i].modulate.a = 1.0 if earned else 0.65
+	_star_kit_icons[i].texture = UiKit.tex("star_full" if earned else "star_empty")
+	_star_icons[i].modulate.a = 1.0 if earned else 0.70
 	_star_icons[i].scale = Vector2.ONE
 	_star_labels[i].theme_type_variation = &"GoldLabel" if earned else &"DimLabel"
 
@@ -444,20 +555,27 @@ func _pop_star(i: int) -> void:
 func _apply_compact() -> void:
 	custom_minimum_size.x = 680.0 if _compact else 820.0
 	_ribbon.set_compact(_compact)
-	_vbox.add_theme_constant_override("separation", 6 if _compact else 14)
+	_vbox.add_theme_constant_override("separation", 5 if _compact else 12)
 	_team_row.add_theme_constant_override("separation", 10 if _compact else 18)
 	var vis_n: int = 0
-	for frame: PanelContainer in _pet_frames:
+	for frame: Control in _pet_frames:
 		if frame.visible:
 			vis_n += 1
 	var leader_slot: int = 1 if vis_n == 3 else 0
-	for i in range(_pet_portraits.size()):
+	for i in range(_pet_frames.size()):
 		var sz: float = _pet_portrait_size(i == leader_slot)
-		_pet_portraits[i].custom_minimum_size = Vector2(sz, sz)
+		_pet_frames[i].custom_minimum_size = Vector2(sz, sz)
+	var slot_w: float = 76.0 if _compact else 92.0
+	var slot_h: float = 54.0 if _compact else 74.0
+	var ic_px: float = 24.0 if _compact else 34.0
+	for id: String in AfkRules.CURRENCIES:
+		var entry: Dictionary = _reward_slots[id]
+		(entry["root"] as Control).custom_minimum_size = Vector2(slot_w, slot_h)
+		(entry["icon"] as TextureRect).custom_minimum_size = Vector2(ic_px, ic_px)
 	var h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else 54)
 	for btn: Button in [_next_btn, _upgrade_btn, _again_btn, _map_btn]:
 		btn.custom_minimum_size = Vector2(0.0, h)
-	var px: float = 32.0 if _compact else 48.0
+	var px: float = 34.0 if _compact else 50.0
 	for icon: TextureRect in _star_icons:
 		icon.custom_minimum_size = Vector2(px, px)
 	_stars_box.add_theme_constant_override("separation", 14 if _compact else 24)

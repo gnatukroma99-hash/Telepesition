@@ -20,6 +20,7 @@ var _occupied_box: VBoxContainer
 var _mini_btn: Button
 var _num_lbl: Label
 var _portrait_frame: PanelContainer
+var _portrait_rim: NinePatchRect
 var _portrait: TextureRect
 var _name_lbl: Label
 var _favorite_badge: TextureRect
@@ -60,7 +61,7 @@ func bind(index: int, p: Dictionary, can_prev: bool, can_next: bool) -> void:
 		return
 
 	uid = int(p.get("uid", -1))
-	var rar: int = clampi(int(p.get("rar", 1)), 1, 5)
+	var rar: int = AfkRules.rarity_of(p)
 	var lvl: int = int(p.get("lvl", 1))
 	var nm: String = GameData.display_name(p)
 	_mini_btn.theme_type_variation = StringName("CardButtonR%d" % rar)
@@ -72,6 +73,7 @@ func bind(index: int, p: Dictionary, can_prev: bool, can_next: bool) -> void:
 	_stars.set_stars(AfkRules.stars_of(p))
 	_lvl_lbl.text = "Ур. %d" % lvl
 	Portraits.bind_portrait(_portrait, p, PORTRAIT_PX)
+	_apply_portrait_rim(rar)
 
 	var e1: int = int(p.get("e1", 0))
 	var e2: int = int(p.get("e2", e1))
@@ -116,6 +118,11 @@ func _ensure_nodes() -> void:
 	_num_lbl = get_node(row + "/SlotBadge/NumLabel") as Label
 	_portrait_frame = get_node(row + "/PortraitFrame") as PanelContainer
 	_portrait = get_node(row + "/PortraitFrame/Portrait") as TextureRect
+	_portrait_rim = UiKit.nine("frame_common", 0.22)
+	_portrait_rim.name = "PortraitKitRim"
+	_portrait_rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_portrait_frame.add_child(_portrait_rim)
+	_portrait_frame.move_child(_portrait_rim, _portrait.get_index() + 1)
 	_name_lbl = get_node(row + "/Info/NameLabel") as Label
 	_favorite_badge = get_node(row + "/PortraitFrame/FavoriteBadge") as TextureRect
 	_favorite_badge.texture = UiIcons.get_icon("heart")
@@ -136,6 +143,19 @@ func _ensure_nodes() -> void:
 	_remove_btn.tooltip_text = "Убрать персонажа из команды"
 	for b: Control in [_mini_btn, _prev_btn, _next_btn, _remove_btn]:
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+func _apply_portrait_rim(rar: int) -> void:
+	if not is_instance_valid(_portrait_rim):
+		return
+	var piece: String = UiKit.RARITY_FRAMES[clampi(rar, 1, UiKit.RARITY_FRAMES.size()) - 1]
+	var sample: NinePatchRect = UiKit.nine(piece, 0.22)
+	_portrait_rim.texture = sample.texture
+	_portrait_rim.patch_margin_left = sample.patch_margin_left
+	_portrait_rim.patch_margin_top = sample.patch_margin_top
+	_portrait_rim.patch_margin_right = sample.patch_margin_right
+	_portrait_rim.patch_margin_bottom = sample.patch_margin_bottom
+	sample.free()
 
 
 func _on_mini_pressed() -> void:

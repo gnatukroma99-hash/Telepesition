@@ -47,7 +47,7 @@ func _ready() -> void:
 	check(screen.segment == 0, "back from book returns to quests")
 	_joy(JOY_BUTTON_RIGHT_SHOULDER)
 	await frames(5)
-	check(str(main.get("current_tab")) == "home", "right bumper wraps to home")
+	check(str(main.get("current_tab")) == "valley", "right bumper wraps to valley")
 	_joy(JOY_BUTTON_LEFT_SHOULDER)
 	await frames(5)
 	var focus: Control = get_viewport().gui_get_focus_owner()

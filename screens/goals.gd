@@ -13,15 +13,24 @@ var achievements_panel: GoalsAchievementsPanel
 var segment_badges: Array[GoalBadge] = []
 var _buttons: Array[Button] = []
 var _pages: Dictionary = {}
+var _title_ribbon: KitRibbon
 
 @onready var detail: GoalsBookDetail = $DetailLayer/BookDetail
 @onready var _content: VBoxContainer = $Content
+@onready var _header_row: HBoxContainer = $Content/HeaderRow
+@onready var _title_lbl: Label = $Content/HeaderRow/TitleLabel
 @onready var _segments: HBoxContainer = $Content/HeaderRow/Segments
 @onready var _body: VBoxContainer = $Content/Body
 
 
 func _ready() -> void:
 	screen_id = "goals"
+	_title_lbl.visible = false
+	_title_ribbon = KitRibbon.new()
+	_title_ribbon.name = "BoardTitleRibbon"
+	_header_row.add_child(_title_ribbon)
+	_header_row.move_child(_title_ribbon, 0)
+	_title_ribbon.setup("ribbon", "Доска заданий", "", 0.30)
 	var group := ButtonGroup.new()
 	for i in _segments.get_child_count():
 		var button: Button = _segments.get_child(i)
@@ -124,13 +133,17 @@ func _ensure_page() -> void:
 
 
 func _apply_compact() -> void:
-	_content.add_theme_constant_override("separation", 8 if _compact else 14)
+	_content.add_theme_constant_override("separation", 6 if _compact else 12)
+	if is_instance_valid(_title_ribbon):
+		_title_ribbon.set_compact(_compact)
 	for button in _buttons:
-		button.custom_minimum_size = Vector2(184, 56 if _compact else 48)
+		button.custom_minimum_size = Vector2(148 if _compact else 184, 56 if _compact else 48)
 	if is_instance_valid(quests_panel):
 		quests_panel.set_compact(_compact)
 	if is_instance_valid(book_panel):
 		book_panel.set_compact(_compact)
+	if is_instance_valid(achievements_panel):
+		achievements_panel.set_compact(_compact)
 
 
 func _claim_quest(index: int, origin: Vector2) -> void:

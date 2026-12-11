@@ -28,6 +28,7 @@ var _has_art: bool = false
 var _shown_model_key: String = ""
 var _status_chip: IconChip = null
 var _safe_pad: MarginContainer = null
+var _kit_frame: TextureRect = null
 
 @onready var _center: CenterContainer = $Center
 @onready var _card: PanelContainer = $Center/Card
@@ -121,6 +122,14 @@ func _ready() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_mount_safe_area()
 	_art_card = ArtCard.replace_slot(_holder.get_node("ArtRect") as TextureRect)
+	_kit_frame = TextureRect.new()
+	_kit_frame.name = "SupremeKitFrame"
+	_kit_frame.texture = UiKit.tex("frame_supreme")
+	_kit_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_kit_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	_kit_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_kit_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_holder.add_child(_kit_frame)
 	var header: Node = _close_btn.get_parent()
 	_mode_btn.reparent(header, false)
 	header.move_child(_mode_btn, _close_btn.get_index())
@@ -297,6 +306,9 @@ func _apply_showcase_mode() -> void:
 			_creature_view.show_creature(GameData.make_supreme_demo(_sup_key), 1.0)
 	if is_instance_valid(_creature_view):
 		_creature_view.visible = visible and not showing_art
+	if is_instance_valid(_kit_frame):
+		_kit_frame.visible = not showing_art
+		_kit_frame.modulate = Color.WHITE if _owned else Color(0.72, 0.66, 0.80, 0.85)
 	_mode_btn.icon = UltButton.sized_icon(
 		UiIcons.get_icon("model" if showing_art else "art"), 22
 	)

@@ -16,13 +16,16 @@ var _reveal: float = 0.0
 var _tween: Tween
 
 @onready var _card: PanelContainer = $Plaque
-@onready var _icon: TextureRect = $Plaque/Row/Icon
+@onready var _medal: Control = $Plaque/Row/Medal
+@onready var _medal_frame: TextureRect = $Plaque/Row/Medal/MedalFrame
+@onready var _icon: TextureRect = $Plaque/Row/Medal/Icon
 @onready var _title: Label = $Plaque/Row/Text/Title
 @onready var _name: Label = $Plaque/Row/Text/Name
 @onready var _reward: CurrencyRow = $Plaque/Row/Text/Reward
 
 
 func _ready() -> void:
+	_medal_frame.texture = UiKit.tex("medal_empty")
 	_card.hide()
 	_reward.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_card.gui_input.connect(_on_tap)
@@ -78,7 +81,7 @@ func set_top_edge(edge: float) -> void:
 
 func set_compact(on: bool) -> void:
 	_compact = on
-	_icon.custom_minimum_size = Vector2(40, 40) if on else Vector2(48, 48)
+	_medal.custom_minimum_size = Vector2(48, 48) if on else Vector2(56, 56)
 	_reward.set_icon_px(18.0 if on else 20.0)
 	_reward.set_short(on or Platform.is_phone())
 	_fit()

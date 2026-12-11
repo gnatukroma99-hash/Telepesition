@@ -1,18 +1,10 @@
 class_name SummonActionButton
 extends Button
-## Ornate gold gacha summon button with custom-drawn beveled frame + side gems,
-## bold title («Призыв ×1» / «Призыв ×10»), and a high-contrast inset CurrencyRow price pill.
+## Painted R16 winged gold gacha summon button (`btn_gold_big`) with bold title
+## («Призыв ×1» / «Призыв ×10») and a self-aligned dark inset CurrencyRow price pill.
 
 const FONT_EXTRABOLD: Font = preload("res://assets/fonts/Nunito-ExtraBold.ttf")
 const TITLE_OUTLINE: Color = Color("#3b1c08")
-const GOLD_MID: Color = Color("#f5a623")
-const GOLD_BOT: Color = Color("#c96f0c")
-const GOLD_RIM: Color = Color("#fff3b8")
-const STAR_MID: Color = Color("#9333ea")
-const STAR_BOT: Color = Color("#6b21a8")
-const STAR_RIM: Color = Color("#ffe082")
-const DIS_FILL: Color = Color("#4a3f5c")
-const DIS_RIM: Color = Color("#7b6f94")
 
 var _title_lbl: Label
 var _price_row: CurrencyRow
@@ -24,18 +16,13 @@ var _title_text: String = ""
 var _cost: Dictionary = {}
 var _title_settings: LabelSettings
 
-var _sb_shadow: StyleBoxFlat = StyleBoxFlat.new()
-var _sb_body: StyleBoxFlat = StyleBoxFlat.new()
-var _sb_inner: StyleBoxFlat = StyleBoxFlat.new()
-var _sb_gloss: StyleBoxFlat = StyleBoxFlat.new()
-var _sb_pill: StyleBoxFlat = StyleBoxFlat.new()
+var _sb_kit: StyleBoxTexture
 var _sb_focus: StyleBoxFlat = StyleBoxFlat.new()
-var _gem_pts: PackedVector2Array = PackedVector2Array()
-var _gem_line: PackedVector2Array = PackedVector2Array()
 
 
 func _ready() -> void:
 	text = ""
+	flat = true
 	theme_type_variation = &"PrimaryButton"
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_init_styles()
@@ -82,23 +69,11 @@ func _notification(what: int) -> void:
 
 
 func _init_styles() -> void:
-	_sb_shadow.bg_color = Color(0.08, 0.03, 0.16, 0.60)
-	_sb_shadow.set_corner_radius_all(16)
-	_sb_body.border_color = UiTokens.OUTLINE
-	_sb_body.set_border_width_all(3)
-	_sb_body.set_corner_radius_all(16)
-	_sb_inner.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	_sb_inner.set_border_width_all(2)
-	_sb_inner.set_corner_radius_all(12)
-	_sb_gloss.set_corner_radius_all(10)
-	_sb_pill.bg_color = Color(0.11, 0.06, 0.22, 0.78)
-	_sb_pill.set_corner_radius_all(10)
+	_sb_kit = UiKit.box("btn_gold_big", 0.34, 0.0)
 	_sb_focus.bg_color = Color(0.0, 0.0, 0.0, 0.0)
 	_sb_focus.border_color = Color("#67e8f9")
 	_sb_focus.set_border_width_all(3)
 	_sb_focus.set_corner_radius_all(18)
-	_gem_pts.resize(4)
-	_gem_line.resize(5)
 
 
 func _draw() -> void:
@@ -108,64 +83,23 @@ func _draw() -> void:
 	var hovered: bool = is_hovered() and not disabled
 	var pressed_now: bool = button_pressed and not disabled
 	var y_off: float = 2.0 if pressed_now else 0.0
-	var body := Rect2(r.position + Vector2(2.0, 2.0 + y_off), r.size - Vector2(4.0, 6.0))
-	draw_style_box(_sb_shadow, Rect2(body.position + Vector2(0.0, 4.0), body.size))
+	var body := Rect2(r.position + Vector2(0.0, y_off), r.size - Vector2(0.0, 2.0))
 
-	var fill_col: Color = DIS_FILL
-	var rim_col: Color = DIS_RIM
-	var top_shine: Color = Color(1.0, 1.0, 1.0, 0.10)
-	if not disabled:
-		fill_col = STAR_MID if _accent_star else GOLD_MID
-		rim_col = STAR_RIM if _accent_star else GOLD_RIM
+	if _sb_kit != null:
+		var tint: Color = Color.WHITE
+		if disabled:
+			tint = Color(0.56, 0.54, 0.62, 0.88)
+		elif _accent_star:
+			tint = Color(0.96, 0.78, 1.12, 1.0)
 		if hovered:
-			fill_col = fill_col.lightened(0.12)
-		if pressed_now:
-			fill_col = (STAR_BOT if _accent_star else GOLD_BOT).lightened(0.08)
-		top_shine = Color(1.0, 0.98, 0.88, 0.30 if hovered else 0.20)
-
-	_sb_body.bg_color = fill_col
-	draw_style_box(_sb_body, body)
-	var inner := body.grow(-3.5)
-	_sb_inner.border_color = rim_col
-	draw_style_box(_sb_inner, inner)
-
-	var gloss := Rect2(
-		inner.position + Vector2(4.0, 2.0),
-		Vector2(inner.size.x - 8.0, inner.size.y * 0.42)
-	)
-	_sb_gloss.bg_color = top_shine
-	draw_style_box(_sb_gloss, gloss)
-
-	if is_instance_valid(_price_row) and _price_row.size.x > 4.0 and _price_row.size.y > 4.0:
-		var pr_pos: Vector2 = _price_row.get_global_rect().position - get_global_rect().position
-		var pr := Rect2(pr_pos + Vector2(0.0, y_off), _price_row.size).grow_individual(
-			10.0, 2.0, 10.0, 2.0
-		)
-		pr = pr.intersection(inner.grow(-2.0))
-		if pr.size.x > 4.0 and pr.size.y > 4.0:
-			draw_style_box(_sb_pill, pr)
-
-	var gem_col: Color = Color("#94a3b8")
-	if not disabled:
-		gem_col = Color("#67e8f9") if _accent_star else Color("#fff4c2")
-	var cy: float = body.position.y + body.size.y * 0.5
-	_draw_gem(Vector2(body.position.x + 14.0, cy), 6.0, gem_col)
-	_draw_gem(Vector2(body.end.x - 14.0, cy), 6.0, gem_col)
+			tint = tint.lightened(0.12)
+		elif pressed_now:
+			tint = tint.darkened(0.10)
+		_sb_kit.modulate_color = tint
+		draw_style_box(_sb_kit, body)
 
 	if has_focus():
 		draw_style_box(_sb_focus, r.grow(-1.0))
-
-
-func _draw_gem(c: Vector2, rad: float, col: Color) -> void:
-	_gem_pts[0] = c + Vector2(0.0, -rad)
-	_gem_pts[1] = c + Vector2(rad, 0.0)
-	_gem_pts[2] = c + Vector2(0.0, rad)
-	_gem_pts[3] = c + Vector2(-rad, 0.0)
-	for i in 4:
-		_gem_line[i] = _gem_pts[i]
-	_gem_line[4] = _gem_pts[0]
-	draw_colored_polygon(_gem_pts, col)
-	draw_polyline(_gem_line, UiTokens.OUTLINE, 1.5, true)
 
 
 func _build_children() -> void:
@@ -177,12 +111,12 @@ func _build_children() -> void:
 	_vbox = VBoxContainer.new()
 	_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	_vbox.add_theme_constant_override("separation", 3)
+	_vbox.add_theme_constant_override("separation", 2)
 	_margin.add_child(_vbox)
 
 	_title_settings = LabelSettings.new()
 	_title_settings.font = FONT_EXTRABOLD
-	_title_settings.font_size = 20
+	_title_settings.font_size = 19
 	_title_settings.font_color = Color("#fffdf5")
 	_title_settings.outline_size = 5
 	_title_settings.outline_color = TITLE_OUTLINE
@@ -194,14 +128,18 @@ func _build_children() -> void:
 	_title_lbl.label_settings = _title_settings
 	_vbox.add_child(_title_lbl)
 
+	var pill := _PricePill.new()
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vbox.add_child(pill)
+
 	_price_row = CurrencyRow.new()
 	_price_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_price_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var night_th: Theme = UiWindow.get_theme_for_mode(true)
 	if night_th != null:
 		_price_row.theme = night_th
-	_price_row.resized.connect(queue_redraw)
-	_vbox.add_child(_price_row)
+	pill.add_child(_price_row)
 	if not _title_text.is_empty():
 		_title_lbl.text = _title_text
 	if not _cost.is_empty():
@@ -209,14 +147,29 @@ func _build_children() -> void:
 
 
 func _apply_compact() -> void:
-	var pad_x: int = 24 if _compact else 30
-	var pad_y: int = 5 if _compact else 8
+	var pad_x: int = 38 if _compact else 46
+	var pad_y: int = 10 if _compact else 13
 	_margin.add_theme_constant_override("margin_left", pad_x)
 	_margin.add_theme_constant_override("margin_right", pad_x)
 	_margin.add_theme_constant_override("margin_top", pad_y)
 	_margin.add_theme_constant_override("margin_bottom", pad_y)
-	_title_settings.font_size = 18 if _compact else 21
-	_price_row.set_icon_px(18.0 if _compact else 20.0)
-	var min_h: float = 68.0 if _compact else 78.0
-	var min_w: float = 202.0 if _compact else 234.0
+	_title_settings.font_size = 17 if _compact else 19
+	_price_row.set_icon_px(17.0 if _compact else 19.0)
+	var min_h: float = 74.0 if _compact else 84.0
+	var min_w: float = 224.0 if _compact else 264.0
 	custom_minimum_size = Vector2(min_w, min_h)
+
+
+class _PricePill extends MarginContainer:
+	var _sb: StyleBoxFlat = StyleBoxFlat.new()
+
+	func _init() -> void:
+		_sb.bg_color = Color(0.11, 0.06, 0.22, 0.84)
+		_sb.set_corner_radius_all(10)
+		add_theme_constant_override("margin_left", 10)
+		add_theme_constant_override("margin_right", 10)
+		add_theme_constant_override("margin_top", 2)
+		add_theme_constant_override("margin_bottom", 2)
+
+	func _draw() -> void:
+		draw_style_box(_sb, Rect2(Vector2.ZERO, size))

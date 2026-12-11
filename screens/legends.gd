@@ -7,6 +7,7 @@ signal practice_requested(sup_key: String)
 
 const LEGEND_CARD_SCENE: PackedScene = preload("res://ui/legend_card.tscn")
 const ICON_CHIP_SCENE: PackedScene = preload("res://ui/icon_chip.tscn")
+const FONT_EXTRABOLD: Font = preload("res://assets/fonts/Nunito-ExtraBold.ttf")
 const THREE_COL_MIN_WIDTH: float = 1040.0
 
 var show_art_mode: bool = false
@@ -15,9 +16,13 @@ var _mode_group: ButtonGroup
 var _legend_cards: Array[LegendCard] = []
 var _cards_built: bool = false
 var _count_chip: IconChip = null
+var _title_plate_bg: NinePatchRect = null
+var _title_ls: LabelSettings = null
 
 @onready var _content: VBoxContainer = $Content
-@onready var _header_icon: TextureRect = $Content/HeaderRow/HeaderIcon
+@onready var _back_btn: Button = $Content/HeaderRow/BackBtn
+@onready var _title_plate: Control = $Content/HeaderRow/TitlePlate
+@onready var _title_lbl: Label = $Content/HeaderRow/TitlePlate/TitleLabel
 @onready var _count_host: HBoxContainer = $Content/HeaderRow/CountHost
 @onready var _model_btn: Button = $Content/HeaderRow/ModeSegments/ModelBtn
 @onready var _art_btn: Button = $Content/HeaderRow/ModeSegments/ArtBtn
@@ -28,7 +33,9 @@ var _count_chip: IconChip = null
 
 func _ready() -> void:
 	screen_id = "supremes"
-	_header_icon.texture = UiIcons.get_icon("tab_legends")
+	_back_btn.icon = UltButton.sized_icon(UiIcons.get_icon("arrow_left"), 20)
+	_back_btn.pressed.connect(_on_back_pressed)
+	_setup_title_plate()
 	_model_btn.icon = UltButton.sized_icon(UiIcons.get_icon("model"), 22)
 	_art_btn.icon = UltButton.sized_icon(UiIcons.get_icon("art"), 22)
 	_model_btn.tooltip_text = "Показать модели Высших легенд"
@@ -221,10 +228,34 @@ func _on_settings_changed(key: String) -> void:
 		request_refresh()
 
 
+func _on_back_pressed() -> void:
+	navigate_requested.emit("valley")
+
+
+func _setup_title_plate() -> void:
+	_title_plate_bg = UiKit.nine("plate_winged", 0.28)
+	_title_plate_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_title_plate.add_child(_title_plate_bg)
+	_title_plate.move_child(_title_plate_bg, 0)
+	_title_ls = LabelSettings.new()
+	_title_ls.font = FONT_EXTRABOLD
+	_title_ls.font_size = 20
+	_title_ls.font_color = Color("#3a1e0a")
+	_title_ls.outline_size = 3
+	_title_ls.outline_color = Color("#fff5d8")
+	_title_lbl.label_settings = _title_ls
+
+
 func _apply_compact() -> void:
 	if not is_node_ready():
 		return
 	var btn_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
+	_back_btn.custom_minimum_size = Vector2(96.0 if _compact else 112.0, btn_h)
+	_title_plate.custom_minimum_size = Vector2(
+		240.0 if _compact else 308.0, 52.0 if _compact else 58.0
+	)
+	if _title_ls != null:
+		_title_ls.font_size = 17 if _compact else 21
 	_model_btn.custom_minimum_size = Vector2(116.0 if _compact else 124.0, btn_h)
 	_art_btn.custom_minimum_size = Vector2(96.0 if _compact else 104.0, btn_h)
 	_hint_lbl.visible = not _compact

@@ -6,13 +6,15 @@ var _scroll: ScrollContainer
 
 func _ready() -> void:
 	GameData.new_game()
-	while GameData.roster.size() < 24:
+	while GameData.roster.size() < 36:
 		var pet: Dictionary = GameData.make_wild(5, GameData.roster.size() % 3)
 		pet["uid"] = GameData.next_uid
 		GameData.next_uid += 1
 		GameData.roster.append(pet)
 	Settings.set_graphics_3d(false)
 	var main = await spawn_main()
+	main.call("_show_tab_internal", "home", false, false)
+	await frames(4)
 	var home: ScreenBase = main.get_screen("home")
 	_yard = home.get_node("Content/YardCard") as YardCard
 	_scroll = main.get_node("SafeArea/ShellVBox/ContentScroll") as ScrollContainer

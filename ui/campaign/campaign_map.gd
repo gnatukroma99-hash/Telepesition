@@ -7,14 +7,23 @@ extends Control
 signal fight_pressed
 signal chest_pressed
 signal change_team_pressed
+signal chapter_changed(chapter: int)
 
 const NARROW_WIDTH_PX: float = 920.0
+## Closest existing paintings for chapters 9-12 until dedicated art arrives in AFK-5.
+const FALLBACK_BACKDROPS: Dictionary = {
+	9: "res://assets/afk/chapters/ch02.jpg",
+	10: "res://assets/afk/chapters/ch05.jpg",
+	11: "res://assets/afk/chapters/ch04.jpg",
+	12: "res://assets/afk/chapters/ch08.jpg",
+}
 
 static var _bg_cache: Dictionary = {}
 
 var _compact: bool = false
 var _narrow: bool = false
 var _viewed_chapter: int = 1
+var _external_backdrop: bool = false
 
 @onready var path_view: CampaignPath = %CampaignPath
 @onready var chest_button: ChestButton = %ChestButton
@@ -36,7 +45,9 @@ var _viewed_chapter: int = 1
 func _ready() -> void:
 	_prev_btn.icon = UltButton.sized_icon(UiIcons.get_icon("arrow_left"), 22)
 	_next_btn.icon = UltButton.sized_icon(UiIcons.get_icon("arrow_right"), 22)
-	_prog_icon.texture = UiIcons.get_icon("star")
+	var kit_star: Texture2D = UiKit.tex("star_full")
+	_prog_icon.texture = kit_star if kit_star != null else UiIcons.get_icon("star")
+	_ribbon.set_piece("ribbon")
 	_prev_btn.pressed.connect(_on_prev_chapter)
 	_next_btn.pressed.connect(_on_next_chapter)
 	path_view.current_stage_tapped.connect(_on_current_tapped)
@@ -56,6 +67,40 @@ func can_start_fight() -> bool:
 
 func get_viewed_chapter() -> int:
 	return _viewed_chapter
+
+
+func set_external_backdrop(on: bool) -> void:
+	_external_backdrop = on
+	if is_node_ready():
+		_apply_backdrop(_viewed_chapter)
+
+
+## Painted backdrop path for any chapter 1..12 (uses closest existing chapter art for 9..12).
+static func backdrop_path_for(chapter: int) -> String:
+	var ch: int = clampi(chapter, 1, CampaignRules.CHAPTERS)
+	var path: String = CampaignRules.chapter_backdrop(ch)
+	if not path.is_empty():
+		return path
+	return str(FALLBACK_BACKDROPS.get(ch, "res://assets/afk/chapters/ch08.jpg"))
+
+
+static func load_backdrop_texture(chapter: int) -> Texture2D:
+	var path: String = backdrop_path_for(chapter)
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = _bg_cache.get(path, null) as Texture2D
+	if tex == null:
+		tex = load(path) as Texture2D
+		if tex != null:
+			_bg_cache[path] = tex
+	return tex
+
+
+static func backdrop_modulate(chapter: int, night: bool) -> Color:
+	var is_dark_ch: bool = chapter in [9, 11]
+	if night:
+		return Color(0.62, 0.64, 0.84, 1.0) if is_dark_ch else Color(0.76, 0.78, 0.92, 1.0)
+	return Color(0.80, 0.80, 0.94, 1.0) if is_dark_ch else Color.WHITE
 
 
 func set_compact(on: bool) -> void:
@@ -125,21 +170,17 @@ func _max_unlocked_chapter() -> int:
 
 
 func _apply_backdrop(chapter: int) -> void:
-	var path: String = CampaignRules.chapter_backdrop(chapter)
-	if path.is_empty() or not ResourceLoader.exists(path):
+	chapter_changed.emit(chapter)
+	if _external_backdrop:
 		_backdrop.visible = false
 		_backdrop.texture = null
+		_scrim.visible = false
 		return
-	var tex: Texture2D = _bg_cache.get(path, null) as Texture2D
-	if tex == null:
-		tex = load(path) as Texture2D
-		if tex != null:
-			_bg_cache[path] = tex
+	_scrim.visible = true
+	var tex: Texture2D = load_backdrop_texture(chapter)
 	_backdrop.texture = tex
 	_backdrop.visible = tex != null
-	_backdrop.modulate = (
-		Color(0.76, 0.78, 0.92, 1.0) if GameData.night_mode else Color.WHITE
-	)
+	_backdrop.modulate = backdrop_modulate(chapter, GameData.night_mode)
 
 
 func _on_prev_chapter() -> void:

@@ -24,7 +24,7 @@ var _last_slot_btn: Button = null
 
 var _safe_pad: MarginContainer
 var _card: PanelContainer
-var _ribbon: CampaignRibbon
+var _ribbon: KitRibbon
 var _stage_box: HBoxContainer
 var _slots_col: VBoxContainer
 var _mat_row: HFlowContainer
@@ -179,9 +179,9 @@ func _ensure_built() -> void:
 	lead_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hdr.add_child(lead_sp)
 
-	_ribbon = CampaignRibbon.new()
+	_ribbon = KitRibbon.new()
 	_ribbon.name = "TitleRibbon"
-	_ribbon.set_text("Вознесение питомца")
+	_ribbon.setup("ribbon", "Вознесение питомца", "", 0.36)
 	hdr.add_child(_ribbon)
 
 	var trail_sp := Control.new()
@@ -257,7 +257,8 @@ func _ensure_built() -> void:
 	ascend_btn = Button.new()
 	ascend_btn.name = "AscendBtn"
 	ascend_btn.theme_type_variation = &"PrimaryButton"
-	ascend_btn.icon = UiIcons.get_icon("star")
+	var st_tex: Texture2D = UiKit.tex("star_full")
+	ascend_btn.icon = st_tex if st_tex != null else UiIcons.get_icon("star")
 	ascend_btn.text = "Вознести"
 	ascend_btn.pressed.connect(_on_ascend_pressed)
 	_actions_row.add_child(ascend_btn)

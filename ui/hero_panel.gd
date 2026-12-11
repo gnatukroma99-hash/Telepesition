@@ -42,6 +42,9 @@ var _showcase_col: VBoxContainer
 var _details_col: VBoxContainer
 var _showcase_panel: PanelContainer
 var _stage_area: Control
+var _pedestal: HeroPedestal
+var _name_ribbon: KitRibbon
+var _level_plate: KitRibbon
 var _creature_view: CreatureView
 var _art_card: ArtCard
 var _holo_template: ShaderMaterial
@@ -142,6 +145,10 @@ func set_compact(on: bool) -> void:
 	_level_up_btn.custom_minimum_size = Vector2(128.0 if on else 140.0, btn_h)
 	_level_up_multi_btn.custom_minimum_size = Vector2(144.0 if on else 156.0, btn_h)
 	_ascend_btn.custom_minimum_size = Vector2(118.0 if on else 124.0, btn_h)
+	if is_instance_valid(_name_ribbon):
+		_name_ribbon.set_compact(on)
+	if is_instance_valid(_level_plate):
+		_level_plate.set_compact(on)
 	_cost_row.set_icon_px(18.0 if on else 22.0)
 	_cost_row.set_short(on or Platform.is_phone())
 	var star_px: float = 16.0 if on else 18.0
@@ -185,11 +192,14 @@ func bind(p: Dictionary, idx: int = 0, total: int = 1, show_art: bool = false) -
 	var rar: int = AfkRules.rarity_of(p)
 	var rar_cfg: Dictionary = GameData.RARITIES.get(rar, GameData.RARITIES[1])
 	var disp_name: String = GameData.display_name(p)
+	var breed_str: String = str(p.get("name", ""))
+	var has_nick: bool = not str(p.get("nick", "")).strip_edges().is_empty()
 	theme_type_variation = StringName("CardPanelR%d" % rar)
-	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
+	_pedestal.set_rarity(rar)
+	_name_ribbon.set_text(disp_name, breed_str if has_nick else "")
 	_name_lbl.text = disp_name
-	_breed_lbl.text = str(p.get("name", ""))
-	_breed_lbl.visible = not str(p.get("nick", "")).strip_edges().is_empty()
+	_breed_lbl.text = breed_str
+	_breed_lbl.visible = has_nick
 	var favorite: bool = bool(p.get("fav", false))
 	_favorite_btn.set_pressed_no_signal(favorite)
 	_favorite_btn.icon = UiIcons.get_icon("heart" if favorite else "heart_outline")
@@ -312,8 +322,12 @@ static func format_refund(refund: Dictionary) -> String:
 func _bind_stars(p: Dictionary, rar: int) -> void:
 	var filled_cnt: int = AfkRules.stars_of(p)
 	var max_cnt: int = AfkRules.max_stars(rar)
-	var filled: Texture2D = UiIcons.get_icon("star")
-	var empty: Texture2D = UiIcons.get_icon("star_empty")
+	var filled: Texture2D = UiKit.tex("star_full")
+	if filled == null:
+		filled = UiIcons.get_icon("star")
+	var empty: Texture2D = UiKit.tex("star_empty")
+	if empty == null:
+		empty = UiIcons.get_icon("star_empty")
 	for i: int in range(_star_icons.size()):
 		var tr: TextureRect = _star_icons[i]
 		tr.visible = i < max_cnt
@@ -329,7 +343,9 @@ func _bind_level_section(p: Dictionary) -> void:
 	var cap: int = GameData.level_cap(p)
 	var pwr: int = GameData.power(p)
 	_shown_lvl = lvl
-	_level_lbl.text = "Ур. %d / %d" % [lvl, cap]
+	var lvl_str: String = "Ур. %d / %d" % [lvl, cap]
+	_level_plate.set_text(lvl_str)
+	_level_lbl.text = lvl_str
 	_power_lbl.text = "Сила %s" % CurrencyRow.format_amount(pwr)
 	_power_chip.tooltip_text = "Боевая сила питомца: %s" % CurrencyRow.format_amount(pwr)
 	var at_cap: bool = lvl >= cap
@@ -506,17 +522,31 @@ func _ensure_nodes() -> void:
 	_details_col = get_node(dc) as VBoxContainer
 	_showcase_panel = get_node(sc + "/ShowcasePanel") as PanelContainer
 	_stage_area = get_node(sc + "/ShowcasePanel/StageArea") as Control
+	_pedestal = HeroPedestal.new()
+	_pedestal.name = "HeroPedestal"
+	_stage_area.add_child(_pedestal)
+	_stage_area.move_child(_pedestal, 0)
 	_creature_view = get_node(sc + "/ShowcasePanel/StageArea/CreatureView") as CreatureView
 	_art_card = ArtCard.replace_slot(_stage_area.get_node("ArtRect") as TextureRect)
+	_name_ribbon = KitRibbon.new()
+	_name_ribbon.name = "NameRibbon"
+	_name_ribbon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_showcase_col.add_child(_name_ribbon)
+	_showcase_col.move_child(_name_ribbon, 1)
+	_name_ribbon.setup("ribbon", "", "", 0.30)
 	_prev_btn = get_node(sc + "/BrowseRow/PrevBtn") as Button
 	_next_btn = get_node(sc + "/BrowseRow/NextBtn") as Button
 	_index_lbl = get_node(sc + "/BrowseRow/IndexLabel") as Label
 
 	var rar_row: String = dc + "/HeaderBox/BadgesRow/RarityPlate/RarityRow"
-	_name_lbl = get_node(dc + "/HeaderBox/NameRow/NameLabel") as Label
+	var old_name_lbl: Label = get_node(dc + "/HeaderBox/NameRow/NameLabel") as Label
+	old_name_lbl.visible = false
+	var old_breed_lbl: Label = get_node(dc + "/HeaderBox/BreedLabel") as Label
+	old_breed_lbl.visible = false
+	_name_lbl = _name_ribbon.get_title_label()
+	_breed_lbl = _name_ribbon.get_subtitle_label()
 	_rename_icon_btn = get_node(dc + "/HeaderBox/NameRow/RenameIconBtn") as Button
 	_favorite_btn = get_node(dc + "/HeaderBox/NameRow/FavoriteBtn") as Button
-	_breed_lbl = get_node(dc + "/HeaderBox/BreedLabel") as Label
 	_rarity_plate = get_node(dc + "/HeaderBox/BadgesRow/RarityPlate") as PanelContainer
 	_rarity_icon = get_node(rar_row + "/RarityIcon") as TextureRect
 	_stars_row = get_node(rar_row + "/StarsRow") as HBoxContainer
@@ -527,8 +557,22 @@ func _ensure_nodes() -> void:
 
 	var lv: String = dc + "/LevelPanel/LevelVBox"
 	_level_panel = get_node(dc + "/LevelPanel") as PanelContainer
-	_level_lbl = get_node(lv + "/LevelTopRow/LevelLabel") as Label
+	var lv_top: HBoxContainer = get_node(lv + "/LevelTopRow") as HBoxContainer
+	var old_lvl_lbl: Label = get_node(lv + "/LevelTopRow/LevelLabel") as Label
+	old_lvl_lbl.visible = false
+	_level_plate = KitRibbon.new()
+	_level_plate.name = "LevelPlate"
+	lv_top.add_child(_level_plate)
+	lv_top.move_child(_level_plate, 0)
+	_level_plate.setup("plate_winged", "Ур. 1 / 20", "", 0.30)
+	_level_lbl = _level_plate.get_title_label()
 	_power_chip = get_node(lv + "/LevelTopRow/PowerChip") as PanelContainer
+	var name_row: HBoxContainer = get_node(dc + "/HeaderBox/NameRow") as HBoxContainer
+	var badges_row: HFlowContainer = get_node(dc + "/HeaderBox/BadgesRow") as HFlowContainer
+	badges_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	badges_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badges_row.reparent(name_row)
+	name_row.move_child(badges_row, 0)
 	_power_icon = get_node(lv + "/LevelTopRow/PowerChip/PowerRow/PowerIcon") as TextureRect
 	_power_lbl = get_node(lv + "/LevelTopRow/PowerChip/PowerRow/PowerLabel") as Label
 	_upgrade_row = get_node(lv + "/UpgradeRow") as HFlowContainer
@@ -569,7 +613,8 @@ func _ensure_nodes() -> void:
 		_star_icons.append(tr)
 
 	_power_icon.texture = UiIcons.get_icon("swords")
-	_level_up_btn.icon = UiIcons.get_icon("exp")
+	var exp_tex: Texture2D = UiKit.currency_icon("exp")
+	_level_up_btn.icon = exp_tex if exp_tex != null else UiIcons.get_icon("exp")
 	CoachTarget.tag(_level_up_btn, "level_up")
 	_prev_btn.icon = UiIcons.get_icon("arrow_left")
 	_prev_btn.tooltip_text = "Предыдущий персонаж"
@@ -584,7 +629,8 @@ func _ensure_nodes() -> void:
 	_mega_icon.texture = UiIcons.get_icon("crown")
 	_mega_plate.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_team_btn.icon = UiIcons.get_icon("team")
-	_mutate_btn.icon = UiIcons.get_icon("crystal")
+	var crys_tex: Texture2D = UiKit.currency_icon("crystal")
+	_mutate_btn.icon = crys_tex if crys_tex != null else UiIcons.get_icon("crystal")
 	_rename_btn.icon = UiIcons.get_icon("rename")
 	_rename_btn.tooltip_text = "Задать своё имя персонажу"
 	_art_btn.icon = UiIcons.get_icon("art")

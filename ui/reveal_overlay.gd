@@ -56,6 +56,7 @@ var _fx: RevealFx
 var _pet_view: CreatureView
 var _art_card: ArtCard
 var _card_frame: SummonCardFrame
+var _showcase_kit_frame: TextureRect
 
 @onready var _stage_root: Control = $StageRoot
 @onready var _stage_backdrop: ColorRect = $StageRoot/StageBackdrop
@@ -96,6 +97,13 @@ func _ready() -> void:
 	_pet_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.add_child(_pet_view)
 	holder.move_child(_pet_view, 0)
+	_showcase_kit_frame = TextureRect.new()
+	_showcase_kit_frame.name = "ShowcaseKitFrame"
+	_showcase_kit_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_showcase_kit_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	_showcase_kit_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_showcase_kit_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(_showcase_kit_frame)
 
 	_card_frame = FRAME_SCRIPT.new() as SummonCardFrame
 	_card_frame.name = "GoldCardFrame"
@@ -811,6 +819,10 @@ func _bind_art(is_sup: bool) -> bool:
 	_art_card.visible = has_art
 	_pet_view.visible = not has_art
 	_showcase_frame.self_modulate.a = 0.0 if has_art else 1.0
+	if is_instance_valid(_showcase_kit_frame):
+		_showcase_kit_frame.visible = not has_art
+		if not has_art:
+			_showcase_kit_frame.texture = UiKit.rarity_frame(_rarity)
 	return has_art
 
 

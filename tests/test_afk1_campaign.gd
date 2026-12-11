@@ -21,8 +21,7 @@ func test_map_binds_every_chapter_and_stage_card() -> void:
 		m.show_chapter(ch)
 		eq(m.get_viewed_chapter(), ch, "map shows chapter %d" % ch)
 		eq(m.path_view.stage_count(), CampaignRules.PER_CHAPTER, "chapter %d has 20 nodes" % ch)
-		var expected_bg: bool = not CampaignRules.chapter_backdrop(ch).is_empty()
-		eq(m._backdrop.visible, expected_bg, "chapter %d backdrop visibility" % ch)
+		ok(m._backdrop.visible, "chapter %d shows painted backdrop" % ch)
 
 	# Active stage card check on fresh progress (stage 1-1)
 	GameData.new_game()

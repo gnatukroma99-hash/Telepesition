@@ -161,7 +161,8 @@ func _build_ui() -> void:
 	confirm_btn = Button.new()
 	confirm_btn.name = "ConfirmBtn"
 	confirm_btn.theme_type_variation = &"PrimaryButton"
-	confirm_btn.icon = UiIcons.get_icon("star")
+	var st_tex: Texture2D = UiKit.tex("star_full")
+	confirm_btn.icon = st_tex if st_tex != null else UiIcons.get_icon("star")
 	confirm_btn.text = "Вознести"
 	confirm_btn.pressed.connect(_on_confirm_pressed)
 	actions.add_child(confirm_btn)

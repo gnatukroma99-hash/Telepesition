@@ -77,8 +77,12 @@ func _ensure_icons() -> void:
 
 func _refresh() -> void:
 	_kill_pulse()
-	var filled_tex: Texture2D = UiIcons.get_icon("star")
-	var empty_tex: Texture2D = UiIcons.get_icon("star_empty")
+	var filled_tex: Texture2D = UiKit.tex("star_full")
+	if filled_tex == null:
+		filled_tex = UiIcons.get_icon("star")
+	var empty_tex: Texture2D = UiKit.tex("star_empty")
+	if empty_tex == null:
+		empty_tex = UiIcons.get_icon("star_empty")
 	var sz := Vector2(_star_size, _star_size)
 	for i: int in range(_icons.size()):
 		var tr: TextureRect = _icons[i]

@@ -14,6 +14,8 @@ var _streak_label: Label
 var _countdown: Label
 var _clock: Timer
 var _top: GridContainer
+var _board: QuestBoardFrame
+var _board_col: VBoxContainer
 var _meta: VBoxContainer
 var _meta_line: HBoxContainer
 var _strip_scroll: ScrollContainer
@@ -21,19 +23,25 @@ var _compact: bool = false
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 6)
+	_board = QuestBoardFrame.new()
+	_board.name = "QuestBoard"
+	add_child(_board)
+	_board_col = GoalsUi.column(_board, 10)
 	_top = GridContainer.new()
 	_top.columns = 2
 	_top.add_theme_constant_override("h_separation", 12)
 	_top.add_theme_constant_override("v_separation", 6)
-	add_child(_top)
+	_board_col.add_child(_top)
 	_meta = GoalsUi.column(_top, 2)
 	_meta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_meta_line = GoalsUi.row(_meta)
-	_streak_label = GoalsUi.label(_meta_line, "", &"ChipLabel")
+	_streak_label = GoalsUi.label(_meta_line, "", &"GoldLabel")
+	QuestBoardFrame.style_board_label(_streak_label, true)
 	gift_button = GoalsUi.button(_meta_line, "Забрать")
 	gift_button.pressed.connect(_gift_pressed)
-	_countdown = GoalsUi.label(_meta, "")
+	_countdown = GoalsUi.label(_meta, "", &"ChipLabel")
+	QuestBoardFrame.style_board_label(_countdown, false)
 	_strip_scroll = ScrollContainer.new()
 	_strip_scroll.name = "StripScroll"
 	_strip_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -44,7 +52,7 @@ func _ready() -> void:
 	streak_strip = STREAK.instantiate()
 	streak_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_strip_scroll.add_child(streak_strip)
-	var quests: HBoxContainer = GoalsUi.row(self, 12)
+	var quests: HBoxContainer = GoalsUi.row(_board_col, 10)
 	for i in DailyQuests.PER_DAY:
 		var card: GoalQuestCard = QUEST.instantiate()
 		quests.add_child(card)
@@ -79,7 +87,8 @@ func refresh() -> void:
 
 func set_compact(on: bool) -> void:
 	_compact = on
-	add_theme_constant_override("separation", 6 if on else 10)
+	_board.set_compact(on)
+	_board_col.add_theme_constant_override("separation", 6 if on else 10)
 	gift_button.custom_minimum_size.y = 56 if on else 48
 	_strip_scroll.custom_minimum_size.y = 84.0 if on else 82.0
 	streak_strip.set_compact(on)
@@ -91,7 +100,7 @@ func set_compact(on: bool) -> void:
 func _fit_width() -> void:
 	var safe: Vector4i = UiWindow.safe_margins
 	var available: float = get_viewport_rect().size.x - float(safe.x + safe.z) - 16.0
-	var single_col: bool = _compact or available < 1120.0
+	var single_col: bool = _compact or available < 1420.0
 	var columns: int = 1 if single_col else 2
 	if _top.columns != columns:
 		_top.columns = columns

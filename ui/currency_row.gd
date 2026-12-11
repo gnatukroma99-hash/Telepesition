@@ -97,7 +97,7 @@ func _ensure_slots() -> void:
 	for id in AfkRules.CURRENCIES:
 		var box := HBoxContainer.new()
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_theme_constant_override("separation", 3)
+		box.add_theme_constant_override("separation", 4)
 		var icon := TextureRect.new()
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

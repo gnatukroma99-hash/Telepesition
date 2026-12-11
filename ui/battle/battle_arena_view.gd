@@ -8,6 +8,8 @@ const SKILL_BUTTON_SCENE: PackedScene = preload("res://ui/battle/skill_button.ts
 const BATTLE_LOG_SCENE: PackedScene = preload("res://ui/battle/battle_log.tscn")
 const TURN_INDICATOR_SCENE: PackedScene = preload("res://ui/battle/turn_indicator.tscn")
 const BACKDROP_2D: NodePath = ^"ArenaBackdrop2D"
+const STAGE_BADGE_NAME: NodePath = ^"BattleStageBadge"
+const TEAM_STRIP_NAME: NodePath = ^"BattleTeamStrip"
 
 
 static func build_ui(a: BattleArena) -> void:
@@ -48,6 +50,33 @@ static func build_ui(a: BattleArena) -> void:
 	a.turn_indicator.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	a.turn_indicator.offset_top = 8.0
 	a.stage.add_child(a.turn_indicator)
+
+	var stage_badge := CampaignRibbon.new()
+	stage_badge.name = &"BattleStageBadge"
+	stage_badge.set_piece("plate_winged")
+	stage_badge.set_compact(true)
+	stage_badge.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	stage_badge.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	stage_badge.offset_top = 4.0
+	stage_badge.visible = false
+	a.stage.add_child(stage_badge)
+
+	var team_strip := BattleTeamStrip.new()
+	team_strip.name = &"BattleTeamStrip"
+	team_strip.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	team_strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	team_strip.offset_left = 12.0
+	team_strip.offset_bottom = -6.0
+	team_strip.set_compact(a._compact)
+	a.stage.add_child(team_strip)
+	a.pl_plate.visibility_changed.connect(func() -> void:
+		if is_instance_valid(team_strip):
+			team_strip.visible = a.pl_plate.visible and not a.over
+		if is_instance_valid(stage_badge):
+			stage_badge.visible = (
+				a.pl_plate.visible and not a.over and not a.is_practice and a.stage_index >= 0
+			)
+	)
 
 	a.hud_controls = HBoxContainer.new()
 	a.hud_controls.name = "BattleHudControls"
@@ -155,7 +184,10 @@ static func apply_compact(a: BattleArena) -> void:
 		a.hud_controls.offset_right = -8.0 if a._compact else -10.0
 		a.hud_controls.offset_top = 6.0 if a._compact else 8.0
 	if is_instance_valid(a._speed_hint_lbl):
-		a._speed_hint_lbl.offset_top = 66.0 if a._compact else 64.0
+		a._speed_hint_lbl.offset_top = 68.0 if a._compact else 76.0
+	var team_strip: BattleTeamStrip = a.stage.get_node_or_null(TEAM_STRIP_NAME) as BattleTeamStrip
+	if team_strip != null:
+		team_strip.set_compact(a._compact)
 	for btn: SkillButton in a._skill_buttons:
 		btn.set_compact(a._compact)
 	a._update_stage_height()
@@ -302,6 +334,16 @@ static func layout_plates(a: BattleArena, animate_side: String = "") -> void:
 	a.pl_plate.set_plate_position(
 		pl_pos, animate_side == "pl", 22.0 if animate_side == "pl" else 0.0
 	)
+	var strip: BattleTeamStrip = a.stage.get_node_or_null(TEAM_STRIP_NAME) as BattleTeamStrip
+	if strip != null:
+		var sw: float = strip.get_combined_minimum_size().x
+		var sh: float = strip.get_combined_minimum_size().y
+		var max_x: float = maxf(10.0, pl_pos.x - sw - 12.0)
+		var sx: float = clampf(st_sz.x * 0.5 - sw * 0.5, 10.0, max_x)
+		if a._using_3d():
+			sx = clampf(12.0, 10.0, max_x)
+		strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		strip.position = Vector2(roundf(sx), roundf(st_sz.y - sh - 6.0))
 
 
 static func apply_2d_rigs(a: BattleArena, force: bool = false) -> void:
@@ -334,6 +376,7 @@ static func apply_2d_rigs(a: BattleArena, force: bool = false) -> void:
 
 
 static func update_ult_button(a: BattleArena, pl: Dictionary) -> void:
+	_sync_r10_hud(a)
 	if not is_instance_valid(a.ult_btn):
 		return
 	var ult: Dictionary = pl.get("ult", {})
@@ -397,13 +440,47 @@ static func refresh_moves(a: BattleArena) -> void:
 	a.moves_box.set_meta(&"turn_ready", turn_ready)
 
 
+static func _sync_r10_hud(a: BattleArena) -> void:
+	if not is_instance_valid(a.stage):
+		return
+	var stage_badge: CampaignRibbon = a.stage.get_node_or_null(STAGE_BADGE_NAME) as CampaignRibbon
+	var show_stage: bool = (
+		not a.over and not a.is_practice and a.stage_index >= 0
+		and (not is_instance_valid(a.pl_plate) or a.pl_plate.visible)
+	)
+	if stage_badge != null:
+		stage_badge.visible = show_stage
+		if show_stage:
+			var lbl: String = CampaignRules.label(a.stage_index)
+			stage_badge.set_text(lbl if a._compact else "Этап %s" % lbl)
+	if is_instance_valid(a.turn_indicator):
+		a.turn_indicator.offset_top = (44.0 if a._compact else 48.0) if show_stage else 8.0
+	var strip: BattleTeamStrip = a.stage.get_node_or_null(TEAM_STRIP_NAME) as BattleTeamStrip
+	if strip != null:
+		var show_strip: bool = (
+			not a.over and not a.pl_team.is_empty()
+			and (not is_instance_valid(a.pl_plate) or a.pl_plate.visible)
+		)
+		strip.visible = show_strip
+		if show_strip:
+			strip.update_team(a.pl_team, a.pi, a._shown_hp("pl"), a._shown_energy("pl"))
+
+
 static func _plate_size(plate: HpPlate) -> Vector2:
 	plate.reset_size()
 	return plate.get_combined_minimum_size()
 
 
 static func _turn_indicator_rect(a: BattleArena, st_sz: Vector2) -> Rect2:
-	if not is_instance_valid(a.turn_indicator):
-		return Rect2()
-	var sz: Vector2 = a.turn_indicator.get_combined_minimum_size().max(a.turn_indicator.size)
-	return Rect2(Vector2((st_sz.x - sz.x) * 0.5, a.turn_indicator.offset_top), sz)
+	var out := Rect2()
+	if is_instance_valid(a.turn_indicator):
+		var sz: Vector2 = a.turn_indicator.get_combined_minimum_size().max(a.turn_indicator.size)
+		out = Rect2(Vector2((st_sz.x - sz.x) * 0.5, a.turn_indicator.offset_top), sz)
+	var badge: Control = (
+		a.stage.get_node_or_null(STAGE_BADGE_NAME) as Control if is_instance_valid(a.stage) else null
+	)
+	if badge != null and badge.visible:
+		var bsz: Vector2 = badge.get_combined_minimum_size().max(badge.size)
+		var br := Rect2(Vector2((st_sz.x - bsz.x) * 0.5, badge.offset_top), bsz)
+		out = br if out.size.x <= 0.0 else out.merge(br)
+	return out

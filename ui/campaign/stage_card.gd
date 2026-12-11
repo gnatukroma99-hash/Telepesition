@@ -176,9 +176,21 @@ func _bind_enemies(enemies: Array) -> void:
 		var en: Dictionary = enemies[i]
 		var rar: int = AfkRules.rarity_of(en)
 		var is_boss: bool = bool(en.get("boss", false))
-		card.theme_type_variation = StringName("CardPanelR%d" % (5 if is_boss else rar))
+		card.theme_type_variation = &"InnerPanel"
 		var port: TextureRect = slot["portrait"]
 		Portraits.bind_portrait(port, en, 128)
+		var frame_n: NinePatchRect = slot["kit_frame"]
+		var piece: String = (
+			"frame_supreme" if is_boss
+			else UiKit.RARITY_FRAMES[clampi(rar, 1, 5) - 1]
+		)
+		var fresh: NinePatchRect = UiKit.nine(piece, 0.14)
+		frame_n.texture = fresh.texture
+		frame_n.patch_margin_left = fresh.patch_margin_left
+		frame_n.patch_margin_top = fresh.patch_margin_top
+		frame_n.patch_margin_right = fresh.patch_margin_right
+		frame_n.patch_margin_bottom = fresh.patch_margin_bottom
+		fresh.free()
 		var crown: TextureRect = slot["crown"]
 		crown.visible = is_boss
 		var lvl_lbl: Label = slot["lvl_lbl"]
@@ -342,10 +354,18 @@ func _make_enemy_slot() -> Dictionary:
 
 	var port := TextureRect.new()
 	port.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	port.offset_left = 3.0
+	port.offset_top = 3.0
+	port.offset_right = -3.0
+	port.offset_bottom = -3.0
 	port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	port.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(port)
+
+	var kit_frame: NinePatchRect = UiKit.nine("frame_common", 0.14)
+	kit_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stack.add_child(kit_frame)
 
 	var crown := TextureRect.new()
 	crown.texture = UiIcons.get_icon("crown")
@@ -387,7 +407,7 @@ func _make_enemy_slot() -> Dictionary:
 	meta.add_child(lvl_lbl)
 
 	return {
-		"card": card, "stack": stack, "portrait": port, "crown": crown,
+		"card": card, "stack": stack, "portrait": port, "kit_frame": kit_frame, "crown": crown,
 		"el1": el1, "el2": el2, "lvl_lbl": lvl_lbl,
 	}
 

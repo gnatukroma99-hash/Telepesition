@@ -11,14 +11,101 @@ layout_mode = 2
 theme_override_constants/separation = 10
 alignment = 1
 
-[node name="TitleLabel" type="Label" parent="Row"]
+[node name="LeaderButton" type="Button" parent="Row"]
+custom_minimum_size = Vector2(218, 56)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Лидер команды — открыть «Питомцы»"
+theme_type_variation = &"ClearHitButton"
+
+[node name="LeaderRow" type="HBoxContainer" parent="Row/LeaderButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 1
+grow_vertical = 1
+mouse_filter = 2
+theme_override_constants/separation = -10
+alignment = 0
+
+[node name="LeaderMedal" type="Control" parent="Row/LeaderButton/LeaderRow"]
+z_index = 1
+custom_minimum_size = Vector2(54, 54)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Frame" type="TextureRect" parent="Row/LeaderButton/LeaderRow/LeaderMedal"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PortraitClip" type="Panel" parent="Row/LeaderButton/LeaderRow/LeaderMedal"]
+visible = false
+clip_children = 1
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.16
+anchor_top = 0.16
+anchor_right = 0.84
+anchor_bottom = 0.84
+mouse_filter = 2
+theme_type_variation = &"CircleMaskPanel"
+
+[node name="Portrait" type="TextureRect" parent="Row/LeaderButton/LeaderRow/LeaderMedal/PortraitClip"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PowerPlate" type="PanelContainer" parent="Row/LeaderButton/LeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"TitleLabel"
-text = "Телепузтопия AFK"
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"DarkPlatePanel"
+
+[node name="Pad" type="MarginContainer" parent="Row/LeaderButton/LeaderRow/PowerPlate"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_right = 4
+
+[node name="PowerCol" type="VBoxContainer" parent="Row/LeaderButton/LeaderRow/PowerPlate/Pad"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = -2
+
+[node name="TitleLabel" type="Label" parent="Row/LeaderButton/LeaderRow/PowerPlate/Pad/PowerCol"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"DarkPlateLabel"
+text = "Сила команды"
 vertical_alignment = 1
-clip_text = true
-text_overrun_behavior = 3
+
+[node name="PowerValue" type="Label" parent="Row/LeaderButton/LeaderRow/PowerPlate/Pad/PowerCol"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"DarkPlateGoldLabel"
+text = "0"
+vertical_alignment = 1
+
+[node name="Spacer" type="Control" parent="Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
 
 [node name="CurrenciesRow" type="HBoxContainer" parent="Row"]
 layout_mode = 2
@@ -29,8 +116,8 @@ alignment = 2
 [node name="CustardChip" type="PanelContainer" parent="Row/CurrenciesRow"]
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Пузи-крем"
-theme_type_variation = &"ChipPanel"
+tooltip_text = "Пузи-крем — нужен для повышения уровня питомцев"
+theme_type_variation = &"DarkPlatePanel"
 
 [node name="ChipRow" type="HBoxContainer" parent="Row/CurrenciesRow/CustardChip"]
 layout_mode = 2
@@ -39,7 +126,7 @@ theme_override_constants/separation = 6
 alignment = 1
 
 [node name="CustardIcon" type="TextureRect" parent="Row/CurrenciesRow/CustardChip/ChipRow"]
-custom_minimum_size = Vector2(22, 22)
+custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -49,7 +136,7 @@ stretch_mode = 5
 [node name="CustardValue" type="Label" parent="Row/CurrenciesRow/CustardChip/ChipRow"]
 layout_mode = 2
 mouse_filter = 2
-theme_type_variation = &"GoldLabel"
+theme_type_variation = &"DarkPlateGoldLabel"
 text = "0"
 vertical_alignment = 1
 
@@ -57,8 +144,8 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Ночь"
-theme_type_variation = &"IconButton"
+tooltip_text = "Время суток"
+theme_type_variation = &"MedallionButton"
 icon_alignment = 1
 expand_icon = true
 
@@ -67,6 +154,6 @@ custom_minimum_size = Vector2(48, 48)
 layout_mode = 2
 size_flags_vertical = 4
 tooltip_text = "Настройки"
-theme_type_variation = &"IconButton"
+theme_type_variation = &"MedallionButton"
 icon_alignment = 1
 expand_icon = true

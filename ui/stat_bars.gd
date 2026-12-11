@@ -55,8 +55,8 @@ func bind(stats: Array, animate: bool = false) -> void:
 			_tween.tween_property(_bars[i], "value", target_v, 0.18)
 		else:
 			_bars[i].value = target_v
-		_val_lbls[i].text = str(val)
-		_rows[i].tooltip_text = "%s: %d" % [STAT_FULL[i], val]
+		_val_lbls[i].text = CurrencyRow.format_amount(val)
+		_rows[i].tooltip_text = "%s: %s" % [STAT_FULL[i], CurrencyRow.format_amount(val)]
 
 
 func set_compact(on: bool) -> void:

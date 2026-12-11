@@ -48,6 +48,10 @@ func _ready() -> void:
 	_rng.randomize()
 	_roster_salt = _rng.randi()
 	$Column/Header/Icon.texture = UiIcons.get_icon("el_leaf")
+	var frame: NinePatchRect = UiKit.nine("frame_common", 0.30)
+	frame.name = "KitFrame"
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_meadow.add_child(frame)
 	_is_3d = Settings.graphics_3d
 	_connect_meadow()
 	GameData.roster_changed.connect(_mark_roster_dirty)

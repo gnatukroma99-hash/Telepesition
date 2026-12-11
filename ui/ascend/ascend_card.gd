@@ -18,6 +18,7 @@ var _glow_bg: _GlowBackdrop
 var _vbox: VBoxContainer
 var _stage: Control
 var _portrait_frame: PanelContainer
+var _kit_frame: NinePatchRect
 var _portrait: TextureRect
 var _flash_rect: ColorRect
 var _pop_box: HBoxContainer
@@ -63,6 +64,11 @@ func _ready() -> void:
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait_frame.add_child(_portrait)
 
+	_kit_frame = UiKit.nine("frame_common", 0.30)
+	_kit_frame.name = "KitRarityFrame"
+	_kit_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stage.add_child(_kit_frame)
+
 	_flash_rect = ColorRect.new()
 	_flash_rect.name = "FlashRect"
 	_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -85,7 +91,8 @@ func _ready() -> void:
 	pop_star.custom_minimum_size = Vector2(24.0, 24.0)
 	pop_star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pop_star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pop_star.texture = UiIcons.get_icon("star")
+	var st_tex: Texture2D = UiKit.tex("star_full")
+	pop_star.texture = st_tex if st_tex != null else UiIcons.get_icon("star")
 	pop_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pop_box.add_child(pop_star)
 	_stage.add_child(_pop_box)
@@ -138,6 +145,7 @@ func bind_current(p: Dictionary) -> void:
 	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % rar)
 	_name_lbl.text = GameData.display_name(p)
 	Portraits.bind_portrait(_portrait, p, PORTRAIT_PX)
+	_apply_kit_frame(4 if is_top else rar)
 	_stars.set_stars(stars, max_s, -1)
 	_glow_bg.set_glow(is_top, Color("#ffd66b"))
 	if is_top:
@@ -170,6 +178,7 @@ func bind_preview(p: Dictionary) -> void:
 	_name_lbl.theme_type_variation = &"GoldLabel"
 	_name_lbl.text = GameData.display_name(p)
 	Portraits.bind_portrait(_portrait, p, PORTRAIT_PX)
+	_apply_kit_frame(5 if rar == 5 else 4)
 	_stars.set_stars(next_stars, max_s, next_stars - 1)
 	_glow_bg.set_glow(true, Color("#ffe07a"))
 	_line1.theme_type_variation = &"GoldLabel"
@@ -219,6 +228,19 @@ func set_compact(on: bool) -> void:
 	_compact = on
 	if is_node_ready():
 		_apply_size()
+
+
+func _apply_kit_frame(rar: int) -> void:
+	if not is_instance_valid(_kit_frame):
+		return
+	var piece: String = UiKit.RARITY_FRAMES[clampi(rar, 1, UiKit.RARITY_FRAMES.size()) - 1]
+	var sample: NinePatchRect = UiKit.nine(piece, 0.30)
+	_kit_frame.texture = sample.texture
+	_kit_frame.patch_margin_left = sample.patch_margin_left
+	_kit_frame.patch_margin_top = sample.patch_margin_top
+	_kit_frame.patch_margin_right = sample.patch_margin_right
+	_kit_frame.patch_margin_bottom = sample.patch_margin_bottom
+	sample.free()
 
 
 func _set_cap_text(cap_val: int) -> void:

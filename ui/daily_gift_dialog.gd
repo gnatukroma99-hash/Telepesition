@@ -16,10 +16,14 @@ var _compact: bool = false
 @onready var _strip: StreakStrip = %StreakStrip
 @onready var _reward: CurrencyRow = %RewardLine
 @onready var _cup: TextureRect = %GiftIcon
+@onready var _medal: Control = %GiftMedal
+@onready var _medal_frame: TextureRect = %MedalFrame
 
 
 func _ready() -> void:
+	_medal_frame.texture = UiKit.tex("medal_empty")
 	_cup.texture = UiIcons.get_icon("chest")
+	_reward.alignment = BoxContainer.ALIGNMENT_BEGIN
 	claim_button.pressed.connect(_claim)
 	resized.connect(_fit_card)
 	set_safe_margins(UiWindow.safe_margins)
@@ -63,13 +67,16 @@ func set_safe_margins(margins: Vector4i) -> void:
 
 func set_compact(on: bool) -> void:
 	_compact = on
-	claim_button.custom_minimum_size.y = UiTokens.TOUCH_MIN_COMPACT if on else UiTokens.TOUCH_MIN
+	claim_button.custom_minimum_size = Vector2(220.0 if on else 250.0, 56.0)
 	_strip.set_compact(on)
 	_reward.set_icon_px(22.0 if on else 26.0)
 	_reward.set_short(on or Platform.is_phone())
-	_cup.custom_minimum_size = Vector2(44, 44) if on else Vector2(64, 64)
-	%Body.add_theme_constant_override("separation", 8 if on else 14)
-	%TitleLabel.theme_type_variation = &"SubtitleLabel" if on else &"TitleLabel"
+	_medal.custom_minimum_size = Vector2(58.0, 58.0) if on else Vector2(76.0, 76.0)
+	_cup.custom_minimum_size = Vector2(36.0, 36.0) if on else Vector2(46.0, 46.0)
+	%Body.add_theme_constant_override("separation", 8 if on else 12)
+	%TitleLabel.theme_type_variation = (
+		&"BannerTitleCompactLabel" if on else &"BannerTitleLabel"
+	)
 
 
 func _icon_for_reward(reward: Dictionary) -> Texture2D:

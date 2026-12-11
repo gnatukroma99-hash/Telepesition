@@ -147,44 +147,55 @@ text = "Получено!"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="ActionsRow" type="HBoxContainer" parent="SafePad/Center/ChestCard/Body"]
+[node name="ActionsPad" type="MarginContainer" parent="SafePad/Center/ChestCard/Body"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 4
+
+[node name="ActionsRow" type="HBoxContainer" parent="SafePad/Center/ChestCard/Body/ActionsPad"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="FastCol" type="VBoxContainer" parent="SafePad/Center/ChestCard/Body/ActionsRow"]
+[node name="FastCol" type="VBoxContainer" parent="SafePad/Center/ChestCard/Body/ActionsPad/ActionsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="FastButton" type="Button" parent="SafePad/Center/ChestCard/Body/ActionsRow/FastCol"]
+[node name="FastButton" type="Button" parent="SafePad/Center/ChestCard/Body/ActionsPad/ActionsRow/FastCol"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-text = "Быстрый поход · Бесплатно"
+theme_type_variation = &"GhostButton"
+text = "Быстрый поход 1/1 · Бесплатно"
 
-[node name="FastSubLabel" type="Label" parent="SafePad/Center/ChestCard/Body/ActionsRow/FastCol"]
+[node name="FastSubLabel" type="Label" parent="SafePad/Center/ChestCard/Body/ActionsPad/ActionsRow/FastCol"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"DimLabel"
 text = "2 ч добычи · осталось 3 из 3 сегодня"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="ClaimCol" type="VBoxContainer" parent="SafePad/Center/ChestCard/Body/ActionsRow"]
+[node name="ClaimCol" type="VBoxContainer" parent="SafePad/Center/ChestCard/Body/ActionsPad/ActionsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="ClaimButton" type="Button" parent="SafePad/Center/ChestCard/Body/ActionsRow/ClaimCol"]
+[node name="ClaimButton" type="Button" parent="SafePad/Center/ChestCard/Body/ActionsPad/ActionsRow/ClaimCol"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 theme_type_variation = &"PrimaryButton"
 text = "Забрать"
 
-[node name="ClaimSubLabel" type="Label" parent="SafePad/Center/ChestCard/Body/ActionsRow/ClaimCol"]
+[node name="ClaimSubLabel" type="Label" parent="SafePad/Center/ChestCard/Body/ActionsPad/ActionsRow/ClaimCol"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"DimLabel"
 text = "Копится до 12 ч"
 horizontal_alignment = 1

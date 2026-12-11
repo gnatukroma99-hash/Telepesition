@@ -164,35 +164,26 @@ class _SlotRing extends Control:
 		var r: float = minf(size.x, size.y) * 0.46
 		if r <= 4.0:
 			return
-		var bg := Color("#23153b") if GameData.night_mode else Color("#3c2661")
-		var gold := Color("#f4c96b")
-		var gold_dark := Color("#8a571c")
-		draw_circle(c, r + 3.0, Color(_accent.r, _accent.g, _accent.b, 0.28 if _filled else 0.16))
-		draw_circle(c, r, bg)
-		draw_arc(c, r, 0.0, TAU, 48, gold_dark, 5.5, true)
-		draw_arc(c, r - 1.5, 0.0, TAU, 48, gold, 3.0, true)
-		var inner_col: Color = _accent if _filled else Color("#9376cc", 0.55)
-		draw_arc(c, r - 5.5, 0.0, TAU, 40, inner_col, 1.8, true)
-		var gem_col: Color = Color("#c780ff") if _is_material else Color("#5ce1ff")
-		for ang: float in [0.0, PI * 0.5, PI, PI * 1.5]:
-			var gp: Vector2 = c + Vector2(cos(ang), sin(ang)) * (r - 1.0)
-			var pts := PackedVector2Array([
-				gp + Vector2(0, -4.5), gp + Vector2(4.0, 0),
-				gp + Vector2(0, 4.5), gp + Vector2(-4.0, 0),
-			])
-			draw_colored_polygon(pts, gem_col)
+		var medal_tex: Texture2D = UiKit.tex("medal_empty")
+		if medal_tex != null:
+			draw_circle(c, r + 2.0, Color(_accent.r, _accent.g, _accent.b, 0.28 if _filled else 0.16))
+			draw_texture_rect(medal_tex, Rect2(Vector2.ZERO, size), false)
+		else:
+			var bg := Color("#23153b") if GameData.night_mode else Color("#3c2661")
+			draw_circle(c, r, bg)
+			draw_arc(c, r, 0.0, TAU, 48, Color("#f4c96b"), 3.5, true)
 		if not _filled:
-			var sil := Color(0.65, 0.72, 1.0, 0.24)
-			var head_r: float = r * 0.28
-			var head_c: Vector2 = c + Vector2(0.0, -r * 0.14)
+			var sil := Color(0.75, 0.80, 1.0, 0.28)
+			var head_r: float = r * 0.26
+			var head_c: Vector2 = c + Vector2(0.0, -r * 0.12)
 			draw_circle(head_c, head_r, sil)
 			draw_circle(head_c + Vector2(-head_r * 0.95, 0.0), head_r * 0.34, sil)
 			draw_circle(head_c + Vector2(head_r * 0.95, 0.0), head_r * 0.34, sil)
-			draw_circle(c + Vector2(0.0, r * 0.28), r * 0.32, sil)
+			draw_circle(c + Vector2(0.0, r * 0.26), r * 0.30, sil)
 			draw_line(
-				head_c + Vector2(0, -head_r), head_c + Vector2(0, -head_r * 1.65), sil, 2.5, true
+				head_c + Vector2(0, -head_r), head_c + Vector2(0, -head_r * 1.6), sil, 2.4, true
 			)
-			var plus_r: float = r * 0.26
+			var plus_r: float = r * 0.24
 			draw_line(
 				c + Vector2(-plus_r, 0), c + Vector2(plus_r, 0), Color("#ffe79e"), 4.0, true
 			)

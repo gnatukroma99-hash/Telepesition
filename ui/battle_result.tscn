@@ -1,8 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/battle_result.gd" id="1_res"]
 [ext_resource type="Script" path="res://ui/campaign/campaign_ribbon.gd" id="2_rib"]
-[ext_resource type="Script" path="res://ui/currency_row.gd" id="3_cur"]
 
 [node name="BattleResult" type="PanelContainer"]
 custom_minimum_size = Vector2(820, 0)
@@ -13,7 +12,7 @@ script = ExtResource("1_res")
 
 [node name="VBox" type="VBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="TeamRow" type="HBoxContainer" parent="VBox"]
 unique_name_in_owner = true
@@ -67,7 +66,7 @@ autowrap_mode = 3
 [node name="RewardBox" type="VBoxContainer" parent="VBox/DetailsPanel/DetailsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
 [node name="RewardTitle" type="Label" parent="VBox/DetailsPanel/DetailsVBox/RewardBox"]
 unique_name_in_owner = true
@@ -76,11 +75,11 @@ theme_type_variation = &"DimLabel"
 text = "Награда за победу"
 horizontal_alignment = 1
 
-[node name="RewardRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox/RewardBox"]
+[node name="RewardSlotsRow" type="HBoxContainer" parent="VBox/DetailsPanel/DetailsVBox/RewardBox"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 10
 alignment = 1
-script = ExtResource("3_cur")
 
 [node name="ChapterBanner" type="PanelContainer" parent="VBox/DetailsPanel/DetailsVBox"]
 unique_name_in_owner = true
@@ -145,4 +144,5 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 size_flags_horizontal = 3
+theme_type_variation = &"GhostButton"
 text = "На карту"

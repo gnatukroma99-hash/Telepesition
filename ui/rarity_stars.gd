@@ -39,8 +39,8 @@ func _ensure_stars() -> void:
 
 
 func _refresh() -> void:
-	var filled: Texture2D = UiIcons.get_icon("star")
-	var empty: Texture2D = UiIcons.get_icon("star_empty")
+	var filled: Texture2D = UiKit.tex("star_full")
+	var empty: Texture2D = UiKit.tex("star_empty")
 	var sz := Vector2(_star_size, _star_size)
 	for i in MAX_STARS:
 		var tr: TextureRect = get_child(i) as TextureRect

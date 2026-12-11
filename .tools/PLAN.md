@@ -159,6 +159,17 @@
   picks them up). Told E: smoke_14_yard + smoke_17 «right bumper» are theirs. N's theme no longer loops pixels.
   My smokes 1/2/3/8/10/16/19/21 green after the fixes except smoke_8 UI scan: N's top bar LeaderRow sits at
   Y -17..85 (17 px above the window) on every screen -> TELL N on resume (keep the top bar inside the safe area).
+  12-10 19:28 resumed all four (quota back). E and P reported DONE (349 tests); S finished (valley 10 walkers 3.05 ms
+  phone-like, smoke_26 + shots green) but never reported; N fixed LeaderRow (smoke_8/10/17 green) and polished.
+  12-11 ~08:20 S/P/N died on «Model unavailable: google/antigravity-gemini-4-neon-xhigh»: Neon is GONE from the
+  model list (google provider now: gemini-3-flash, gemini-3.8-flash low/medium/high, claude-sonnet-4-6,
+  claude-opus-4-6-thinking via Antigravity). ASK the user which model the agents use from AFK-4 on.
+  Integration (orchestrator, took over N/P/E files): theme OnPlateLabel/OnPlateDimLabel (text inside painted
+  plates: day dark + light outline, night cream + dark outline) used by SkillButton name/meta; SkillButton dims
+  the whole button (modulate RGB) instead of fading only its text; StreakStrip splits 3-reward days in 2 rows in
+  every mode (the gift dialog's week was wider than the card at 1280); probes deleted; version 0.3 code 3.
+  Audit 12-11: AUDIT OK (4 sessions, 726 calls), only finding = my .tools/afk3_assets.py. check.ps1 -ShotFilter is a
+  [string] comma list (an array is space-joined and matches nothing); -Scenes takes an array.
 
 Orchestrator = Claude Opus (plans, writes contracts + tests, reviews, commits). Implementers = sub-agents.
 User talks Russian; reply in Russian, concise. User's spec (stages 0-7): `.tools/spec_ru.txt`.

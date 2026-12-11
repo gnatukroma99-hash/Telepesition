@@ -7,16 +7,12 @@ extends "res://__smoke/smoke_base.gd"
 
 var _out_dir: String = ""
 var _main
-var _theme_night: Theme
-var _theme_day: Theme
 
 
 func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			_out_dir = a.substr(8)
-	_theme_night = load("res://ui/theme.tres") as Theme
-	_theme_day = load("res://ui/theme_light.tres") as Theme
 	GameData.new_game()
 	for a: Dictionary in Achievements.LIST:
 		var aid: String = str(a["id"])
@@ -150,7 +146,9 @@ func _set_view(
 	Settings.set_value("time_mode", "night" if is_night else "day")
 	GameData.day_phase = "night" if is_night else "day"
 	GameData.night_mode = is_night
-	get_tree().root.theme = _theme_night if is_night else _theme_day
+	var th: Theme = UiWindow.get_theme_for_mode(is_night)
+	if th != null:
+		get_tree().root.theme = th
 	if is_instance_valid(_main) and _main.has_method("_apply_sky"):
 		_main._apply_sky()
 	for n in find_all(_main, "Control"):

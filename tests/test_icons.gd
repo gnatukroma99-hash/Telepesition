@@ -53,8 +53,14 @@ func test_all_svgs_exist_load_and_match_style() -> void:
 		var tex: Texture2D = UiIcons.get_icon(id)
 		ok(tex != null, "UiIcons.get_icon(%s) returned null" % id)
 		if tex != null:
-			eq(tex.get_width(), 64, "SVG %s width" % id)
-			eq(tex.get_height(), 64, "SVG %s height" % id)
+			if UiIcons.KIT_ICONS.has(id):
+				eq(
+					tex, UiKit.tex(str(UiIcons.KIT_ICONS[id])),
+					"kit icon %s maps to UiKit" % id,
+				)
+			else:
+				eq(tex.get_width(), 64, "SVG %s width" % id)
+				eq(tex.get_height(), 64, "SVG %s height" % id)
 			ok(UiIcons.get_icon(id) == tex, "UiIcons.get_icon(%s) is cached" % id)
 
 

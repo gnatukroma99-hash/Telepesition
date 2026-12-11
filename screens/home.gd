@@ -552,6 +552,7 @@ func _apply_compact_state() -> void:
 func _update_grid_columns() -> void:
 	var vp_w: float = get_viewport_rect().size.x
 	var avail_w: float = vp_w if vp_w > 0.0 else size.x
+	var safe_w: float = avail_w - float(UiWindow.safe_margins.x + UiWindow.safe_margins.z) - 48.0
 	if is_instance_valid(_team_slots_row):
 		var team_cols: int = 3
 		if avail_w < TEAM_TWO_COL_MIN_WIDTH:
@@ -562,9 +563,10 @@ func _update_grid_columns() -> void:
 			_team_slots_row.columns = team_cols
 	if not is_instance_valid(_roster_grid):
 		return
-	var cols: int = 2
-	if not _compact:
-		cols = 4 if avail_w >= FOUR_COL_MIN_WIDTH else 3
+	var tile_w: float = (
+		CreatureCard.MIN_SIZE_COMPACT.x if _compact else CreatureCard.MIN_SIZE_NORMAL.x
+	) + 12.0
+	var cols: int = clampi(floori(maxf(safe_w, tile_w * 2.0) / tile_w), 2, 8)
 	if _roster_grid.columns != cols:
 		_roster_grid.columns = cols
 

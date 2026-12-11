@@ -15,6 +15,8 @@ var _safe_pad: MarginContainer
 var _card: PanelContainer
 var _scroll: ScrollContainer
 var _rows_box: VBoxContainer
+var _title_banner: PanelContainer
+var _title_lbl: Label
 var _close_btn: Button
 var _speed_1_btn: Button
 var _speed_2_btn: Button
@@ -196,29 +198,35 @@ func _build_ui() -> void:
 	vb.add_theme_constant_override("separation", UiTokens.SP_2)
 	_card.add_child(vb)
 
-	# Header
+	# Header: kit plate_winged title banner + round gold close medallion
 	var hdr := HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", UiTokens.SP_1)
+	hdr.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(hdr)
 
-	hdr.add_child(_make_icon_rect("settings", 26.0))
+	var left_pad := Control.new()
+	left_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr.add_child(left_pad)
 
-	var title := Label.new()
-	title.text = "Настройки"
-	title.theme_type_variation = &"TitleLabel"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hdr.add_child(title)
+	_title_banner = ThemeKit.make_title_banner("Настройки", "plate_winged", _compact)
+	_title_lbl = _title_banner.get_node("BannerLabel") as Label
+	hdr.add_child(_title_banner)
+
+	var right_box := HBoxContainer.new()
+	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_box.alignment = BoxContainer.ALIGNMENT_END
+	hdr.add_child(right_box)
 
 	_close_btn = Button.new()
 	_close_btn.name = "CloseButton"
-	_close_btn.theme_type_variation = &"IconButton"
+	_close_btn.theme_type_variation = &"MedallionButton"
 	_close_btn.icon = UiIcons.get_icon("close")
 	_close_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_close_btn.expand_icon = true
 	_close_btn.tooltip_text = "Закрыть"
 	_close_btn.pressed.connect(close_panel)
-	hdr.add_child(_close_btn)
+	right_box.add_child(_close_btn)
 
 	vb.add_child(HSeparator.new())
 
@@ -380,18 +388,15 @@ func _build_confirm_overlay(parent_stack: Control) -> void:
 	vb.add_theme_constant_override("separation", UiTokens.SP_2)
 	_confirm_card.add_child(vb)
 
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", UiTokens.SP_1)
-	vb.add_child(hdr)
-	hdr.add_child(_make_icon_rect("warning", 28.0))
-
-	_confirm_title = Label.new()
-	_confirm_title.theme_type_variation = &"TitleLabel"
-	_confirm_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.add_child(_confirm_title)
+	var confirm_banner: PanelContainer = ThemeKit.make_title_banner(
+		"Сбросить прогресс?", "ribbon", _compact
+	)
+	vb.add_child(confirm_banner)
+	_confirm_title = confirm_banner.get_node("BannerLabel") as Label
 
 	_confirm_body = Label.new()
 	_confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_confirm_body)
 
 	var btns := HBoxContainer.new()
@@ -544,13 +549,21 @@ func _apply_compact() -> void:
 	if not is_instance_valid(_close_btn):
 		return
 	var h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN)
+	if is_instance_valid(_title_lbl):
+		_title_lbl.theme_type_variation = (
+			&"BannerTitleCompactLabel" if _compact else &"BannerTitleLabel"
+		)
+	if is_instance_valid(_confirm_title):
+		_confirm_title.theme_type_variation = (
+			&"BannerTitleCompactLabel" if _compact else &"BannerTitleLabel"
+		)
 	_close_btn.custom_minimum_size = Vector2(h, h)
-	_speed_1_btn.custom_minimum_size = Vector2(64.0, h)
-	_speed_2_btn.custom_minimum_size = Vector2(64.0, h)
+	_speed_1_btn.custom_minimum_size = Vector2(68.0, h)
+	_speed_2_btn.custom_minimum_size = Vector2(68.0, h)
 	if is_instance_valid(_speed_3_btn):
-		_speed_3_btn.custom_minimum_size = Vector2(64.0, h)
+		_speed_3_btn.custom_minimum_size = Vector2(68.0, h)
 	for button: Button in _time_buttons.values():
-		button.custom_minimum_size = Vector2(56.0, h)
+		button.custom_minimum_size = Vector2(74.0, h)
 	_models_3d_btn.custom_minimum_size = Vector2(116.0, h)
 	_models_2d_btn.custom_minimum_size = Vector2(116.0, h)
 	var chks: Array[CheckButton] = [

@@ -26,6 +26,11 @@ var _column: VBoxContainer
 func _ready() -> void:
 	theme_type_variation = &"CardPanel"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pins := _NotePins.new()
+	pins.name = "NotePins"
+	pins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pins)
 	_column = GoalsUi.column(self, 6)
 	var heading: HBoxContainer = GoalsUi.row(_column)
 	_icon = GoalsUi.icon(heading, null, 28)
@@ -110,3 +115,12 @@ func _claim() -> void:
 		return
 	claim_button.disabled = true
 	claim_requested.emit(quest_index, reward_line.get_global_rect().get_center())
+
+
+class _NotePins extends Control:
+	func _draw() -> void:
+		if size.x < 40.0:
+			return
+		for px: float in [10.0, size.x - 10.0]:
+			draw_circle(Vector2(px, 10.0), 4.0, Color("#3a2010", 0.7))
+			draw_circle(Vector2(px, 9.5), 2.8, Color("#f4c96b"))

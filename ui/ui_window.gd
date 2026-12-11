@@ -25,6 +25,7 @@ var _override_safe_area: Vector4i = Vector4i(-1, -1, -1, -1)
 var _safe_poll_accum: float = 0.0
 var _night_theme: Theme
 var _day_theme: Theme
+var _kit_applied_compact: int = -1
 
 
 func _ready() -> void:
@@ -40,9 +41,10 @@ func _ready() -> void:
 	var root: Window = get_tree().root
 	if root != null and not root.size_changed.is_connected(_on_viewport_resized):
 		root.size_changed.connect(_on_viewport_resized)
-	apply_theme(GameData.night_mode)
 	_apply_fullscreen(Settings.fullscreen)
 	recompute()
+	_sync_kit_themes()
+	apply_theme(GameData.night_mode)
 
 
 func _process(delta: float) -> void:
@@ -70,13 +72,24 @@ func _exit_tree() -> void:
 
 
 func get_theme_for_mode(is_night: bool) -> Theme:
-	if is_night:
-		if _night_theme == null and ResourceLoader.exists(NIGHT_THEME_PATH):
-			_night_theme = load(NIGHT_THEME_PATH) as Theme
-		return _night_theme
+	_sync_kit_themes()
+	return _night_theme if is_night else _day_theme
+
+
+func _sync_kit_themes() -> void:
+	var want_compact: int = 1 if (compact or Platform.is_phone()) else 0
+	if _night_theme == null and ResourceLoader.exists(NIGHT_THEME_PATH):
+		_night_theme = load(NIGHT_THEME_PATH) as Theme
 	if _day_theme == null and ResourceLoader.exists(DAY_THEME_PATH):
 		_day_theme = load(DAY_THEME_PATH) as Theme
-	return _day_theme
+	if _kit_applied_compact == want_compact:
+		return
+	_kit_applied_compact = want_compact
+	var use_compact: bool = want_compact == 1
+	if _night_theme != null:
+		ThemeKit.apply(_night_theme, true, use_compact)
+	if _day_theme != null:
+		ThemeKit.apply(_day_theme, false, use_compact)
 
 
 func apply_theme(is_night: bool) -> void:
@@ -151,7 +164,11 @@ func recompute() -> void:
 
 	if new_compact != compact:
 		compact = new_compact
+		_sync_kit_themes()
+		apply_theme(GameData.night_mode)
 		compact_changed.emit(compact)
+	else:
+		_sync_kit_themes()
 
 	_update_safe_margins()
 

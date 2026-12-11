@@ -1,13 +1,13 @@
 class_name ChestDialog
 extends PanelContainer
-## Idle chest modal («Добыча похода», R12): large glowing chest art, fill bar, pending loot via
-## CurrencyRow, hourly rates, «Забрать» and «Быстрый поход» (free once/day, then crystals).
-## Self-contained OverlayPanel usable from both ArenaScreen and main.gd (ShellModals).
+## Idle chest modal («Добыча похода», R12): big painted cupcake chest (assets/afk/valley/chest.png),
+## UiKit gold fill bar «Копится 7 ч 42 мин из 12 ч», pending loot via CurrencyRow, hourly rates
+## with UiKit icons, «Забрать» (big gold) and «Быстрый поход 1/1». Used from both Поход & Valley.
 
 signal claimed(reward: Dictionary, origin: Vector2)
 signal closed
 
-const FONT_BOLD: Font = preload("res://assets/fonts/Nunito-ExtraBold.ttf")
+const CHEST_ART: Texture2D = preload("res://assets/afk/valley/chest.png")
 
 var _safe: Vector4i = Vector4i.ZERO
 var _compact: bool = false
@@ -15,6 +15,9 @@ var _pop_tween: Tween = null
 var _rate_labels: Dictionary = {}
 var _fill_ratio: float = 0.0
 var _fill_full: bool = false
+var _bar_empty: NinePatchRect
+var _bar_clip: Control
+var _bar_fill: NinePatchRect
 
 @onready var _safe_pad: MarginContainer = $SafePad
 @onready var _card: PanelContainer = %ChestCard
@@ -36,16 +39,17 @@ var _fill_full: bool = false
 
 
 func _ready() -> void:
+	_ribbon.set_piece("plate_winged")
 	_ribbon.set_text("Добыча похода")
 	_ribbon.set_tone("gold")
 	_close_btn.icon = UltButton.sized_icon(UiIcons.get_icon("close"), 22)
 	_close_btn.pressed.connect(_close)
-	_chest_icon.texture = UiIcons.get_icon("chest")
+	_chest_icon.texture = CHEST_ART
 	_fast_btn.icon = UltButton.sized_icon(UiIcons.get_icon("hourglass"), 22)
 	_fast_btn.pressed.connect(_on_fast_pressed)
 	_claim_btn.pressed.connect(_on_claim_pressed)
 	_art_canvas.draw.connect(_draw_chest_glow)
-	_fill_bar.draw.connect(_draw_fill_bar)
+	_build_kit_bar()
 	_build_rates_row()
 	_pop_lbl.visible = false
 	resized.connect(_fit_card)
@@ -96,6 +100,7 @@ func open_dialog() -> void:
 	refresh()
 	show()
 	_fit_card()
+	_update_kit_bar.call_deferred()
 	if not _claim_btn.disabled:
 		_claim_btn.grab_focus()
 	elif not _fast_btn.disabled:
@@ -116,12 +121,12 @@ func refresh() -> void:
 		_fill_lbl.text = "Сундук полон! 12 ч из 12 ч"
 		_fill_lbl.theme_type_variation = &"GoldLabel"
 	else:
-		_fill_lbl.text = "Добыча за %s из 12 ч" % dur_txt
+		_fill_lbl.text = "Копится %s из 12 ч" % dur_txt
 		_fill_lbl.theme_type_variation = &"SubtitleLabel"
-	_fill_bar.queue_redraw()
+	_update_kit_bar()
 	_art_canvas.queue_redraw()
 
-	_loot_row.set_icon_px(22.0 if _compact else 26.0)
+	_loot_row.set_icon_px(24.0 if _compact else 28.0)
 	_loot_row.set_short(_compact)
 	_loot_row.set_reward(pending)
 	var has_loot: bool = not _loot_row.is_empty()
@@ -153,11 +158,11 @@ func set_compact(on: bool) -> void:
 	_claim_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_fast_btn.custom_minimum_size = Vector2(0.0, btn_h)
 	_top_flow.vertical = not on
-	var art_sz: float = 82.0 if on else 104.0
-	var ic_sz: float = 60.0 if on else 82.0
+	var art_sz: float = 104.0 if on else 140.0
+	var ic_sz: float = 88.0 if on else 124.0
 	_art_canvas.custom_minimum_size = Vector2(art_sz, art_sz)
 	_chest_icon.custom_minimum_size = Vector2(ic_sz, ic_sz)
-	_fill_bar.custom_minimum_size = Vector2(0.0, 18.0 if on else 22.0)
+	_fill_bar.custom_minimum_size = Vector2(0.0, 20.0 if on else 26.0)
 	%Body.add_theme_constant_override("separation", 8 if on else 12)
 	_fit_card()
 	refresh()
@@ -171,6 +176,35 @@ func set_safe_margins(margins: Vector4i) -> void:
 		_safe_pad.add_theme_constant_override("margin_right", _safe.z)
 		_safe_pad.add_theme_constant_override("margin_bottom", _safe.w)
 	_fit_card()
+
+
+func _build_kit_bar() -> void:
+	_bar_empty = UiKit.nine("bar_empty", 0.42)
+	_bar_empty.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fill_bar.add_child(_bar_empty)
+
+	_bar_clip = Control.new()
+	_bar_clip.clip_contents = true
+	_bar_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fill_bar.add_child(_bar_clip)
+
+	_bar_fill = UiKit.nine("bar_fill", 0.42)
+	_bar_clip.add_child(_bar_fill)
+	_fill_bar.resized.connect(_update_kit_bar)
+
+
+func _update_kit_bar() -> void:
+	if not is_instance_valid(_fill_bar) or not is_instance_valid(_bar_clip):
+		return
+	var w: float = _fill_bar.size.x
+	var h: float = _fill_bar.size.y
+	if w < 12.0 or h < 6.0:
+		return
+	_bar_clip.visible = _fill_ratio > 0.005
+	_bar_clip.position = Vector2.ZERO
+	_bar_clip.size = Vector2(maxf(18.0, w * _fill_ratio), h)
+	_bar_fill.position = Vector2.ZERO
+	_bar_fill.size = Vector2(w, h)
 
 
 func _refresh_rates() -> void:
@@ -190,16 +224,17 @@ func _refresh_rates() -> void:
 func _refresh_fast_loot() -> void:
 	var info: Dictionary = GameData.fast_loot_info()
 	var cost: int = int(info.get("cost", -1))
-	var left: int = int(info.get("free_left", 0)) + int(info.get("paid_left", 0))
+	var free_left: int = int(info.get("free_left", 0))
+	var left: int = free_left + int(info.get("paid_left", 0))
 	var total: int = AfkRules.fast_per_day()
 	if cost < 0 or left <= 0:
-		_fast_btn.text = "Быстрый поход"
+		_fast_btn.text = "Быстрый поход 0/%d" % total
 		_fast_btn.disabled = true
 		_fast_sub_lbl.text = "Сегодня использовано всё"
 		_fast_sub_lbl.theme_type_variation = &"DimLabel"
 		return
 	if cost == 0:
-		_fast_btn.text = "Быстрый поход · Бесплатно"
+		_fast_btn.text = "Быстрый поход %d/%d · Бесплатно" % [free_left, AfkRules.FAST_FREE_PER_DAY]
 		_fast_btn.disabled = false
 		_fast_sub_lbl.text = "2 ч добычи · осталось %d из %d сегодня" % [left, total]
 		_fast_sub_lbl.theme_type_variation = &"SuccessLabel"
@@ -282,8 +317,9 @@ func _fit_card() -> void:
 		return
 	var vp_w: float = get_viewport_rect().size.x
 	var avail_w: float = maxf(300.0, vp_w - float(_safe.x + _safe.z) - 32.0)
-	var target_w: float = 660.0 if _compact else 620.0
+	var target_w: float = 680.0 if _compact else 704.0
 	_card.custom_minimum_size.x = minf(avail_w, target_w)
+	_update_kit_bar.call_deferred()
 
 
 func _build_rates_row() -> void:
@@ -293,12 +329,13 @@ func _build_rates_row() -> void:
 		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill.add_theme_constant_override("separation", 4)
 		var ic := TextureRect.new()
-		ic.custom_minimum_size = Vector2(22.0, 22.0)
+		ic.custom_minimum_size = Vector2(24.0, 24.0)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ic.texture = UiIcons.get_icon(str(AfkRules.ICONS[id]))
+		var kit_ic: Texture2D = UiKit.currency_icon(id)
+		ic.texture = kit_ic if kit_ic != null else UiIcons.get_icon(str(AfkRules.ICONS[id]))
 		pill.add_child(ic)
 		var lbl := Label.new()
 		lbl.theme_type_variation = &"DimLabel"
@@ -315,8 +352,6 @@ func _sync_theme() -> void:
 		theme = th
 	if is_instance_valid(_art_canvas):
 		_art_canvas.queue_redraw()
-	if is_instance_valid(_fill_bar):
-		_fill_bar.queue_redraw()
 
 
 func _on_night_changed(_night: bool) -> void:
@@ -349,17 +384,16 @@ static func _format_elapsed(minutes: float) -> String:
 func _draw_chest_glow() -> void:
 	var sz: Vector2 = _art_canvas.size
 	var c: Vector2 = sz * 0.5
-	var r: float = minf(sz.x, sz.y) * 0.48
+	var r: float = minf(sz.x, sz.y) * 0.49
 	var dark: bool = GameData.night_mode
-	var bg_col: Color = Color("#2e1e52") if dark else Color("#f7ebd2")
-	var rim_col: Color = Color("#e8b24c")
+	var bg_col: Color = Color("#2e1d4a") if dark else Color("#f7ebd0")
 	_art_canvas.draw_circle(c, r, bg_col, true, -1.0, true)
-	_art_canvas.draw_circle(c, r * 0.82, Color(1.0, 0.86, 0.42, 0.24))
-	_art_canvas.draw_circle(c, r * 0.56, Color(1.0, 0.94, 0.68, 0.28))
-	_art_canvas.draw_arc(c, r, 0.0, TAU, 48, rim_col, 2.4, true)
+	_art_canvas.draw_circle(c, r * 0.86, Color(1.0, 0.85, 0.38, 0.28))
+	_art_canvas.draw_circle(c, r * 0.60, Color(1.0, 0.95, 0.72, 0.32))
+	_art_canvas.draw_arc(c, r, 0.0, TAU, 48, Color("#e8b24c"), 2.6, true)
 	for side: float in [-1.0, 1.0]:
-		_draw_sparkle(c + Vector2(side * (r * 0.86), -r * 0.46), 6.0, Color("#ffe398"))
-		_draw_sparkle(c + Vector2(side * (r * 0.72), r * 0.48), 4.2, Color("#ffd23f"))
+		_draw_sparkle(c + Vector2(side * (r * 0.86), -r * 0.48), 7.0, Color("#fff2b2"))
+		_draw_sparkle(c + Vector2(side * (r * 0.74), r * 0.46), 4.6, Color("#ffd23f"))
 
 
 func _draw_sparkle(c: Vector2, r: float, tint: Color) -> void:
@@ -369,31 +403,3 @@ func _draw_sparkle(c: Vector2, r: float, tint: Color) -> void:
 		c + Vector2(0.0, r), c + Vector2(-r * 0.24, r * 0.24),
 		c + Vector2(-r, 0.0), c + Vector2(-r * 0.24, -r * 0.24),
 	]), tint)
-
-
-func _draw_fill_bar() -> void:
-	var rect := Rect2(Vector2.ZERO, _fill_bar.size)
-	if rect.size.x < 12.0 or rect.size.y < 8.0:
-		return
-	var sb_bg := StyleBoxFlat.new()
-	sb_bg.bg_color = Color("#24150d")
-	sb_bg.border_color = Color("#c99438")
-	sb_bg.set_border_width_all(2)
-	sb_bg.set_corner_radius_all(int(rect.size.y * 0.5))
-	_fill_bar.draw_style_box(sb_bg, rect)
-
-	if _fill_ratio > 0.005:
-		var inner := rect.grow(-2.0)
-		inner.size.x = maxf(inner.size.y, inner.size.x * _fill_ratio)
-		var sb_fill := StyleBoxFlat.new()
-		sb_fill.bg_color = Color("#ffd23f") if _fill_full else Color("#34d399")
-		sb_fill.set_corner_radius_all(int(inner.size.y * 0.5))
-		_fill_bar.draw_style_box(sb_fill, inner)
-		var hi := Rect2(
-			inner.position.x + 3.0, inner.position.y + 2.0,
-			maxf(4.0, inner.size.x - 6.0), inner.size.y * 0.36
-		)
-		var sb_hi := StyleBoxFlat.new()
-		sb_hi.bg_color = Color(1.0, 1.0, 1.0, 0.38)
-		sb_hi.set_corner_radius_all(4)
-		_fill_bar.draw_style_box(sb_hi, hi)

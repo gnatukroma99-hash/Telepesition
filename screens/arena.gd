@@ -14,6 +14,10 @@ var _pending_next_tab: String = ""
 var _battle_paused: bool = false
 var _resume_frames: int = 0
 var _pause_epoch: int = 0
+var _backdrop_host: Control
+var _backdrop_rect: TextureRect
+var _backdrop_chapter: int = 1
+var _backdrop_dim: bool = false
 
 @onready var campaign_map: CampaignMap = $Content/CampaignMap
 @onready var chest_dialog: ChestDialog = $ModalLayer/ChestDialog
@@ -26,6 +30,7 @@ func _ready() -> void:
 	campaign_map.fight_pressed.connect(start_campaign_battle)
 	campaign_map.chest_pressed.connect(open_chest)
 	campaign_map.change_team_pressed.connect(func() -> void: navigate_requested.emit("home"))
+	campaign_map.chapter_changed.connect(_on_chapter_changed)
 	surrender_dialog.confirmed.connect(_on_surrender_confirmed)
 	surrender_dialog.canceled.connect(_on_surrender_canceled)
 	_connect_signals()
@@ -33,6 +38,29 @@ func _ready() -> void:
 	_apply_compact()
 	if is_instance_valid(chest_dialog):
 		chest_dialog.set_safe_margins(UiWindow.safe_margins)
+	if is_instance_valid(_backdrop_host):
+		campaign_map.set_external_backdrop(true)
+		_sync_backdrop(campaign_map.get_viewed_chapter())
+
+
+func get_backdrop() -> Control:
+	if not is_instance_valid(_backdrop_host):
+		_backdrop_host = Control.new()
+		_backdrop_host.name = "CampaignBackdrop"
+		_backdrop_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backdrop_rect = TextureRect.new()
+		_backdrop_rect.name = "ChapterTexture"
+		_backdrop_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_backdrop_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_backdrop_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_backdrop_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_backdrop_host.add_child(_backdrop_rect)
+	if is_instance_valid(campaign_map):
+		campaign_map.set_external_backdrop(true)
+		_sync_backdrop(campaign_map.get_viewed_chapter())
+	else:
+		_sync_backdrop(CampaignRules.chapter_of(GameData.campaign_next()))
+	return _backdrop_host
 
 
 func _process(_delta: float) -> void:
@@ -152,6 +180,7 @@ func set_compact(on: bool) -> void:
 func show_prep() -> void:
 	_close_overlays()
 	clear_arena()
+	_set_backdrop_dim(false)
 	if is_instance_valid(campaign_map):
 		campaign_map.set_compact(_compact)
 		campaign_map.jump_to_current()
@@ -235,6 +264,7 @@ func launch_battle(
 	my_team: Array, enemies: Array, practice: bool = false, stage_idx: int = -1
 ) -> void:
 	_close_overlays()
+	_set_backdrop_dim(true)
 	if is_instance_valid(campaign_map):
 		campaign_map.visible = false
 	arena = BattleArena.new()
@@ -249,6 +279,7 @@ func launch_battle(
 
 func show_result_preview(won: bool, res: Dictionary, is_practice: bool = false) -> BattleResult:
 	_close_overlays()
+	_set_backdrop_dim(true)
 	if is_instance_valid(campaign_map):
 		campaign_map.visible = false
 	if is_instance_valid(arena):
@@ -317,8 +348,31 @@ func _on_pet_leveled_up(_uid: int, _lvl: int) -> void:
 
 
 func _on_night_changed(_night: bool) -> void:
+	_sync_backdrop(_backdrop_chapter)
 	if is_instance_valid(campaign_map) and campaign_map.visible:
 		campaign_map.refresh()
+
+
+func _on_chapter_changed(chapter: int) -> void:
+	_sync_backdrop(chapter)
+
+
+func _set_backdrop_dim(dim: bool) -> void:
+	_backdrop_dim = dim
+	_sync_backdrop(_backdrop_chapter)
+
+
+func _sync_backdrop(chapter: int) -> void:
+	_backdrop_chapter = clampi(chapter, 1, CampaignRules.CHAPTERS)
+	if not is_instance_valid(_backdrop_rect):
+		return
+	var tex: Texture2D = CampaignMap.load_backdrop_texture(_backdrop_chapter)
+	_backdrop_rect.texture = tex
+	_backdrop_rect.visible = tex != null
+	var col: Color = CampaignMap.backdrop_modulate(_backdrop_chapter, GameData.night_mode)
+	if _backdrop_dim:
+		col = Color(col.r * 0.58, col.g * 0.58, col.b * 0.64, 1.0)
+	_backdrop_rect.modulate = col
 
 
 func _on_safe_margins_changed(m: Vector4i) -> void:

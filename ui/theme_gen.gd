@@ -42,6 +42,11 @@ func setup_day() -> void:
 	set_save_path("res://ui/theme_light.tres")
 
 
+func _save_theme(theme: Theme) -> void:
+	ThemeKit.apply(theme, _is_night, false)
+	super._save_theme(theme)
+
+
 func define_theme() -> void:
 	_f_reg = UiTokens.font("regular")
 	_f_semi = UiTokens.font("semibold")

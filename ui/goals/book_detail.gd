@@ -12,9 +12,11 @@ var owned_label: Label
 
 var _safe_pad: MarginContainer
 var _card: PanelContainer
+var _ribbon: CampaignRibbon
 var _body_flow: BoxContainer
 var _crown: TextureRect
 var _portrait_frame: PanelContainer
+var _portrait_kit: NinePatchRect
 var _portrait: TextureRect
 var _el_row: HBoxContainer
 var _el1_icon: TextureRect
@@ -85,8 +87,22 @@ func open_cell(cell: BookCell) -> void:
 
 	_card.theme_type_variation = &"CardPanelR4" if is_sup else &"CardPanel"
 	_crown.visible = is_sup
-	title_label.text = SpeciesInfo.species_name(entry_id, maxi(0, tier))
+	var sp_name: String = SpeciesInfo.species_name(entry_id, maxi(0, tier))
+	title_label.text = sp_name
 	title_label.theme_type_variation = &"GoldLabel" if is_sup else &"TitleLabel"
+	if is_instance_valid(_ribbon):
+		_ribbon.set_tone("gold" if is_sup or found else "slate")
+		_ribbon.set_text(sp_name)
+	if is_instance_valid(_portrait_kit):
+		var kp: String = cell.kit_frame_piece()
+		var fresh: NinePatchRect = UiKit.nine(kp, 0.22)
+		_portrait_kit.texture = fresh.texture
+		_portrait_kit.patch_margin_left = fresh.patch_margin_left
+		_portrait_kit.patch_margin_top = fresh.patch_margin_top
+		_portrait_kit.patch_margin_right = fresh.patch_margin_right
+		_portrait_kit.patch_margin_bottom = fresh.patch_margin_bottom
+		fresh.free()
+		_portrait_kit.modulate = Color.WHITE if found else Color(0.68, 0.65, 0.78, 0.78)
 
 	_el1_icon.texture = UiIcons.element(e[0])
 	_el1_lbl.text = str(GameData.ELEMENTS[e[0]]["n"])
@@ -174,8 +190,11 @@ func _build_ui() -> void:
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_crown = GoalsUi.icon(title_row, UiIcons.get_icon("crown"), 26.0)
 	_crown.visible = false
+	_ribbon = CampaignRibbon.new()
+	_ribbon.set_piece("plate_winged")
+	title_row.add_child(_ribbon)
 	title_label = GoalsUi.label(title_row, "", &"TitleLabel")
-	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.visible = false
 
 	_body_flow = BoxContainer.new()
 	_body_flow.vertical = true
@@ -191,7 +210,21 @@ func _build_ui() -> void:
 	_portrait_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	visual_col.add_child(_portrait_frame)
 
-	_portrait = GoalsUi.icon(_portrait_frame, null, 118.0)
+	var port_stack := Control.new()
+	port_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	port_stack.custom_minimum_size = Vector2(124.0, 124.0)
+	_portrait_frame.add_child(port_stack)
+
+	_portrait = GoalsUi.icon(port_stack, null, 0.0)
+	_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_portrait.offset_left = 8.0
+	_portrait.offset_top = 8.0
+	_portrait.offset_right = -8.0
+	_portrait.offset_bottom = -8.0
+
+	_portrait_kit = UiKit.nine("frame_common", 0.22)
+	_portrait_kit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	port_stack.add_child(_portrait_kit)
 
 	_el_row = GoalsUi.row(visual_col, 6)
 	_el_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -228,9 +261,12 @@ func _set_compact(on: bool) -> void:
 	_compact = on
 	if not is_instance_valid(_body_flow):
 		return
+	if is_instance_valid(_ribbon):
+		_ribbon.set_compact(on)
 	_body_flow.vertical = not on
-	var px: float = 96.0 if on else 124.0
-	_portrait.custom_minimum_size = Vector2(px, px)
+	var px: float = 104.0 if on else 132.0
+	if is_instance_valid(_portrait) and _portrait.get_parent() is Control:
+		(_portrait.get_parent() as Control).custom_minimum_size = Vector2(px, px)
 	close_button.custom_minimum_size.y = 56.0 if on else 50.0
 	_fit_card()
 

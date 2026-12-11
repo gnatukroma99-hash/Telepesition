@@ -1,12 +1,21 @@
 class_name TopBar
 extends PanelContainer
-## Top shell bar: logo title, AFK currency pills (count-up + icon pulse on change),
-## time-of-day selector and settings button.
+## Top AFK shell bar (R01 top): team leader medallion + team power plate on the left,
+## currency pills (kit icons + tap tooltip + count-up) and day/night + settings medallions right.
 
 signal time_cycle_pressed
 signal settings_pressed
+signal leader_pressed
 
 const COUNT_SEC: float = 0.5
+const PORTRAIT_BAKE_PX: int = 128
+const CURRENCY_TIPS: Dictionary = {
+	"custard": "Пузи-крем — нужен для повышения уровня питомцев",
+	"exp": "Опыт — нужен для повышения уровня питомцев",
+	"scroll": "Свитки призыва — открывают новых питомцев в Портале",
+	"star_scroll": "Звёздные свитки — для звёздного призыва редких питомцев",
+	"crystal": "Кристаллы — для призыва и быстрого похода",
+}
 const AUTO_ICON_SVG: String = """
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <circle cx="32" cy="32" r="23" fill="#d0baff" stroke="#231338" stroke-width="4"/>
@@ -24,8 +33,11 @@ var _chips: Dictionary = {}
 var _icons: Dictionary = {}
 var _labels: Dictionary = {}
 var _auto_icon: Texture2D
+var _leader_portrait_key: String = ""
 
-@onready var title_lbl: Label = $Row/TitleLabel
+@onready var leader_btn: Button = $Row/LeaderButton
+@onready var title_lbl: Label = $Row/LeaderButton/LeaderRow/PowerPlate/Pad/PowerCol/TitleLabel
+@onready var power_lbl: Label = $Row/LeaderButton/LeaderRow/PowerPlate/Pad/PowerCol/PowerValue
 @onready var custard_chip: PanelContainer = $Row/CurrenciesRow/CustardChip
 @onready var custard_icon: TextureRect = $Row/CurrenciesRow/CustardChip/ChipRow/CustardIcon
 @onready var custard_lbl: Label = $Row/CurrenciesRow/CustardChip/ChipRow/CustardValue
@@ -33,6 +45,13 @@ var _auto_icon: Texture2D
 @onready var settings_btn: Button = $Row/SettingsButton
 @onready var _row: HBoxContainer = $Row
 @onready var _currencies_row: HBoxContainer = $Row/CurrenciesRow
+@onready var _leader_row: HBoxContainer = $Row/LeaderButton/LeaderRow
+@onready var _leader_medal: Control = $Row/LeaderButton/LeaderRow/LeaderMedal
+@onready var _leader_frame: TextureRect = $Row/LeaderButton/LeaderRow/LeaderMedal/Frame
+@onready var _leader_clip: Panel = $Row/LeaderButton/LeaderRow/LeaderMedal/PortraitClip
+@onready var _leader_portrait: TextureRect = (
+	$Row/LeaderButton/LeaderRow/LeaderMedal/PortraitClip/Portrait
+)
 
 
 func _ready() -> void:
@@ -41,13 +60,13 @@ func _ready() -> void:
 	var clock := Image.new()
 	if clock.load_svg_from_string(AUTO_ICON_SVG.strip_edges()) == OK:
 		_auto_icon = ImageTexture.create_from_image(clock)
+	leader_btn.pressed.connect(_on_leader_pressed)
+	_leader_row.minimum_size_changed.connect(_sync_leader_btn_size)
 	night_btn.pressed.connect(func() -> void: time_cycle_pressed.emit())
 	settings_btn.pressed.connect(func() -> void: settings_pressed.emit())
-	if not GameData.currency_changed.is_connected(_on_currency_changed):
-		GameData.currency_changed.connect(_on_currency_changed)
-	if not GameData.progress_reset.is_connected(_on_progress_reset):
-		GameData.progress_reset.connect(_on_progress_reset)
+	_connect_signals()
 	refresh_all(false)
+	refresh_leader()
 	set_time_mode(Settings.time_mode)
 	_apply_compact()
 	UiFx.register_top_bar(self)
@@ -55,16 +74,41 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_kill_all_tweens()
-	if GameData.currency_changed.is_connected(_on_currency_changed):
-		GameData.currency_changed.disconnect(_on_currency_changed)
-	if GameData.progress_reset.is_connected(_on_progress_reset):
-		GameData.progress_reset.disconnect(_on_progress_reset)
+	_disconnect_signals()
 	UiFx.unregister_top_bar(self)
 
 
 func refresh_all(animate: bool = false) -> void:
 	for id: String in AfkRules.CURRENCIES:
 		set_currency(id, GameData.currency(id), animate)
+	refresh_leader()
+
+
+func refresh_leader() -> void:
+	if is_instance_valid(power_lbl):
+		power_lbl.text = CurrencyRow.format_amount(GameData.team_power(), _use_short_numbers())
+	if not is_instance_valid(_leader_frame) or not is_instance_valid(_leader_clip):
+		return
+	var team: Array = GameData.team_units()
+	var leader: Dictionary = {}
+	if not team.is_empty():
+		leader = team[0] as Dictionary
+	elif not GameData.roster.is_empty():
+		leader = GameData.roster[0] as Dictionary
+	if leader.is_empty():
+		_leader_portrait_key = ""
+		_leader_frame.texture = UiKit.tex("medal_helmet")
+		_leader_clip.visible = false
+		return
+	_leader_portrait_key = Portraits.key_for(leader, PORTRAIT_BAKE_PX)
+	var tex: Texture2D = Portraits.get_portrait(leader, PORTRAIT_BAKE_PX)
+	if tex != null:
+		_leader_frame.texture = UiKit.tex("medal_empty")
+		_leader_portrait.texture = tex
+		_leader_clip.visible = true
+	else:
+		_leader_frame.texture = UiKit.tex("medal_helmet")
+		_leader_clip.visible = false
 
 
 func set_currency(id: String, value: int, animate: bool = true) -> void:
@@ -177,7 +221,8 @@ func set_compact(on: bool) -> void:
 
 func _setup_currency_chips() -> void:
 	custard_icon.texture = UiIcons.get_icon("custard")
-	custard_chip.tooltip_text = AfkRules.currency_name("custard")
+	custard_chip.tooltip_text = _currency_tip("custard")
+	_make_chip_tappable(custard_chip)
 	_chips["custard"] = custard_chip
 	_icons["custard"] = custard_icon
 	_labels["custard"] = custard_lbl
@@ -187,8 +232,9 @@ func _setup_currency_chips() -> void:
 		var chip := PanelContainer.new()
 		chip.name = id.to_pascal_case() + "Chip"
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		chip.theme_type_variation = &"ChipPanel"
-		chip.tooltip_text = AfkRules.currency_name(id)
+		chip.theme_type_variation = &"DarkPlatePanel"
+		chip.tooltip_text = _currency_tip(id)
+		_make_chip_tappable(chip)
 		var row := HBoxContainer.new()
 		row.name = "ChipRow"
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -197,7 +243,7 @@ func _setup_currency_chips() -> void:
 		chip.add_child(row)
 		var icon := TextureRect.new()
 		icon.name = "Icon"
-		icon.custom_minimum_size = Vector2(22.0, 22.0)
+		icon.custom_minimum_size = Vector2(26.0, 26.0)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -207,7 +253,7 @@ func _setup_currency_chips() -> void:
 		var lbl := Label.new()
 		lbl.name = "Value"
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.theme_type_variation = &"GoldLabel"
+		lbl.theme_type_variation = &"DarkPlateLabel"
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.text = "0"
 		row.add_child(lbl)
@@ -215,6 +261,39 @@ func _setup_currency_chips() -> void:
 		_chips[id] = chip
 		_icons[id] = icon
 		_labels[id] = lbl
+
+
+func _currency_tip(id: String) -> String:
+	return str(CURRENCY_TIPS.get(id, AfkRules.currency_name(id)))
+
+
+func _make_chip_tappable(chip: PanelContainer) -> void:
+	chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	chip.gui_input.connect(_on_chip_input.bind(chip))
+
+
+func _on_chip_input(event: InputEvent, chip: PanelContainer) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			UiFx.show_tooltip(chip)
+			chip.accept_event()
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.pressed and st.device != InputEvent.DEVICE_ID_EMULATION:
+			UiFx.show_tooltip(chip)
+			chip.accept_event()
+
+
+func _on_leader_pressed() -> void:
+	leader_pressed.emit()
+	var n: Node = get_parent()
+	while n != null:
+		if n.has_method("request_tab"):
+			n.call("request_tab", "home")
+			return
+		n = n.get_parent()
 
 
 func _on_currency_changed(id: String, value: int) -> void:
@@ -225,6 +304,15 @@ func _on_currency_changed(id: String, value: int) -> void:
 
 func _on_progress_reset() -> void:
 	refresh_all(false)
+
+
+func _on_unit_changed(_uid: int, _val: int) -> void:
+	refresh_leader()
+
+
+func _on_portrait_ready(key: String) -> void:
+	if key == _leader_portrait_key and not key.is_empty():
+		refresh_leader()
 
 
 func _use_short_numbers() -> bool:
@@ -264,6 +352,15 @@ func _kill_all_tweens() -> void:
 	_icon_tw.clear()
 
 
+func _sync_leader_btn_size() -> void:
+	if not is_instance_valid(leader_btn) or not is_instance_valid(_leader_row):
+		return
+	var base_w: float = 182.0 if _compact else 218.0
+	var base_h: float = float(UiTokens.TOUCH_MIN_COMPACT if _compact else 54)
+	var rmin: Vector2 = _leader_row.get_combined_minimum_size()
+	leader_btn.custom_minimum_size = Vector2(maxf(base_w, rmin.x), maxf(base_h, rmin.y))
+
+
 func _apply_compact() -> void:
 	if not is_instance_valid(night_btn):
 		return
@@ -271,10 +368,12 @@ func _apply_compact() -> void:
 	var btn_min := Vector2(sz, sz)
 	night_btn.custom_minimum_size = btn_min
 	settings_btn.custom_minimum_size = btn_min
-	title_lbl.theme_type_variation = &"SubtitleLabel" if _compact else &"TitleLabel"
-	_row.add_theme_constant_override("separation", UiTokens.SP_1 if _compact else 10)
+	var medal_px: float = 48.0 if _compact else 54.0
+	_leader_medal.custom_minimum_size = Vector2(medal_px, medal_px)
+	_sync_leader_btn_size()
+	_row.add_theme_constant_override("separation", 6 if _compact else 10)
 	_currencies_row.add_theme_constant_override("separation", 5 if _compact else 8)
-	var icon_px: float = 20.0 if _compact else 22.0
+	var icon_px: float = 22.0 if _compact else 26.0
 	var inner_sep: int = 4 if _compact else 6
 	for id: String in AfkRules.CURRENCIES:
 		var icon: TextureRect = _icons.get(id, null) as TextureRect
@@ -286,3 +385,38 @@ func _apply_compact() -> void:
 			if row != null:
 				row.add_theme_constant_override("separation", inner_sep)
 		_set_displayed(int(_displayed.get(id, GameData.currency(id))), id)
+	refresh_leader()
+
+
+func _connect_signals() -> void:
+	if not GameData.currency_changed.is_connected(_on_currency_changed):
+		GameData.currency_changed.connect(_on_currency_changed)
+	if not GameData.progress_reset.is_connected(_on_progress_reset):
+		GameData.progress_reset.connect(_on_progress_reset)
+	if not GameData.team_changed.is_connected(refresh_leader):
+		GameData.team_changed.connect(refresh_leader)
+	if not GameData.roster_changed.is_connected(refresh_leader):
+		GameData.roster_changed.connect(refresh_leader)
+	if not GameData.creature_leveled_up.is_connected(_on_unit_changed):
+		GameData.creature_leveled_up.connect(_on_unit_changed)
+	if not GameData.creature_ascended.is_connected(_on_unit_changed):
+		GameData.creature_ascended.connect(_on_unit_changed)
+	if not Portraits.portrait_ready.is_connected(_on_portrait_ready):
+		Portraits.portrait_ready.connect(_on_portrait_ready)
+
+
+func _disconnect_signals() -> void:
+	if GameData.currency_changed.is_connected(_on_currency_changed):
+		GameData.currency_changed.disconnect(_on_currency_changed)
+	if GameData.progress_reset.is_connected(_on_progress_reset):
+		GameData.progress_reset.disconnect(_on_progress_reset)
+	if GameData.team_changed.is_connected(refresh_leader):
+		GameData.team_changed.disconnect(refresh_leader)
+	if GameData.roster_changed.is_connected(refresh_leader):
+		GameData.roster_changed.disconnect(refresh_leader)
+	if GameData.creature_leveled_up.is_connected(_on_unit_changed):
+		GameData.creature_leveled_up.disconnect(_on_unit_changed)
+	if GameData.creature_ascended.is_connected(_on_unit_changed):
+		GameData.creature_ascended.disconnect(_on_unit_changed)
+	if Portraits.portrait_ready.is_connected(_on_portrait_ready):
+		Portraits.portrait_ready.disconnect(_on_portrait_ready)

@@ -4,8 +4,8 @@ extends Button
 ## skill name, power & BattleRules.hit_chance accuracy, effectiveness tag (x4/x2/x0.5/x0.25/x0)
 ## against the active enemy, PC hotkey badge 1-4, and rich hover / long-press tooltip.
 
-const HEIGHT_NORMAL: float = 56.0
-const HEIGHT_COMPACT: float = 74.0
+const HEIGHT_NORMAL: float = 66.0
+const HEIGHT_COMPACT: float = 76.0
 
 var skill_index: int = 0
 var is_locked: bool = false
@@ -61,12 +61,15 @@ func bind_skill(
 	theme_type_variation = (
 		StringName("SkillButton_" + UiTokens.element_id(el_i)) if el_i >= 0 else &""
 	)
+	# The plate and its text dim together (a see-through text on the painted plate lost its contrast).
+	var dim: float = 1.0
 	if auto_on:
 		disabled = is_locked
-		_margin.modulate.a = 0.45 if is_locked else (1.0 if is_queued else 0.72)
+		dim = 0.62 if is_locked else (1.0 if is_queued else 0.84)
 	else:
 		disabled = is_busy or is_locked
-		_margin.modulate.a = 0.55 if disabled else 1.0
+		dim = 0.7 if disabled else 1.0
+	modulate = Color(dim, dim, dim, 1.0)
 
 	var ic: Texture2D = UiIcons.element(el_i) if el_i >= 0 else UiIcons.get_icon("swords")
 	if is_locked:
@@ -92,8 +95,8 @@ func _apply_compact() -> void:
 		float(UiTokens.TOUCH_MIN_COMPACT if _compact else UiTokens.TOUCH_MIN),
 		HEIGHT_COMPACT if _compact else HEIGHT_NORMAL
 	)
-	var mx: int = 6 if _compact else 12
-	var my: int = 3 if _compact else 6
+	var mx: int = 16 if _compact else 20
+	var my: int = 6 if _compact else 8
 	_margin.add_theme_constant_override("margin_left", mx)
 	_margin.add_theme_constant_override("margin_right", mx)
 	_margin.add_theme_constant_override("margin_top", my)
@@ -115,12 +118,16 @@ func _apply_compact() -> void:
 		name_lbl.clip_text = false
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		name_lbl.max_lines_visible = 2
+		meta_lbl.clip_text = false
+		meta_lbl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	else:
 		target_row.move_child(eff_tag, target_row.get_child_count() - 2)
 		name_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name_lbl.clip_text = true
 		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_lbl.max_lines_visible = 1
+		meta_lbl.clip_text = true
+		meta_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 
 func _apply_meta(sk: Dictionary, is_heal: bool, pw: int, acc_pct: int) -> void:

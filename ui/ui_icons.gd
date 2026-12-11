@@ -35,6 +35,17 @@ const IDS: Array[String] = [
 	"exp", "scroll", "star_scroll", "crystal", "chest", "auto",
 ]
 
+const KIT_ICONS: Dictionary = {
+	"custard": "icon_custard",
+	"exp": "icon_exp",
+	"scroll": "icon_scroll",
+	"star_scroll": "icon_star_scroll",
+	"crystal": "icon_crystal",
+	"star": "star_full",
+	"star_empty": "star_empty",
+	"tab_goals": "icon_scroll",
+}
+
 static var _cache: Dictionary = {}
 
 
@@ -43,6 +54,11 @@ static func get_icon(id: String) -> Texture2D:
 		return null
 	if _cache.has(id):
 		return _cache[id] as Texture2D
+	if KIT_ICONS.has(id):
+		var kit_tex: Texture2D = UiKit.tex(str(KIT_ICONS[id]))
+		if kit_tex != null:
+			_cache[id] = kit_tex
+			return kit_tex
 	var path: String = "%s/%s.svg" % [ICON_DIR, id]
 	if not ResourceLoader.exists(path):
 		return null

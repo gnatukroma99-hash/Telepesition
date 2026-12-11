@@ -34,6 +34,7 @@ var _stars: RarityStars
 var _name_lbl: Label
 var _new_plate: PanelContainer
 var _new_lbl: Label
+var _kit_frame: TextureRect
 
 var _sb_bg: StyleBoxFlat = StyleBoxFlat.new()
 var _sb_glow: StyleBoxFlat = StyleBoxFlat.new()
@@ -228,6 +229,16 @@ func _build_ui() -> void:
 	_new_lbl.text = "Новое!"
 	_new_plate.add_child(_new_lbl)
 
+	_kit_frame = TextureRect.new()
+	_kit_frame.name = "RarityKitFrame"
+	_kit_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_kit_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	_kit_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_kit_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_kit_frame.visible = false
+	add_child(_kit_frame)
+	move_child(_kit_frame, 0)
+
 	if not _pet.is_empty():
 		_apply_pet()
 
@@ -237,8 +248,14 @@ func _apply_pet() -> void:
 	_stars.set_rarity(AfkRules.stars_of(_pet))
 	_name_lbl.theme_type_variation = StringName("NameLabelR%d" % _rar)
 	_name_lbl.text = GameData.display_name(_pet)
+	_apply_kit_frame()
 	_sync_face_vis()
 	queue_redraw()
+
+
+func _apply_kit_frame() -> void:
+	if is_instance_valid(_kit_frame):
+		_kit_frame.texture = UiKit.rarity_frame(_rar)
 
 
 func _sync_face_vis() -> void:
@@ -246,6 +263,8 @@ func _sync_face_vis() -> void:
 		return
 	_margin.visible = _face_up
 	_new_plate.visible = _face_up and _is_new
+	if is_instance_valid(_kit_frame):
+		_kit_frame.visible = _face_up
 	if _face_up and not _pet.is_empty():
 		tooltip_text = "%s (%s)" % [
 			GameData.display_name(_pet), str(GameData.RARITIES[_rar]["n"]),
@@ -255,14 +274,13 @@ func _sync_face_vis() -> void:
 
 
 func _apply_compact() -> void:
-	var pad: int = 4 if _compact else 8
-	_margin.add_theme_constant_override("margin_left", pad)
-	_margin.add_theme_constant_override("margin_right", pad)
-	_margin.add_theme_constant_override("margin_top", pad)
-	_margin.add_theme_constant_override("margin_bottom", pad)
+	_margin.add_theme_constant_override("margin_left", 10 if _compact else 16)
+	_margin.add_theme_constant_override("margin_right", 10 if _compact else 16)
+	_margin.add_theme_constant_override("margin_top", 12 if _compact else 16)
+	_margin.add_theme_constant_override("margin_bottom", 14 if _compact else 20)
 	_vbox.add_theme_constant_override("separation", 2 if _compact else 4)
 	_stars.add_theme_constant_override("separation", 2 if _compact else 4)
-	_stars.set_star_size(11 if _compact else 15)
+	_stars.set_star_size(11 if _compact else 14)
 
 
 func _draw() -> void:

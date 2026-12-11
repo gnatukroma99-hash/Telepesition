@@ -18,6 +18,8 @@ var _gem_pts: PackedVector2Array = PackedVector2Array()
 var _gem_line: PackedVector2Array = PackedVector2Array()
 var _shine_poly: PackedVector2Array = PackedVector2Array()
 var _shine_cols: PackedColorArray = PackedColorArray()
+var _corner_bl: Texture2D = null
+var _corner_br: Texture2D = null
 
 
 func _ready() -> void:
@@ -25,6 +27,8 @@ func _ready() -> void:
 	clip_contents = false
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_init_buffers()
+	_corner_bl = UiKit.tex("corner_bl")
+	_corner_br = UiKit.tex("corner_br")
 	set_process(false)
 
 
@@ -101,17 +105,22 @@ func _draw() -> void:
 	)
 	draw_style_box(_sb_inner, r.grow(-4.0))
 
-	# Four corner gem medallions on the outer frame corners (R04 motif)
+	# Top corner gem medallions + painted R16 gold corner filigree at bottom (R04 + R16)
 	var gem_col: Color = _rar_col.lightened(0.32)
 	var rad: float = 6.0 if _rarity >= 4 else 4.8
 	var corners: Array[Vector2] = [
 		r.position + Vector2(8.0, 8.0),
 		Vector2(r.end.x - 8.0, r.position.y + 8.0),
-		Vector2(r.position.x + 8.0, r.end.y - 8.0),
-		r.end - Vector2(8.0, 8.0),
 	]
 	for c: Vector2 in corners:
 		_draw_gem(c, rad, gem_col)
+	var c_sz: float = 28.0
+	if _corner_bl != null:
+		draw_texture_rect(_corner_bl, Rect2(r.position.x + 2.0, r.end.y - c_sz - 2.0, c_sz, c_sz), false)
+	if _corner_br != null:
+		draw_texture_rect(
+			_corner_br, Rect2(r.end.x - c_sz - 2.0, r.end.y - c_sz - 2.0, c_sz, c_sz), false
+		)
 
 
 func _draw_gem(c: Vector2, rad: float, col: Color) -> void:
